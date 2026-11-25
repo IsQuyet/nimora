@@ -21,6 +21,7 @@ export function AuthButton({ action }: AuthButtonProps) {
   async function handleClick() {
     setPending(true)
     setError(false)
+    let navigating = false
 
     try {
       if (isSignIn) {
@@ -29,7 +30,11 @@ export function AuthButton({ action }: AuthButtonProps) {
           callbackURL: routes.admin.home,
           errorCallbackURL: routes.admin.login,
         })
-        if (result.error) setError(true)
+        if (result.error) {
+          setError(true)
+        } else if (result.data && 'redirect' in result.data && result.data.redirect) {
+          navigating = true
+        }
       } else {
         if (!(await signOut())) {
           setError(true)
@@ -41,7 +46,7 @@ export function AuthButton({ action }: AuthButtonProps) {
     } catch {
       setError(true)
     } finally {
-      setPending(false)
+      if (!navigating) setPending(false)
     }
   }
 

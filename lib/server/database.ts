@@ -13,7 +13,16 @@ export type ManagedDatabase = AppDatabase & {
   close(): Promise<void>
 }
 
-const sharedConnections = new Map<string, Promise<ManagedDatabase>>()
+const SHARED_CONNECTIONS_KEY = Symbol.for('nimora.database.sharedConnections')
+
+type GlobalWithSharedConnections = typeof globalThis & {
+  [SHARED_CONNECTIONS_KEY]?: Map<string, Promise<ManagedDatabase>>
+}
+
+// Next.js dev/Turbopack 会为 Route Handler 与 RSC 编译多个模块块；挂在 globalThis 上确保整个进程只持有同一个 PGlite / Pool 实例，避免多实例读写不同步。
+const sharedConnections: Map<string, Promise<ManagedDatabase>> =
+  (globalThis as GlobalWithSharedConnections)[SHARED_CONNECTIONS_KEY] ??
+  ((globalThis as GlobalWithSharedConnections)[SHARED_CONNECTIONS_KEY] = new Map())
 
 async function createConnection(target: string): Promise<ManagedDatabase> {
   if (isPostgresUrl(target)) {
