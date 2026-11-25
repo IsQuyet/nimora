@@ -30,11 +30,11 @@
 
    | 变量名 | 必填范围 | 说明 |
    | --- | --- | --- |
-   | `SITE_URL` | **生产构建必填**；本地留空默认 `http://localhost:3000` | 必须是完整的 HTTP 或 HTTPS 站点根地址（例如 `https://example.com`），不能带子路径、查询参数、片段或认证信息。 |
+   | `SITE_URL` | **自建生产构建必填**；本地开发与 Vercel 部署可留空 | 必须是完整的 HTTP 或 HTTPS 站点根地址（例如 `https://example.com`），不能带子路径、查询参数、片段或认证信息。Vercel 会自动识别 `VERCEL_PROJECT_PRODUCTION_URL` 与 `VERCEL_URL`；本地开发默认使用 `http://localhost:3000`。 |
    | `DATABASE_URL` | 可选（生产/Serverless 推荐） | PostgreSQL 连接字符串（`postgres://...` 或 `postgresql://...`）。留空时本地/单机使用嵌入式 `@electric-sql/pglite` 目录。 |
    | `DATABASE_PATH` | 可选，默认 `.data/pgdata` | 仅在未设置 `DATABASE_URL` 时生效，指定本地 PGlite 数据目录路径。 |
    | `DATA_DIR` | 可选，默认取 `dirname(DATABASE_PATH)` | 持久化工作目录，用于保存本地媒体文件 `media/` 与自动生成的 `auth-secret`。 |
-   | `AUTH_SECRET` | 无服务器环境必填；单机留空自动生成 | Better Auth 会话签名密钥。配置后优先于本地 `auth-secret` 文件。 |
+   | `AUTH_SECRET` | 无服务器开启后台登录必填；单机留空自动生成 | Better Auth 会话签名密钥。配置后优先于本地 `auth-secret` 文件；Vercel 等无服务器环境若暂未配置 OAuth，留空也不会阻塞公开站上线。 |
    | `GITHUB_CLIENT_ID` | 登录后台必填 | GitHub OAuth App 的 Client ID。 |
    | `GITHUB_CLIENT_SECRET` | 登录后台必填 | GitHub OAuth App 的 Client Secret。 |
    | `ADMIN_GITHUB_ID` | 登录后台必填 | 唯一管理员的 **GitHub 数字账号 ID**（不是用户名，也不是上面的 Client ID）。 |
@@ -150,12 +150,12 @@ docker compose up -d --build
 1. 拿到第一步的线上地址（例如 `https://your-site.vercel.app`）后，在 GitHub Developer Settings 创建一个 OAuth App，将回调地址设为：
    `https://your-site.vercel.app/api/auth/callback/github`
 2. 在 Vercel 项目 **Settings -> Environment Variables** 中补充：
-   - `GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET`、`ADMIN_GITHUB_ID`
+   - `GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET`、`ADMIN_GITHUB_ID`（数字账号 ID 可通过上文 `https://api.github.com/users/<用户名>` 查询）
    - `AUTH_SECRET`（全平台通用生成命令：`node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`）
 3. 触发一次 Redeploy，即可通过 `/admin` 登录后台在线写作与发布。
 
 ### 第三步：按需开启图片上传与画廊（任意 S3 兼容对象存储）
 
 仅需在需要在线上传图片时配置；不配置不影响浏览公开页面和纯文本文章撰写。支持 Cloudflare R2、AWS S3、MinIO 等标准 S3 协议私有桶（站点通过 `/media/[id]` 校验草稿/发布权限后再转发图像字节，无需开启桶的公开访问）：
-- `S3_BUCKET`、`S3_REGION`（R2 填 `auto`）、`S3_ENDPOINT`、`S3_ACCESS_KEY_ID`、`S3_SECRET_ACCESS_KEY`
+- `S3_BUCKET`、`S3_REGION`（R2 填 `auto`）、`S3_ENDPOINT`（R2 填 `https://<Account_ID>.r2.cloudflarestorage.com`，末尾**不要带桶名**）、`S3_ACCESS_KEY_ID`、`S3_SECRET_ACCESS_KEY`
 - 在 Vercel Serverless Functions 环境下，受平台单次请求体上限约束，单张图片建议控制在 **4.5 MB** 以内（自托管 VPS/Docker 上限为 `10 MB`）。
