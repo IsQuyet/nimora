@@ -12,8 +12,15 @@ import { prepareMediaUpload } from '@/modules/media/server/upload'
 import { createWritingStore } from '@/modules/posts/server/writing-store'
 import { createTestImage } from '@/test/media-fixtures'
 import { createTestDraft, publishTestDraft } from '@/test/post-commands'
-import { PROJECTS, WORK_EXPERIENCE } from '../data'
 import { createHomeStore } from './home-store'
+import { createSiteStore } from './site-store'
+
+const SAMPLE_PROJECTS = [
+  { id: 'proj-1', name: 'Project One', description: 'Desc 1', link: 'https://example.com/1', video: '' },
+]
+const SAMPLE_EXPERIENCE = [
+  { id: 'exp-1', company: 'Company One', title: 'Engineer', start: '2024', end: 'Present', link: 'https://example.com' },
+]
 
 let directory: string
 let database: ManagedDatabase
@@ -55,15 +62,30 @@ async function createPublishedPhoto(title: string) {
 }
 
 describe('首页独立策展存储', () => {
-  it('未配置时使用默认顺序，无公开画廊时不显示空画廊区块', async () => {
+  it('未配置时使用默认顺序，无公开画廊或条目时不显示空区块', async () => {
     const store = createHomeStore(database)
-    const data = await store.getPublicHomepage()
-    expect(data.writing.section.visible).toBe(true)
-    expect(data.writing.section.sourceMode).toBe('latest')
-    expect(data.sections.map(entry => entry.section.sectionKey)).toEqual(['projects', 'experience'])
+    const emptyData = await store.getPublicHomepage()
+    expect(emptyData.writing.section.visible).toBe(true)
+    expect(emptyData.writing.section.sourceMode).toBe('latest')
+    expect(emptyData.sections).toEqual([])
+
+    await createSiteStore(database).saveConfig({
+      site: { name: 'Test', description: '' },
+      profile: { name: 'Tester', role: '', description: '', email: '', socialLinks: [] },
+      projects: SAMPLE_PROJECTS,
+      workExperience: SAMPLE_EXPERIENCE,
+    })
+    const seededData = await store.getPublicHomepage()
+    expect(seededData.sections.map(entry => entry.section.sectionKey)).toEqual(['projects', 'experience'])
   })
 
   it('支持区块开关、全宽区块重排、手动精选与静态条目显隐', async () => {
+    await createSiteStore(database).saveConfig({
+      site: { name: 'Test', description: '' },
+      profile: { name: 'Tester', role: '', description: '', email: '', socialLinks: [] },
+      projects: SAMPLE_PROJECTS,
+      workExperience: SAMPLE_EXPERIENCE,
+    })
     const writer = createWritingStore(database)
     const postA = await publishTestDraft(writer, await createTestDraft(writer, { title: 'Post A', description: '', body: 'A' }))
     const postB = await publishTestDraft(writer, await createTestDraft(writer, { title: 'Post B', description: '', body: 'B' }))
@@ -93,7 +115,7 @@ describe('首页独立策展存储', () => {
           sortOrder: 1,
           sourceMode: 'manual',
           maxItems: 6,
-          items: PROJECTS.map(project => ({ itemKind: 'project', itemId: project.id, visible: true })),
+          items: SAMPLE_PROJECTS.map(project => ({ itemKind: 'project', itemId: project.id, visible: true })),
         },
         {
           sectionKey: 'gallery',
@@ -114,7 +136,7 @@ describe('首页独立策展存储', () => {
           sortOrder: 3,
           sourceMode: 'manual',
           maxItems: 6,
-          items: WORK_EXPERIENCE.map(job => ({ itemKind: 'experience', itemId: job.id, visible: true })),
+          items: SAMPLE_EXPERIENCE.map(job => ({ itemKind: 'experience', itemId: job.id, visible: true })),
         },
       ],
     })

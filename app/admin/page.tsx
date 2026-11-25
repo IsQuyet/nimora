@@ -41,6 +41,9 @@ export default async function AdminPage() {
                 <Link href={routes.admin.homepage}>Homepage</Link>
               </Button>
               <Button asChild variant="outline">
+                <Link href={routes.admin.site}>Site settings</Link>
+              </Button>
+              <Button asChild variant="outline">
                 <Link href={routes.admin.media}>Media library</Link>
               </Button>
             </>

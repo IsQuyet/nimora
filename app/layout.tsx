@@ -5,7 +5,7 @@ import { Header } from '@/modules/site/ui/header'
 import { Footer } from '@/modules/site/ui/footer'
 import { ThemeProvider } from 'next-themes'
 import { getSiteUrl } from '@/lib/server/site-config'
-import { SITE } from '@/modules/site/data'
+import { getSiteShell } from '@/modules/site/server/site'
 
 export const viewport: Viewport = {
   width: 'device-width',
@@ -16,20 +16,23 @@ export const viewport: Viewport = {
   ],
 }
 
-export const metadata: Metadata = {
-  metadataBase: getSiteUrl(),
-  alternates: {
-    canonical: '/'
-  },
-  title: {
-    default: SITE.name,
-    template: `%s | ${SITE.name}`
-  },
-  description: SITE.description,
-  openGraph: {
-    images: ['/cover.jpg'],
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { site } = await getSiteShell()
+  return {
+    metadataBase: getSiteUrl(),
+    alternates: {
+      canonical: '/',
+    },
+    title: {
+      default: site.name,
+      template: `%s | ${site.name}`,
+    },
+    description: site.description,
+    openGraph: {
+      images: ['/cover.jpg'],
+    },
+  }
+}
 
 const geist = Geist({
   variable: '--font-geist',
@@ -41,11 +44,13 @@ const geistMono = Geist_Mono({
   subsets: ['latin'],
 })
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode
 }>) {
+  const { profileName } = await getSiteShell()
+
   return (
     <html lang="en" className={`${geist.variable} ${geistMono.variable}`} suppressHydrationWarning>
       <body className="bg-background text-foreground tracking-tight antialiased">
@@ -56,7 +61,7 @@ export default function RootLayout({
           defaultTheme="system"
         >
           <div className="flex min-h-screen flex-col">
-            <Header />
+            <Header title={profileName} />
             <div className="flex-1">{children}</div>
             <Footer />
           </div>

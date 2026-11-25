@@ -37,6 +37,7 @@ export const routes = {
   media: (id: string) => route(`${MEDIA_PATH_PREFIX}${id}`),
   admin: {
     home: route('/admin'),
+    site: route('/admin/site'),
     gallery: route('/admin/gallery'),
     homepage: route('/admin/home'),
     media: route('/admin/media'),

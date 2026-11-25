@@ -1,21 +1,11 @@
-type SiteEnvironment = Readonly<Record<string, string | undefined>>
+import { resolvePlatformEnvironment } from './platform'
 
-function resolveVercelHost(environment: SiteEnvironment): string | undefined {
-  if (environment.VERCEL !== '1') return undefined
-  if (environment.VERCEL_ENV === 'production') {
-    return environment.VERCEL_PROJECT_PRODUCTION_URL?.trim()
-  }
-  if (environment.VERCEL_ENV === 'preview') {
-    return environment.VERCEL_URL?.trim()
-  }
-  return undefined
-}
+type SiteEnvironment = Readonly<Record<string, string | undefined>>
 
 export function getSiteUrl(environment: SiteEnvironment = process.env): URL {
   const configuredUrl = environment.SITE_URL?.trim()
-  const vercelHost = !configuredUrl ? resolveVercelHost(environment) : undefined
-  const resolvedUrl =
-    configuredUrl || (vercelHost ? `https://${vercelHost.replace(/^https?:\/\//, '')}` : '')
+  const platformUrl = !configuredUrl ? resolvePlatformEnvironment(environment).defaultSiteUrl : undefined
+  const resolvedUrl = configuredUrl || platformUrl || ''
 
   if (!resolvedUrl) {
     if (environment.NODE_ENV === 'production') {

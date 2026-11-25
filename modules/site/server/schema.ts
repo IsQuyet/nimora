@@ -1,4 +1,22 @@
-import { boolean, index, integer, pgTable, serial, text, uniqueIndex } from 'drizzle-orm/pg-core'
+import { boolean, index, integer, jsonb, pgTable, serial, text, uniqueIndex } from 'drizzle-orm/pg-core'
+
+export const siteSettings = pgTable('site_settings', {
+  key: text('key').primaryKey(),
+  schemaVersion: integer('schema_version').notNull(),
+  value: jsonb('value').$type<Record<string, unknown>>().notNull(),
+  updatedAt: text('updated_at').notNull(),
+})
+
+export const siteEntries = pgTable('site_entries', {
+  id: text('id').primaryKey(),
+  kind: text('kind', { enum: ['project', 'experience'] }).notNull(),
+  schemaVersion: integer('schema_version').notNull(),
+  sortOrder: integer('sort_order').notNull(),
+  payload: jsonb('payload').$type<Record<string, unknown>>().notNull(),
+  updatedAt: text('updated_at').notNull(),
+}, table => [
+  index('site_entries_kind_order_idx').on(table.kind, table.sortOrder, table.id),
+])
 
 export const siteHomeSections = pgTable('site_home_sections', {
   sectionKey: text('section_key').primaryKey(),

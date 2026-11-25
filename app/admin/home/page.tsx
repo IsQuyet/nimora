@@ -22,6 +22,9 @@ export default async function AdminHomepagePage() {
           actions={
             <>
               <Button asChild variant="outline">
+                <Link href={routes.admin.site}>Site settings</Link>
+              </Button>
+              <Button asChild variant="outline">
                 <Link href={routes.admin.gallery}>Gallery</Link>
               </Button>
               <Button asChild variant="outline">

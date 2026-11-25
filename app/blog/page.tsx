@@ -3,6 +3,8 @@ import Link from 'next/link'
 import { Canvas } from '@/components/layout/canvas'
 import { PageHeader } from '@/components/layout/page-header'
 import { getBlogPosts } from '@/modules/posts/server/public'
+import { isDatabaseConfigured } from '@/lib/server/platform'
+import { DatabaseNotConfiguredNotice } from '@/modules/site/ui/database-notice'
 import { routes } from '@/lib/routes'
 
 export const metadata: Metadata = {
@@ -16,6 +18,17 @@ const dateFormatter = new Intl.DateTimeFormat('en', {
 })
 
 export default async function BlogIndexPage() {
+  if (!isDatabaseConfigured()) {
+    return (
+      <Canvas>
+        <main>
+          <PageHeader title="Blog" />
+          <DatabaseNotConfiguredNotice />
+        </main>
+      </Canvas>
+    )
+  }
+
   const posts = await getBlogPosts()
 
   return (

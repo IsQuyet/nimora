@@ -2,7 +2,7 @@ import { asc, eq } from 'drizzle-orm'
 import type { AppDatabase } from '@/lib/server/database'
 import { createGalleryStore } from '@/modules/gallery/server/store'
 import { createPostStore } from '@/modules/posts/server/store'
-import { PROJECTS, WORK_EXPERIENCE } from '../data'
+import { createSiteStore } from './site-store'
 import {
   HOME_FULL_WIDTH_SECTION_KEYS,
   HOME_SECTION_KEYS,
@@ -134,11 +134,12 @@ export type HomeStore = {
 
 export function createHomeStore(database: AppDatabase): HomeStore {
   async function getPublicHomepage(): Promise<HomepageData> {
-    const [sections, curatedBySection, publishedPosts, publishedGallery] = await Promise.all([
+    const [sections, curatedBySection, publishedPosts, publishedGallery, siteConfig] = await Promise.all([
       readSections(database),
       readItems(database),
       createPostStore(database).listPublishedPosts(),
       createGalleryStore(database).listPublished(),
+      createSiteStore(database).getConfig(),
     ])
 
     const postsById = new Map(publishedPosts.map(post => [post.id, post]))
@@ -180,7 +181,7 @@ export function createHomeStore(database: AppDatabase): HomeStore {
           })
         }
       } else if (config.sectionKey === 'projects') {
-        const items = resolveStaticEntries(PROJECTS, curatedBySection.get('projects') ?? [])
+        const items = resolveStaticEntries(siteConfig.projects, curatedBySection.get('projects') ?? [])
           .filter(entry => entry.visible)
           .map(entry => entry.entry)
           .slice(0, config.maxItems)
@@ -192,7 +193,7 @@ export function createHomeStore(database: AppDatabase): HomeStore {
           })
         }
       } else if (config.sectionKey === 'experience') {
-        const items = resolveStaticEntries(WORK_EXPERIENCE, curatedBySection.get('experience') ?? [])
+        const items = resolveStaticEntries(siteConfig.workExperience, curatedBySection.get('experience') ?? [])
           .filter(entry => entry.visible)
           .map(entry => entry.entry)
           .slice(0, config.maxItems)
@@ -207,6 +208,7 @@ export function createHomeStore(database: AppDatabase): HomeStore {
     }
 
     return {
+      profile: siteConfig.profile,
       writing: { section: writingConfig, posts: writingPosts },
       sections: fullWidthSections,
     }
@@ -214,12 +216,13 @@ export function createHomeStore(database: AppDatabase): HomeStore {
 
   async function getAdminHomepage(): Promise<AdminHomeData> {
     const galleryStore = createGalleryStore(database)
-    const [sections, curatedBySection, publishedPosts, publishedGallery, allGallery] = await Promise.all([
+    const [sections, curatedBySection, publishedPosts, publishedGallery, allGallery, siteConfig] = await Promise.all([
       readSections(database),
       readItems(database),
       createPostStore(database).listPublishedPosts(),
       galleryStore.listPublished(),
       galleryStore.listAll(),
+      createSiteStore(database).getConfig(),
     ])
 
     const postsById = new Map(publishedPosts.map(post => [post.id, post]))
@@ -267,7 +270,7 @@ export function createHomeStore(database: AppDatabase): HomeStore {
           }
         })
       } else if (config.sectionKey === 'projects') {
-        items = resolveStaticEntries(PROJECTS, curated).map(({ entry, visible }) => ({
+        items = resolveStaticEntries(siteConfig.projects, curated).map(({ entry, visible }) => ({
           itemKind: 'project',
           itemId: entry.id,
           label: entry.name,
@@ -276,7 +279,7 @@ export function createHomeStore(database: AppDatabase): HomeStore {
           available: true,
         }))
       } else {
-        items = resolveStaticEntries(WORK_EXPERIENCE, curated).map(({ entry, visible }) => ({
+        items = resolveStaticEntries(siteConfig.workExperience, curated).map(({ entry, visible }) => ({
           itemKind: 'experience',
           itemId: entry.id,
           label: `${entry.title} · ${entry.company}`,

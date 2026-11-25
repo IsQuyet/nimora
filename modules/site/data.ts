@@ -1,73 +1,22 @@
-type Site = {
-  name: string
-  description: string
+import type { ProfileInfo, SiteConfig, SiteInfo } from './site-model'
+
+/** 数据库尚未配置或尚未初始化站点配置时的最小中立兜底值；实际示例数据位于 `content/site.json`。 */
+export const DEFAULT_SITE: SiteInfo = {
+  name: 'Nimora',
+  description: 'A personal website and publishing space.',
 }
 
-type Profile = {
-  name: string
-  role: string
-  description: string
+export const DEFAULT_PROFILE: ProfileInfo = {
+  name: 'Nimora',
+  role: '',
+  description: '',
+  email: '',
+  socialLinks: [],
 }
 
-type Project = {
-  name: string
-  description: string
-  link: string
-  video: string
-  id: string
+export const DEFAULT_SITE_CONFIG: SiteConfig = {
+  site: DEFAULT_SITE,
+  profile: DEFAULT_PROFILE,
+  projects: [],
+  workExperience: [],
 }
-
-type WorkExperience = {
-  company: string
-  title: string
-  start: string
-  end: string
-  link: string
-  id: string
-}
-
-type SocialLink = {
-  label: string
-  link: string
-}
-
-export const SITE: Site = {
-  name: 'Site name',
-  description: 'A short description of this site.',
-}
-
-export const PROFILE: Profile = {
-  name: 'Your name',
-  role: 'Your role',
-  description: 'A short introduction about you.',
-}
-
-export const PROJECTS: Project[] = [
-  {
-    name: 'Project name',
-    description: 'A short description of your project.',
-    link: 'https://example.com',
-    video: '',
-    id: 'project-placeholder',
-  },
-]
-
-export const WORK_EXPERIENCE: WorkExperience[] = [
-  {
-    company: 'Company name',
-    title: 'Role',
-    start: 'Start year',
-    end: 'End year',
-    link: 'https://example.com',
-    id: 'work-placeholder',
-  },
-]
-
-export const SOCIAL_LINKS: SocialLink[] = [
-  {
-    label: 'Social profile',
-    link: 'https://example.com',
-  },
-]
-
-export const EMAIL = 'your@email.com'

@@ -1,6 +1,7 @@
 import { connection } from 'next/server'
 import { mediaIdSchema } from '@/modules/media/model'
 import { getAdminSession } from '@/modules/auth/server/auth'
+import { isDatabaseConfigured } from '@/lib/server/platform'
 import { withDatabase } from '@/lib/server/database'
 import { createMediaStore } from '@/modules/media/server/store'
 import { createConfiguredMediaStorage } from '@/modules/media/server/storage'
@@ -18,6 +19,7 @@ function notFound() {
 
 export async function GET(request: Request, { params }: MediaRouteContext) {
   await connection()
+  if (!isDatabaseConfigured()) return notFound()
   const { id: candidate } = await params
   const parsed = mediaIdSchema.safeParse(candidate)
   if (!parsed.success) return notFound()

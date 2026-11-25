@@ -1,6 +1,7 @@
 import { unstable_rethrow } from 'next/navigation'
 import { withAdmin } from '@/modules/auth/server/admin'
 import { getSiteUrl } from '@/lib/server/site-config'
+import { hasMediaUploadStorage, isDatabaseConfigured } from '@/lib/server/platform'
 import { mediaUploadResponseSchema, MAX_MEDIA_UPLOAD_BYTES } from '@/modules/media/model'
 import { prepareMediaUpload } from '@/modules/media/server/upload'
 import { createMediaStore } from '@/modules/media/server/store'
@@ -104,6 +105,10 @@ export async function POST(request: Request) {
       return jsonError('This upload request is not allowed.', 403)
     }
     if (requestOrigin.origin !== getSiteUrl().origin) return jsonError('This upload request is not allowed.', 403)
+    if (!isDatabaseConfigured()) return jsonError('Database (DATABASE_URL) is not configured.', 503)
+    if (!hasMediaUploadStorage()) {
+      return jsonError('Object storage (S3_BUCKET) is not configured for this serverless deployment.', 503)
+    }
     const upload = await withAdmin(() => acceptUpload(request))
     if (!upload.authorized) return jsonError('Sign in to upload images.', 401)
     return upload.value
