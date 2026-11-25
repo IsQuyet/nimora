@@ -5,9 +5,9 @@ export function Footer() {
   return (
     <footer className="overflow-hidden border-t">
       <div className="canvas flex h-14 items-center">
-        <a href="https://github.com/ibelick/nim" target="_blank">
+        <a href="https://github.com/IsQuyet/nimora" target="_blank" rel="noreferrer">
           <TextLoop className="text-xs text-muted-foreground">
-            <span>© 2024 Nim.</span>
+            <span>© 2026 Nimora.</span>
             <span>Built with Motion-Primitives.</span>
           </TextLoop>
         </a>

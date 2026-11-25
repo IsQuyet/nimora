@@ -1,6 +1,6 @@
-<img src="/public/cover.jpg" alt="Nim 个人网站封面图" width="100%" />
+<img src="/public/cover.jpg" alt="Nimora 个人网站封面图" width="100%" />
 
-Nim 是一个面向个人创作、视觉展示与长期内容沉淀的 Next.js 个人网站，基于 React、Tailwind CSS、Motion、Drizzle ORM（PostgreSQL）与 Better Auth 构建。统一以 PostgreSQL 为唯一数据库模型，支持**零配置本地开发（嵌入式 PGlite）**、**单机 VPS / Docker Compose** 与 **Vercel + 托管 Postgres + S3 / Cloudflare R2 无服务器部署**。
+Nimora 是一个面向个人创作、视觉展示与长期内容沉淀的 Next.js 个人网站，演进自 [ibelick/nim](https://github.com/ibelick/nim)，基于 React、Tailwind CSS、Motion、Drizzle ORM（PostgreSQL）与 Better Auth 构建。统一以 PostgreSQL 为唯一数据库模型，支持**零配置本地开发（嵌入式 PGlite）**、**单机 VPS / Docker Compose** 与 **Vercel + 托管 Postgres + S3 / Cloudflare R2 无服务器部署**。
 
 ## 核心能力
 
@@ -15,8 +15,8 @@ Nim 是一个面向个人创作、视觉展示与长期内容沉淀的 Next.js �
 使用 **Node.js 24.x 或更高版本**，详细环境变量、GitHub OAuth 与多种部署说明请参阅 [安装指南](./INSTALLATION.md)。
 
 ```bash
-git clone https://github.com/IsQuyet/nim.git
-cd nim
+git clone https://github.com/IsQuyet/nimora.git
+cd nimora
 npm ci
 cp .env.example .env.local
 npm run dev
@@ -44,4 +44,4 @@ npm run dev
 1. **Docker Compose / 单机 VPS**：内置 `compose.yaml`（PostgreSQL 17 + 应用容器）与零配置本地 `.data/pgdata` 模式，配合 Nginx / Caddy 反向代理即可运行。
 2. **Vercel + 托管 Postgres + R2/S3（Serverless）**：点击下方按钮即可自动挂载 Neon PostgreSQL 并完成首次上线（无需先填 `SITE_URL` 或 Build Command），上线后再按需补齐后台登录与 S3/R2 图床；具体说明见 [安装指南](./INSTALLATION.md)。
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FIsQuyet%2Fnim&project-name=nim&repository-name=nim&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22neon%22%2C%22productSlug%22%3A%22neon%22%7D%5D)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FIsQuyet%2Fnimora&project-name=nimora&repository-name=nimora&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22neon%22%2C%22productSlug%22%3A%22neon%22%7D%5D)

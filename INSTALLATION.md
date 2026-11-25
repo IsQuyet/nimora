@@ -1,4 +1,4 @@
-# Nim - 安装与部署指南
+# Nimora - 安装与部署指南
 
 ## 前置条件
 
@@ -13,8 +13,8 @@
 1. **克隆仓库并安装依赖**
 
    ```bash
-   git clone https://github.com/IsQuyet/nim.git
-   cd nim
+   git clone https://github.com/IsQuyet/nimora.git
+   cd nimora
    npm ci
    ```
 
@@ -109,7 +109,7 @@
 
 ### Docker Compose（推荐 VPS 方案）
 
-仓库自带 [Dockerfile](./Dockerfile) 与 [compose.yaml](./compose.yaml)（PostgreSQL 17 + Nim）：
+仓库自带 [Dockerfile](./Dockerfile) 与 [compose.yaml](./compose.yaml)（PostgreSQL 17 + Nimora）：
 
 ```bash
 cp .env.example .env
