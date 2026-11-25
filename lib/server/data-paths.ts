@@ -1,4 +1,5 @@
 import { dirname, join, resolve } from 'node:path'
+import { resolvePlatformEnvironment } from './platform'
 
 const POSTGRES_URL_PATTERN = /^postgres(?:ql)?:\/\//i
 
@@ -21,7 +22,12 @@ export function getLocalDatabasePath() {
 }
 
 export function getDatabaseTarget() {
-  return getDatabaseUrl() ?? getLocalDatabasePath()
+  const databaseUrl = getDatabaseUrl()
+  if (databaseUrl) return databaseUrl
+  if (!resolvePlatformEnvironment().hasPersistentDisk) {
+    throw new Error('无持久化磁盘环境（serverless）必须设置 DATABASE_URL。')
+  }
+  return getLocalDatabasePath()
 }
 
 export function getDataDirectory() {

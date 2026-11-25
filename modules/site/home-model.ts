@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { PublishedGalleryItem } from '@/modules/gallery/model'
 import type { PublishedPostSummary } from '@/modules/posts/model'
-import type { PROJECTS, WORK_EXPERIENCE } from './data'
+import type { ProfileInfo, ProjectEntry, WorkExperienceEntry } from './site-model'
 
 export const HOME_SECTION_KEYS = ['writing', 'gallery', 'projects', 'experience'] as const
 export type HomeSectionKey = (typeof HOME_SECTION_KEYS)[number]
@@ -92,8 +92,7 @@ export function expectedKindForSection(sectionKey: HomeSectionKey): HomeItemKind
   }
 }
 
-export type ProjectEntry = (typeof PROJECTS)[number]
-export type WorkExperienceEntry = (typeof WORK_EXPERIENCE)[number]
+export type { ProjectEntry, WorkExperienceEntry }
 
 export type HomepageFullWidthSection =
   | { kind: 'gallery'; section: HomeSectionConfig & { sectionKey: 'gallery' }; items: PublishedGalleryItem[] }
@@ -101,6 +100,7 @@ export type HomepageFullWidthSection =
   | { kind: 'experience'; section: HomeSectionConfig & { sectionKey: 'experience' }; items: WorkExperienceEntry[] }
 
 export type HomepageData = {
+  profile: ProfileInfo
   writing: {
     section: HomeSectionConfig & { sectionKey: 'writing' }
     posts: PublishedPostSummary[]

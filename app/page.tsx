@@ -1,5 +1,6 @@
 import { Canvas } from '@/components/layout/canvas'
 import { getHomepageData } from '@/modules/site/server/home'
+import { DatabaseNotConfiguredNotice } from '@/modules/site/ui/database-notice'
 import { HomeContent } from '@/modules/site/ui/home-content'
 
 export default async function HomePage() {
@@ -7,7 +8,7 @@ export default async function HomePage() {
 
   return (
     <Canvas>
-      <HomeContent data={data} />
+      {data ? <HomeContent data={data} /> : <DatabaseNotConfiguredNotice />}
     </Canvas>
   )
 }

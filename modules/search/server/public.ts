@@ -2,6 +2,7 @@ import 'server-only'
 import { cache } from 'react'
 import { connection } from 'next/server'
 import { withDatabase, type AppDatabase } from '@/lib/server/database'
+import { isDatabaseConfigured } from '@/lib/server/platform'
 import { createGalleryStore } from '@/modules/gallery/server/store'
 import { listPublishedPostDocuments } from '@/modules/posts/server/store'
 import { executeSiteSearch } from '../engine'
@@ -48,5 +49,20 @@ export async function searchSiteDatabase(database: AppDatabase, input: SearchQue
 
 export const searchPublicSite = cache(async (input: SearchQueryInput): Promise<SearchResponse> => {
   await connection()
+  if (!isDatabaseConfigured()) {
+    const parsed = searchQuerySchema.parse({
+      q: input.q ?? '',
+      scope: input.scope ?? 'all',
+      limit: input.limit ?? undefined,
+    })
+    return {
+      query: parsed.q,
+      scope: parsed.scope,
+      terms: [],
+      total: 0,
+      counts: { all: 0, posts: 0, gallery: 0 },
+      hits: [],
+    }
+  }
   return withDatabase(database => searchSiteDatabase(database, input))
 })

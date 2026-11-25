@@ -14,11 +14,6 @@ import Link from 'next/link'
 import { AnimatedBackground } from '@/components/ui/animated-background'
 import { GalleryGrid } from '@/modules/gallery/ui/gallery-grid'
 import type { HomepageData } from '../home-model'
-import {
-  PROFILE,
-  EMAIL,
-  SOCIAL_LINKS,
-} from '../data'
 import { routes } from '@/lib/routes'
 
 const VARIANTS_CONTAINER = {
@@ -146,7 +141,7 @@ function SectionHeading({ children, action }: { children: React.ReactNode; actio
 }
 
 export function HomeContent({ data }: HomeContentProps) {
-  const { writing, sections } = data
+  const { profile, writing, sections } = data
 
   return (
     <motion.main
@@ -157,20 +152,24 @@ export function HomeContent({ data }: HomeContentProps) {
     >
       <Section className="col-span-full space-y-6 md:col-span-7">
         <div>
-          <h1 className="text-3xl font-medium md:text-4xl">{PROFILE.name}</h1>
-          <p className="mt-2 text-lg text-muted-foreground">{PROFILE.role}</p>
+          <h1 className="text-3xl font-medium md:text-4xl">{profile.name}</h1>
+          {profile.role && <p className="mt-2 text-lg text-muted-foreground">{profile.role}</p>}
         </div>
-        <p className="max-w-140 text-lg">{PROFILE.description}</p>
-        <div className="flex flex-wrap items-center gap-3">
-          {SOCIAL_LINKS.map((link) => (
-            <MagneticSocialLink key={link.label} link={link.link}>
-              {link.label}
-            </MagneticSocialLink>
-          ))}
-          <a className="text-sm text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground" href={`mailto:${EMAIL}`}>
-            {EMAIL}
-          </a>
-        </div>
+        {profile.description && <p className="max-w-140 text-lg">{profile.description}</p>}
+        {(profile.socialLinks.length > 0 || profile.email) && (
+          <div className="flex flex-wrap items-center gap-3">
+            {profile.socialLinks.map((link) => (
+              <MagneticSocialLink key={`${link.label}:${link.link}`} link={link.link}>
+                {link.label}
+              </MagneticSocialLink>
+            ))}
+            {profile.email && (
+              <a className="text-sm text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground" href={`mailto:${profile.email}`}>
+                {profile.email}
+              </a>
+            )}
+          </div>
+        )}
       </Section>
 
       {writing.section.visible && (

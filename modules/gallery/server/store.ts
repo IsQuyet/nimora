@@ -24,12 +24,22 @@ export type DeleteGalleryResult =
   | { status: 'success'; id: string }
   | { status: 'missing' }
 
+export type SeedGalleryInput = {
+  id: string
+  mediaId: string
+  title: string
+  caption: string
+  location: string
+  takenAt: string | null
+}
+
 export type GalleryStore = {
   listPublished(): Promise<PublishedGalleryItem[]>
   getPublished(id: string): Promise<PublishedGalleryItem | null>
   listAll(): Promise<GalleryItem[]>
   get(id: string): Promise<GalleryItem | null>
   save(input: ParsedGalleryItemInput): Promise<SaveGalleryResult>
+  seedPublished(items: readonly SeedGalleryInput[]): Promise<number>
   setStatus(id: string, status: GalleryStatus): Promise<SetGalleryStatusResult>
   remove(id: string): Promise<DeleteGalleryResult>
 }
@@ -224,5 +234,48 @@ export function createGalleryStore(database: AppDatabase): GalleryStore {
     })
   }
 
-  return { listPublished, getPublished, listAll, get, save, setStatus, remove }
+  async function seedPublished(items: readonly SeedGalleryInput[]): Promise<number> {
+    if (items.length === 0) return 0
+
+    return database.transaction(async transaction => {
+      const now = new Date().toISOString()
+      let insertedCount = 0
+
+      for (const item of items) {
+        const [existing] = await transaction
+          .select({ id: galleryItems.id })
+          .from(galleryItems)
+          .where(eq(galleryItems.id, item.id))
+          .limit(1)
+        if (existing) continue
+
+        const [asset] = await transaction
+          .select({ id: mediaAssets.id, state: mediaAssets.state })
+          .from(mediaAssets)
+          .where(eq(mediaAssets.id, item.mediaId))
+          .limit(1)
+        if (!asset || asset.state !== 'ready') {
+          throw new Error(`Gallery seed item "${item.id}" references missing or unready media "${item.mediaId}".`)
+        }
+
+        await transaction.insert(galleryItems).values({
+          id: item.id,
+          mediaId: item.mediaId,
+          title: item.title,
+          caption: item.caption,
+          location: item.location,
+          takenAt: item.takenAt,
+          status: 'published',
+          createdAt: now,
+          updatedAt: now,
+          publishedAt: now,
+        })
+        insertedCount += 1
+      }
+
+      return insertedCount
+    })
+  }
+
+  return { listPublished, getPublished, listAll, get, save, seedPublished, setStatus, remove }
 }

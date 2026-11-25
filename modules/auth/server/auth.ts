@@ -7,6 +7,7 @@ import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { connection } from 'next/server'
 import { getSiteUrl } from '@/lib/server/site-config'
+import { isDatabaseConfigured } from '@/lib/server/platform'
 import { getSharedDatabase, withDatabase } from '@/lib/server/database'
 import { routes } from '@/lib/routes'
 import * as authSchema from './schema'
@@ -17,6 +18,7 @@ let auth: ReturnType<typeof betterAuth> | undefined
 let pendingAuth: Promise<ReturnType<typeof betterAuth> | null> | undefined
 
 export function getAuthOptions(): BetterAuthOptions | null {
+  if (!isDatabaseConfigured()) return null
   const clientId = process.env.GITHUB_CLIENT_ID?.trim()
   const clientSecret = process.env.GITHUB_CLIENT_SECRET?.trim()
   const adminId = process.env.ADMIN_GITHUB_ID?.trim()

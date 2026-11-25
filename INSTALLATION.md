@@ -30,15 +30,16 @@
 
    | 变量名 | 必填范围 | 说明 |
    | --- | --- | --- |
-   | `SITE_URL` | **自建生产构建必填**；本地开发与 Vercel 部署可留空 | 必须是完整的 HTTP 或 HTTPS 站点根地址（例如 `https://example.com`），不能带子路径、查询参数、片段或认证信息。Vercel 会自动识别 `VERCEL_PROJECT_PRODUCTION_URL` 与 `VERCEL_URL`；本地开发默认使用 `http://localhost:3000`。 |
-   | `DATABASE_URL` | 可选（生产/Serverless 推荐） | PostgreSQL 连接字符串（`postgres://...` 或 `postgresql://...`）。留空时本地/单机使用嵌入式 `@electric-sql/pglite` 目录。 |
-   | `DATABASE_PATH` | 可选，默认 `.data/pgdata` | 仅在未设置 `DATABASE_URL` 时生效，指定本地 PGlite 数据目录路径。 |
-   | `DATA_DIR` | 可选，默认取 `dirname(DATABASE_PATH)` | 持久化工作目录，用于保存本地媒体文件 `media/` 与自动生成的 `auth-secret`。 |
-   | `AUTH_SECRET` | 无服务器开启后台登录必填；单机留空自动生成 | Better Auth 会话签名密钥。配置后优先于本地 `auth-secret` 文件；Vercel 等无服务器环境若暂未配置 OAuth，留空也不会阻塞公开站上线。 |
+   | `NIMORA_DEPLOY_MODE` | 可选 | 部署形态：`self-hosted`（有持久本地盘，默认）或 `serverless`（无持久本地盘，平台兼容层可自动识别已知无服务器平台）。 |
+   | `SITE_URL` | **自建生产构建必填**；本地开发与平台兼容层支持的环境可留空 | 必须是完整的 HTTP 或 HTTPS 站点根地址（例如 `https://example.com`），不能带子路径、查询参数、片段或认证信息；本地开发默认 `http://localhost:3000`。 |
+   | `DATABASE_URL` | **`serverless` 必填**；`self-hosted` 可选 | PostgreSQL 连接字符串（`postgres://...` 或 `postgresql://...`）。`self-hosted` 留空时使用嵌入式 PGlite 目录；`serverless` 未配置时网站外壳仍可打开并提示待配置数据库。 |
+   | `DATABASE_PATH` | 可选，默认 `.data/pgdata` | 仅在 `self-hosted` 且未设置 `DATABASE_URL` 时生效，指定本地 PGlite 数据目录路径。 |
+   | `DATA_DIR` | 可选，默认取 `dirname(DATABASE_PATH)` | 仅在 `self-hosted` 持久化节点生效，用于保存本地媒体文件 `media/` 与自动生成的 `auth-secret`。 |
+   | `AUTH_SECRET` | `serverless` 开启后台登录必填；`self-hosted` 留空自动生成 | Better Auth 会话签名密钥。 |
    | `GITHUB_CLIENT_ID` | 登录后台必填 | GitHub OAuth App 的 Client ID。 |
    | `GITHUB_CLIENT_SECRET` | 登录后台必填 | GitHub OAuth App 的 Client Secret。 |
    | `ADMIN_GITHUB_ID` | 登录后台必填 | 唯一管理员的 **GitHub 数字账号 ID**（不是用户名，也不是上面的 Client ID）。 |
-   | `S3_BUCKET` | 使用对象存储时必填 | 设置后自动启用 S3 / Cloudflare R2 / MinIO 媒体后端；留空则使用本地 `DATA_DIR/media/`。 |
+   | `S3_BUCKET` | **`serverless` 开启图片必填**；`self-hosted` 可选 | 设置后启用 S3 / Cloudflare R2 / MinIO 媒体后端；`self-hosted` 留空走 `DATA_DIR/media/`，`serverless` 留空则禁用图片上传。 |
    | `S3_REGION` | 可选，默认 `auto` | S3 Region（Cloudflare R2 填写 `auto`）。 |
    | `S3_ENDPOINT` | R2 / MinIO 等自定义兼容服务必填 | S3 兼容服务 Endpoint（例如 `https://<accountid>.r2.cloudflarestorage.com`）。 |
    | `S3_ACCESS_KEY_ID` | 设置 `S3_BUCKET` 时必填 | 对象存储 Access Key ID。 |
@@ -65,9 +66,9 @@
 
    `predev` 钩子会自动执行 `npm run setup`，完成建库、执行 `./drizzle` 下所有 PostgreSQL 迁移并准备会话密钥。访问 `http://localhost:3000` 即可浏览站点。
 
-5. **调整站点静态资料**
+5. **站点与个人资料配置**
 
-   个人简介、社交链接、静态项目展示（Selected Projects）与工作经历（Work Experience）位于 [modules/site/data.ts](./modules/site/data.ts)，可按需替换占位内容；区块顺序、显示开关及动态精选条目无需改代码，在登录 `/admin/home` 后直接配置。
+   默认站点信息与示例个人资料位于 [content/site.json](./content/site.json)，会在全新空库首次初始化时一次性写入数据库。之后无需改源码，登录 `/admin/site` 即可直接编辑站点名称、简介、社交链接、Projects 与 Work Experience（支持随时导出或导入 `site.json`）；首页各区块顺序与精选条目的显示开关在 `/admin/home` 控制。
 
 ---
 
@@ -87,11 +88,16 @@
 
 - **Drizzle 迁移**：数据库表结构定义于 `modules/*/server/schema.ts`。更新代码后运行 `npm run setup`（生产使用 `npm run setup -- --production`）会按 `./drizzle` 顺序应用增量 PostgreSQL 迁移。`npm run dev` 与 `npm start` 都会通过 `predev` / `prestart` 自动触发该脚本。
 
-### 2. 显式导入已有 Markdown 文章
+### 2. 一次性示例初始化（Bootstrap Seed）与显式导入导出
 
-仓库内置的 `content/blog/` 不会自动混入数据库，避免开发与生产环境悄悄产生隐式数据。如需导入可通过以下两种显式途径：
+仓库内的 `content/` 目录同时作为人类可读的数据格式文档与首次空库初始化数据源：
+- `content/site.json`：默认站点信息、个人资料、Projects 与 Work Experience（`nimora-site/v1`）。
+- `content/blog/*.md`：带 YAML front matter（`id`、`title`、`description`、`format: nim-post/v1`）的示例文章。
+- `content/gallery/`：示例图片与 `gallery.json` 元数据清单（仅在具备持久化本地盘或配置了 `S3_BUCKET` 时自动初始化）。
 
-- **批量导入内置文章并发布**（已存在的文章 ID 会自动跳过）：
+仅当全新空库首次执行 `npm run setup` 时会一次性写入上述默认数据并记录标记；之后你在后台修改或删除示例文章、画廊与配置，不会因为重启或重新部署而复活。后续如需增量导入新文章或单篇导入导出：
+
+- **批量导入 `content/blog/*.md` 中尚未入库的文章并发布**（已存在 ID 自动跳过）：
   ```bash
   npm run db:import
   ```
@@ -136,14 +142,14 @@ docker compose up -d --build
 
 ---
 
-## 方案 B：Vercel + 托管 PostgreSQL + 对象存储部署（无服务器）
+## 方案 B：无状态托管部署（Serverless，如 Vercel）
 
-仓库已自带 [vercel.json](./vercel.json)，会在 Vercel 每次构建时自动执行 `npx tsx scripts/setup.ts --production && npm run build` 完成 Drizzle PostgreSQL 迁移，并自动识别 `VERCEL_PROJECT_PRODUCTION_URL` 与 `VERCEL_URL` 作为站点根地址（无需提前猜填 `SITE_URL`）。
+平台兼容层会在 `serverless` 形态下统一执行无持久盘约束，并自动对接受支持平台的默认域名。下面以自带 [vercel.json](./vercel.json) 的 Vercel 为例（会在构建时执行 `npx tsx scripts/setup.ts --production && npm run build`）：
 
-### 第一步：先一键部署上线（仅需 PostgreSQL）
+### 第一步：部署与挂载 PostgreSQL
 
-1. 点击 [README](./README.md) 中的 **Deploy with Vercel** 按钮（或直接在 Vercel 控制台 Import 仓库并在 **Storage / Marketplace** 添加一个免费 **Neon PostgreSQL** 集成，会自动注入 `DATABASE_URL`）。
-2. 直接点击部署即可成功访问公开站点（如果后续在 Vercel 绑定自定义域名，`SITE_URL` 也会随正式域名自动生效；只有希望强制锁定固定域名时才需手动设 `SITE_URL`）。此时留空 GitHub OAuth、`AUTH_SECRET` 与 `S3_*` **完全不会阻塞部署或公开页面访问**，`/admin/login` 会安全提示尚未配置管理员登录。
+1. 点击 [README](./README.md) 中的 **Deploy with Vercel** 按钮（自带免费 Neon PostgreSQL 集成，自动注入 `DATABASE_URL`）；或手动 Import 仓库（若先不配 `DATABASE_URL`，站点外壳仍可打开并提示配置数据库连接，补齐环境变量后触发 Redeploy 即可完成建表与初始示例数据写入）。
+2. 完成数据库配置并上线后，即可浏览带示例文章与站点资料的公开站（在配置 `S3_BUCKET` 前，后台图片上传保持关闭，不会写入临时本地盘）。
 
 ### 第二步：按需开启 `/admin` 后台登录
 

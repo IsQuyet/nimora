@@ -5,6 +5,7 @@ import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/field'
 import { routes } from '@/lib/routes'
+import { isDatabaseConfigured } from '@/lib/server/platform'
 import { cn } from '@/lib/utils'
 import {
   DEFAULT_SEARCH_PAGE_LIMIT,
@@ -14,6 +15,7 @@ import {
 } from '@/modules/search/model'
 import { searchPublicSite } from '@/modules/search/server/public'
 import { SearchResults } from '@/modules/search/ui/search-results'
+import { DatabaseNotConfiguredNotice } from '@/modules/site/ui/database-notice'
 
 type SearchPageProps = {
   searchParams: Promise<{ q?: string | string[]; type?: string | string[] }>
@@ -40,6 +42,17 @@ export async function generateMetadata({ searchParams }: SearchPageProps): Promi
 }
 
 export default async function SearchPage({ searchParams }: SearchPageProps) {
+  if (!isDatabaseConfigured()) {
+    return (
+      <Canvas>
+        <main className="space-y-8">
+          <PageHeader title="Search" />
+          <DatabaseNotConfiguredNotice />
+        </main>
+      </Canvas>
+    )
+  }
+
   const params = await searchParams
   const parsed = searchQuerySchema.parse({
     q: firstParam(params.q),

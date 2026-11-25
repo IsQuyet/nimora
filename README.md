@@ -7,7 +7,8 @@ Nimora 是一个面向个人创作、视觉展示与长期内容沉淀的 Next.j
 - **写作与版本体系（Blog）**：支持 `/admin` 后台在线写作、Markdown / GFM 渲染、代码高亮、目录导航，以及正文图片就地预览；本地浏览器（IndexedDB）持续保存离线恢复副本，服务端保存完整修订快照、版本对比与历史恢复，草稿与已发布版本严格隔离。
 - **画廊与灯箱（Gallery）**：支持 `/gallery` 全量作品页（保留原图比例）、键盘 `←` / `→` / `Esc` 灯箱预览、`/gallery/[id]` 独立分享页（自动纳入 `sitemap.xml`），以及 `/admin/gallery` 上传、选图、说明与上下架管理。
 - **独立媒体库（Media）**：上传图片自动校验像素并转码为无源元数据的 WebP，支持本地磁盘与 S3 兼容对象存储（Cloudflare R2 / AWS S3 / MinIO）双后端；未发布内容引用的图片仅管理员可读，`/admin/media` 汇总文章与画廊引用关系并保护被引用资源不被误删。
-- **首页独立策展（Homepage Curation）**：通过 `/admin/home` 独立控制首页 Writing / Gallery / Selected Projects / Work Experience 各区块的显隐、顺序、上限与条目级手动精选或自动最新模式。
+- **首页与全站配置（Site & Homepage）**：支持通过 `/admin/site` 在线管理站点标题、个人资料、社交链接、Projects 与 Work Experience（并支持导出/导入 `site.json`）；通过 `/admin/home` 独立控制首页各区块显隐、顺序、上限与条目级手动精选或自动最新模式。
+- **开箱示例与可观察数据目录（`content/`）**：`content/site.json`、`content/blog/*.md` 与 `content/gallery/` 统一作为人类可读的数据格式样本；全新空库首次初始化时自动完成一次性 Seed（删改后不再复活）。
 - **跨内容站内搜索（Search）**：提供页头 `Ctrl/Cmd + K` 快捷检索弹窗与独立 `/search` 页面，同时检索已发布文章与画廊作品，支持中英文混排、短中文词、英文标点词及高亮摘要。
 
 ## 快速开始
@@ -22,9 +23,9 @@ cp .env.example .env.local
 npm run dev
 ```
 
-`npm run dev` 会自动执行前置初始化（`npm run setup`）：未配置 `DATABASE_URL` 时默认使用内置 PGlite 创建 `.data/pgdata`、执行 `./drizzle` PostgreSQL 迁移并生成 `.data/auth-secret`。配置了 `DATABASE_URL` 时直接对目标 PostgreSQL 执行迁移。启动后访问 [http://localhost:3000](http://localhost:3000)。
+`npm run dev` 会自动执行前置初始化（`npm run setup`）：未配置 `DATABASE_URL` 时，`self-hosted` 模式默认使用内置 PGlite 创建 `.data/pgdata`、执行 `./drizzle` PostgreSQL 迁移、生成 `.data/auth-secret`，并在空库首次初始化时一次性导入 `content/` 下的默认站点资料、示例文章与示例画廊。启动后访问 [http://localhost:3000](http://localhost:3000)。
 
-- 如需将 `content/blog/` 下的示例或已有文章批量导入数据库并发布，可显式执行 `npm run db:import`。
+- 如需在已有数据库中增量导入 `content/blog/*.md` 下的新文章（已存在 ID 自动跳过），可执行 `npm run db:import`。
 - 开发模式下如需登录 `/admin` 后台，请先按 [安装指南](./INSTALLATION.md) 在 `.env.local` 配置 GitHub OAuth 环境变量。
 
 ## 常用脚本

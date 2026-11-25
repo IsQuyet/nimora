@@ -128,6 +128,15 @@ CREATE TABLE "posts" (
 	"created_at" text NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE "site_entries" (
+	"id" text PRIMARY KEY NOT NULL,
+	"kind" text NOT NULL,
+	"schema_version" integer NOT NULL,
+	"sort_order" integer NOT NULL,
+	"payload" jsonb NOT NULL,
+	"updated_at" text NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE "site_home_items" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"section_key" text NOT NULL,
@@ -144,6 +153,13 @@ CREATE TABLE "site_home_sections" (
 	"sort_order" integer NOT NULL,
 	"source_mode" text NOT NULL,
 	"max_items" integer NOT NULL,
+	"updated_at" text NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "site_settings" (
+	"key" text PRIMARY KEY NOT NULL,
+	"schema_version" integer NOT NULL,
+	"value" jsonb NOT NULL,
 	"updated_at" text NOT NULL
 );
 --> statement-breakpoint
@@ -172,5 +188,6 @@ CREATE INDEX "gallery_items_status_published_at_idx" ON "gallery_items" USING bt
 CREATE INDEX "post_publication_media_media_id_idx" ON "post_publication_media" USING btree ("media_id");--> statement-breakpoint
 CREATE INDEX "post_revisions_history_idx" ON "post_revisions" USING btree ("post_id","created_at","id");--> statement-breakpoint
 CREATE INDEX "post_write_receipts_post_id_idx" ON "post_write_receipts" USING btree ("post_id");--> statement-breakpoint
+CREATE INDEX "site_entries_kind_order_idx" ON "site_entries" USING btree ("kind","sort_order","id");--> statement-breakpoint
 CREATE UNIQUE INDEX "site_home_items_section_kind_item_unique" ON "site_home_items" USING btree ("section_key","item_kind","item_id");--> statement-breakpoint
 CREATE INDEX "site_home_items_section_order_idx" ON "site_home_items" USING btree ("section_key","sort_order","id");

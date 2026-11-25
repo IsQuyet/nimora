@@ -1,0 +1,35 @@
+{
+  "format": "nimora-gallery/v1",
+  "items": [
+    {
+      "id": "a4d9d508-19ab-4f59-9b48-87b16a3f1101",
+      "mediaId": "b9f4e210-3c78-4a1e-8e52-1a4f7c9d2201",
+      "file": "quiet-geometry.png",
+      "title": "Quiet Geometry",
+      "caption": "Architectural volume and crisp structural lines on warm paper tone.",
+      "location": "Studio Study I",
+      "takenAt": "2026-01-10",
+      "status": "published"
+    },
+    {
+      "id": "c7e3b812-52de-4b88-a14c-64d29e0a1102",
+      "mediaId": "d1a7c324-6f91-4d03-927b-5b8e3f1a2202",
+      "file": "vertical-rhythm.png",
+      "title": "Vertical Rhythm",
+      "caption": "Minimal arched threshold and dashed axis line.",
+      "location": "Studio Study II",
+      "takenAt": "2026-02-14",
+      "status": "published"
+    },
+    {
+      "id": "e9f1a436-80cd-4912-8b6a-3f5c8d2b1103",
+      "mediaId": "f3c2d548-9a04-4e67-b18e-7c9d4e2f2203",
+      "file": "horizon-lines.png",
+      "title": "Horizon Lines",
+      "caption": "Contour waves and suspended circle study in muted stone ink.",
+      "location": "Studio Study III",
+      "takenAt": "2026-03-22",
+      "status": "published"
+    }
+  ]
+}

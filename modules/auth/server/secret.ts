@@ -2,10 +2,12 @@ import { randomBytes } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { getAuthSecretPath } from '@/lib/server/data-paths'
+import { resolvePlatformEnvironment } from '@/lib/server/platform'
 
 export function getAuthSecret() {
   const configured = process.env.AUTH_SECRET?.trim()
   if (configured) return configured
+  if (!resolvePlatformEnvironment().hasPersistentDisk) return null
 
   try {
     const secret = readFileSync(getAuthSecretPath(), 'utf8').trim()
@@ -19,6 +21,7 @@ export function getAuthSecret() {
 }
 
 export function initializeAuthSecret() {
+  if (!resolvePlatformEnvironment().hasPersistentDisk) return
   if (getAuthSecret()) return
 
   const filename = getAuthSecretPath()

@@ -4,6 +4,8 @@ import { Focus } from '@/components/layout/canvas'
 import { PageHeader } from '@/components/layout/page-header'
 import { getAdminSession, getAuthOptions } from '@/modules/auth/server/auth'
 import { AuthButton } from '@/modules/auth/ui/auth-button'
+import { DatabaseNotConfiguredNotice } from '@/modules/site/ui/database-notice'
+import { isDatabaseConfigured } from '@/lib/server/platform'
 import { routes } from '@/lib/routes'
 
 export const metadata: Metadata = { title: 'Sign in' }
@@ -20,6 +22,16 @@ function getSignInErrorMessage(error: string) {
 }
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
+  if (!isDatabaseConfigured()) {
+    return (
+      <Focus>
+        <main>
+          <DatabaseNotConfiguredNotice context="admin" />
+        </main>
+      </Focus>
+    )
+  }
+
   if (await getAdminSession()) redirect(routes.admin.home)
 
   const configured = getAuthOptions() !== null

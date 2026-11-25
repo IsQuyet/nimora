@@ -1,0 +1,45 @@
+{
+  "format": "nimora-site/v1",
+  "site": {
+    "name": "Nimora",
+    "description": "A personal website for writing, photography, and long-term projects."
+  },
+  "profile": {
+    "name": "Nimora",
+    "role": "Independent Builder & Writer",
+    "description": "Writing notes on software craft, quiet interfaces, and durable personal tools.",
+    "email": "hello@example.com",
+    "socialLinks": [
+      {
+        "label": "GitHub",
+        "link": "https://github.com/IsQuyet/nimora"
+      }
+    ]
+  },
+  "projects": [
+    {
+      "id": "nimora-template",
+      "name": "Nimora",
+      "description": "PostgreSQL-backed personal publishing site with revision history, gallery, and search.",
+      "link": "https://github.com/IsQuyet/nimora",
+      "video": ""
+    },
+    {
+      "id": "sample-notebook",
+      "name": "Field Notes",
+      "description": "Portable Markdown essays and visual studies designed for long-term ownership.",
+      "link": "/blog",
+      "video": ""
+    }
+  ],
+  "workExperience": [
+    {
+      "id": "independent-studio",
+      "company": "Independent",
+      "title": "Software Engineer",
+      "start": "2024",
+      "end": "Present",
+      "link": "https://github.com/IsQuyet/nimora"
+    }
+  ]
+}

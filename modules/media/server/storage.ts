@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, open, link, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { getMediaDirectory } from '@/lib/server/data-paths'
+import { resolvePlatformEnvironment } from '@/lib/server/platform'
 import { mediaIdSchema, mediaImageFormats, mediaTypeSchema, type MediaAsset } from '../model'
 import { createS3MediaStorage } from './s3-storage'
 
@@ -85,10 +86,34 @@ export function createFileMediaStorage(root: string): MediaStorage {
   }
 }
 
-/** 按环境选择媒体存储后端：配置了 S3/R2 桶时走对象存储，否则写入本地持久化目录。 */
+export class UnconfiguredMediaStorageError extends Error {
+  constructor() {
+    super('无持久化本地磁盘环境下必须配置 S3_BUCKET（S3 / Cloudflare R2）才能写入或删除媒体文件。')
+  }
+}
+
+export function createUnconfiguredMediaStorage(): MediaStorage {
+  return {
+    async put() {
+      throw new UnconfiguredMediaStorageError()
+    },
+    async read() {
+      return null
+    },
+    async remove() {
+      throw new UnconfiguredMediaStorageError()
+    },
+  }
+}
+
+/** 按环境选择媒体存储后端：配置了 S3/R2 桶时走对象存储；有持久盘时写入本地目录；无持久盘且未配桶时禁用写入。 */
 export function createConfiguredMediaStorage(): MediaStorage {
   const bucket = process.env.S3_BUCKET?.trim()
-  if (!bucket) return createFileMediaStorage(getMediaDirectory())
+  if (!bucket) {
+    return resolvePlatformEnvironment().hasPersistentDisk
+      ? createFileMediaStorage(getMediaDirectory())
+      : createUnconfiguredMediaStorage()
+  }
 
   const accessKeyId = process.env.S3_ACCESS_KEY_ID?.trim()
   const secretAccessKey = process.env.S3_SECRET_ACCESS_KEY?.trim()
