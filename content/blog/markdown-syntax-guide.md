@@ -2,7 +2,7 @@
 id: 8b9e6c1a-4c3b-4e92-9f41-2d8a7f5e3c10
 title: Markdown 排版与语法支持示例
 description: 集中演示 Nimora 支持的 Markdown、GFM 表格、任务清单、标题目录锚点与代码高亮语法，部署后可自由编辑或删除。
-format: nim-post/v1
+format: nimora-post/v1
 ---
 
 这是一篇内置的示例文章，用来展示当前站点支持的 Markdown 渲染与排版效果。你可以在 `/admin` 后台直接编辑或删除它。

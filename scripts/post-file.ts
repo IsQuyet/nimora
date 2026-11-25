@@ -59,7 +59,7 @@ function parseCommand(args: string[]): Command {
 async function writeExport(filename: string, source: string, overwrite: boolean) {
   const directory = dirname(filename)
   await mkdir(directory, { recursive: true })
-  const temporary = join(directory, `.nim-post-${randomUUID()}.tmp`)
+  const temporary = join(directory, `.nimora-post-${randomUUID()}.tmp`)
   let created = false
   try {
     const file = await open(temporary, 'wx', 0o600)

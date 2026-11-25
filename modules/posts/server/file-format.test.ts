@@ -79,7 +79,7 @@ describe('Markdown 文件交换格式', () => {
     '---\ntitle: "   "\n---\n',
     '---\ntitle: Title\ndescription: false\n---\n',
     '---\ntitle: Title\nid: not-an-id\n---\n',
-    '---\ntitle: Title\nformat: nim-post/v2\n---\n',
+    '---\ntitle: Title\nformat: nimora-post/v2\n---\n',
     '---\ntitle: Title\ntags: [unknown]\n---\n',
     '---\ntitle: First\ntitle: Second\n---\n',
     '---\ntitle: [unterminated\n---\n',

@@ -92,7 +92,7 @@
 
 仓库内的 `content/` 目录同时作为人类可读的数据格式文档与首次空库初始化数据源：
 - `content/site.json`：默认站点信息、个人资料、Projects 与 Work Experience（`nimora-site/v1`）。
-- `content/blog/*.md`：带 YAML front matter（`id`、`title`、`description`、`format: nim-post/v1`）的示例文章。
+- `content/blog/*.md`：带 YAML front matter（`id`、`title`、`description`、`format: nimora-post/v1`）的示例文章。
 - `content/gallery/`：示例图片与 `gallery.json` 元数据清单（仅在具备持久化本地盘或配置了 `S3_BUCKET` 时自动初始化）。
 
 仅当全新空库首次执行 `npm run setup` 时会一次性写入上述默认数据并记录标记；之后你在后台修改或删除示例文章、画廊与配置，不会因为重启或重新部署而复活。后续如需增量导入新文章或单篇导入导出：

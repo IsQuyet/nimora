@@ -2,7 +2,7 @@ import { parseDocument, stringify } from 'yaml'
 import { z } from 'zod'
 import { postContentSchema, postIdSchema, type ImportDraftInput, type ImportPostInput } from '../model'
 
-export const POST_FILE_FORMAT = 'nim-post/v1'
+export const POST_FILE_FORMAT = 'nimora-post/v1'
 
 export const postFileMetadataSchema = z.strictObject({
   ...postContentSchema.omit({ body: true }).shape,
