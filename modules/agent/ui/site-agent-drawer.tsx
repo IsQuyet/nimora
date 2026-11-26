@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/sheet'
 import { routes } from '@/lib/routes'
 import { authClient } from '@/modules/auth/client'
+import type { AgentProtocol } from '../model'
 import { AgentWorkspace } from './agent-workspace'
 
 const UUID_PATH_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -40,10 +41,12 @@ export function extractAgentPostContext(pathname: string): { postId: string; mod
 export function SiteAgentDrawer({
   configured,
   databaseConfigured,
+  protocol,
   model,
 }: {
   configured: boolean
   databaseConfigured: boolean
+  protocol?: AgentProtocol
   model: string
 }) {
   const pathname = usePathname()
@@ -83,6 +86,7 @@ export function SiteAgentDrawer({
           variant="drawer"
           configured={configured}
           databaseConfigured={databaseConfigured}
+          protocol={protocol}
           model={model}
           contextPost={routeContext ? { id: routeContext.postId } : undefined}
           onDraftSaved={handleDraftSaved}

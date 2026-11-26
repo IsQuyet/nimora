@@ -21,6 +21,8 @@
     "node": ">=24"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.110",
+    "@ai-sdk/google": "^4.0.128",
     "@ai-sdk/openai": "^4.0.123",
     "@ai-sdk/react": "^4.0.186",
     "@aws-sdk/client-s3": "^3.1176.0",

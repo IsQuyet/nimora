@@ -70,6 +70,7 @@ export default async function RootLayout({
                 <SiteAgentDrawer
                   configured={agentRuntime.configured}
                   databaseConfigured={agentRuntime.databaseConfigured}
+                  protocol={agentRuntime.protocol}
                   model={agentRuntime.model}
                 />
               }
