@@ -4,10 +4,16 @@ import { useRef, useState, type ComponentPropsWithoutRef } from 'react'
 import { CheckIcon, CopyIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-/** 全站共用的代码块容器：保留原始 `<pre><code>` 结构不变，在右上角叠加一键复制按钮。 */
-export function CodeBlock({ className, children, ...props }: ComponentPropsWithoutRef<'pre'>) {
+type CodeBlockProps = ComponentPropsWithoutRef<'pre'> & {
+  'data-language'?: string
+}
+
+/** 全站共用的代码块容器：保留原始 `<pre><code>` 结构不变，提供语义深色顶栏与一键复制按钮。 */
+export function CodeBlock({ className, children, 'data-language': dataLanguage, ...props }: CodeBlockProps) {
   const preRef = useRef<HTMLPreElement>(null)
   const [copied, setCopied] = useState(false)
+
+  const language = dataLanguage?.trim() || ''
 
   async function handleCopy() {
     const code = preRef.current?.querySelector('code')?.textContent ?? preRef.current?.textContent ?? ''
@@ -22,18 +28,22 @@ export function CodeBlock({ className, children, ...props }: ComponentPropsWitho
   }
 
   return (
-    <div className="group relative my-5 [&>pre]:my-0">
-      <pre ref={preRef} className={cn('pr-12', className)} {...props}>
+    <div className="my-5 overflow-hidden rounded-lg bg-code text-code-foreground [&>pre]:my-0 [&>pre]:rounded-none">
+      <div className="flex items-center justify-between border-b border-code-foreground/10 px-4 py-1.5 text-xs text-code-foreground/70">
+        <span className="font-mono lowercase select-none">{language || 'code'}</span>
+        <button
+          type="button"
+          aria-label={copied ? 'Copied code' : 'Copy code'}
+          onClick={() => void handleCopy()}
+          className="inline-flex h-6 items-center gap-1 rounded px-1.5 text-code-foreground/75 transition-colors hover:bg-code-foreground/10 hover:text-code-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-code-foreground/40"
+        >
+          {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
+          <span>{copied ? 'Copied' : 'Copy'}</span>
+        </button>
+      </div>
+      <pre ref={preRef} data-language={dataLanguage} className={cn(className)} {...props}>
         {children}
       </pre>
-      <button
-        type="button"
-        aria-label={copied ? 'Copied code' : 'Copy code'}
-        onClick={() => void handleCopy()}
-        className="absolute top-2.5 right-2.5 inline-flex size-7 items-center justify-center rounded-md border border-border/40 bg-background/85 text-foreground opacity-80 backdrop-blur-xs transition-opacity hover:opacity-100 focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
-      >
-        {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
-      </button>
     </div>
   )
 }

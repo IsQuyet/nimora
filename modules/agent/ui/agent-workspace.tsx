@@ -740,7 +740,7 @@ export function AgentWorkspace({
         <section
           aria-label="Agent conversation"
           className={cn(
-            'space-y-4 overflow-y-auto pr-1',
+            'min-w-0 space-y-4 overflow-y-auto pr-1',
             isDrawer ? 'min-h-0 flex-1' : 'max-h-[60vh] min-h-72',
           )}
         >
@@ -759,7 +759,7 @@ export function AgentWorkspace({
                     variant="outline"
                     size="sm"
                     disabled={!ready || isBusy}
-                    className="h-auto whitespace-normal py-2 text-left"
+                    className="h-auto max-w-full shrink justify-start rounded-2xl whitespace-normal break-words py-2 text-left leading-snug"
                     onClick={() => void submitPrompt(suggestion, [])}
                   >
                     {suggestion}
