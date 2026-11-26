@@ -5,6 +5,8 @@ import type { SiteConfig } from '@/modules/site/site-model'
 export const DEFAULT_AGENT_MODEL = 'gpt-4.1-mini'
 export const ADMIN_AGENT_MAX_STEPS = 6
 export const MAX_TOOL_BODY_CHARS = 8000
+export const AGENT_PRUNE_AFTER_MESSAGES = 8
+export const NEW_CONVERSATION_TITLE = 'New conversation'
 
 export const ADMIN_AGENT_SUGGESTIONS = [
   '盘点所有文章（含未发布草稿），告诉我哪些还没发布或有未发布修改',
@@ -177,4 +179,45 @@ export const AGENT_TOOL_LABELS: Record<AdminAgentToolName, string> = {
   list_media_assets: 'List media assets',
   get_site_config: 'Read site config',
   save_post_draft: 'Save draft post',
+}
+
+export type AgentConversationSummary = {
+  id: string
+  title: string
+  postId: string | null
+  model: string
+  createdAt: string
+  updatedAt: string
+  messageCount: number
+}
+
+export type AgentRunSummary = {
+  id: number
+  model: string
+  stepCount: number
+  inputTokens: number
+  outputTokens: number
+  stoppedBy: string
+  createdAt: string
+}
+
+export type AgentConversationDetail = {
+  conversation: AgentConversationSummary
+  messages: AdminAgentUIMessage[]
+  runs: AgentRunSummary[]
+}
+
+export function deriveConversationTitle(messages: ReadonlyArray<Pick<AdminAgentUIMessage, 'role' | 'parts'>>): string {
+  for (const message of messages) {
+    if (message.role !== 'user') continue
+    const text = message.parts
+      .filter((part): part is { type: 'text'; text: string } => part.type === 'text')
+      .map(part => part.text)
+      .join(' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+    if (!text) continue
+    return text.length > 60 ? `${text.slice(0, 60)}…` : text
+  }
+  return NEW_CONVERSATION_TITLE
 }
