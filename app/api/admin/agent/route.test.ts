@@ -13,6 +13,7 @@ import { getAdminSession } from '@/modules/auth/server/auth'
 import { createTestAdminSession } from '@/test/admin-session'
 import { GET as listConversations, POST as createConversation } from './conversations/route'
 import { DELETE as deleteConversation, GET as getConversation } from './conversations/[id]/route'
+import { GET as listModels } from './models/route'
 import { POST } from './route'
 
 vi.mock('next/server', () => ({ connection: vi.fn(async () => {}) }))
@@ -27,7 +28,7 @@ beforeEach(async () => {
   filename = join(directory, 'pgdata')
   vi.stubEnv('DATABASE_PATH', filename)
   vi.stubEnv('SITE_URL', origin)
-  vi.stubEnv('OPENAI_API_KEY', 'sk-test-placeholder')
+  vi.stubEnv('AI_API_KEY', 'sk-test-placeholder')
   vi.mocked(getAdminSession).mockReset().mockResolvedValue(createTestAdminSession())
   await initializeDatabase(filename)
 })
@@ -71,10 +72,9 @@ describe('管理员 Agent Route Handler 与会话接口', () => {
     expect((await POST(missingOrigin)).status).toBe(403)
     expect((await POST(makeRequest(samplePayload, { origin: 'https://evil.example' }))).status).toBe(403)
 
-    vi.stubEnv('OPENAI_API_KEY', '')
     vi.stubEnv('AI_API_KEY', '')
     expect((await POST(makeRequest(samplePayload))).status).toBe(503)
-    vi.stubEnv('AI_API_KEY', 'sk-unified-placeholder')
+    vi.stubEnv('AI_API_KEY', 'sk-test-placeholder')
 
     vi.mocked(getAdminSession).mockResolvedValueOnce(null)
     expect((await POST(makeRequest(samplePayload))).status).toBe(401)
@@ -185,5 +185,8 @@ describe('管理员 Agent Route Handler 与会话接口', () => {
     )
     expect(delRes.status).toBe(200)
     expect((await delRes.json()).deleted).toBe(true)
+
+    vi.mocked(getAdminSession).mockResolvedValueOnce(null)
+    expect((await listModels()).status).toBe(401)
   })
 })

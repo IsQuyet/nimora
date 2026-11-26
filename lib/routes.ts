@@ -57,6 +57,7 @@ export const routes = {
     mediaUpload: route('/api/admin/media'),
     agent: route('/admin/agent'),
     agentApi: route('/api/admin/agent'),
+    agentModelsApi: route('/api/admin/agent/models'),
     agentConversationsApi: route('/api/admin/agent/conversations'),
     agentConversationApi: (id: string) => route(`/api/admin/agent/conversations/${id}`),
   },

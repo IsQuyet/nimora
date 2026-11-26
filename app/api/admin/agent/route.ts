@@ -23,6 +23,7 @@ export const maxDuration = 60
 const agentChatRequestSchema = z.object({
   conversationId: z.string().uuid().optional(),
   postId: z.string().uuid().nullable().optional(),
+  model: z.string().trim().min(1).max(160).optional(),
   messages: z.array(z.unknown()).min(1),
 })
 
@@ -57,12 +58,13 @@ export async function POST(request: Request) {
       const conversationStore = createAgentConversationStore(database)
       const conversationId = parsed.data.conversationId ?? randomUUID()
       const contextPostId = parsed.data.postId ?? null
-      const modelName = resolveAgentModelName()
+      const modelName = parsed.data.model ?? resolveAgentModelName()
 
       let runMetrics: AgentRunMetrics | null = null
       const agent = createAdminWritingAgent({
         database,
         storage,
+        modelName,
         contextPostId,
         onRunCompleted(metrics) {
           runMetrics = metrics
