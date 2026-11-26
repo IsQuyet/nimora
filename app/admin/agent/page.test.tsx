@@ -28,7 +28,6 @@ describe('管理员 Agent 页面', () => {
     expect(screen.getByRole('heading', { name: 'Agent assistant', level: 1 })).toBeDefined()
     expect(screen.getByText('Draft-safe Author Mode')).toBeDefined()
     expect(screen.getByText('gpt-4.1-mini')).toBeDefined()
-    expect(screen.getByRole('link', { name: 'Back to posts' }).getAttribute('href')).toBe('/admin')
   })
 
   it('缺少 OPENAI_API_KEY 时给出明确配置提示并禁用输入', async () => {
