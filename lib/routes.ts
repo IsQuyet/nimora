@@ -55,5 +55,7 @@ export const routes = {
       route(`/admin/posts/${id}/history?${revisionQuery(selection)}#${REVISION_DETAILS_ANCHOR}`),
     postExport: (id: string) => route(`/admin/posts/${id}/export`),
     mediaUpload: route('/api/admin/media'),
+    agent: route('/admin/agent'),
+    agentApi: route('/api/admin/agent'),
   },
 }

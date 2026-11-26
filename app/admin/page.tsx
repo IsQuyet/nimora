@@ -46,6 +46,9 @@ export default async function AdminPage() {
               <Button asChild variant="outline">
                 <Link href={routes.admin.media}>Media library</Link>
               </Button>
+              <Button asChild variant="outline">
+                <Link href={routes.admin.agent}>Agent assistant</Link>
+              </Button>
             </>
           }
         />
