@@ -26,26 +26,32 @@
    cp .env.example .env.local
    ```
 
-   各变量说明如下（参考 [.env.example](./.env.example)）：
+   各变量已按**能力分组与推荐配置顺序**整理在 [.env.example](./.env.example) 中：
 
-   | 变量名 | 必填范围 | 说明 |
-   | --- | --- | --- |
-   | `NIMORA_DEPLOY_MODE` | 可选 | 部署形态：`self-hosted`（有持久本地盘，默认）或 `serverless`（无持久本地盘，平台兼容层可自动识别已知无服务器平台）。 |
-   | `SITE_URL` | **自建生产构建必填**；本地开发与平台兼容层支持的环境可留空 | 必须是完整的 HTTP 或 HTTPS 站点根地址（例如 `https://example.com`），不能带子路径、查询参数、片段或认证信息；本地开发默认 `http://localhost:3000`。 |
-   | `DATABASE_URL` | **`serverless` 必填**；`self-hosted` 可选 | PostgreSQL 连接字符串（`postgres://...` 或 `postgresql://...`）。`self-hosted` 留空时使用嵌入式 PGlite 目录；`serverless` 未配置时网站外壳仍可打开并提示待配置数据库。 |
-   | `DATABASE_PATH` | 可选，默认 `.data/pgdata` | 仅在 `self-hosted` 且未设置 `DATABASE_URL` 时生效，指定本地 PGlite 数据目录路径。 |
-   | `DATA_DIR` | 可选，默认取 `dirname(DATABASE_PATH)` | 仅在 `self-hosted` 持久化节点生效，用于保存本地媒体文件 `media/` 与自动生成的 `auth-secret`。 |
-   | `AUTH_SECRET` | `serverless` 开启后台登录必填；`self-hosted` 留空自动生成 | Better Auth 会话签名密钥。 |
-   | `GITHUB_CLIENT_ID` | 登录后台必填 | GitHub OAuth App 的 Client ID。 |
-   | `GITHUB_CLIENT_SECRET` | 登录后台必填 | GitHub OAuth App 的 Client Secret。 |
-   | `ADMIN_GITHUB_ID` | 登录后台必填 | 唯一管理员的 **GitHub 数字账号 ID**（不是用户名，也不是上面的 Client ID）。 |
-   | `S3_BUCKET` | **`serverless` 开启图片必填**；`self-hosted` 可选 | 设置后启用 S3 / Cloudflare R2 / MinIO 媒体后端；`self-hosted` 留空走 `DATA_DIR/media/`，`serverless` 留空则禁用图片上传。 |
-   | `S3_REGION` | 可选，默认 `auto` | S3 Region（Cloudflare R2 填写 `auto`）。 |
-   | `S3_ENDPOINT` | R2 / MinIO 等自定义兼容服务必填 | S3 兼容服务 Endpoint（例如 `https://<accountid>.r2.cloudflarestorage.com`）。 |
-   | `S3_ACCESS_KEY_ID` | 设置 `S3_BUCKET` 时必填 | 对象存储 Access Key ID。 |
-   | `S3_SECRET_ACCESS_KEY` | 设置 `S3_BUCKET` 时必填 | 对象存储 Secret Access Key。 |
-   | `S3_KEY_PREFIX` | 可选，默认 `media` | 对象存储键前缀，最终对象路径为 `<prefix>/<id>.<ext>`。 |
-   | `S3_FORCE_PATH_STYLE` | 可选，默认 `false` | 设为 `true` 可强制使用路径风格寻址（部分自建 MinIO 需要）。 |
+   | 分组 | 变量名 | 必填范围 | 说明 |
+   | --- | --- | --- | --- |
+   | `[1/6]` 站点与部署 | `SITE_URL` | **自建生产构建必填**；本地开发与平台兼容层环境可留空 | 必须是完整的 HTTP 或 HTTPS 站点根地址（例如 `https://example.com`），不能带子路径、查询参数、片段或认证信息；本地开发默认 `http://localhost:3000`。 |
+   | `[1/6]` 站点与部署 | `NIMORA_DEPLOY_MODE` | 可选 | 部署形态：`self-hosted`（有持久本地盘，默认）或 `serverless`（无持久本地盘，平台兼容层可自动识别已知无服务器平台）。 |
+   | `[2/6]` 数据库与目录 | `DATABASE_URL` | **`serverless` 必填**；`self-hosted` 可选 | PostgreSQL 连接字符串（`postgres://...` 或 `postgresql://...`）。`self-hosted` 留空时使用嵌入式 PGlite；`serverless` 未配置时站点外壳仍可打开并提示待配置数据库。 |
+   | `[2/6]` 数据库与目录 | `DATABASE_PATH` | 可选，默认 `.data/pgdata` | 仅在 `self-hosted` 且留空 `DATABASE_URL` 时生效，指定本地 PGlite 数据目录路径。 |
+   | `[2/6]` 数据库与目录 | `DATA_DIR` | 可选，默认取 `dirname(DATABASE_PATH)` | 仅在 `self-hosted` 生效，用于保存本地媒体文件 `media/` 与自动生成的 `auth-secret`。 |
+   | `[3/6]` 管理员认证 | `AUTH_SECRET` | `serverless` 开启后台登录必填；`self-hosted` 留空自动生成 | Better Auth 会话签名密钥。 |
+   | `[3/6]` 管理员认证 | `GITHUB_CLIENT_ID` | 登录后台必填 | GitHub OAuth App 的 Client ID。 |
+   | `[3/6]` 管理员认证 | `GITHUB_CLIENT_SECRET` | 登录后台必填 | GitHub OAuth App 的 Client Secret。 |
+   | `[3/6]` 管理员认证 | `ADMIN_GITHUB_ID` | 登录后台必填 | 唯一管理员的 **GitHub 数字账号 ID**（不是用户名，也不是上面的 Client ID）。 |
+   | `[4/6]` 媒体存储 | `S3_BUCKET` | **`serverless` 开启图片必填**；`self-hosted` 可选 | 设置后启用 S3 / Cloudflare R2 / MinIO 媒体后端；`self-hosted` 留空走 `DATA_DIR/media/`，`serverless` 留空则禁用图片上传。 |
+   | `[4/6]` 媒体存储 | `S3_REGION` | 可选，默认 `auto` | S3 Region（Cloudflare R2 填写 `auto`）。 |
+   | `[4/6]` 媒体存储 | `S3_ENDPOINT` | R2 / MinIO 等自定义兼容服务必填 | S3 兼容服务 Endpoint（例如 `https://<accountid>.r2.cloudflarestorage.com`，末尾不要带桶名）。 |
+   | `[4/6]` 媒体存储 | `S3_ACCESS_KEY_ID` | 设置 `S3_BUCKET` 时必填 | 对象存储 Access Key ID。 |
+   | `[4/6]` 媒体存储 | `S3_SECRET_ACCESS_KEY` | 设置 `S3_BUCKET` 时必填 | 对象存储 Secret Access Key。 |
+   | `[4/6]` 媒体存储 | `S3_KEY_PREFIX` | 可选，默认 `media` | 对象存储键前缀，最终对象路径为 `<prefix>/<id>.<ext>`。 |
+   | `[4/6]` 媒体存储 | `S3_FORCE_PATH_STYLE` | 可选，默认 `false` | 设为 `true` 可强制使用路径风格寻址（部分自建 MinIO 需要）。 |
+   | `[5/6]` AI 写作助手 | `AI_PROTOCOL` | 可选，默认 `openai-responses` | 消息协议格式：`openai-responses`（Responses API）、`openai-chat`（Chat Completions，适合多数 OpenAI 兼容网关）、`anthropic`（Claude 协议）或 `google`（Gemini 协议）。 |
+   | `[5/6]` AI 写作助手 | `AI_BASE_URL` | 可选 | 自定义兼容端点 URL（如中转或自建网关地址）；留空使用对应协议的官方默认地址（向下兼容 `OPENAI_BASE_URL`）。 |
+   | `[5/6]` AI 写作助手 | `AI_API_KEY` | 开启 Agent 能力必填 | 启用 `/admin/agent` 与全站顶栏 Agent 抽屉所需的 API Key（向下兼容 `OPENAI_API_KEY`）；留空不影响博客、画廊与媒体核心功能。 |
+   | `[5/6]` AI 写作助手 | `AI_MODEL` | 可选 | 默认调用的模型名称（未填时按协议回退为 `gpt-4.1-mini` / `claude-sonnet-4-5` / `gemini-2.5-flash`，向下兼容 `OPENAI_MODEL`）。 |
+   | `[5/6]` AI 写作助手 | `TOOL_APPROVAL_SECRET` | 可选 | Agent 保存草稿前人工审批令牌的 HMAC 签名密钥；留空时自动由 `AUTH_SECRET` 派生。 |
+   | `[6/6]` 开发与容器 | `ALLOWED_DEV_ORIGINS` | 可选 | Next.js 开发服务器额外允许的来源（逗号分隔，适合局域网或反向代理本地联调）。 |
 
 3. **配置 GitHub OAuth 回调地址**
 
