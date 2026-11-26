@@ -72,8 +72,9 @@ describe('管理员 Agent Route Handler 与会话接口', () => {
     expect((await POST(makeRequest(samplePayload, { origin: 'https://evil.example' }))).status).toBe(403)
 
     vi.stubEnv('OPENAI_API_KEY', '')
+    vi.stubEnv('AI_API_KEY', '')
     expect((await POST(makeRequest(samplePayload))).status).toBe(503)
-    vi.stubEnv('OPENAI_API_KEY', 'sk-test-placeholder')
+    vi.stubEnv('AI_API_KEY', 'sk-unified-placeholder')
 
     vi.mocked(getAdminSession).mockResolvedValueOnce(null)
     expect((await POST(makeRequest(samplePayload))).status).toBe(401)

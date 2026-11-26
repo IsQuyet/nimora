@@ -33,6 +33,7 @@ import {
   ADMIN_AGENT_SUGGESTIONS,
   AGENT_TOOL_LABELS,
   type AdminAgentToolName,
+  type AgentProtocol,
   type AdminAgentUIMessage,
   type AgentConversationDetail,
   type AgentConversationSummary,
@@ -61,6 +62,7 @@ type SavedDraftOutput = Extract<SavePostDraftToolOutput, { status: 'saved' }>['d
 export type AgentWorkspaceProps = {
   configured: boolean
   databaseConfigured: boolean
+  protocol?: AgentProtocol
   model: string
   variant?: 'page' | 'drawer'
   contextPost?: {
@@ -382,6 +384,7 @@ function FileAttachmentPart({ part }: { part: FileUIPart }) {
 export function AgentWorkspace({
   configured,
   databaseConfigured,
+  protocol,
   model,
   variant = 'page',
   contextPost,
@@ -703,6 +706,9 @@ export function AgentWorkspace({
               Draft-safe Author Mode
             </span>
             <span>Model: <code className="text-foreground">{model}</code></span>
+            {protocol && (
+              <span>Protocol: <code className="text-foreground">{protocol}</code></span>
+            )}
             {contextPost ? (
               <span className="truncate">
                 Context: <code className="text-foreground">{contextPost.title || contextPost.id.slice(0, 8)}</code>
@@ -733,7 +739,7 @@ export function AgentWorkspace({
 
         {!configured && (
           <p role="status" className="rounded-xl border bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
-            Missing <code className="text-foreground">OPENAI_API_KEY</code> in server environment. Configure it in <code className="text-foreground">.env.local</code> to talk to the assistant.
+            Missing <code className="text-foreground">AI_API_KEY</code> (or <code className="text-foreground">OPENAI_API_KEY</code>) in server environment. Configure it in <code className="text-foreground">.env.local</code> to talk to the assistant.
           </p>
         )}
 
@@ -910,7 +916,7 @@ export function AgentWorkspace({
             placeholder={
               ready
                 ? 'Ask about drafts, media, or paste an image… (Enter to send, Shift+Enter for newline)'
-                : 'Configure database and OPENAI_API_KEY first…'
+                : 'Configure database and AI_API_KEY first…'
             }
             onChange={event => setInput(event.target.value)}
             onKeyDown={handleKeyDown}

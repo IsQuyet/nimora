@@ -23,6 +23,7 @@ export default async function AdminAgentPage() {
         <AgentWorkspace
           configured={state.configured}
           databaseConfigured={state.databaseConfigured}
+          protocol={state.protocol}
           model={state.model}
           initialConversations={state.conversations}
           initialDetail={state.activeDetail}

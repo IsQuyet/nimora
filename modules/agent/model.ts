@@ -2,7 +2,25 @@ import type { UIMessage } from 'ai'
 import { z } from 'zod'
 import type { SiteConfig } from '@/modules/site/site-model'
 
-export const DEFAULT_AGENT_MODEL = 'gpt-4.1-mini'
+export const AGENT_PROTOCOLS = [
+  'openai-responses',
+  'openai-chat',
+  'anthropic',
+  'google',
+] as const
+
+export type AgentProtocol = (typeof AGENT_PROTOCOLS)[number]
+
+export const DEFAULT_AGENT_PROTOCOL: AgentProtocol = 'openai-responses'
+
+export const DEFAULT_AGENT_MODELS: Record<AgentProtocol, string> = {
+  'openai-responses': 'gpt-4.1-mini',
+  'openai-chat': 'gpt-4.1-mini',
+  anthropic: 'claude-sonnet-4-5',
+  google: 'gemini-2.5-flash',
+}
+
+export const DEFAULT_AGENT_MODEL = DEFAULT_AGENT_MODELS[DEFAULT_AGENT_PROTOCOL]
 export const ADMIN_AGENT_MAX_STEPS = 6
 export const MAX_TOOL_BODY_CHARS = 8000
 export const AGENT_PRUNE_AFTER_MESSAGES = 8

@@ -36,7 +36,7 @@ export async function POST(request: Request) {
       return jsonAgentError('Database (DATABASE_URL) is not configured.', 503)
     }
     if (!isAgentConfigured()) {
-      return jsonAgentError('Agent model API key (OPENAI_API_KEY) is not configured.', 503)
+      return jsonAgentError('Agent model API key (AI_API_KEY) is not configured.', 503)
     }
 
     const authorized = await withAdmin(async () => {

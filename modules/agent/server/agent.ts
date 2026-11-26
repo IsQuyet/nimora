@@ -1,6 +1,5 @@
 import 'server-only'
 import { createHmac } from 'node:crypto'
-import { createOpenAI } from '@ai-sdk/openai'
 import { isStepCount, pruneMessages, ToolLoopAgent, type LanguageModel } from 'ai'
 import { redirect } from 'next/navigation'
 import { routes } from '@/lib/routes'
@@ -12,10 +11,22 @@ import type { MediaStorage } from '@/modules/media/server/storage'
 import {
   ADMIN_AGENT_MAX_STEPS,
   AGENT_PRUNE_AFTER_MESSAGES,
-  DEFAULT_AGENT_MODEL,
 } from '../model'
 import { createAgentConversationStore } from './conversation-store'
+import {
+  isAgentConfigured,
+  resolveAgentLanguageModel,
+  resolveAgentModelName,
+  resolveAgentProtocol,
+} from './provider'
 import { createAdminAgentTools } from './tools'
+
+export {
+  isAgentConfigured,
+  resolveAgentLanguageModel,
+  resolveAgentModelName,
+  resolveAgentProtocol,
+}
 
 export type AgentRunMetrics = {
   stepCount: number
@@ -42,14 +53,6 @@ function buildAdminWritingInstructions(contextPostId?: string | null): string {
   return lines.join('\n')
 }
 
-export function isAgentConfigured(environment: NodeJS.ProcessEnv = process.env): boolean {
-  return Boolean(environment.OPENAI_API_KEY?.trim())
-}
-
-export function resolveAgentModelName(environment: NodeJS.ProcessEnv = process.env): string {
-  return environment.OPENAI_MODEL?.trim() || DEFAULT_AGENT_MODEL
-}
-
 export function resolveToolApprovalSecret(environment: NodeJS.ProcessEnv = process.env): string | undefined {
   const dedicated = environment.TOOL_APPROVAL_SECRET?.trim()
   if (dedicated) return dedicated
@@ -61,6 +64,7 @@ export function resolveToolApprovalSecret(environment: NodeJS.ProcessEnv = proce
 export function getAgentRuntimeStatus() {
   return {
     configured: isAgentConfigured(),
+    protocol: resolveAgentProtocol(),
     model: resolveAgentModelName(),
     databaseConfigured: isDatabaseConfigured(),
   }
@@ -89,16 +93,6 @@ export async function getAdminAgentPageState(options: { postId?: string | null }
   })
   if (!result.authorized) redirect(routes.admin.login)
   return result.value
-}
-
-export function resolveAgentLanguageModel(environment: NodeJS.ProcessEnv = process.env): LanguageModel {
-  const apiKey = environment.OPENAI_API_KEY?.trim()
-  if (!apiKey) {
-    throw new Error('缺少 OPENAI_API_KEY，请在 .env.local 配置后重试。')
-  }
-  const baseURL = environment.OPENAI_BASE_URL?.trim() || undefined
-  const provider = createOpenAI({ apiKey, baseURL })
-  return provider(resolveAgentModelName(environment))
 }
 
 /** 创建管理员写作助手 Agent（带步数熔断、上下文裁剪、写草稿人工审批及轨迹回调）。 */
