@@ -15,11 +15,12 @@ describe('CodeBlock 公共代码复制容器', () => {
     })
 
     const { container } = render(
-      <CodeBlock className="language-ts">
+      <CodeBlock className="language-ts" data-language="ts">
         <code>{'const x = 1\nconsole.log(x)'}</code>
       </CodeBlock>,
     )
 
+    expect(screen.getByText('ts')).toBeDefined()
     expect(container.querySelector('pre code')?.textContent).toBe('const x = 1\nconsole.log(x)')
 
     await act(async () => {
