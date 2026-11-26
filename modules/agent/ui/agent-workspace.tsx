@@ -40,6 +40,7 @@ import {
   type SavePostDraftToolOutput,
 } from '../model'
 import { AgentMarkdown, isSafeLocalMediaUrl } from './agent-markdown'
+import { AgentModelPicker } from './agent-model-picker'
 import { DraftApprovalPreview, type DraftBaseline } from './draft-diff'
 
 const MAX_ATTACHMENTS = 4
@@ -398,6 +399,7 @@ export function AgentWorkspace({
   const [activeConversationId, setActiveConversationId] = useState<string>(
     () => initialDetail?.conversation.id ?? createConversationUuid(),
   )
+  const [selectedModel, setSelectedModel] = useState<string>(() => initialDetail?.conversation.model || model)
   const [loadingConversation, setLoadingConversation] = useState(false)
   const [input, setInput] = useState('')
   const [attachments, setAttachments] = useState<FileUIPart[]>([])
@@ -416,11 +418,12 @@ export function AgentWorkspace({
           body: {
             conversationId: id,
             postId: contextPostId,
+            model: selectedModel,
             messages,
           },
         }),
       }),
-    [contextPostId],
+    [contextPostId, selectedModel],
   )
 
   async function refreshConversationList() {
@@ -493,6 +496,9 @@ export function AgentWorkspace({
       if (!response.ok) return
       const detail = (await response.json()) as AgentConversationDetail
       setActiveConversationId(detail.conversation.id)
+      if (detail.conversation.model) {
+        setSelectedModel(detail.conversation.model)
+      }
       setMessages(detail.messages)
       setStoppedMessageIds(new Set())
       setAbortedWithoutMessage(false)
@@ -705,7 +711,13 @@ export function AgentWorkspace({
               <BotIcon className="size-3.5" />
               Draft-safe Author Mode
             </span>
-            <span>Model: <code className="text-foreground">{model}</code></span>
+            <AgentModelPicker
+              defaultModel={model}
+              selectedModel={selectedModel}
+              configured={configured}
+              disabled={isBusy}
+              onSelectModel={setSelectedModel}
+            />
             {protocol && (
               <span>Protocol: <code className="text-foreground">{protocol}</code></span>
             )}
@@ -739,7 +751,7 @@ export function AgentWorkspace({
 
         {!configured && (
           <p role="status" className="rounded-xl border bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
-            Missing <code className="text-foreground">AI_API_KEY</code> (or <code className="text-foreground">OPENAI_API_KEY</code>) in server environment. Configure it in <code className="text-foreground">.env.local</code> to talk to the assistant.
+            Missing <code className="text-foreground">AI_API_KEY</code> in server environment. Configure it in <code className="text-foreground">.env.local</code> to talk to the assistant.
           </p>
         )}
 

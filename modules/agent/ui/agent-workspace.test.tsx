@@ -342,4 +342,39 @@ describe('AgentWorkspace 组件', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show full body' }))
     expect(screen.queryByLabelText('Draft diff preview')).toBeNull()
   })
+
+  it('点击模型状态可按需拉取 /api/admin/agent/models、支持搜索筛选并切换模型', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          defaultModel: 'gpt-4.1-mini',
+          models: ['gpt-4.1-mini', 'claude-sonnet-4-5', 'deepseek-chat'],
+          fetched: true,
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      ),
+    )
+
+    try {
+      render(<AgentWorkspace configured databaseConfigured model="gpt-4.1-mini" />)
+
+      fireEvent.click(screen.getByRole('button', { name: 'Select model' }))
+
+      await waitFor(() => {
+        expect(fetchSpy).toHaveBeenCalledWith('/api/admin/agent/models', { cache: 'no-store' })
+        expect(screen.getByRole('option', { name: /deepseek-chat/ })).toBeDefined()
+      })
+
+      fireEvent.change(screen.getByRole('textbox', { name: 'Search models' }), {
+        target: { value: 'claude' },
+      })
+
+      expect(screen.queryByRole('option', { name: /deepseek-chat/ })).toBeNull()
+      fireEvent.click(screen.getByRole('option', { name: /claude-sonnet-4-5/ }))
+
+      expect(screen.getByRole('button', { name: 'Select model' }).textContent).toContain('claude-sonnet-4-5')
+    } finally {
+      fetchSpy.mockRestore()
+    }
+  })
 })

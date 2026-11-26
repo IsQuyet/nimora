@@ -100,6 +100,7 @@ export function createAdminWritingAgent({
   database,
   storage,
   model,
+  modelName,
   approvalSecret = resolveToolApprovalSecret(),
   contextPostId = null,
   onRunCompleted,
@@ -107,12 +108,13 @@ export function createAdminWritingAgent({
   database: AppDatabase
   storage: MediaStorage
   model?: LanguageModel
+  modelName?: string
   approvalSecret?: string
   contextPostId?: string | null
   onRunCompleted?: (metrics: AgentRunMetrics) => Promise<void> | void
 }) {
   return new ToolLoopAgent({
-    model: model ?? resolveAgentLanguageModel(),
+    model: model ?? resolveAgentLanguageModel(process.env, modelName),
     instructions: buildAdminWritingInstructions(contextPostId),
     tools: createAdminAgentTools({ database, storage }),
     toolApproval: {

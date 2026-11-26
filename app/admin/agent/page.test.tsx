@@ -30,7 +30,7 @@ describe('管理员 Agent 页面', () => {
     expect(screen.getByText('gpt-4.1-mini')).toBeDefined()
   })
 
-  it('缺少 OPENAI_API_KEY 时给出明确配置提示并禁用输入', async () => {
+  it('缺少 AI_API_KEY 时给出明确配置提示并禁用输入', async () => {
     getAdminAgentPageState.mockResolvedValue({
       configured: false,
       databaseConfigured: true,
@@ -39,7 +39,7 @@ describe('管理员 Agent 页面', () => {
 
     render(await AdminAgentPage())
 
-    expect(screen.getByRole('status').textContent).toContain('OPENAI_API_KEY')
+    expect(screen.getByRole('status').textContent).toContain('AI_API_KEY')
     expect((screen.getByLabelText('Prompt') as HTMLTextAreaElement).disabled).toBe(true)
   })
 })
