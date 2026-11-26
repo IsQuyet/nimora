@@ -15,6 +15,13 @@
       "when": 1795620532761,
       "tag": "0001_immutable_history_triggers",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795712761936,
+      "tag": "0002_greedy_mikhail_rasputin",
+      "breakpoints": true
     }
   ]
 }

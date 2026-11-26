@@ -1,14 +1,18 @@
 // @vitest-environment node
+import { randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { simulateReadableStream, ToolLoopAgent } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { closeDatabaseConnections, initializeDatabase } from '@/lib/server/database'
+import { closeDatabaseConnections, initializeDatabase, openDatabase } from '@/lib/server/database'
+import { createAgentConversationStore } from '@/modules/agent/server/conversation-store'
+import * as agentModule from '@/modules/agent/server/agent'
 import { getAdminSession } from '@/modules/auth/server/auth'
 import { createTestAdminSession } from '@/test/admin-session'
-import * as agentModule from '@/modules/agent/server/agent'
+import { GET as listConversations, POST as createConversation } from './conversations/route'
+import { DELETE as deleteConversation, GET as getConversation } from './conversations/[id]/route'
 import { POST } from './route'
 
 vi.mock('next/server', () => ({ connection: vi.fn(async () => {}) }))
@@ -52,12 +56,12 @@ const samplePayload = {
     {
       id: 'msg-1',
       role: 'user',
-      parts: [{ type: 'text', text: 'Hi' }],
+      parts: [{ type: 'text', text: '帮我规划博客结构' }],
     },
   ],
 }
 
-describe('管理员 Agent Route Handler', () => {
+describe('管理员 Agent Route Handler 与会话接口', () => {
   it('校验来源、环境配置、管理员鉴权与请求体', async () => {
     const missingOrigin = new Request(`${origin}/api/admin/agent`, {
       method: 'POST',
@@ -78,7 +82,8 @@ describe('管理员 Agent Route Handler', () => {
     expect((await POST(makeRequest({ messages: [] }))).status).toBe(400)
   })
 
-  it('管理员鉴权通过后返回流式 UIMessage 响应', async () => {
+  it('管理员鉴权通过后返回流式 UIMessage 响应并持久化会话历史与运行轨迹', async () => {
+    const conversationId = randomUUID()
     const mockModel = new MockLanguageModelV4({
       doStream: async () => ({
         stream: simulateReadableStream({
@@ -109,14 +114,75 @@ describe('管理员 Agent Route Handler', () => {
       }),
     })
 
-    vi.spyOn(agentModule, 'createAdminWritingAgent').mockImplementation(
-      () => new ToolLoopAgent({ model: mockModel }) as unknown as ReturnType<typeof agentModule.createAdminWritingAgent>,
+    vi.spyOn(agentModule, 'createAdminWritingAgent').mockImplementation(({ onRunCompleted }) =>
+      new ToolLoopAgent({
+        model: mockModel,
+        async onEnd({ steps, usage, stoppedBy }) {
+          await onRunCompleted?.({
+            stepCount: steps.length,
+            inputTokens: usage.inputTokens ?? 0,
+            outputTokens: usage.outputTokens ?? 0,
+            stoppedBy: stoppedBy ?? 'model',
+          })
+        },
+      }) as unknown as ReturnType<typeof agentModule.createAdminWritingAgent>,
     )
 
-    const response = await POST(makeRequest(samplePayload))
+    const response = await POST(makeRequest({ conversationId, ...samplePayload }))
     expect(response.status).toBe(200)
     expect(response.headers.get('content-type')).toContain('text/event-stream')
+    expect(response.headers.get('x-agent-conversation-id')).toBe(conversationId)
+
     const text = await response.text()
     expect(text).toContain('Hello from Nimora Agent.')
+
+    await closeDatabaseConnections()
+    const db = await openDatabase(filename)
+    try {
+      const saved = await createAgentConversationStore(db).getConversation(conversationId)
+      expect(saved).not.toBeNull()
+      expect(saved?.conversation.title).toBe('帮我规划博客结构')
+      expect(saved?.messages).toHaveLength(2)
+      expect(saved?.runs).toHaveLength(1)
+      expect(saved?.runs[0]).toMatchObject({ stepCount: 1, inputTokens: 10, outputTokens: 6 })
+    } finally {
+      await db.close()
+    }
+  })
+
+  it('支持后台会话列表、创建、详情读取与删除接口并校验权限', async () => {
+    vi.mocked(getAdminSession).mockResolvedValueOnce(null)
+    expect((await listConversations(new Request(`${origin}/api/admin/agent/conversations`))).status).toBe(401)
+
+    const createdRes = await createConversation(
+      new Request(`${origin}/api/admin/agent/conversations`, {
+        method: 'POST',
+        headers: { origin, 'content-type': 'application/json' },
+        body: JSON.stringify({ title: 'Architecture session' }),
+      }),
+    )
+    expect(createdRes.status).toBe(201)
+    const { conversation } = await createdRes.json()
+
+    const listRes = await listConversations(new Request(`${origin}/api/admin/agent/conversations`))
+    expect(listRes.status).toBe(200)
+    expect((await listRes.json()).conversations).toHaveLength(1)
+
+    const getRes = await getConversation(
+      new Request(`${origin}/api/admin/agent/conversations/${conversation.id}`),
+      { params: Promise.resolve({ id: conversation.id }) },
+    )
+    expect(getRes.status).toBe(200)
+    expect((await getRes.json()).conversation.title).toBe('Architecture session')
+
+    const delRes = await deleteConversation(
+      new Request(`${origin}/api/admin/agent/conversations/${conversation.id}`, {
+        method: 'DELETE',
+        headers: { origin },
+      }),
+      { params: Promise.resolve({ id: conversation.id }) },
+    )
+    expect(delRes.status).toBe(200)
+    expect((await delRes.json()).deleted).toBe(true)
   })
 })
