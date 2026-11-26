@@ -1,9 +1,11 @@
 'use client'
 
 import { memo, type ComponentPropsWithoutRef } from 'react'
-import Markdown, { defaultUrlTransform, type Components } from 'react-markdown'
+import Markdown, { defaultUrlTransform, MarkdownHooks, type Components } from 'react-markdown'
 import { MEDIA_PATH_PREFIX } from '@/lib/routes'
+import { markdownRenderOptions } from '@/modules/markdown/render-options'
 import { markdownRemarkPlugins } from '@/modules/markdown/syntax'
+import { CodeBlock } from '@/modules/markdown/ui/code-block'
 import { MarkdownProse } from '@/modules/markdown/ui/prose'
 
 /** 仅允许渲染站内 /media/<id> 图片，防止不可信外链图片在浏览器端静默发起请求泄漏上下文。 */
@@ -53,23 +55,56 @@ function AgentMarkdownLink({ href, children, ...props }: ComponentPropsWithoutRe
   )
 }
 
-const components: Components = {
+const syncComponents: Components = {
+  pre: CodeBlock,
   img: AgentMarkdownImage,
   a: AgentMarkdownLink,
 }
 
-/** 面向聊天流的同步安全 Markdown 渲染器，支持 GFM 与站内图片直接预览。 */
-export const AgentMarkdown = memo(function AgentMarkdown({ source }: { source: string }) {
+const highlightedComponents: Components = {
+  ...markdownRenderOptions.components,
+  img: AgentMarkdownImage,
+  a: AgentMarkdownLink,
+}
+
+function SyncAgentMarkdown({ source }: { source: string }) {
+  return (
+    <Markdown
+      remarkPlugins={markdownRemarkPlugins}
+      skipHtml
+      urlTransform={defaultUrlTransform}
+      components={syncComponents}
+    >
+      {source}
+    </Markdown>
+  )
+}
+
+/**
+ * 面向聊天流的 Markdown 渲染器：
+ * - 流式吐字期间走同步轻量解析，避免高频刷新导致 Shiki 重跑闪烁；
+ * - 消息完成后自动升级为全站统一的 Shiki 语法高亮，且仅渲染站内 /media/ 图片。
+ */
+export const AgentMarkdown = memo(function AgentMarkdown({
+  source,
+  streaming = false,
+}: {
+  source: string
+  streaming?: boolean
+}) {
   return (
     <MarkdownProse className="prose-sm max-w-none">
-      <Markdown
-        remarkPlugins={markdownRemarkPlugins}
-        skipHtml
-        urlTransform={defaultUrlTransform}
-        components={components}
-      >
-        {source}
-      </Markdown>
+      {streaming ? (
+        <SyncAgentMarkdown source={source} />
+      ) : (
+        <MarkdownHooks
+          {...markdownRenderOptions}
+          components={highlightedComponents}
+          fallback={<SyncAgentMarkdown source={source} />}
+        >
+          {source}
+        </MarkdownHooks>
+      )}
     </MarkdownProse>
   )
 })

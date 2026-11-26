@@ -82,9 +82,19 @@ export function PostEditor({ postId, initial, transport: connection = transport 
 
   useEffect(() => {
     const check = () => { void session.checkServer() }
+    const handleAgentDraftSaved = (event: Event) => {
+      const detail = (event as CustomEvent<{ postId?: string }>).detail
+      if (detail?.postId === snapshot.postId) {
+        void session.checkServer()
+      }
+    }
     window.addEventListener('online', check)
-    return () => window.removeEventListener('online', check)
-  }, [session])
+    window.addEventListener('nimora:draft-saved', handleAgentDraftSaved)
+    return () => {
+      window.removeEventListener('online', check)
+      window.removeEventListener('nimora:draft-saved', handleAgentDraftSaved)
+    }
+  }, [session, snapshot.postId])
 
   useEffect(() => {
     const pathname = snapshot.isNew ? routes.admin.newDraft(snapshot.postId) : routes.admin.post(snapshot.postId)

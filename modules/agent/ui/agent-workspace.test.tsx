@@ -270,4 +270,76 @@ describe('AgentWorkspace 组件', () => {
       '/admin/posts/11111111-1111-4111-8111-111111111111/history',
     )
   })
+
+  it('更新已有草稿触发审批时自动计算并展示增删行 Diff，且支持侧栏切换历史会话', async () => {
+    const postId = '22222222-2222-4222-8222-222222222222'
+    const updateApprovalMsg: AdminAgentUIMessage = {
+      id: 'a-diff',
+      role: 'assistant',
+      parts: [
+        {
+          type: 'tool-save_post_draft',
+          toolCallId: 'call-update-1',
+          state: 'approval-requested',
+          approval: {
+            id: 'apr-diff',
+            isAutomatic: false,
+            requestReason: '准备更新草稿',
+          },
+          input: {
+            postId,
+            expectedRevisionId: 3,
+            title: 'Updated Title',
+            description: 'Summary',
+            body: '# Heading\n\nUpdated paragraph.',
+          },
+        },
+      ],
+    }
+
+    mockUseChat.mockImplementation(() => ({
+      messages: [updateApprovalMsg],
+      status: 'ready',
+      error: undefined,
+      sendMessage,
+      addToolApprovalResponse,
+      stop,
+      setMessages,
+    }))
+
+    render(
+      <AgentWorkspace
+        configured
+        databaseConfigured
+        model="gpt-4.1-mini"
+        contextPost={{
+          id: postId,
+          title: 'Original Title',
+          description: 'Summary',
+          body: '# Heading\n\nOld paragraph.',
+          revisionId: 3,
+        }}
+        initialConversations={[
+          {
+            id: '33333333-3333-4333-8333-333333333333',
+            title: 'Previous topic',
+            postId,
+            model: 'gpt-4.1-mini',
+            createdAt: '2026-11-27T00:00:00Z',
+            updatedAt: '2026-11-27T00:00:00Z',
+            messageCount: 4,
+          },
+        ]}
+      />,
+    )
+
+    expect(screen.getByLabelText('Draft diff preview')).toBeDefined()
+    expect(screen.getByText('Old paragraph.')).toBeDefined()
+    expect(screen.getByText('Updated paragraph.')).toBeDefined()
+    expect(screen.getByText('+1 / -1 lines')).toBeDefined()
+    expect(screen.getByText('Previous topic')).toBeDefined()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show full body' }))
+    expect(screen.queryByLabelText('Draft diff preview')).toBeNull()
+  })
 })

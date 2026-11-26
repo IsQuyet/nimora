@@ -1,7 +1,6 @@
 import type { Metadata } from 'next'
 import { Canvas } from '@/components/layout/canvas'
 import { PageHeader } from '@/components/layout/page-header'
-import { routes } from '@/lib/routes'
 import { getAdminAgentPageState } from '@/modules/agent/server/agent'
 import { AgentWorkspace } from '@/modules/agent/ui/agent-workspace'
 
@@ -15,7 +14,6 @@ export default async function AdminAgentPage() {
       <main>
         <PageHeader
           title="Agent assistant"
-          back={{ href: routes.admin.home, label: 'Back to posts' }}
           description={
             <p>
               Streaming author assistant powered by Vercel AI SDK with scoped site readers and approval-gated draft writing.
@@ -26,6 +24,8 @@ export default async function AdminAgentPage() {
           configured={state.configured}
           databaseConfigured={state.databaseConfigured}
           model={state.model}
+          initialConversations={state.conversations}
+          initialDetail={state.activeDetail}
         />
       </main>
     </Canvas>
