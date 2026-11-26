@@ -63,7 +63,13 @@ export type AgentWorkspaceProps = {
   databaseConfigured: boolean
   model: string
   variant?: 'page' | 'drawer'
-  contextPost?: DraftBaseline & { id: string }
+  contextPost?: {
+    id: string
+    title?: string
+    description?: string
+    body?: string
+    revisionId?: number | null
+  }
   initialConversations?: AgentConversationSummary[]
   initialDetail?: AgentConversationDetail | null
   onDraftSaved?: (draft: SavedDraftOutput) => void
@@ -152,7 +158,7 @@ function ToolCallCard({
 }: {
   part: ToolPart
   baselines: ReadonlyMap<string, DraftBaseline>
-  contextPost?: DraftBaseline & { id: string }
+  contextPost?: AgentWorkspaceProps['contextPost']
   onApprovalResponse: (args: { id: string; approved: boolean; reason?: string }) => void
   disabled: boolean
 }) {
@@ -205,7 +211,14 @@ function ToolCallCard({
   const baseline =
     part.type === 'tool-save_post_draft' && part.input?.postId
       ? baselines.get(part.input.postId) ??
-        (contextPost && contextPost.id === part.input.postId ? contextPost : null)
+        (contextPost && contextPost.id === part.input.postId && contextPost.body !== undefined
+          ? {
+              title: contextPost.title ?? '',
+              description: contextPost.description ?? '',
+              body: contextPost.body,
+              revisionId: contextPost.revisionId,
+            }
+          : null)
       : null
 
   return (
@@ -692,7 +705,7 @@ export function AgentWorkspace({
             <span>Model: <code className="text-foreground">{model}</code></span>
             {contextPost ? (
               <span className="truncate">
-                Draft: <code className="text-foreground">{contextPost.title || 'Untitled'}</code>
+                Context: <code className="text-foreground">{contextPost.title || contextPost.id.slice(0, 8)}</code>
               </span>
             ) : (
               <span>Tools: 7 scoped tools</span>

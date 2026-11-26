@@ -58,16 +58,20 @@ export function resolveToolApprovalSecret(environment: NodeJS.ProcessEnv = proce
   return createHmac('sha256', authSecret).update('nimora:agent-approval:v1').digest('base64url')
 }
 
+export function getAgentRuntimeStatus() {
+  return {
+    configured: isAgentConfigured(),
+    model: resolveAgentModelName(),
+    databaseConfigured: isDatabaseConfigured(),
+  }
+}
+
 export async function getAdminAgentPageState(options: { postId?: string | null } = {}) {
   const result = await withAdmin(async () => {
-    const databaseConfigured = isDatabaseConfigured()
-    const configured = isAgentConfigured()
-    const model = resolveAgentModelName()
-    if (!databaseConfigured) {
+    const runtime = getAgentRuntimeStatus()
+    if (!runtime.databaseConfigured) {
       return {
-        configured,
-        model,
-        databaseConfigured,
+        ...runtime,
         conversations: [],
         activeDetail: null,
       }
@@ -78,9 +82,7 @@ export async function getAdminAgentPageState(options: { postId?: string | null }
     const conversations = await store.listConversations({ postId: options.postId })
     const activeDetail = conversations.length > 0 ? await store.getConversation(conversations[0].id) : null
     return {
-      configured,
-      model,
-      databaseConfigured,
+      ...runtime,
       conversations,
       activeDetail,
     }

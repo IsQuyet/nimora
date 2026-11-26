@@ -5,6 +5,8 @@ import { Header } from '@/modules/site/ui/header'
 import { Footer } from '@/modules/site/ui/footer'
 import { ThemeProvider } from 'next-themes'
 import { getSiteUrl } from '@/lib/server/site-config'
+import { getAgentRuntimeStatus } from '@/modules/agent/server/agent'
+import { SiteAgentDrawer } from '@/modules/agent/ui/site-agent-drawer'
 import { getSiteShell } from '@/modules/site/server/site'
 
 export const viewport: Viewport = {
@@ -50,6 +52,7 @@ export default async function RootLayout({
   children: React.ReactNode
 }>) {
   const { profileName } = await getSiteShell()
+  const agentRuntime = getAgentRuntimeStatus()
 
   return (
     <html lang="en" className={`${geist.variable} ${geistMono.variable}`} suppressHydrationWarning>
@@ -61,7 +64,16 @@ export default async function RootLayout({
           defaultTheme="system"
         >
           <div className="flex min-h-screen flex-col">
-            <Header title={profileName} />
+            <Header
+              title={profileName}
+              agentSlot={
+                <SiteAgentDrawer
+                  configured={agentRuntime.configured}
+                  databaseConfigured={agentRuntime.databaseConfigured}
+                  model={agentRuntime.model}
+                />
+              }
+            />
             <div className="flex-1">{children}</div>
             <Footer />
           </div>
