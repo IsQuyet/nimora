@@ -46,10 +46,10 @@
    | `[4/6]` 媒体存储 | `S3_SECRET_ACCESS_KEY` | 设置 `S3_BUCKET` 时必填 | 对象存储 Secret Access Key。 |
    | `[4/6]` 媒体存储 | `S3_KEY_PREFIX` | 可选，默认 `media` | 对象存储键前缀，最终对象路径为 `<prefix>/<id>.<ext>`。 |
    | `[4/6]` 媒体存储 | `S3_FORCE_PATH_STYLE` | 可选，默认 `false` | 设为 `true` 可强制使用路径风格寻址（部分自建 MinIO 需要）。 |
-   | `[5/6]` AI 写作助手 | `AI_PROTOCOL` | 可选，默认 `openai-responses` | 消息协议格式：`openai-responses`（Responses API）、`openai-chat`（Chat Completions，适合多数 OpenAI 兼容网关）、`anthropic`（Claude 协议）或 `google`（Gemini 协议）。 |
-   | `[5/6]` AI 写作助手 | `AI_BASE_URL` | 可选 | 自定义兼容端点 URL（如中转或自建网关地址）；留空使用对应协议的官方默认地址（向下兼容 `OPENAI_BASE_URL`）。 |
-   | `[5/6]` AI 写作助手 | `AI_API_KEY` | 开启 Agent 能力必填 | 启用 `/admin/agent` 与全站顶栏 Agent 抽屉所需的 API Key（向下兼容 `OPENAI_API_KEY`）；留空不影响博客、画廊与媒体核心功能。 |
-   | `[5/6]` AI 写作助手 | `AI_MODEL` | 可选 | 默认调用的模型名称（未填时按协议回退为 `gpt-4.1-mini` / `claude-sonnet-4-5` / `gemini-2.5-flash`，向下兼容 `OPENAI_MODEL`）。 |
+   | `[5/6]` AI 写作助手 | `AI_PROTOCOL` | 可选，默认 `openai-responses` | 消息协议格式：`openai-responses`（Responses API）、`openai-chat`（Chat Completions，适合多数 OpenAI 兼容网关与 NewAPI）、`anthropic`（Claude 协议）或 `google`（Gemini 协议）。 |
+   | `[5/6]` AI 写作助手 | `AI_BASE_URL` | 可选 | 自定义兼容端点 URL（如 NewAPI / 中转或代理地址）；留空使用对应协议的官方默认地址。 |
+   | `[5/6]` AI 写作助手 | `AI_API_KEY` | 开启 Agent 能力必填 | 启用 `/admin/agent` 与全站顶栏 Agent 抽屉所需的 API Key；留空不影响博客、画廊与媒体核心功能。 |
+   | `[5/6]` AI 写作助手 | `AI_DEFAULT_MODEL` | 可选 | 默认使用的单个模型 ID（只填一个，其余模型可在界面按需从上游 `/models` 拉取切换）；留空时按协议回退为 `gpt-4.1-mini` / `claude-sonnet-4-5` / `gemini-2.5-flash`。 |
    | `[5/6]` AI 写作助手 | `TOOL_APPROVAL_SECRET` | 可选 | Agent 保存草稿前人工审批令牌的 HMAC 签名密钥；留空时自动由 `AUTH_SECRET` 派生。 |
    | `[6/6]` 开发与容器 | `ALLOWED_DEV_ORIGINS` | 可选 | Next.js 开发服务器额外允许的来源（逗号分隔，适合局域网或反向代理本地联调）。 |
 
