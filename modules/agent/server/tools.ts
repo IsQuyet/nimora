@@ -1,0 +1,227 @@
+import 'server-only'
+import { createHash } from 'node:crypto'
+import { tool } from 'ai'
+import { routes } from '@/lib/routes'
+import type { AppDatabase } from '@/lib/server/database'
+import { createGalleryStore } from '@/modules/gallery/server/store'
+import { formatMarkdownImage } from '@/modules/media/model'
+import type { MediaStorage } from '@/modules/media/server/storage'
+import { createMediaStore } from '@/modules/media/server/store'
+import { createPostStore } from '@/modules/posts/server/store'
+import { createWritingStore } from '@/modules/posts/server/writing-store'
+import { searchSiteDatabase } from '@/modules/search/server/search'
+import { createSiteStore } from '@/modules/site/server/site-store'
+import {
+  agentToolInputSchemas,
+  MAX_TOOL_BODY_CHARS,
+  type AdminDraftOutput,
+  type AdminPostSummaryOutput,
+  type MediaAssetsToolOutput,
+  type PublishedGalleryToolOutput,
+  type SavePostDraftToolOutput,
+  type SearchSiteToolOutput,
+} from '../model'
+
+/** 从 toolCallId 确定性派生合法 UUIDv4 格式标识，确保同一工具调用重试时具备幂等性。 */
+function deterministicUuid(seed: string): string {
+  const bytes = Buffer.from(createHash('sha256').update(seed).digest().subarray(0, 16))
+  bytes[6] = (bytes[6] & 0x0f) | 0x40
+  bytes[8] = (bytes[8] & 0x3f) | 0x80
+  const hex = bytes.toString('hex')
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`
+}
+
+function truncateBody(body: string): { text: string; truncated: boolean; originalChars: number } {
+  if (body.length <= MAX_TOOL_BODY_CHARS) {
+    return { text: body, truncated: false, originalChars: body.length }
+  }
+  return {
+    text: `${body.slice(0, MAX_TOOL_BODY_CHARS)}\n\n...[正文过长，已截断至前 ${MAX_TOOL_BODY_CHARS} 字符，全文共 ${body.length} 字符]`,
+    truncated: true,
+    originalChars: body.length,
+  }
+}
+
+/** 构造管理员只读工具集，直接复用各领域模块的 PostgreSQL Store。 */
+export function createAdminAgentTools({
+  database,
+  storage,
+}: {
+  database: AppDatabase
+  storage: MediaStorage
+}) {
+  return {
+    search_site: tool({
+      description: '在已公开的文章与画廊中执行站内关键词检索，用于查找已有公开内容。',
+      inputSchema: agentToolInputSchemas.search_site,
+      execute: async ({ q, scope }): Promise<SearchSiteToolOutput> => {
+        const result = await searchSiteDatabase(database, { q, scope, limit: 10 })
+        return {
+          total: result.total,
+          hits: result.hits.map(hit =>
+            hit.kind === 'post'
+              ? {
+                  kind: hit.kind,
+                  id: hit.id,
+                  title: hit.title,
+                  description: hit.description,
+                  excerpt: hit.excerptSegments.map(segment => segment.text).join(''),
+                  href: hit.href,
+                }
+              : {
+                  kind: hit.kind,
+                  id: hit.id,
+                  title: hit.title,
+                  caption: hit.caption,
+                  location: hit.location,
+                  href: hit.href,
+                },
+          ),
+        }
+      },
+    }),
+
+    list_all_posts: tool({
+      description: '列出全站所有文章（包含 draft 草稿、modified 未发布修改、published 已发布）。',
+      inputSchema: agentToolInputSchemas.list_all_posts,
+      execute: async (): Promise<AdminPostSummaryOutput> => {
+        const posts = await createPostStore(database).listPosts()
+        return {
+          posts: posts.map(post => ({
+            id: post.id,
+            title: post.title,
+            description: post.description,
+            status: post.status,
+            updatedAt: post.updatedAt,
+          })),
+        }
+      },
+    }),
+
+    read_post_draft: tool({
+      description: '读取指定文章的最新草稿全文（包含未公开发布的内容）。长文章会自动截断以保护上下文预算。',
+      inputSchema: agentToolInputSchemas.read_post_draft,
+      execute: async ({ postId }): Promise<AdminDraftOutput> => {
+        const draft = await createPostStore(database).getDraft(postId)
+        if (!draft) {
+          return { found: false, message: '未找到该文章草稿。' }
+        }
+        const bounded = truncateBody(draft.body)
+        return {
+          found: true,
+          id: draft.id,
+          revisionId: draft.revisionId,
+          title: draft.title,
+          description: draft.description,
+          body: bounded.text,
+          truncated: bounded.truncated,
+          originalChars: bounded.originalChars,
+        }
+      },
+    }),
+
+    list_published_gallery: tool({
+      description: '列出已公开发布的画廊作品（含标题、说明、拍摄地点与关联媒体 ID）。',
+      inputSchema: agentToolInputSchemas.list_published_gallery,
+      execute: async (): Promise<PublishedGalleryToolOutput> => {
+        const items = await createGalleryStore(database).listPublished()
+        return {
+          items: items.map(item => ({
+            id: item.id,
+            mediaId: item.mediaId,
+            title: item.title,
+            caption: item.caption,
+            location: item.location,
+            takenAt: item.takenAt,
+          })),
+        }
+      },
+    }),
+
+    list_media_assets: tool({
+      description: '列出媒体库中所有已就绪图片及其可直接插入 Markdown 的引用语法（![name](/media/id)）。',
+      inputSchema: agentToolInputSchemas.list_media_assets,
+      execute: async (): Promise<MediaAssetsToolOutput> => {
+        const assets = await createMediaStore(database, storage).list()
+        return {
+          assets: assets
+            .filter(asset => asset.state === 'ready')
+            .map(asset => ({
+              id: asset.id,
+              originalName: asset.originalName,
+              width: asset.width,
+              height: asset.height,
+              markdownImage: formatMarkdownImage(asset.id, asset.originalName),
+            })),
+        }
+      },
+    }),
+
+    get_site_config: tool({
+      description: '读取站点配置、作者资料、代表项目清单与工作经历。',
+      inputSchema: agentToolInputSchemas.get_site_config,
+      execute: async () => createSiteStore(database).getConfig(),
+    }),
+
+    save_post_draft: tool({
+      description:
+        '创建新文章草稿或更新已有草稿（仅保存草稿，绝不发布）。更新已有草稿前必须先调用 read_post_draft 获取当前 revisionId，并在调用时一并传入以防覆盖并发编辑。',
+      inputSchema: agentToolInputSchemas.save_post_draft,
+      execute: async (
+        { postId, expectedRevisionId, title, description, body },
+        { toolCallId },
+      ): Promise<SavePostDraftToolOutput> => {
+        if (postId === null && expectedRevisionId !== null) {
+          return {
+            status: 'invalid',
+            message: '新建草稿时 expectedRevisionId 必须传 null。',
+          }
+        }
+        if (postId !== null && expectedRevisionId === null) {
+          return {
+            status: 'invalid',
+            message: '更新已有草稿前请先调用 read_post_draft 获取最新 revisionId 并传入 expectedRevisionId。',
+          }
+        }
+
+        const isCreating = postId === null
+        const targetPostId = postId ?? deterministicUuid(`nimora:agent-post:${toolCallId}`)
+        const operationId = deterministicUuid(`nimora:agent-op:${toolCallId}`)
+
+        const result = await createWritingStore(database).write({
+          postId: targetPostId,
+          operationId,
+          expectedRevisionId,
+          intent: 'save',
+          content: { title, description, body },
+        })
+
+        if (result.status === 'conflict') {
+          return {
+            status: 'conflict',
+            message: '草稿已被其他标签页修改（revisionId 不匹配），请先调用 read_post_draft 读取最新版本后再重试。',
+            currentRevisionId: result.current?.revisionId ?? null,
+          }
+        }
+        if (result.status === 'invalid') {
+          return { status: 'invalid', message: result.message }
+        }
+
+        const { draft } = result.value
+        return {
+          status: 'saved',
+          action: isCreating ? 'created' : 'updated',
+          draft: {
+            id: draft.id,
+            revisionId: draft.revisionId,
+            title: draft.title,
+            description: draft.description,
+            updatedAt: draft.updatedAt,
+          },
+          editorHref: routes.admin.post(draft.id),
+          historyHref: routes.admin.postHistory(draft.id),
+        }
+      },
+    }),
+  }
+}
