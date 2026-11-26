@@ -1,7 +1,6 @@
 import type { Metadata } from 'next'
 import { Canvas } from '@/components/layout/canvas'
 import { PageHeader } from '@/components/layout/page-header'
-import { routes } from '@/lib/routes'
 import { hasMediaUploadStorage } from '@/lib/server/platform'
 import { getSiteAdminMedia } from '@/modules/site/server/media-admin'
 import { MediaLibrary } from '@/modules/site/ui/media-library'
@@ -17,7 +16,6 @@ export default async function AdminMediaPage() {
       <main>
         <PageHeader
           title="Media"
-          back={{ href: routes.admin.home, label: 'Back to posts' }}
           description={<p>Uploaded images and where they are referenced across posts and gallery items.</p>}
         />
         {!storageReady && (

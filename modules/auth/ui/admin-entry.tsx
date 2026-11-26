@@ -3,12 +3,24 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { FilePlusIcon, FilesIcon, ImagesIcon, ImageIcon, LayoutGridIcon, LogOutIcon, UserRoundIcon } from 'lucide-react'
+import {
+  BotIcon,
+  FilePlusIcon,
+  FilesIcon,
+  FileUpIcon,
+  ImageIcon,
+  ImagesIcon,
+  LayoutGridIcon,
+  LogOutIcon,
+  Settings2Icon,
+  UserRoundIcon,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
@@ -17,7 +29,7 @@ import { authClient } from '../client'
 import { signOut } from './sign-out'
 
 /**
- * 页头的管理入口。未登录时是通向管理页的链接，登录后是管理菜单。
+ * 页头的管理入口。未登录时是通向管理页的链接，登录后是完整管理菜单。
  * 登录状态在浏览器里读取，页面的服务器输出对所有访客相同。入口是否显示不决定权限，权限由服务器检查。
  */
 export function AdminEntry() {
@@ -53,7 +65,8 @@ export function AdminEntry() {
           <UserRoundIcon />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent>
+      <DropdownMenuContent className="min-w-48">
+        <DropdownMenuLabel>Writing</DropdownMenuLabel>
         <DropdownMenuItem asChild>
           <Link href={routes.admin.home}>
             <FilesIcon />
@@ -67,9 +80,29 @@ export function AdminEntry() {
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
+          <Link href={routes.admin.import}>
+            <FileUpIcon />
+            Import Markdown
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href={routes.admin.agent}>
+            <BotIcon />
+            Agent assistant
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel>Site &amp; media</DropdownMenuLabel>
+        <DropdownMenuItem asChild>
           <Link href={routes.admin.gallery}>
             <ImagesIcon />
             Gallery
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href={routes.admin.media}>
+            <ImageIcon />
+            Media
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
@@ -79,9 +112,9 @@ export function AdminEntry() {
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
-          <Link href={routes.admin.media}>
-            <ImageIcon />
-            Media
+          <Link href={routes.admin.site}>
+            <Settings2Icon />
+            Site settings
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />

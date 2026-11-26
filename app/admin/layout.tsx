@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { AdminNav } from '@/components/layout/admin-nav'
 import { WritingSessionsProvider } from '@/modules/posts/ui/writing-sessions'
 
 export const metadata: Metadata = {
@@ -8,5 +9,10 @@ export const metadata: Metadata = {
 }
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  return <WritingSessionsProvider>{children}</WritingSessionsProvider>
+  return (
+    <WritingSessionsProvider>
+      <AdminNav />
+      {children}
+    </WritingSessionsProvider>
+  )
 }
