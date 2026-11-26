@@ -4,6 +4,7 @@ import rehypePrettyCode, { type Options as PrettyCodeOptions } from 'rehype-pret
 import rehypeSlug from 'rehype-slug'
 import rehypeAutolinkHeadings, { type Options as HeadingLinkOptions } from 'rehype-autolink-headings'
 import { getMarkdownHighlighter, MARKDOWN_CODE_THEME } from './highlighter'
+import { CodeBlock } from './ui/code-block'
 
 const prettyCodeOptions = {
   defaultLang: { block: 'plaintext' },
@@ -35,4 +36,7 @@ export const markdownRenderOptions = {
   ],
   skipHtml: true,
   urlTransform: defaultUrlTransform,
-} satisfies Pick<Options, 'remarkPlugins' | 'remarkRehypeOptions' | 'rehypePlugins' | 'skipHtml' | 'urlTransform'>
+  components: {
+    pre: CodeBlock,
+  },
+} satisfies Pick<Options, 'remarkPlugins' | 'remarkRehypeOptions' | 'rehypePlugins' | 'skipHtml' | 'urlTransform' | 'components'>
