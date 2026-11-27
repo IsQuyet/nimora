@@ -3,7 +3,7 @@
 import { startTransition, useActionState, useId, useRef, useState, type FormEvent } from 'react'
 import { unstable_rethrow } from 'next/navigation'
 import { Button } from '@/components/ui/button'
-import { Input, Label } from '@/components/ui/field'
+import { Input, Label } from '@/components/primitives/field'
 import { MAX_MARKDOWN_UPLOAD_BYTES, type PostFileFormState } from '../files'
 import { routes } from '@/lib/routes'
 

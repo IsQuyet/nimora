@@ -27,7 +27,7 @@ import { useWritingLeaveGuard } from './use-writing-leave-guard'
 import { useSettled } from '@/hooks/useSettled'
 import { Panes } from '@/components/layout/panes'
 import { Button } from '@/components/ui/button'
-import { Input, Label, Textarea } from '@/components/ui/field'
+import { Input, Label, Textarea } from '@/components/primitives/field'
 import { routes } from '@/lib/routes'
 
 export type PostEditorProps = {

@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { authClient } from '../client'
 import { signOut } from './sign-out'
-import { Magnetic } from '@/components/ui/magnetic'
+import { Magnetic } from '@/components/motion/magnetic'
 import { Button } from '@/components/ui/button'
 import { routes } from '@/lib/routes'
 

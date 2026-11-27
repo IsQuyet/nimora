@@ -1,17 +1,17 @@
 'use client'
 import { motion } from 'motion/react'
 import { XIcon } from 'lucide-react'
-import { Spotlight } from '@/components/ui/spotlight'
-import { Magnetic } from '@/components/ui/magnetic'
+import { Spotlight } from '@/components/motion/spotlight'
+import { Magnetic } from '@/components/motion/magnetic'
 import {
   MorphingDialog,
   MorphingDialogTrigger,
   MorphingDialogContent,
   MorphingDialogClose,
   MorphingDialogContainer,
-} from '@/components/ui/morphing-dialog'
+} from '@/components/motion/morphing-dialog'
 import Link from 'next/link'
-import { AnimatedBackground } from '@/components/ui/animated-background'
+import { AnimatedBackground } from '@/components/motion/animated-background'
 import { GalleryGrid } from '@/modules/gallery/ui/gallery-grid'
 import type { HomepageData } from '../home-model'
 import { routes } from '@/lib/routes'

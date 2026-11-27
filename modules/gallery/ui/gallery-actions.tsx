@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { LinkIcon, PencilIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { TextMorph } from '@/components/ui/text-morph'
+import { TextMorph } from '@/components/motion/text-morph'
 import { routes } from '@/lib/routes'
 import { authClient } from '@/modules/auth/client'
 

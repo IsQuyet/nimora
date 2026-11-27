@@ -15,7 +15,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
-import { TextMorph } from '@/components/ui/text-morph'
+import { TextMorph } from '@/components/motion/text-morph'
 import { routes } from '@/lib/routes'
 import { formatMarkdownImage } from '@/modules/media/model'
 import type { DeleteMediaFeedback, SiteMediaItem } from '../media'

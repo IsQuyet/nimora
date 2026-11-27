@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CheckIcon, ChevronDownIcon, Loader2Icon, RefreshCwIcon, SearchIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/field'
+import { Input } from '@/components/primitives/field'
 import { routes } from '@/lib/routes'
 import { cn } from '@/lib/utils'
 

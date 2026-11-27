@@ -26,7 +26,7 @@ import {
   XIcon,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Textarea } from '@/components/ui/field'
+import { Textarea } from '@/components/primitives/field'
 import { routes } from '@/lib/routes'
 import { cn } from '@/lib/utils'
 import {
