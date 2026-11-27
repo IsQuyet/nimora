@@ -1,5 +1,5 @@
 'use client'
-import { TextLoop } from '@/components/ui/text-loop'
+import { TextLoop } from '@/components/motion/text-loop'
 
 export function Footer() {
   return (

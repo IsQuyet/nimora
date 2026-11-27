@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, Trash2Icon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input, Label } from '@/components/ui/field'
+import { Input, Label } from '@/components/primitives/field'
 import { routes } from '@/lib/routes'
 import {
   expectedKindForSection,

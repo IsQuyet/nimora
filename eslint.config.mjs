@@ -45,11 +45,17 @@ function restrictImports(files, ignores, patterns) {
   }
 }
 
+const motionInUi = {
+  regex: '^motion(/|$)',
+  message: 'Motion 动效原语应放在 components/motion/，不要混入 shadcn 托管目录 components/ui/。',
+}
+
 // 同一条规则在多个配置块里后者覆盖前者，所以每类文件只落在一个块里，块内列全它要遵守的限制。
 const boundaries = [
   restrictImports(['app/**'], [], [crossBoundary]),
   restrictImports(['lib/server/**'], [], [crossBoundary, outside([])]),
-  restrictImports(['lib/**', 'components/**', 'hooks/**'], ['lib/server/**'], [crossBoundary, outside([]), serverOnly]),
+  restrictImports(['components/ui/**'], [], [crossBoundary, outside([]), serverOnly, motionInUi]),
+  restrictImports(['lib/**', 'components/**', 'hooks/**'], ['lib/server/**', 'components/ui/**'], [crossBoundary, outside([]), serverOnly]),
   ...moduleTiers.flatMap((tier, index) => tier.flatMap(name => {
     const direction = outside([name, ...moduleTiers.slice(0, index).flat()])
     return [

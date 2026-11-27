@@ -15,7 +15,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
-import { Input, Label, Textarea } from '@/components/ui/field'
+import { Input, Label, Textarea } from '@/components/primitives/field'
 import { routes } from '@/lib/routes'
 import { mediaImageFormats, type MediaAsset } from '@/modules/media/model'
 import { uploadMediaFile } from '@/modules/media/upload-client'
