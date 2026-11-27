@@ -1,11 +1,18 @@
 'use client'
 
 import { useState, useSyncExternalStore } from 'react'
-import { CheckIcon, CopyIcon, KeyRoundIcon, Loader2Icon, SearchIcon } from 'lucide-react'
+import { CheckIcon, CopyIcon, ExternalLinkIcon, KeyRoundIcon, Loader2Icon, SearchIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input, Label } from '@/components/primitives/field'
 
 const emptySubscribe = () => () => {}
+
+const REQUIRED_ENV_VARIABLES = [
+  { name: 'GITHUB_CLIENT_ID', kind: 'Plain / Config', source: 'Client ID from GitHub OAuth App (Step 1)' },
+  { name: 'GITHUB_CLIENT_SECRET', kind: 'Secret', source: 'Client secret generated in Step 1' },
+  { name: 'ADMIN_GITHUB_ID', kind: 'Plain / Config', source: 'Numeric user ID looked up in Step 2' },
+  { name: 'AUTH_SECRET', kind: 'Secret', source: 'Random 32-byte key generated in Step 3' },
+] as const
 
 function useBrowserOrigin(fallbackOrigin: string): string {
   return useSyncExternalStore(
@@ -13,6 +20,10 @@ function useBrowserOrigin(fallbackOrigin: string): string {
     () => window.location.origin,
     () => fallbackOrigin,
   )
+}
+
+function normalizeOrigin(origin: string): string {
+  return origin.trim().replace(/\/+$/, '')
 }
 
 function CopyButton({ value, label = 'Copy' }: { value: string; label?: string }) {
@@ -34,6 +45,18 @@ function CopyButton({ value, label = 'Copy' }: { value: string; label?: string }
       {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
       {copied ? 'Copied' : label}
     </Button>
+  )
+}
+
+function CopyableCodeRow({ label, value }: { label?: string; value: string }) {
+  return (
+    <div className="space-y-1">
+      {label && <p className="text-xs text-muted-foreground">{label}</p>}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/40 px-3.5 py-2.5">
+        <code className="text-xs break-all text-foreground">{value}</code>
+        <CopyButton value={value} />
+      </div>
+    </div>
   )
 }
 
@@ -150,57 +173,115 @@ export function AuthSecretGenerator() {
 }
 
 export function CallbackUrlBox({ fallbackOrigin = '' }: { fallbackOrigin?: string }) {
-  const origin = useBrowserOrigin(fallbackOrigin)
-  const callbackUrl = origin ? `${origin.replace(/\/+$/, '')}/api/auth/callback/github` : '/api/auth/callback/github'
+  const origin = normalizeOrigin(useBrowserOrigin(fallbackOrigin))
+  const callbackUrl = origin ? `${origin}/api/auth/callback/github` : '/api/auth/callback/github'
 
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/40 px-3.5 py-2.5">
-      <code className="text-xs break-all text-foreground">{callbackUrl}</code>
-      <CopyButton value={callbackUrl} />
-    </div>
-  )
+  return <CopyableCodeRow value={callbackUrl} />
 }
 
 export function AdminOAuthSetupGuide({ fallbackOrigin = '' }: { fallbackOrigin?: string }) {
+  const origin = normalizeOrigin(useBrowserOrigin(fallbackOrigin))
+  const homepageUrl = origin || '/'
+
   return (
-    <div className="space-y-5 rounded-2xl border p-5 text-sm">
+    <div className="space-y-6 rounded-2xl border p-5 text-sm">
       <div className="space-y-1">
         <h2 className="font-medium text-foreground">Set up GitHub admin sign-in</h2>
         <p className="text-xs text-muted-foreground">
-          Create a GitHub OAuth App, add the 4 environment variables on your host, and redeploy once.
+          Complete these four steps on this page to configure GitHub OAuth and enable <code>/admin</code> sign-in.
         </p>
       </div>
 
-      <div className="space-y-2">
-        <p className="text-xs font-medium text-foreground">1. Authorization callback URL</p>
-        <CallbackUrlBox fallbackOrigin={fallbackOrigin} />
-      </div>
+      <section className="space-y-3 border-t pt-4">
+        <div className="space-y-1">
+          <p className="text-xs font-medium text-foreground">1. Create a GitHub OAuth App</p>
+          <p className="text-xs text-muted-foreground">
+            Open{' '}
+            <a
+              href="https://github.com/settings/applications/new"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 font-medium text-foreground underline underline-offset-4"
+            >
+              GitHub → New OAuth App
+              <ExternalLinkIcon className="size-3" />
+            </a>
+            , enter any <strong className="font-medium text-foreground">Application name</strong> (such as{' '}
+            <code className="text-foreground">Nimora</code>), and paste the two URLs below:
+          </p>
+        </div>
 
-      <div className="space-y-2">
-        <p className="text-xs font-medium text-foreground">2. Find your numeric ADMIN_GITHUB_ID</p>
+        <CopyableCodeRow label="Homepage URL" value={homepageUrl} />
+        <CopyableCodeRow
+          label="Authorization callback URL"
+          value={origin ? `${origin}/api/auth/callback/github` : '/api/auth/callback/github'}
+        />
+
+        <p className="text-xs text-muted-foreground">
+          Click <strong className="font-medium text-foreground">Register application</strong>, copy the{' '}
+          <strong className="font-medium text-foreground">Client ID</strong>, then click{' '}
+          <strong className="font-medium text-foreground">Generate a new client secret</strong> and copy the secret
+          before leaving the page (GitHub only displays the full secret once).
+        </p>
+      </section>
+
+      <section className="space-y-2.5 border-t pt-4">
+        <div className="space-y-1">
+          <p className="text-xs font-medium text-foreground">2. Find your numeric ADMIN_GITHUB_ID</p>
+          <p className="text-xs text-muted-foreground">
+            Only this single GitHub account is allowed to manage this site. Look up your numeric user ID by username
+            below (do not use your username or Client ID).
+          </p>
+        </div>
         <GitHubIdLookup />
-      </div>
+      </section>
 
-      <div className="space-y-2">
-        <p className="text-xs font-medium text-foreground">3. Generate AUTH_SECRET (keep constant across deploys)</p>
+      <section className="space-y-2.5 border-t pt-4">
+        <div className="space-y-1">
+          <p className="text-xs font-medium text-foreground">3. Generate AUTH_SECRET</p>
+          <p className="text-xs text-muted-foreground">
+            Signs admin sessions and encrypts S3/R2 and AI provider keys saved in PostgreSQL. Generate once and keep it
+            unchanged across redeploys.
+          </p>
+        </div>
         <AuthSecretGenerator />
-      </div>
+      </section>
 
-      <div className="space-y-1.5 border-t pt-4 text-xs text-muted-foreground">
-        <p className="font-medium text-foreground">Required environment variables</p>
-        <ul className="list-disc space-y-1 pl-4">
-          <li>
-            <code className="text-foreground">GITHUB_CLIENT_ID</code> &amp;{' '}
-            <code className="text-foreground">GITHUB_CLIENT_SECRET</code> (Secret)
-          </li>
-          <li>
-            <code className="text-foreground">ADMIN_GITHUB_ID</code> (numeric ID from step 2)
-          </li>
-          <li>
-            <code className="text-foreground">AUTH_SECRET</code> (Secret — encrypts saved storage &amp; AI keys in PostgreSQL)
-          </li>
+      <section className="space-y-3 border-t pt-4 text-xs text-muted-foreground">
+        <div className="space-y-1">
+          <p className="font-medium text-foreground">4. Save these 4 environment variables and restart</p>
+          <p>
+            Add the 4 variables below to your deployment environment variables or <code className="text-foreground">.env</code>{' '}
+            file, then redeploy or restart the app and refresh this page to sign in.
+          </p>
+        </div>
+
+        <ul className="space-y-2">
+          {REQUIRED_ENV_VARIABLES.map(variable => (
+            <li
+              key={variable.name}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-muted/40 px-3.5 py-2"
+            >
+              <div className="space-y-0.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <code className="font-medium text-foreground">{variable.name}</code>
+                  <span className="rounded bg-background px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                    {variable.kind}
+                  </span>
+                </div>
+                <p>{variable.source}</p>
+              </div>
+              <CopyButton value={variable.name} label="Copy name" />
+            </li>
+          ))}
         </ul>
-      </div>
+
+        <p>
+          Storage (S3 / Cloudflare R2) and AI provider keys are configured inside{' '}
+          <code className="text-foreground">/admin/settings</code> after signing in—no extra environment variables are
+          needed.
+        </p>
+      </section>
     </div>
   )
 }
