@@ -7,3 +7,54 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+---
+
+# Nimora 工程协作与架构规范
+
+> 本文件面向在本仓库协作的开发者与 AI Coding Agent，约定稳定不变的代码边界、UI 存放策略与验证方式。
+> 阶段规划与功能演进路线见 [`docs/roadmap.md`](./docs/roadmap.md)，两者职责分离、互不替代。
+
+## 1. 模块分层与依赖边界（由 `eslint.config.mjs` 强校验）
+
+- 顶层依赖方向：**`lib/`、`components/`、`hooks/` → `modules/`（按 `moduleTiers` 逐层向上）→ `app/`**。
+- 当前模块层级（`eslint.config.mjs`）：`[['auth', 'markdown'], ['media'], ['posts', 'gallery'], ['search'], ['site'], ['agent']]`。
+  - 新增 `modules/<能力>/` 时必须同步登记到 `eslint.config.mjs` 的 `moduleTiers`。
+  - 同层模块禁止互引；下层禁止引用上层；跨模块和跨顶层目录统一使用 `@/` 路径导入。
+- **前后端隔离**：`modules/*/server/` 仅允许服务端调用；客户端组件只能通过 `server/actions/` 或 `app/api/` 路由与服务端通信（ESLint `serverOnly` 规则强拦截）。
+
+## 2. UI 组件存放与视觉规范
+
+任何新写或重构 UI 组件，按下面四层判定树就位，不混放：
+
+1. **`app/`（仅路由入口）**：只放 Next.js 路由约定文件（`page.tsx`、`layout.tsx`、`route.ts` 等及其测试），不存放可复用 UI 组件。
+2. **`modules/<能力>/ui/`（业务组件）**：凡是认识业务数据模型、Server Action、领域文案或特定功能状态的组件（文章、草稿、媒体库、画廊、搜索、站点配置、Agent 对话等），一律放进所属模块的 `ui/` 目录。
+3. **`components/layout/`（全站版式骨架）**：仅放与业务无关的全站布局容器与导航骨架（如 `Canvas`、`PageHeader`、`Panes`、`AdminNav`）。
+4. **`components/` 原语目录（严禁出现任何业务逻辑与 `@/modules/*` 引用）**：
+   - `components/ui/`：严格保留给 `npx shadcn` 官方 CLI 管理的组件（对齐 `components.json`）；修改站点样式（如胶囊圆角、语义变量）后应记录在 `components/BASELINE.md` 以便后续 diff 升级。
+   - `components/ai-elements/`：保留给 Vercel `AI Elements` CLI 引入的对话界面原语。
+   - `components/motion/`：存放基于 `motion` 的动效与视觉增强原语，不混入 `components/ui/`。
+   - `components/primitives/`：仅放极少数不来自外部 CLI、又确需跨模块复用的纯自写无业务基础控件（如基础表单包装）。
+
+**视觉与样式铁律**：
+- 公开站与管理后台共享同一套 shadcn + Motion 设计体系；全站对齐 1200px 12 列画布与 `app/globals.css` 语义变量。
+- **严禁直接写 Tailwind 色板字面色**（如 `bg-zinc-*`、`text-white`，由 ESLint `semanticColors` 自动拦截），统一使用 `bg-background`、`text-muted-foreground`、`bg-code` 等语义角色。
+- 所有路由常量统一收口在 `lib/routes.ts`（开启 `typedRoutes` 校验），导航遵循“同一栏目任一时刻只在一处显示”。
+
+## 3. 数据、安全与 AI 配置边界
+
+- **数据库与迁移**：统一使用 Drizzle PostgreSQL Schema（`modules/*/server/schema.ts`）与 `./drizzle` 迁移；本地 `self-hosted` 留空 `DATABASE_URL` 时走嵌入式 PGlite，托管平台（`serverless`）约束由 `lib/server/platform.ts` 统一隔离。
+- **内容与媒体隔离**：文章使用 UUID 身份（`nimora-post/v1`）；未发布草稿与未公开关联图片严格限制仅管理员可读；跨平台数据目录与密钥读取只走服务端工具。
+- **AI 能力单入口四行配置**：统一读取 `AI_PROTOCOL`（`openai-responses` | `openai-chat` | `anthropic` | `google`）、`AI_BASE_URL`、`AI_API_KEY`、`AI_DEFAULT_MODEL`（及可选 `TOOL_APPROVAL_SECRET`）；API Key 与底层 Endpoint 绝不下发客户端，也不进入 `site.json`。
+- **绝对不向仓库或日志提交或打印 `.env.local` 中的真实密钥**。
+
+## 4. 验证与命令约定
+
+- 代码或配置改动完成后按需验证以下检查：
+  - `npm run check-types`（`next typegen && tsc --noEmit`）
+  - `npm run lint`（含模块层级、跨界导入与语义颜色规则检查）
+  - `npm test`（Vitest 单元测试，局部改动可先跑对应目录单测）
+  - `npm run build`（自建生产构建需设置 `SITE_URL`，如 `SITE_URL=http://127.0.0.1:3000`）
+  - `npm run test:e2e`（Playwright 端到端回归）
+- 在 Windows PowerShell 环境执行复合命令时使用 `;` 配合 `$LASTEXITCODE` 检查，不使用 `&&`。
+
