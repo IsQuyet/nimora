@@ -3,18 +3,18 @@ services:
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-nim}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nim}
-      POSTGRES_DB: ${POSTGRES_DB:-nim}
+      POSTGRES_USER: ${POSTGRES_USER:-nimora}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nimora}
+      POSTGRES_DB: ${POSTGRES_DB:-nimora}
     volumes:
-      - nim_pgdata:/var/lib/postgresql/data
+      - nimora_pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-nim} -d ${POSTGRES_DB:-nim}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-nimora} -d ${POSTGRES_DB:-nimora}"]
       interval: 5s
       timeout: 5s
       retries: 10
 
-  nim:
+  nimora:
     build:
       context: .
       args:
@@ -29,7 +29,7 @@ services:
       NODE_ENV: production
       SITE_URL: ${SITE_URL}
       NIMORA_DEPLOY_MODE: ${NIMORA_DEPLOY_MODE:-self-hosted}
-      DATABASE_URL: postgres://${POSTGRES_USER:-nim}:${POSTGRES_PASSWORD:-nim}@postgres:5432/${POSTGRES_DB:-nim}
+      DATABASE_URL: postgres://${POSTGRES_USER:-nimora}:${POSTGRES_PASSWORD:-nimora}@postgres:5432/${POSTGRES_DB:-nimora}
       DATA_DIR: /app/.data
       AUTH_SECRET: ${AUTH_SECRET:-}
       GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
@@ -37,8 +37,8 @@ services:
       ADMIN_GITHUB_ID: ${ADMIN_GITHUB_ID:-}
       TOOL_APPROVAL_SECRET: ${TOOL_APPROVAL_SECRET:-}
     volumes:
-      - nim_data:/app/.data
+      - nimora_data:/app/.data
 
 volumes:
-  nim_pgdata:
-  nim_data:
+  nimora_pgdata:
+  nimora_data:
