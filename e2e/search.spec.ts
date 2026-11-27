@@ -25,7 +25,7 @@ test('跨内容站内搜索支持页头 Ctrl+K 弹窗与独立 /search 页面，
   })
 
   await login()
-  await page.goto('/admin/gallery')
+  await page.goto('/admin/media')
   const upload = page.waitForResponse(
     response => response.url().endsWith('/api/admin/media') && response.request().method() === 'POST',
   )

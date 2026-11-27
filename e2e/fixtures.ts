@@ -57,7 +57,7 @@ export async function signIn(page: Page, origin: string) {
   const state = new URL(authorization.url).searchParams.get('state')
   assert.ok(state)
   await page.goto(`${origin}/api/auth/callback/github?code=admin&state=${encodeURIComponent(state)}`)
-  await expect(page.getByRole('heading', { name: 'Admin', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible()
 }
 
 export async function expireSession(page: Page, runtime: Runtime) {

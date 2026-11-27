@@ -45,7 +45,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 - **数据库与迁移**：统一使用 Drizzle PostgreSQL Schema（`modules/*/server/schema.ts`）与 `./drizzle` 迁移；本地 `self-hosted` 留空 `DATABASE_URL` 时走嵌入式 PGlite，托管平台（`serverless`）约束由 `lib/server/platform.ts` 统一隔离。
 - **内容与媒体隔离**：文章使用 UUID 身份（`nimora-post/v1`）；未发布草稿与未公开关联图片严格限制仅管理员可读；跨平台数据目录与密钥读取只走服务端工具。
-- **AI 能力单入口四行配置**：统一读取 `AI_PROTOCOL`（`openai-responses` | `openai-chat` | `anthropic` | `google`）、`AI_BASE_URL`、`AI_API_KEY`、`AI_DEFAULT_MODEL`（及可选 `TOOL_APPROVAL_SECRET`）；API Key 与底层 Endpoint 绝不下发客户端，也不进入 `site.json`。
+- **最小启动环境变量与加密凭据入库**：启动只需数据库（`self-hosted` 留空 `DATABASE_URL` 走嵌入式 PGlite）与登录/加密锚点（`AUTH_SECRET`、`GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET`、`ADMIN_GITHUB_ID`）。R2/S3 存储连接参数与 AI 供应商/模型策略配置均通过 `AUTH_SECRET` 派生 AES-256-GCM 密文存入数据库并在 `/admin/settings/*` 图形界面管理（绝不下发客户端或明文落库）。
 - **绝对不向仓库或日志提交或打印 `.env.local` 中的真实密钥**。
 
 ## 4. 验证与命令约定

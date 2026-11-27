@@ -58,8 +58,8 @@ test('访客从页头进入登录页，管理员从页头菜单进入管理、�
 
   await page.goto('/')
   await page.getByRole('button', { name: 'Admin menu' }).click()
-  await page.getByRole('menuitem', { name: 'Content' }).click()
-  await expect(page.getByRole('heading', { name: 'Admin', exact: true })).toBeVisible()
+  await page.getByRole('menuitem', { name: 'Overview' }).click()
+  await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible()
 
   await page.getByRole('button', { name: 'Admin menu' }).click()
   await page.getByRole('menuitem', { name: 'Sign out' }).click()

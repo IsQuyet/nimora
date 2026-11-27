@@ -13,8 +13,8 @@ test.beforeAll(async () => {
 test('画廊从草稿到公开灯箱与详情页，以及首页独立策展控制端到端闭环', async ({ page, browser, login, runtime }) => {
   await login()
   await page.setViewportSize({ width: 1280, height: 800 })
-  await page.goto('/admin/gallery')
-  await expect(page.getByRole('heading', { name: 'Gallery', level: 1 })).toBeVisible()
+  await page.goto('/admin/media')
+  await expect(page.getByRole('heading', { name: 'Media & Gallery', level: 1 })).toBeVisible()
 
   // 上传第一张图片并先存为草稿，验证匿名访问隔离。
   const uploadFirst = page.waitForResponse(
@@ -102,9 +102,9 @@ test('画廊从草稿到公开灯箱与详情页，以及首页独立策展控�
     await reader.close()
   }
 
-  // 管理员通过 /admin/home 单独控制首页条目与区块显隐。
-  await page.goto('/admin/home')
-  await expect(page.getByRole('heading', { name: 'Homepage', level: 1 })).toBeVisible()
+  // 管理员通过 /admin/settings/homepage 控制首页条目与区块显隐。
+  await page.goto('/admin/settings/homepage')
+  await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible()
 
   await page.getByLabel('Selection mode', { exact: true }).nth(1).selectOption('manual')
   await page.getByLabel('Choose gallery entry to add', { exact: true }).selectOption({ label: 'Harbor Dawn' })

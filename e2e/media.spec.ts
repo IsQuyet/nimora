@@ -232,7 +232,7 @@ test('后台媒体库展示引用关系，并仅允许删除未被引用的图�
 
   const mediaPage = await context.newPage()
   await mediaPage.goto('/admin/media')
-  await expect(mediaPage.getByRole('heading', { name: 'Media', exact: true })).toBeVisible()
+  await expect(mediaPage.getByRole('heading', { name: 'Media & Gallery', exact: true })).toBeVisible()
   const mediaList = mediaPage.getByRole('list', { name: 'Media assets' })
   const usedCard = mediaList.locator(':scope > li', { hasText: 'used.png' })
   const orphanCard = mediaList.locator(':scope > li', { hasText: 'orphan.png' })

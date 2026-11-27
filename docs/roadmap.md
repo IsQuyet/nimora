@@ -50,8 +50,8 @@
 - [ ] 本地启动 `npm run dev` 完成站点资料、Markdown 示例渲染与画廊灯箱的直观体验确认。
 
 ### Phase 2：第三方集成配置入库 & 后台信息架构重整
-- [ ] **服务端统一密钥加密基础设施**：基于 `AUTH_SECRET`（`getAuthSecret()`）派生 AES-256-GCM 加密能力，第三方 Secret（R2/S3 `secretAccessKey`、AI `apiKey`）统一加密落库，后台接口只进不出（仅返回脱敏状态，不回传明文）。
-- [ ] **`/admin` 后台信息架构重整（仪表盘 + 独立文章入口 + 合并媒体画廊 + 统一设置中心，4 个一级入口）**：
+- [x] **服务端统一密钥加密基础设施**：基于 `AUTH_SECRET`（`getAuthSecret()`）派生 AES-256-GCM 加密能力，第三方 Secret（R2/S3 `secretAccessKey`、AI `apiKey`）统一加密落库，后台接口只进不出（仅返回脱敏状态，不回传明文）。
+- [x] **`/admin` 后台信息架构重整（仪表盘 + 独立文章入口 + 合并媒体画廊 + 统一设置中心，4 个一级入口）**：
   - **`Overview`（`/admin`）**：后台仪表盘总览——聚合文章/草稿/媒体与画廊统计、数据库/R2 存储/AI 供应商就绪状态（未配置时直达对应设置页）、最近草稿快捷入口与 `agent_runs` 近期用量摘要。
   - **`Posts`（`/admin/posts`，统一 `/admin/posts/*` 与 `/admin/import`）**：独立文章管理列表、草稿、修订历史与导入导出（对应 `posts*` 7 张表）。
   - **`Media`（`/admin/media`）**：合并原 Media 与 Gallery 后台管理，统一承载图片资产上传、复制文章配图 Markdown、画廊作品发布与孤儿资产清理（对应 `media_assets` + `gallery_items`）。
@@ -59,12 +59,12 @@
     - `/admin/settings/site`：站点基础信息、作者简介、社交链接、项目/经历、JSON 导入导出（`site_settings` + `site_entries`）。
     - `/admin/settings/homepage`：首页板块顺序、显隐与精选策略（`site_home_sections` + `site_home_items`）。
     - `/admin/settings/storage`：R2 / S3 存储连接参数、加密密钥与连接测试（媒体文件仍存 R2/S3 或本地盘；**彻底移除 `S3_*` 环境变量**）。
-    - `/admin/settings/agent`：多 AI 供应商维护、加密 `apiKey`、拉取 `/models`、协议兼容开关（如 `openai-responses` 无状态 `store: false`、自定义推理模型 `reasoning.encrypted_content` 标记）、抽屉精选模型清单与 `agent_runs` 审计（**彻底移除 `AI_*` 环境变量**，落地后同步更新 `AGENTS.md`）。
-- [ ] **取消重复聊天页，全站对话收口到侧边抽屉**：移除 `/admin/agent` 聊天室页面（仅保留侧边抽屉作为全站对话入口）。
+    - `/admin/settings/agent`：多 AI 供应商维护、加密 `apiKey`、拉取 `/models`、协议兼容开关（如 `openai-responses` 无状态 `store: false`、自定义推理模型 `reasoning.encrypted_content` 标记）、抽屉精选模型清单与 `agent_runs` 审计（**彻底移除 `AI_*` 环境变量**，同步更新 `AGENTS.md`）。
+- [x] **取消重复聊天页，全站对话收口到侧边抽屉**：移除 `/admin/agent` 聊天室页面（仅保留侧边抽屉作为全站对话入口）。
 - [ ] **取消短步数硬截断，确立额度与安全边界（不做 Web BYOK）**：
-  - 移除 `ADMIN_AGENT_MAX_STEPS = 6` 类人为短步数限制，仅保留极高防死循环熔断上限。
-  - 放弃访客网页端自带 Key（BYOK，规避浏览器 `localStorage` XSS 泄密与中转信任问题）；未来面向普通登录用户采用站长可控的**基础免费额度（Quota / 限流）**。
-  - 延续站内工具只读隔离与 `save_post_draft` 基于 `post_revisions` 的 HMAC 人工审批边界。
+  - [x] 移除 `ADMIN_AGENT_MAX_STEPS = 6` 类人为短步数限制，仅保留防死循环熔断上限（40 步）。
+  - [ ] 放弃访客网页端自带 Key（BYOK，规避浏览器 `localStorage` XSS 泄密与中转信任问题）；后续面向普通登录用户补齐站长可控的**基础免费额度（Quota / 限流）**。
+  - [x] 延续站内工具只读隔离与 `save_post_draft` 基于 `post_revisions` 的 HMAC 人工审批边界。
 
 ### Phase 3：线上真实环境闭环验收
 - [ ] 在 GitHub 授权 Vercel App 访问 `IsQuyet/nimora` 并完成仓库绑定与代码推送，在空白 Neon 库自动触发首次建表与 Seed。
