@@ -44,6 +44,7 @@ export const routes = {
     settingsHomepage: route('/admin/settings/homepage'),
     settingsStorage: route('/admin/settings/storage'),
     settingsAgent: route('/admin/settings/agent'),
+    guide: route('/admin/guide'),
     login: route('/admin/login'),
     import: route('/admin/import'),
     newPost: route('/admin/posts/new'),

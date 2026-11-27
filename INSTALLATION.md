@@ -51,7 +51,7 @@
      <SITE_URL>/api/auth/callback/github
      ```
      例如本地开发填写 `http://localhost:3000/api/auth/callback/github`，正式站填写 `https://example.com/api/auth/callback/github`。
-   - **获取数字账号 ID**：可通过 `https://api.github.com/users/<你的用户名>` 返回 JSON 中的 `id` 字段获取数字 ID，填入 `ADMIN_GITHUB_ID`。
+   - **获取数字账号 ID**：可打开 GitHub 主页右键头像看 `/u/<数字>`、访问 `https://api.github.com/users/<你的用户名>`，或启动后直接在 `/admin/login` / `/admin/guide` 使用站内查询工具获取，填入 `ADMIN_GITHUB_ID`。
 
 4. **启动开发服务器**
 
@@ -152,12 +152,14 @@ docker compose up -d --build
 
 ### 第二步：开启 `/admin` 后台登录与加密根密钥
 
-1. 拿到第一步的线上地址（例如 `https://your-site.vercel.app`）后，在 GitHub Developer Settings 创建一个 OAuth App，将回调地址设为：
+1. 拿到第一步的线上地址后，直接访问 **`https://<你的站点域名>/admin/login`**，页面内置了免 CLI 辅助工具，可直接复制准确的 **Callback URL**、按 GitHub 用户名查询 **`ADMIN_GITHUB_ID`**，以及一键生成 **`AUTH_SECRET`**。
+2. 在 GitHub Developer Settings 创建一个 OAuth App，将回调地址设为：
    `https://your-site.vercel.app/api/auth/callback/github`
-2. 在 Vercel 项目 **Settings -> Environment Variables** 中添加以下 4 个必需变量：
-   - `GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET`、`ADMIN_GITHUB_ID`（数字账号 ID 可通过 `https://api.github.com/users/<用户名>` 查询）
-   - `AUTH_SECRET`（生成命令：`node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`）
-3. 触发一次 Redeploy，即可通过 `/admin` 登录后台在线写作与发布。
+3. 在 Vercel 项目 **Settings -> Environment Variables** 中添加以下 4 个必需变量：
+   - `GITHUB_CLIENT_ID`（Config）与 `GITHUB_CLIENT_SECRET`（Secret）
+   - `ADMIN_GITHUB_ID`（数字账号 ID，可直接在 `/admin/login` 页面工具查出并复制）
+   - `AUTH_SECRET`（Secret — 请固定保存，勿随每次部署改动，以免已入库加密的图床与 AI 凭据无法解密）
+4. 触发一次 Redeploy，即可通过 `/admin` 登录后台在线写作与发布；登录后可在 `/admin/guide` 随时查阅使用手册与辅助工具。
 
 ### 第三步：按需在后台启用图床（S3 / R2）与 AI 写作助手
 

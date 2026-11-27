@@ -34,6 +34,9 @@ export default async function AdminOverviewPage() {
               <Button asChild variant="outline">
                 <Link href={routes.admin.settingsSite}>Settings</Link>
               </Button>
+              <Button asChild variant="ghost">
+                <Link href={routes.admin.guide}>Guide</Link>
+              </Button>
             </>
           }
         />
