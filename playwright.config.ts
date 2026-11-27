@@ -9,7 +9,7 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
-    channel: 'chrome',
+    ...(process.env.CI ? {} : { channel: 'chrome' }),
     headless: true,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
