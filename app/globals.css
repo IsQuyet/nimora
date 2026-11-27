@@ -152,7 +152,7 @@
 
 @layer base {
   html {
-    scrollbar-gutter: stable;
+    scrollbar-width: none;
   }
 
   *,
@@ -164,9 +164,9 @@
   }
 }
 
-/* 自定义滚动条外观：复用语义前景/背景对比色，配合 scrollbar-gutter 消除显隐导致的横向挤动。 */
+/* 隐藏根视口占用宽度的系统滚动条（由 OverlayScrollbar 悬浮承载）；内部局部滚动区域保留细滚动条。 */
 @supports not selector(::-webkit-scrollbar) {
-  * {
+  body * {
     scrollbar-width: thin;
     scrollbar-color: color-mix(in oklab, var(--foreground) 22%, transparent) transparent;
   }
@@ -194,6 +194,10 @@
 
 ::-webkit-scrollbar-corner {
   background: transparent;
+}
+
+html::-webkit-scrollbar {
+  display: none;
 }
 
 /* 正文排版的颜色取自语义变量，明暗主题随变量切换。 */
