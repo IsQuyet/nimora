@@ -1,10 +1,10 @@
 import { parseSiteConfigBundle } from '../modules/site/site-model'
 import { test, expect } from './fixtures'
 
-test('管理员通过 /admin/site 修改站点资料并导出 JSON 后，首页、页头与页面标题实时生效', async ({ page, browser, login, runtime }) => {
+test('管理员通过 /admin/settings/site 修改站点资料并导出 JSON 后，首页、页头与页面标题实时生效', async ({ page, browser, login, runtime }) => {
   await login()
-  await page.goto('/admin/site')
-  await expect(page.getByRole('heading', { name: 'Site settings', level: 1 })).toBeVisible()
+  await page.goto('/admin/settings/site')
+  await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible()
   await expect(page.getByText('Runtime & storage status', { exact: true })).toBeVisible()
 
   await page.getByLabel('Site name', { exact: true }).fill('Quyet Notes')
