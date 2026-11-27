@@ -5,12 +5,12 @@ import { connection } from 'next/server'
 import { routes } from '@/lib/routes'
 import { withDatabase } from '@/lib/server/database'
 import {
-  hasMediaUploadStorage,
   isDatabaseConfigured,
   resolvePlatformEnvironment,
 } from '@/lib/server/platform'
 import { withAdmin } from '@/modules/auth/server/admin'
 import { getAuthOptions } from '@/modules/auth/server/auth'
+import { hasConfiguredMediaStorage } from '@/modules/media/server/storage'
 import { DEFAULT_PROFILE, DEFAULT_SITE } from '../data'
 import type { SiteConfig, SiteEnvironmentStatus, SiteInfo } from '../site-model'
 import { createSiteStore, type SiteStore } from './site-store'
@@ -44,14 +44,14 @@ export const getSiteShell = cache(async (): Promise<SiteShellData> => {
   }
 })
 
-export function getSiteEnvironmentStatus(): SiteEnvironmentStatus {
+export async function getSiteEnvironmentStatus(): Promise<SiteEnvironmentStatus> {
   const platform = resolvePlatformEnvironment()
   return {
     deployMode: platform.deployMode,
     providerLabel: platform.providerLabel,
     hasPersistentDisk: platform.hasPersistentDisk,
     databaseConfigured: isDatabaseConfigured(),
-    mediaStorageConfigured: hasMediaUploadStorage(),
+    mediaStorageConfigured: await hasConfiguredMediaStorage(),
     authConfigured: getAuthOptions() !== null,
   }
 }
@@ -65,6 +65,6 @@ export async function getAdminSiteData(): Promise<AdminSiteData> {
   if (!result.authorized) redirect(routes.admin.login)
   return {
     config: result.value,
-    environment: getSiteEnvironmentStatus(),
+    environment: await getSiteEnvironmentStatus(),
   }
 }

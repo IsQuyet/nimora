@@ -19,7 +19,7 @@ export function withAdminWritingStore<T>(operation: (store: WritingStore) => Pro
 }
 
 export function withAdminMediaDatabase<T>(operation: (database: AppDatabase, storage: MediaStorage) => Promise<T> | T) {
-  return withAdmin(() => withDatabase(database => operation(database, createConfiguredMediaStorage())))
+  return withAdmin(() => withDatabase(async database => operation(database, await createConfiguredMediaStorage(database))))
 }
 
 export async function getAdminPosts() {

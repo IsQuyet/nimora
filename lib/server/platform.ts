@@ -71,9 +71,3 @@ export function isDatabaseConfigured(environment: SiteEnvironment = process.env)
   if (environment.DATABASE_URL?.trim()) return true
   return resolvePlatformEnvironment(environment).hasPersistentDisk
 }
-
-/** 判断当前运行环境是否具备可持久化写入的图片媒体存储能力。 */
-export function hasMediaUploadStorage(environment: SiteEnvironment = process.env): boolean {
-  if (environment.S3_BUCKET?.trim()) return true
-  return resolvePlatformEnvironment(environment).hasPersistentDisk
-}

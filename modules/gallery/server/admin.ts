@@ -14,9 +14,10 @@ export function withAdminGalleryStore<T>(operation: (store: GalleryStore) => Pro
 export async function getAdminGallery() {
   const result = await withAdmin(() =>
     withDatabase(async database => {
+      const storage = await createConfiguredMediaStorage(database)
       const [items, assets] = await Promise.all([
         createGalleryStore(database).listAll(),
-        createMediaStore(database, createConfiguredMediaStorage()).list(),
+        createMediaStore(database, storage).list(),
       ])
       return { items, assets: assets.filter(asset => asset.state === 'ready') }
     }),

@@ -185,7 +185,7 @@ export function SiteAdmin({
           <div>
             <dt className="text-xs uppercase">Media storage</dt>
             <dd className="text-foreground">
-              {environment.mediaStorageConfigured ? 'Ready' : 'Disabled (configure S3_BUCKET)'}
+              {environment.mediaStorageConfigured ? 'Ready' : 'Not configured'}
             </dd>
           </div>
           <div>

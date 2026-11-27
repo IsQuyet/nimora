@@ -24,17 +24,18 @@ export async function GET(request: Request, { params }: MediaRouteContext) {
   const parsed = mediaIdSchema.safeParse(candidate)
   if (!parsed.success) return notFound()
 
-  const storage = createConfiguredMediaStorage()
   const found = await withDatabase(async database => {
+    const storage = await createConfiguredMediaStorage(database)
     const asset = await createMediaStore(database, storage).get(parsed.data)
     if (!asset || asset.state !== 'ready') return null
-    return { asset, publicAsset: await isSiteMediaPublished(database, asset.id) }
+    const publicAsset = await isSiteMediaPublished(database, asset.id)
+    const bytes = publicAsset || Boolean(await getAdminSession()) ? await storage.read(asset) : null
+    return { asset, publicAsset, bytes }
   })
   if (!found) return notFound()
-  const { asset, publicAsset } = found
+  const { asset, publicAsset, bytes } = found
 
   if (!publicAsset && !(await getAdminSession())) return notFound()
-  const bytes = await storage.read(asset)
   if (!bytes) return notFound()
 
   const etag = `"${asset.sha256}"`

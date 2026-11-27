@@ -1,10 +1,12 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, open, link, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
+import { getSharedDatabase, type AppDatabase } from '@/lib/server/database'
 import { getMediaDirectory } from '@/lib/server/data-paths'
-import { resolvePlatformEnvironment } from '@/lib/server/platform'
+import { isDatabaseConfigured, resolvePlatformEnvironment } from '@/lib/server/platform'
 import { mediaIdSchema, mediaImageFormats, mediaTypeSchema, type MediaAsset } from '../model'
 import { createS3MediaStorage } from './s3-storage'
+import { createConfiguredS3Storage } from './storage-settings'
 
 export { createS3MediaStorage }
 
@@ -88,7 +90,7 @@ export function createFileMediaStorage(root: string): MediaStorage {
 
 export class UnconfiguredMediaStorageError extends Error {
   constructor() {
-    super('无持久化本地磁盘环境下必须配置 S3_BUCKET（S3 / Cloudflare R2）才能写入或删除媒体文件。')
+    super('无持久化本地磁盘环境下需先在 /admin/settings/storage 配置 S3 / Cloudflare R2 对象存储。')
   }
 }
 
@@ -106,28 +108,23 @@ export function createUnconfiguredMediaStorage(): MediaStorage {
   }
 }
 
-/** 按环境选择媒体存储后端：配置了 S3/R2 桶时走对象存储；有持久盘时写入本地目录；无持久盘且未配桶时禁用写入。 */
-export function createConfiguredMediaStorage(): MediaStorage {
-  const bucket = process.env.S3_BUCKET?.trim()
-  if (!bucket) {
-    return resolvePlatformEnvironment().hasPersistentDisk
-      ? createFileMediaStorage(getMediaDirectory())
-      : createUnconfiguredMediaStorage()
+/** 按数据库配置与运行环境选择媒体存储后端：已启用 S3/R2 时走对象存储；有持久盘时走本地目录；无持久盘且未配置时禁用写入。 */
+export async function createConfiguredMediaStorage(database?: AppDatabase): Promise<MediaStorage> {
+  if (database || isDatabaseConfigured()) {
+    const resolvedDb = database ?? await getSharedDatabase()
+    const s3 = await createConfiguredS3Storage(resolvedDb)
+    if (s3) return s3
   }
 
-  const accessKeyId = process.env.S3_ACCESS_KEY_ID?.trim()
-  const secretAccessKey = process.env.S3_SECRET_ACCESS_KEY?.trim()
-  if (!accessKeyId || !secretAccessKey) {
-    throw new Error('已设置 S3_BUCKET，但缺少 S3_ACCESS_KEY_ID 或 S3_SECRET_ACCESS_KEY。')
-  }
+  return resolvePlatformEnvironment().hasPersistentDisk
+    ? createFileMediaStorage(getMediaDirectory())
+    : createUnconfiguredMediaStorage()
+}
 
-  return createS3MediaStorage({
-    bucket,
-    region: process.env.S3_REGION?.trim() || 'auto',
-    endpoint: process.env.S3_ENDPOINT?.trim() || undefined,
-    accessKeyId,
-    secretAccessKey,
-    keyPrefix: process.env.S3_KEY_PREFIX?.trim() || 'media',
-    forcePathStyle: process.env.S3_FORCE_PATH_STYLE?.trim() === 'true',
-  })
+/** 判断当前数据库配置与运行环境是否具备可持久化写入的媒体存储能力。 */
+export async function hasConfiguredMediaStorage(database?: AppDatabase): Promise<boolean> {
+  if (resolvePlatformEnvironment().hasPersistentDisk) return true
+  if (!database && !isDatabaseConfigured()) return false
+  const resolvedDb = database ?? await getSharedDatabase()
+  return (await createConfiguredS3Storage(resolvedDb)) !== null
 }
