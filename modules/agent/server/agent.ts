@@ -9,30 +9,32 @@ import { withAdmin } from '@/modules/auth/server/admin'
 import { getAuthSecret } from '@/modules/auth/server/secret'
 import type { MediaStorage } from '@/modules/media/server/storage'
 import {
-  ADMIN_AGENT_MAX_STEPS,
+  AGENT_MAX_STEPS_GUARD,
   AGENT_PRUNE_AFTER_MESSAGES,
+  DEFAULT_AGENT_PROTOCOL,
+  type AgentModelOption,
+  type AgentProtocol,
 } from '../model'
-import { createAgentConversationStore } from './conversation-store'
 import {
-  isAgentConfigured,
-  resolveAgentLanguageModel,
-  resolveAgentModelName,
-  resolveAgentProtocol,
-} from './provider'
+  getAgentSettingsData,
+  listEnabledModelOptions,
+  type OpenAIProviderStepOptions,
+} from './provider-store'
 import { createAdminAgentTools } from './tools'
-
-export {
-  isAgentConfigured,
-  resolveAgentLanguageModel,
-  resolveAgentModelName,
-  resolveAgentProtocol,
-}
 
 export type AgentRunMetrics = {
   stepCount: number
   inputTokens: number
   outputTokens: number
   stoppedBy: string
+}
+
+export type AgentRuntimeStatus = {
+  configured: boolean
+  databaseConfigured: boolean
+  protocol: AgentProtocol
+  model: string
+  models: AgentModelOption[]
 }
 
 function buildAdminWritingInstructions(contextPostId?: string | null): string {
@@ -61,62 +63,72 @@ export function resolveToolApprovalSecret(environment: NodeJS.ProcessEnv = proce
   return createHmac('sha256', authSecret).update('nimora:agent-approval:v1').digest('base64url')
 }
 
-export function getAgentRuntimeStatus() {
-  return {
-    configured: isAgentConfigured(),
-    protocol: resolveAgentProtocol(),
-    model: resolveAgentModelName(),
-    databaseConfigured: isDatabaseConfigured(),
+export async function getAgentRuntimeStatus(): Promise<AgentRuntimeStatus> {
+  const databaseConfigured = isDatabaseConfigured()
+  if (!databaseConfigured) {
+    return {
+      configured: false,
+      databaseConfigured: false,
+      protocol: DEFAULT_AGENT_PROTOCOL,
+      model: '',
+      models: [],
+    }
+  }
+
+  try {
+    const database = await getSharedDatabase()
+    const models = await listEnabledModelOptions(database)
+    const defaultOption = models.find(item => item.isDefault) ?? models[0] ?? null
+    return {
+      configured: models.length > 0,
+      databaseConfigured: true,
+      protocol: defaultOption?.protocol ?? DEFAULT_AGENT_PROTOCOL,
+      model: defaultOption?.modelId ?? '',
+      models,
+    }
+  } catch {
+    return {
+      configured: false,
+      databaseConfigured: true,
+      protocol: DEFAULT_AGENT_PROTOCOL,
+      model: '',
+      models: [],
+    }
   }
 }
 
-export async function getAdminAgentPageState(options: { postId?: string | null } = {}) {
+export async function getAdminAgentSettingsPageData() {
   const result = await withAdmin(async () => {
-    const runtime = getAgentRuntimeStatus()
-    if (!runtime.databaseConfigured) {
-      return {
-        ...runtime,
-        conversations: [],
-        activeDetail: null,
-      }
-    }
-
     const database = await getSharedDatabase()
-    const store = createAgentConversationStore(database)
-    const conversations = await store.listConversations({ postId: options.postId })
-    const activeDetail = conversations.length > 0 ? await store.getConversation(conversations[0].id) : null
-    return {
-      ...runtime,
-      conversations,
-      activeDetail,
-    }
+    return getAgentSettingsData(database)
   })
   if (!result.authorized) redirect(routes.admin.login)
   return result.value
 }
 
-/** 创建管理员写作助手 Agent（带步数熔断、上下文裁剪、写草稿人工审批及轨迹回调）。 */
+/** 创建管理员写作助手 Agent（带防死循环熔断、上下文裁剪、写草稿人工审批及供应商级协议选项）。 */
 export function createAdminWritingAgent({
   database,
   storage,
   model,
-  modelName,
+  providerOptions,
   approvalSecret = resolveToolApprovalSecret(),
   contextPostId = null,
   onRunCompleted,
 }: {
   database: AppDatabase
   storage: MediaStorage
-  model?: LanguageModel
-  modelName?: string
+  model: LanguageModel
+  providerOptions?: OpenAIProviderStepOptions
   approvalSecret?: string
   contextPostId?: string | null
   onRunCompleted?: (metrics: AgentRunMetrics) => Promise<void> | void
 }) {
   return new ToolLoopAgent({
-    model: model ?? resolveAgentLanguageModel(process.env, modelName),
+    model,
     instructions: buildAdminWritingInstructions(contextPostId),
     tools: createAdminAgentTools({ database, storage }),
+    ...(providerOptions ? { providerOptions } : {}),
     toolApproval: {
       save_post_draft: ({ postId, title }) => ({
         type: 'user-approval',
@@ -126,7 +138,7 @@ export function createAdminWritingAgent({
       }),
     },
     experimental_toolApprovalSecret: approvalSecret,
-    stopWhen: isStepCount(ADMIN_AGENT_MAX_STEPS),
+    stopWhen: isStepCount(AGENT_MAX_STEPS_GUARD),
     prepareStep: async ({ messages }) => {
       if (messages.length <= AGENT_PRUNE_AFTER_MESSAGES) return {}
       return {

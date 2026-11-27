@@ -1,162 +1,145 @@
 // @vitest-environment node
-import { describe, expect, it, vi } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  fetchAvailableAgentModels,
-  isAgentConfigured,
-  normalizeAgentProtocol,
-  resolveAgentLanguageModel,
-  resolveAgentModelName,
-  resolveAgentProtocol,
-  resolveAgentProviderConfig,
-} from './provider'
+  closeDatabaseConnections,
+  initializeDatabase,
+  openDatabase,
+  type ManagedDatabase,
+} from '@/lib/server/database'
+import { createProtocolLanguageModel, fetchUpstreamModels } from './provider'
+import {
+  buildProviderOptions,
+  getAgentSettingsData,
+  importAgentModelsForProvider,
+  listEnabledModelOptions,
+  resolveConfiguredModelTarget,
+  saveAgentModel,
+  saveAgentProvider,
+  setDefaultAgentModel,
+} from './provider-store'
 
-describe('AI 单入口多协议与 /models 解析', () => {
-  it('默认回退为 openai-responses 与各协议默认模型，不再读取旧 OPENAI_* 变量', () => {
-    const legacyOnly = {
-      OPENAI_API_KEY: 'sk-old-ignored',
-      OPENAI_MODEL: 'gpt-4o-mini',
-    }
-    expect(isAgentConfigured(legacyOnly)).toBe(false)
+let directory: string
+let filename: string
+let database: ManagedDatabase
+const masterSecret = 'agent-provider-test-master-secret'
 
-    const env = {
-      AI_API_KEY: 'sk-unified',
-      AI_BASE_URL: 'https://newapi.example/v1',
-      AI_DEFAULT_MODEL: 'gpt-4o-mini',
-    }
-    expect(resolveAgentProviderConfig(env)).toEqual({
+beforeEach(async () => {
+  directory = mkdtempSync(join(tmpdir(), 'nim-agent-provider-'))
+  filename = join(directory, 'pgdata')
+  await initializeDatabase(filename)
+  database = await openDatabase(filename)
+})
+
+afterEach(async () => {
+  await database?.close()
+  await closeDatabaseConnections()
+  if (directory) rmSync(directory, { recursive: true, force: true })
+})
+
+describe('AI 多协议适配器、上游 /models 拉取与数据库配置', () => {
+  it('能为四种受支持协议创建对应的 LanguageModel 实例并向 /models 拉取清单', async () => {
+    const responsesModel = createProtocolLanguageModel({
       protocol: 'openai-responses',
-      apiKey: 'sk-unified',
-      baseURL: 'https://newapi.example/v1',
-      defaultModel: 'gpt-4o-mini',
+      apiKey: 'k1',
+      modelId: 'gpt-4.1-mini',
     })
-    expect(isAgentConfigured(env)).toBe(true)
-    expect(resolveAgentProtocol(env)).toBe('openai-responses')
-    expect(resolveAgentModelName(env)).toBe('gpt-4o-mini')
-    expect(resolveAgentProviderConfig({ AI_PROTOCOL: 'anthropic', AI_API_KEY: 'sk-ant' }).defaultModel).toBe(
-      'claude-sonnet-4-5',
-    )
-    expect(resolveAgentProviderConfig({ AI_PROTOCOL: 'google', AI_API_KEY: 'g-key' }).defaultModel).toBe(
-      'gemini-2.5-flash',
-    )
-    expect(normalizeAgentProtocol('openai')).toBe('openai-responses')
-  })
-
-  it('能为四种受支持协议与运行时覆盖模型创建对应的 LanguageModel 实例', () => {
-    const responsesModel = resolveAgentLanguageModel({
-      AI_PROTOCOL: 'openai-responses',
-      AI_API_KEY: 'k1',
-      AI_DEFAULT_MODEL: 'gpt-4.1-mini',
-    })
-    const chatModel = resolveAgentLanguageModel(
-      {
-        AI_PROTOCOL: 'openai-chat',
-        AI_API_KEY: 'k2',
-        AI_BASE_URL: 'https://newapi.example/v1',
-        AI_DEFAULT_MODEL: 'deepseek-chat',
-      },
-      'qwen-max',
-    )
-    const anthropicModel = resolveAgentLanguageModel({
-      AI_PROTOCOL: 'anthropic',
-      AI_API_KEY: 'k3',
-    })
-    const googleModel = resolveAgentLanguageModel({
-      AI_PROTOCOL: 'google',
-      AI_API_KEY: 'k4',
-    })
-
-    if (typeof responsesModel !== 'string') {
-      expect(responsesModel.provider).toBe('openai.responses')
-      expect(responsesModel.modelId).toBe('gpt-4.1-mini')
-    }
-    if (typeof chatModel !== 'string') {
-      expect(chatModel.provider).toBe('openai.chat')
-      expect(chatModel.modelId).toBe('qwen-max')
-    }
-    if (typeof anthropicModel !== 'string') {
-      expect(anthropicModel.provider).toBe('anthropic.messages')
-      expect(anthropicModel.modelId).toBe('claude-sonnet-4-5')
-    }
-    if (typeof googleModel !== 'string') {
-      expect(googleModel.provider).toBe('google.generative-ai')
-      expect(googleModel.modelId).toBe('gemini-2.5-flash')
-    }
-  })
-
-  it('能按协议请求上游 /models 列表，并在上游不支持时保留默认模型降级返回', async () => {
-    const openaiFetch = vi.fn(async () =>
-      new Response(
-        JSON.stringify({
-          data: [{ id: 'deepseek-chat' }, { id: 'claude-sonnet-4-5' }, { id: 'deepseek-chat' }],
-        }),
-        { status: 200, headers: { 'content-type': 'application/json' } },
-      ),
-    )
-
-    const openaiResult = await fetchAvailableAgentModels(
-      {
-        AI_PROTOCOL: 'openai-chat',
-        AI_BASE_URL: 'https://newapi.example/v1/',
-        AI_API_KEY: 'sk-newapi',
-        AI_DEFAULT_MODEL: 'gpt-4.1-mini',
-      },
-      openaiFetch as unknown as typeof fetch,
-    )
-    expect(openaiFetch).toHaveBeenCalledWith(
-      'https://newapi.example/v1/models',
-      expect.objectContaining({
-        headers: { Authorization: 'Bearer sk-newapi' },
-      }),
-    )
-    expect(openaiResult).toEqual({
+    const chatModel = createProtocolLanguageModel({
       protocol: 'openai-chat',
-      defaultModel: 'gpt-4.1-mini',
-      models: ['gpt-4.1-mini', 'deepseek-chat', 'claude-sonnet-4-5'],
-      fetched: true,
+      apiKey: 'k2',
+      baseURL: 'https://openrouter.ai/api/v1/',
+      modelId: 'deepseek-chat',
+    })
+    const anthropicModel = createProtocolLanguageModel({
+      protocol: 'anthropic',
+      apiKey: 'k3',
+      modelId: 'claude-sonnet-4-5',
+    })
+    const googleModel = createProtocolLanguageModel({
+      protocol: 'google',
+      apiKey: 'k4',
+      modelId: 'gemini-2.5-flash',
     })
 
-    const googleFetch = vi.fn(async () =>
+    if (typeof responsesModel !== 'string') expect(responsesModel.provider).toBe('openai.responses')
+    if (typeof chatModel !== 'string') expect(chatModel.provider).toBe('openai.chat')
+    if (typeof anthropicModel !== 'string') expect(anthropicModel.provider).toBe('anthropic.messages')
+    if (typeof googleModel !== 'string') expect(googleModel.provider).toBe('google.generative-ai')
+
+    const mockFetch = vi.fn(async () =>
       new Response(
         JSON.stringify({
-          models: [{ name: 'models/gemini-2.5-pro' }, { name: 'models/gemini-2.5-flash' }],
+          data: [{ id: 'gpt-4o' }, { id: 'deepseek-chat' }, { id: 'gpt-4o' }],
         }),
         { status: 200, headers: { 'content-type': 'application/json' } },
       ),
     )
-    const googleResult = await fetchAvailableAgentModels(
-      {
-        AI_PROTOCOL: 'google',
-        AI_API_KEY: 'g-key',
-      },
-      googleFetch as unknown as typeof fetch,
+    const discovered = await fetchUpstreamModels(
+      { protocol: 'openai-chat', baseURL: 'https://custom-gateway.test/v1/', apiKey: 'sk-test' },
+      mockFetch as unknown as typeof fetch,
     )
-    expect(googleFetch).toHaveBeenCalledWith(
-      'https://generativelanguage.googleapis.com/v1beta/models',
-      expect.objectContaining({
-        headers: { 'x-goog-api-key': 'g-key' },
-      }),
-    )
-    expect(googleResult.models).toEqual(['gemini-2.5-flash', 'gemini-2.5-pro'])
-
-    const fallbackResult = await fetchAvailableAgentModels(
-      {
-        AI_PROTOCOL: 'anthropic',
-        AI_BASE_URL: 'https://api.anthropic.com',
-        AI_API_KEY: 'ant-key',
-      },
-      (async () => new Response('Not Found', { status: 404 })) as unknown as typeof fetch,
-    )
-    expect(fallbackResult).toEqual({
-      protocol: 'anthropic',
-      defaultModel: 'claude-sonnet-4-5',
-      models: ['claude-sonnet-4-5'],
-      fetched: false,
-      error: 'Upstream /models returned HTTP 404.',
-    })
+    expect(discovered.ok).toBe(true)
+    expect(discovered.models).toEqual(['gpt-4o', 'deepseek-chat'])
+    expect(mockFetch).toHaveBeenCalledWith('https://custom-gateway.test/v1/models', expect.any(Object))
   })
 
-  it('缺少 AI_API_KEY 或协议不受支持时明确报错', () => {
-    expect(() => resolveAgentLanguageModel({})).toThrow(/AI_API_KEY/)
-    expect(() => normalizeAgentProtocol('unknown-proto')).toThrow(/AI_PROTOCOL/)
+  it('将供应商密钥加密存库、支持按供应商与模型策略生成 openai-responses 兼容选项', async () => {
+    const provider = await saveAgentProvider(
+      database,
+      {
+        name: 'Custom OpenAI Compatible',
+        protocol: 'openai-responses',
+        baseUrl: 'https://custom-gateway.test/v1',
+        apiKey: 'sk-real-secret-9999',
+        enabled: true,
+        statelessStore: true,
+      },
+      { masterSecret },
+    )
+
+    expect(provider.hasApiKey).toBe(true)
+    expect(provider.apiKeyMask).toBe('sk-••••9999')
+    expect(JSON.stringify(provider)).not.toContain('sk-real-secret-9999')
+
+    await importAgentModelsForProvider(database, provider.id, ['gpt-4.1-mini', 'o3-mini'])
+    const settingsBefore = await getAgentSettingsData(database)
+    const reasoningModel = settingsBefore.models.find(item => item.modelId === 'o3-mini')
+    expect(reasoningModel).toBeDefined()
+
+    // 标记推理模型并设为默认
+    await saveAgentModel(database, {
+      id: reasoningModel!.id,
+      providerId: provider.id,
+      modelId: 'o3-mini',
+      label: 'o3-mini',
+      isReasoning: true,
+      isDefault: true,
+      enabled: true,
+      sortOrder: 0,
+    })
+
+    const resolvedReasoning = await resolveConfiguredModelTarget(database, 'o3-mini', { masterSecret })
+    expect(resolvedReasoning?.modelId).toBe('o3-mini')
+    expect(resolvedReasoning?.providerOptions).toEqual({
+      openai: { store: false, forceReasoning: true },
+    })
+
+    const resolvedMini = await resolveConfiguredModelTarget(database, 'gpt-4.1-mini', { masterSecret })
+    expect(resolvedMini?.providerOptions).toEqual({
+      openai: { store: false },
+    })
+
+    // 非 openai-responses 协议不注入 openai providerOptions
+    expect(buildProviderOptions('openai-chat', { statelessStore: true, isReasoning: true })).toBeUndefined()
+
+    const enabledOptions = await listEnabledModelOptions(database)
+    expect(enabledOptions[0]?.modelId).toBe('o3-mini')
+    expect(enabledOptions[0]?.isDefault).toBe(true)
+
+    await setDefaultAgentModel(database, settingsBefore.models[0].id)
+    const updatedOptions = await listEnabledModelOptions(database)
+    expect(updatedOptions.find(item => item.isDefault)?.modelId).toBe(settingsBefore.models[0].modelId)
   })
 })

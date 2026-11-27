@@ -2,8 +2,9 @@ import { connection } from 'next/server'
 import { z } from 'zod'
 import { getSharedDatabase } from '@/lib/server/database'
 import { isDatabaseConfigured } from '@/lib/server/platform'
-import { resolveAgentModelName } from '@/modules/agent/server/agent'
+import { DEFAULT_AGENT_MODEL } from '@/modules/agent/model'
 import { createAgentConversationStore } from '@/modules/agent/server/conversation-store'
+import { listEnabledModelOptions } from '@/modules/agent/server/provider-store'
 import { withAdmin } from '@/modules/auth/server/admin'
 import { hasAllowedAgentOrigin, jsonAgentError } from '../guards'
 
@@ -62,11 +63,13 @@ export async function POST(request: Request) {
     }
 
     const database = await getSharedDatabase()
+    const enabledModels = await listEnabledModelOptions(database)
+    const defaultModel = enabledModels.find(item => item.isDefault)?.modelId ?? enabledModels[0]?.modelId ?? DEFAULT_AGENT_MODEL
     const conversation = await createAgentConversationStore(database).createConversation({
       id: parsed.data.id,
       title: parsed.data.title,
       postId: parsed.data.postId ?? null,
-      model: resolveAgentModelName(),
+      model: defaultModel,
     })
     return Response.json({ conversation }, { status: 201, headers: { 'Cache-Control': 'no-store' } })
   })

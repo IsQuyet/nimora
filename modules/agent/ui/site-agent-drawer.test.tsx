@@ -38,15 +38,11 @@ beforeEach(() => {
 })
 
 describe('SiteAgentDrawer 全站页头抽屉入口', () => {
-  it('未登录访客或身处 /admin/agent 页面时不渲染抽屉按钮', () => {
+  it('未登录访客不渲染抽屉按钮，且不再受旧 /admin/agent 隐藏规则限制', () => {
     mocks.useSession.mockReturnValueOnce({ data: null })
-    const { container, rerender } = render(
+    const { container } = render(
       <SiteAgentDrawer configured databaseConfigured model="gpt-4.1-mini" />,
     )
-    expect(container.firstChild).toBeNull()
-
-    mocks.usePathname.mockReturnValue('/admin/agent')
-    rerender(<SiteAgentDrawer configured databaseConfigured model="gpt-4.1-mini" />)
     expect(container.firstChild).toBeNull()
   })
 

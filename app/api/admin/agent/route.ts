@@ -8,11 +8,10 @@ import { isDatabaseConfigured } from '@/lib/server/platform'
 import type { AdminAgentUIMessage } from '@/modules/agent/model'
 import {
   createAdminWritingAgent,
-  isAgentConfigured,
-  resolveAgentModelName,
   type AgentRunMetrics,
 } from '@/modules/agent/server/agent'
 import { createAgentConversationStore } from '@/modules/agent/server/conversation-store'
+import { resolveConfiguredModelTarget } from '@/modules/agent/server/provider-store'
 import { withAdmin } from '@/modules/auth/server/admin'
 import { createConfiguredMediaStorage } from '@/modules/media/server/storage'
 import { hasAllowedAgentOrigin, jsonAgentError } from './guards'
@@ -36,9 +35,6 @@ export async function POST(request: Request) {
     if (!isDatabaseConfigured()) {
       return jsonAgentError('Database (DATABASE_URL) is not configured.', 503)
     }
-    if (!isAgentConfigured()) {
-      return jsonAgentError('Agent model API key (AI_API_KEY) is not configured.', 503)
-    }
 
     const authorized = await withAdmin(async () => {
       let body: unknown
@@ -54,17 +50,26 @@ export async function POST(request: Request) {
       }
 
       const database = await getSharedDatabase()
-      const storage = createConfiguredMediaStorage()
+      const resolvedTarget = await resolveConfiguredModelTarget(database, parsed.data.model)
+      if (!resolvedTarget) {
+        return jsonAgentError(
+          'No enabled AI provider or model is configured. Configure one in Settings → Agent.',
+          503,
+        )
+      }
+
+      const storage = await createConfiguredMediaStorage(database)
       const conversationStore = createAgentConversationStore(database)
       const conversationId = parsed.data.conversationId ?? randomUUID()
       const contextPostId = parsed.data.postId ?? null
-      const modelName = parsed.data.model ?? resolveAgentModelName()
+      const modelName = resolvedTarget.modelId
 
       let runMetrics: AgentRunMetrics | null = null
       const agent = createAdminWritingAgent({
         database,
         storage,
-        modelName,
+        model: resolvedTarget.languageModel,
+        providerOptions: resolvedTarget.providerOptions,
         contextPostId,
         onRunCompleted(metrics) {
           runMetrics = metrics

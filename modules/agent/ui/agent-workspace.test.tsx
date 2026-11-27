@@ -337,42 +337,84 @@ describe('AgentWorkspace 组件', () => {
     expect(screen.getByText('Old paragraph.')).toBeDefined()
     expect(screen.getByText('Updated paragraph.')).toBeDefined()
     expect(screen.getByText('+1 / -1 lines')).toBeDefined()
-    expect(screen.getByText('Previous topic')).toBeDefined()
 
     fireEvent.click(screen.getByRole('button', { name: 'Show full body' }))
     expect(screen.queryByLabelText('Draft diff preview')).toBeNull()
+
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Conversation history' }), { key: 'Enter' })
+    expect(screen.getByText('Previous topic')).toBeDefined()
   })
 
-  it('点击模型状态可按需拉取 /api/admin/agent/models、支持搜索筛选并切换模型', async () => {
+  it('模型选择器展示后台已启用模型并支持刷新与切换', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(
         JSON.stringify({
+          configured: true,
           defaultModel: 'gpt-4.1-mini',
-          models: ['gpt-4.1-mini', 'claude-sonnet-4-5', 'deepseek-chat'],
-          fetched: true,
+          models: [
+            {
+              id: 'm1',
+              providerId: 'p1',
+              providerName: 'OpenAI',
+              protocol: 'openai-responses',
+              modelId: 'gpt-4.1-mini',
+              label: 'gpt-4.1-mini',
+              isReasoning: false,
+              isDefault: true,
+            },
+            {
+              id: 'm2',
+              providerId: 'p2',
+              providerName: 'Anthropic',
+              protocol: 'anthropic',
+              modelId: 'claude-sonnet-4-5',
+              label: 'Claude Sonnet 4.5',
+              isReasoning: false,
+              isDefault: false,
+            },
+          ],
         }),
         { status: 200, headers: { 'content-type': 'application/json' } },
       ),
     )
 
     try {
-      render(<AgentWorkspace configured databaseConfigured model="gpt-4.1-mini" />)
+      render(
+        <AgentWorkspace
+          configured
+          databaseConfigured
+          model="gpt-4.1-mini"
+          models={[
+            {
+              id: 'm1',
+              providerId: 'p1',
+              providerName: 'OpenAI',
+              protocol: 'openai-responses',
+              modelId: 'gpt-4.1-mini',
+              label: 'gpt-4.1-mini',
+              isReasoning: false,
+              isDefault: true,
+            },
+          ]}
+        />,
+      )
 
       fireEvent.click(screen.getByRole('button', { name: 'Select model' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Refresh models' }))
 
       await waitFor(() => {
         expect(fetchSpy).toHaveBeenCalledWith('/api/admin/agent/models', { cache: 'no-store' })
-        expect(screen.getByRole('option', { name: /deepseek-chat/ })).toBeDefined()
+        expect(screen.getByRole('option', { name: /Claude Sonnet 4\.5/ })).toBeDefined()
       })
 
-      fireEvent.change(screen.getByPlaceholderText('Search or enter model…'), {
-        target: { value: 'claude' },
+      fireEvent.change(screen.getByPlaceholderText('Filter enabled models…'), {
+        target: { value: 'Claude' },
       })
 
-      expect(screen.queryByRole('option', { name: /deepseek-chat/ })).toBeNull()
-      fireEvent.click(screen.getByRole('option', { name: /claude-sonnet-4-5/ }))
+      expect(screen.queryByRole('option', { name: /gpt-4.1-mini/ })).toBeNull()
+      fireEvent.click(screen.getByRole('option', { name: /Claude Sonnet 4\.5/ }))
 
-      expect(screen.getByRole('button', { name: 'Select model' }).textContent).toContain('claude-sonnet-4-5')
+      expect(screen.getByRole('button', { name: 'Select model' }).textContent).toContain('Claude Sonnet 4.5')
     } finally {
       fetchSpy.mockRestore()
     }

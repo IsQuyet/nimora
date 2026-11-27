@@ -11,33 +11,33 @@ import {
   ModelSelectorItem,
   ModelSelectorList,
   ModelSelectorName,
-  ModelSelectorSeparator,
   ModelSelectorTrigger,
 } from '@/components/ai-elements/model-selector'
 import { PromptInputButton } from '@/components/ai-elements/prompt-input'
 import { Button } from '@/components/ui/button'
 import { routes } from '@/lib/routes'
+import type { AgentModelOption } from '../model'
 
-type ModelsDiscoveryResponse = {
+type CuratedModelsResponse = {
+  configured: boolean
   defaultModel: string
-  models: string[]
-  fetched: boolean
-  error?: string
+  models: AgentModelOption[]
 }
 
 /**
- * 基于官方 `@ai-elements/model-selector` 的可搜索模型切换器，挂载在输入栏底部工具区。
- * 仅在管理员打开面板时按需拉取上游 `/models`，失败或未实现时静默降级并允许手工输入模型名。
+ * 基于官方 `@ai-elements/model-selector` 的模型切换器，展示后台 Settings → Agent 已启用的模型清单。
  */
 export function AgentModelPicker({
   defaultModel,
   selectedModel,
+  models = [],
   configured,
   disabled = false,
   onSelectModel,
 }: {
   defaultModel: string
   selectedModel: string
+  models?: AgentModelOption[]
   configured: boolean
   disabled?: boolean
   onSelectModel: (model: string) => void
@@ -45,41 +45,48 @@ export function AgentModelPicker({
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [loading, setLoading] = useState(false)
-  const [hasLoaded, setHasLoaded] = useState(false)
-  const [discoveryError, setDiscoveryError] = useState<string | null>(null)
-  const [discoveredModels, setDiscoveredModels] = useState<string[]>(() => [defaultModel])
+  const [errorText, setErrorText] = useState<string | null>(null)
+  const [loadedModels, setLoadedModels] = useState<AgentModelOption[]>(models)
 
-  async function loadModels() {
+  async function refreshModels() {
     if (!configured || loading) return
     setLoading(true)
-    setDiscoveryError(null)
+    setErrorText(null)
     try {
       const response = await fetch(routes.admin.agentModelsApi, { cache: 'no-store' })
       if (!response.ok) {
-        setDiscoveryError(`HTTP ${response.status}`)
+        setErrorText(`HTTP ${response.status}`)
         return
       }
-      const payload = (await response.json()) as ModelsDiscoveryResponse
-      const list = Array.isArray(payload.models) && payload.models.length > 0 ? payload.models : [defaultModel]
-      setDiscoveredModels(Array.from(new Set([defaultModel, ...list])))
-      setDiscoveryError(payload.fetched ? null : (payload.error ?? null))
-      setHasLoaded(true)
+      const payload = (await response.json()) as CuratedModelsResponse
+      if (Array.isArray(payload.models) && payload.models.length > 0) {
+        setLoadedModels(payload.models)
+      }
     } catch {
-      setDiscoveryError('Failed to fetch /models')
+      setErrorText('Failed to refresh models')
     } finally {
       setLoading(false)
     }
   }
 
-  const allOptions = useMemo(
-    () => Array.from(new Set([defaultModel, selectedModel, ...discoveredModels].filter(Boolean))),
-    [defaultModel, selectedModel, discoveredModels],
-  )
-
-  const customCandidate = query.trim()
-  const showCustomCandidate = Boolean(
-    customCandidate && !allOptions.some(item => item.toLowerCase() === customCandidate.toLowerCase()),
-  )
+  const options = useMemo<AgentModelOption[]>(() => {
+    const base = loadedModels.length > 0 ? loadedModels : models
+    if (base.length > 0) return base
+    if (!defaultModel && !selectedModel) return []
+    const fallbackId = selectedModel || defaultModel
+    return [
+      {
+        id: fallbackId,
+        providerId: 'default',
+        providerName: 'Configured',
+        protocol: 'openai-responses',
+        modelId: fallbackId,
+        label: fallbackId,
+        isReasoning: false,
+        isDefault: true,
+      },
+    ]
+  }, [loadedModels, models, defaultModel, selectedModel])
 
   function handleChoose(nextModel: string) {
     onSelectModel(nextModel)
@@ -91,19 +98,21 @@ export function AgentModelPicker({
     return (
       <span className="inline-flex items-center gap-1 px-2 text-xs text-muted-foreground">
         <SparklesIcon className="size-3.5" />
-        <code className="text-foreground">{selectedModel}</code>
+        <span>Unconfigured</span>
       </span>
     )
   }
+
+  const activeLabel =
+    options.find(item => item.modelId === selectedModel || item.id === selectedModel)?.label ||
+    selectedModel ||
+    defaultModel
 
   return (
     <ModelSelector
       open={open}
       onOpenChange={next => {
         setOpen(next)
-        if (next && configured && !hasLoaded && !loading) {
-          void loadModels()
-        }
         if (!next) setQuery('')
       }}
     >
@@ -116,7 +125,7 @@ export function AgentModelPicker({
           className="max-w-44 gap-1 text-xs"
         >
           <SparklesIcon className="size-3.5 shrink-0" />
-          <span className="truncate font-mono">{selectedModel}</span>
+          <span className="truncate font-mono">{activeLabel}</span>
           <ChevronDownIcon className="size-3 shrink-0 opacity-70" />
         </PromptInputButton>
       </ModelSelectorTrigger>
@@ -124,26 +133,32 @@ export function AgentModelPicker({
         <div className="pr-10">
           <ModelSelectorInput
             aria-label="Search models"
-            placeholder="Search or enter model…"
+            placeholder="Filter enabled models…"
             value={query}
             onValueChange={setQuery}
           />
         </div>
         <ModelSelectorList>
-          <ModelSelectorEmpty>
-            {showCustomCandidate ? 'Press below to use custom model.' : 'No matching models.'}
-          </ModelSelectorEmpty>
-          <ModelSelectorGroup heading="Available models">
-            {allOptions.map(option => {
-              const active = option === selectedModel
+          <ModelSelectorEmpty>No enabled models found.</ModelSelectorEmpty>
+          <ModelSelectorGroup heading="Enabled models">
+            {options.map(option => {
+              const active = option.modelId === selectedModel || option.id === selectedModel
               return (
                 <ModelSelectorItem
-                  key={option}
-                  value={option}
-                  onSelect={() => handleChoose(option)}
+                  key={option.id}
+                  value={`${option.label} ${option.modelId} ${option.providerName}`}
+                  onSelect={() => handleChoose(option.id)}
                 >
-                  <ModelSelectorName className="font-mono text-xs">{option}</ModelSelectorName>
-                  {option === defaultModel && (
+                  <div className="min-w-0 flex-1">
+                    <ModelSelectorName className="truncate font-mono text-xs">
+                      {option.label}
+                    </ModelSelectorName>
+                    <p className="truncate text-[10px] text-muted-foreground">
+                      {option.providerName}
+                      {option.isReasoning ? ' · reasoning' : ''}
+                    </p>
+                  </div>
+                  {(option.isDefault || option.modelId === defaultModel) && (
                     <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
                       default
                     </span>
@@ -153,22 +168,10 @@ export function AgentModelPicker({
               )
             })}
           </ModelSelectorGroup>
-          {showCustomCandidate && (
-            <>
-              <ModelSelectorSeparator />
-              <ModelSelectorGroup heading="Custom">
-                <ModelSelectorItem value={customCandidate} onSelect={() => handleChoose(customCandidate)}>
-                  <ModelSelectorName className="font-mono text-xs">
-                    Use &ldquo;{customCandidate}&rdquo;
-                  </ModelSelectorName>
-                </ModelSelectorItem>
-              </ModelSelectorGroup>
-            </>
-          )}
         </ModelSelectorList>
         <div className="flex items-center justify-between gap-2 border-t px-3 py-1.5 text-[11px] text-muted-foreground">
           <span className="min-w-0 truncate">
-            {discoveryError ? discoveryError : `${allOptions.length} models`}
+            {errorText ? errorText : `${options.length} enabled`}
           </span>
           <Button
             type="button"
@@ -176,7 +179,7 @@ export function AgentModelPicker({
             size="sm"
             aria-label="Refresh models"
             disabled={loading}
-            onClick={() => void loadModels()}
+            onClick={() => void refreshModels()}
             className="h-6 px-2 text-[11px]"
           >
             {loading ? <Loader2Icon className="size-3 animate-spin" /> : <RefreshCwIcon className="size-3" />}
