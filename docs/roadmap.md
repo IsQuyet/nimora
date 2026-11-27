@@ -21,10 +21,11 @@
    - 未发布图片仅管理员可读；发布时由 `remark-rehype` 解析实际引用的站内图片并登记到 `post_publication_media`。
 
 4. **认证、存储与平台兼容层**
-   - 首版采用 GitHub 单管理员登录（Better Auth + PostgreSQL 会话，按 `ADMIN_GITHUB_ID` 授权），不开放公众注册、密码或 Passkey；表结构与迁移统一由 Drizzle PostgreSQL schema（`modules/*/server/schema.ts` + `./drizzle`）管理。
-   - **单一事实源 + 两类部署形态**：
+   - 首版采用 GitHub 单管理员登录（Better Auth + PostgreSQL 会话，按 `ADMIN_GITHUB_ID` 授权），后续扩展普通登录用户用于分配受控免费额度；表结构与迁移统一由 Drizzle PostgreSQL schema（`modules/*/server/schema.ts` + `./drizzle`）管理。
+   - **最小启动环境变量原则（只需数据库与登录/加密锚点）**：
      - 由 `lib/server/platform.ts` 统一区分 `self-hosted`（有持久本地盘）与 `serverless`（无持久本地盘）并隔离具体平台环境变量。
-     - `self-hosted` 支持零配置本地 `.data/`（嵌入式 PGlite、媒体存储、会话密钥）与外接 PostgreSQL / S3；`serverless` 必须配置 `DATABASE_URL`（未配置时首页与各公开入口展示明确的待配置提示，不伪造静态内容），媒体上传需配置 `S3_BUCKET`（R2 / S3 / MinIO）。
+     - 启动阶段真正强依赖的外部配置收敛为**数据库与身份/加密锚点**：`self-hosted` 支持零配置本地 `.data/`（嵌入式 PGlite、媒体存储、会话密钥）；`serverless` 只需配置 `DATABASE_URL`、登录鉴权与根密钥 `AUTH_SECRET`（未配置数据库时首页与各公开入口展示明确的待配置提示，不伪造静态内容）。
+     - **外接第三方服务配置入库计划**：R2/S3 对象存储连接参数（媒体文件本身仍存 R2/S3 或本地盘，入库的是连接配置）与 AI 供应商配置均不再长期依赖大量环境变量，统一由服务端加密入库并通过管理后台图形化配置、热生效。
    - **`content/` 可观察数据结构与一次性 Seed**：`content/site.json`（`nimora-site/v1`）、`content/blog/*.md`（`nimora-post/v1`）与 `content/gallery/`（`nimora-gallery/v1`）在全新空库首次初始化时一次性写入数据库（由 `site_settings.bootstrap_seed` 标记防复活），日常作为人类可读样本与导入导出格式。
 
 5. **当前阶段开发原则**
@@ -42,17 +43,30 @@
 
 ---
 
-## 三、下一阶段开发路线（AI-Native 演进与线上闭环）
+## 三、下一阶段开发路线（配置入库、后台重整与线上闭环）
 
 ### Phase 1：本地完整测试收口
-- [ ] 完成全量 Vitest 与 Playwright `npm run test:e2e`（含 `/admin/site` 端到端闭环）回归验证。
+- [ ] 完成全量 Vitest 与 Playwright `npm run test:e2e` 回归验证。
 - [ ] 本地启动 `npm run dev` 完成站点资料、Markdown 示例渲染与画廊灯箱的直观体验确认。
 
-### Phase 2：AI-Native / Agent 基础能力（`modules/agent`）
-- [ ] **最小 Agent Runtime 与受限工具层**：复用现有 `posts`、`gallery`、`search`、`site` 服务定义强类型 Zod 工具，自行实现可控的多轮 Tool Calling Loop（步数上限、超时、错误反馈与轨迹记录）。
-- [ ] **作者创作工作台 Agent（`/admin` 内部优先）**：仅管理员登录后可用，支持检索旧文关联、对比观点、匹配画廊/媒体库 `/media/<id>` 配图及协助起草/修改草稿（依托 `post_revisions` 草稿隔离保障安全）。
-- [ ] **站内原生 UI 交互与受限访客探索**：在补充足够真实内容及严格请求限流/预算控制后，评估向公开访客开放纯只读探索与站内导航联动。
+### Phase 2：第三方集成配置入库 & 后台信息架构重整
+- [ ] **服务端统一密钥加密基础设施**：基于 `AUTH_SECRET`（`getAuthSecret()`）派生 AES-256-GCM 加密能力，第三方 Secret（R2/S3 `secretAccessKey`、AI `apiKey`）统一加密落库，后台接口只进不出（仅返回脱敏状态，不回传明文）。
+- [ ] **`/admin` 后台信息架构重整（仪表盘 + 独立文章入口 + 合并媒体画廊 + 统一设置中心，4 个一级入口）**：
+  - **`Overview`（`/admin`）**：后台仪表盘总览——聚合文章/草稿/媒体与画廊统计、数据库/R2 存储/AI 供应商就绪状态（未配置时直达对应设置页）、最近草稿快捷入口与 `agent_runs` 近期用量摘要。
+  - **`Posts`（`/admin/posts`，统一 `/admin/posts/*` 与 `/admin/import`）**：独立文章管理列表、草稿、修订历史与导入导出（对应 `posts*` 7 张表）。
+  - **`Media`（`/admin/media`）**：合并原 Media 与 Gallery 后台管理，统一承载图片资产上传、复制文章配图 Markdown、画廊作品发布与孤儿资产清理（对应 `media_assets` + `gallery_items`）。
+  - **`Settings`（`/admin/settings/*`）**：统一配置中心，按模块拆分子路由（**彻底分离站点内容资料与系统底层集成**）：
+    - `/admin/settings/site`：站点基础信息、作者简介、社交链接、项目/经历、JSON 导入导出（`site_settings` + `site_entries`）。
+    - `/admin/settings/homepage`：首页板块顺序、显隐与精选策略（`site_home_sections` + `site_home_items`）。
+    - `/admin/settings/storage`：R2 / S3 存储连接参数、加密密钥与连接测试（媒体文件仍存 R2/S3 或本地盘；**彻底移除 `S3_*` 环境变量**）。
+    - `/admin/settings/agent`：多 AI 供应商维护、加密 `apiKey`、拉取 `/models`、协议兼容开关（如 `openai-responses` 无状态 `store: false`、自定义推理模型 `reasoning.encrypted_content` 标记）、抽屉精选模型清单与 `agent_runs` 审计（**彻底移除 `AI_*` 环境变量**，落地后同步更新 `AGENTS.md`）。
+- [ ] **取消重复聊天页，全站对话收口到侧边抽屉**：移除 `/admin/agent` 聊天室页面（仅保留侧边抽屉作为全站对话入口）。
+- [ ] **取消短步数硬截断，确立额度与安全边界（不做 Web BYOK）**：
+  - 移除 `ADMIN_AGENT_MAX_STEPS = 6` 类人为短步数限制，仅保留极高防死循环熔断上限。
+  - 放弃访客网页端自带 Key（BYOK，规避浏览器 `localStorage` XSS 泄密与中转信任问题）；未来面向普通登录用户采用站长可控的**基础免费额度（Quota / 限流）**。
+  - 延续站内工具只读隔离与 `save_post_draft` 基于 `post_revisions` 的 HMAC 人工审批边界。
 
 ### Phase 3：线上真实环境闭环验收
 - [ ] 在 GitHub 授权 Vercel App 访问 `IsQuyet/nimora` 并完成仓库绑定与代码推送，在空白 Neon 库自动触发首次建表与 Seed。
-- [ ] 配置生产 GitHub OAuth、轮换测试 R2 密钥，并在真实域名与真机环境下验收登录、媒体上传及中文输入法（IME）编辑器交互。
+- [ ] 仅配置最小启动环境变量（`DATABASE_URL`、GitHub OAuth、`AUTH_SECRET`、`ADMIN_GITHUB_ID`），随后在 `/admin/settings` 图形界面完成 R2 存储与 AI 供应商配置及连通测试。
+- [ ] 在真实域名与真机环境下验收登录、媒体上传、侧边抽屉 Agent 对话及中文输入法（IME）编辑器交互。
