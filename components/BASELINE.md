@@ -39,7 +39,7 @@
 | [`ai-elements/reasoning.tsx`](./ai-elements/reasoning.tsx) | 保持上游原版（流式自动展开与耗时折叠） |
 | [`ai-elements/model-selector.tsx`](./ai-elements/model-selector.tsx) | 保持上游原版（基于 `CommandDialog` 的可搜索模型弹窗） |
 | [`ai-elements/shimmer.tsx`](./ai-elements/shimmer.tsx) | 将动态 `motion.create` 收口为模块级静态映射以通过 React Compiler ESLint 校验 |
-| [`ai-elements/speech-input.tsx`](./ai-elements/speech-input.tsx) | Ref 同步移入 `useEffect`、脉冲边框与按钮文字改为语义色 `border-destructive/30` / `text-background`以通过 ESLint 校验 |
+| [`ai-elements/speech-input.tsx`](./ai-elements/speech-input.tsx) | Ref 同步移入 `useEffect`、脉冲边框与按钮文字改为语义色 `border-destructive/30` / `text-background`，并移除闲置态对 `variant` 的强制覆盖 |
 
 ---
 
