@@ -311,9 +311,8 @@ export const SpeechInput = ({
       <Button
         className={cn(
           "relative z-10 rounded-full transition-all duration-300",
-          isListening
-            ? "bg-destructive text-background hover:bg-destructive/80 hover:text-background"
-            : "bg-primary text-primary-foreground hover:bg-primary/80 hover:text-primary-foreground",
+          isListening &&
+            "bg-destructive text-background hover:bg-destructive/80 hover:text-background",
           className
         )}
         disabled={isDisabled}

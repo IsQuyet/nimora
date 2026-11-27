@@ -394,12 +394,11 @@ function AttachFilesButton({ disabled }: { disabled: boolean }) {
     <PromptInputButton
       aria-label="Attach"
       disabled={disabled || attachments.files.length >= MAX_ATTACHMENTS}
-      size="sm"
+      size="icon-sm"
       tooltip="Attach images or text files"
       onClick={() => attachments.openFileDialog()}
     >
-      <PaperclipIcon className="size-3.5" />
-      <span>Attach</span>
+      <PaperclipIcon className="size-4" />
     </PromptInputButton>
   )
 }
@@ -654,21 +653,30 @@ function AgentWorkspaceInner({
       )}
 
       <div className={cn(isDrawer ? 'flex min-h-0 flex-1 flex-col gap-3' : 'min-w-0 space-y-4')}>
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-muted/40 px-3.5 py-2 text-xs">
+        <div className="flex items-center justify-between gap-2 rounded-xl border bg-muted/40 px-3 py-1.5 text-xs">
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
-              <BotIcon className="size-3.5" />
-              Draft-safe Author Mode
-            </span>
-            {protocol && (
+            {!isDrawer && (
+              <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+                <BotIcon className="size-3.5" />
+                Draft-safe Author Mode
+              </span>
+            )}
+            {!isDrawer && protocol && (
               <span>Protocol: <code className="text-foreground">{protocol}</code></span>
             )}
             {contextPost ? (
-              <span className="truncate">
-                Context: <code className="text-foreground">{contextPost.title || contextPost.id.slice(0, 8)}</code>
+              <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
+                {isDrawer && <BotIcon className="size-3.5 shrink-0 text-foreground" />}
+                <span>Context:</span>
+                <code className="truncate text-foreground">{contextPost.title || contextPost.id.slice(0, 8)}</code>
               </span>
             ) : (
-              <span>Tools: 7 scoped tools</span>
+              isDrawer && (
+                <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+                  <BotIcon className="size-3.5" />
+                  Site context
+                </span>
+              )
             )}
           </div>
           {isDrawer && (
@@ -894,13 +902,6 @@ function AgentWorkspaceInner({
           <PromptInputFooter>
             <PromptInputTools>
               <AttachFilesButton disabled={!ready || isBusy} />
-              <AgentModelPicker
-                defaultModel={model}
-                selectedModel={selectedModel}
-                configured={configured}
-                disabled={isBusy}
-                onSelectModel={setSelectedModel}
-              />
               <SpeechInput
                 aria-label="Voice input"
                 disabled={!ready || isBusy}
@@ -908,21 +909,19 @@ function AgentWorkspaceInner({
                 variant="ghost"
                 onTranscriptionChange={handleSpeechTranscript}
               />
-            </PromptInputTools>
-            <PromptInputTools>
-              <span className="hidden text-xs text-muted-foreground sm:inline">
-                {status === 'submitted'
-                  ? 'Connecting…'
-                  : status === 'streaming'
-                    ? 'Streaming…'
-                    : 'Ready'}
-              </span>
-              <PromptInputSubmit
-                status={status}
-                onStop={handleStop}
-                disabled={!ready || (!isBusy && !hasComposerContent)}
+              <AgentModelPicker
+                defaultModel={model}
+                selectedModel={selectedModel}
+                configured={configured}
+                disabled={isBusy}
+                onSelectModel={setSelectedModel}
               />
             </PromptInputTools>
+            <PromptInputSubmit
+              status={status}
+              onStop={handleStop}
+              disabled={!ready || (!isBusy && !hasComposerContent)}
+            />
           </PromptInputFooter>
         </PromptInput>
       </div>

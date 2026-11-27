@@ -121,25 +121,13 @@ export function AgentModelPicker({
         </PromptInputButton>
       </ModelSelectorTrigger>
       <ModelSelectorContent title="Select model">
-        <div className="flex items-center border-b pr-2">
-          <div className="min-w-0 flex-1 [&_div[data-slot='command-input-wrapper']]:border-b-0">
-            <ModelSelectorInput
-              aria-label="Search models"
-              placeholder="Search or enter model…"
-              value={query}
-              onValueChange={setQuery}
-            />
-          </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Refresh models"
-            disabled={loading}
-            onClick={() => void loadModels()}
-          >
-            {loading ? <Loader2Icon className="size-3.5 animate-spin" /> : <RefreshCwIcon className="size-3.5" />}
-          </Button>
+        <div className="pr-10">
+          <ModelSelectorInput
+            aria-label="Search models"
+            placeholder="Search or enter model…"
+            value={query}
+            onValueChange={setQuery}
+          />
         </div>
         <ModelSelectorList>
           <ModelSelectorEmpty>
@@ -178,11 +166,23 @@ export function AgentModelPicker({
             </>
           )}
         </ModelSelectorList>
-        {discoveryError && (
-          <p className="border-t px-3 py-2 text-[11px] text-muted-foreground">
-            {discoveryError}
-          </p>
-        )}
+        <div className="flex items-center justify-between gap-2 border-t px-3 py-1.5 text-[11px] text-muted-foreground">
+          <span className="min-w-0 truncate">
+            {discoveryError ? discoveryError : `${allOptions.length} models`}
+          </span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-label="Refresh models"
+            disabled={loading}
+            onClick={() => void loadModels()}
+            className="h-6 px-2 text-[11px]"
+          >
+            {loading ? <Loader2Icon className="size-3 animate-spin" /> : <RefreshCwIcon className="size-3" />}
+            Refresh
+          </Button>
+        </div>
       </ModelSelectorContent>
     </ModelSelector>
   )
