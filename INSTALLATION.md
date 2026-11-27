@@ -18,7 +18,7 @@
    npm ci
    ```
 
-2. **配置环境变量**
+2. **配置最小启动环境变量**
 
    复制示例配置到 `.env.local`（不入库）：
 
@@ -26,37 +26,26 @@
    cp .env.example .env.local
    ```
 
-   各变量已按**能力分组与推荐配置顺序**整理在 [.env.example](./.env.example) 中：
+   启动仅依赖数据库与登录/加密锚点（R2/S3 存储与 AI 供应商全部在登录后到 `/admin/settings` 图形界面配置，不再使用 `S3_*` 或 `AI_*` 环境变量），各变量定义见 [.env.example](./.env.example)：
 
    | 分组 | 变量名 | 必填范围 | 说明 |
    | --- | --- | --- | --- |
-   | `[1/6]` 站点与部署 | `SITE_URL` | **自建生产构建必填**；本地开发与平台兼容层环境可留空 | 必须是完整的 HTTP 或 HTTPS 站点根地址（例如 `https://example.com`），不能带子路径、查询参数、片段或认证信息；本地开发默认 `http://localhost:3000`。 |
-   | `[1/6]` 站点与部署 | `NIMORA_DEPLOY_MODE` | 可选 | 部署形态：`self-hosted`（有持久本地盘，默认）或 `serverless`（无持久本地盘，平台兼容层可自动识别已知无服务器平台）。 |
-   | `[2/6]` 数据库与目录 | `DATABASE_URL` | **`serverless` 必填**；`self-hosted` 可选 | PostgreSQL 连接字符串（`postgres://...` 或 `postgresql://...`）。`self-hosted` 留空时使用嵌入式 PGlite；`serverless` 未配置时站点外壳仍可打开并提示待配置数据库。 |
-   | `[2/6]` 数据库与目录 | `DATABASE_PATH` | 可选，默认 `.data/pgdata` | 仅在 `self-hosted` 且留空 `DATABASE_URL` 时生效，指定本地 PGlite 数据目录路径。 |
-   | `[2/6]` 数据库与目录 | `DATA_DIR` | 可选，默认取 `dirname(DATABASE_PATH)` | 仅在 `self-hosted` 生效，用于保存本地媒体文件 `media/` 与自动生成的 `auth-secret`。 |
-   | `[3/6]` 管理员认证 | `AUTH_SECRET` | `serverless` 开启后台登录必填；`self-hosted` 留空自动生成 | Better Auth 会话签名密钥。 |
-   | `[3/6]` 管理员认证 | `GITHUB_CLIENT_ID` | 登录后台必填 | GitHub OAuth App 的 Client ID。 |
-   | `[3/6]` 管理员认证 | `GITHUB_CLIENT_SECRET` | 登录后台必填 | GitHub OAuth App 的 Client Secret。 |
-   | `[3/6]` 管理员认证 | `ADMIN_GITHUB_ID` | 登录后台必填 | 唯一管理员的 **GitHub 数字账号 ID**（不是用户名，也不是上面的 Client ID）。 |
-   | `[4/6]` 媒体存储 | `S3_BUCKET` | **`serverless` 开启图片必填**；`self-hosted` 可选 | 设置后启用 S3 / Cloudflare R2 / MinIO 媒体后端；`self-hosted` 留空走 `DATA_DIR/media/`，`serverless` 留空则禁用图片上传。 |
-   | `[4/6]` 媒体存储 | `S3_REGION` | 可选，默认 `auto` | S3 Region（Cloudflare R2 填写 `auto`）。 |
-   | `[4/6]` 媒体存储 | `S3_ENDPOINT` | R2 / MinIO 等自定义兼容服务必填 | S3 兼容服务 Endpoint（例如 `https://<accountid>.r2.cloudflarestorage.com`，末尾不要带桶名）。 |
-   | `[4/6]` 媒体存储 | `S3_ACCESS_KEY_ID` | 设置 `S3_BUCKET` 时必填 | 对象存储 Access Key ID。 |
-   | `[4/6]` 媒体存储 | `S3_SECRET_ACCESS_KEY` | 设置 `S3_BUCKET` 时必填 | 对象存储 Secret Access Key。 |
-   | `[4/6]` 媒体存储 | `S3_KEY_PREFIX` | 可选，默认 `media` | 对象存储键前缀，最终对象路径为 `<prefix>/<id>.<ext>`。 |
-   | `[4/6]` 媒体存储 | `S3_FORCE_PATH_STYLE` | 可选，默认 `false` | 设为 `true` 可强制使用路径风格寻址（部分自建 MinIO 需要）。 |
-   | `[5/6]` AI 写作助手 | `AI_PROTOCOL` | 可选，默认 `openai-responses` | 消息协议格式：`openai-responses`（Responses API）、`openai-chat`（Chat Completions，适合多数 OpenAI 兼容网关与 NewAPI）、`anthropic`（Claude 协议）或 `google`（Gemini 协议）。 |
-   | `[5/6]` AI 写作助手 | `AI_BASE_URL` | 可选 | 自定义兼容端点 URL（如 NewAPI / 中转或代理地址）；留空使用对应协议的官方默认地址。 |
-   | `[5/6]` AI 写作助手 | `AI_API_KEY` | 开启 Agent 能力必填 | 启用 `/admin/agent` 与全站顶栏 Agent 抽屉所需的 API Key；留空不影响博客、画廊与媒体核心功能。 |
-   | `[5/6]` AI 写作助手 | `AI_DEFAULT_MODEL` | 可选 | 默认使用的单个模型 ID（只填一个，其余模型可在界面按需从上游 `/models` 拉取切换）；留空时按协议回退为 `gpt-4.1-mini` / `claude-sonnet-4-5` / `gemini-2.5-flash`。 |
-   | `[5/6]` AI 写作助手 | `TOOL_APPROVAL_SECRET` | 可选 | Agent 保存草稿前人工审批令牌的 HMAC 签名密钥；留空时自动由 `AUTH_SECRET` 派生。 |
-   | `[6/6]` 开发与容器 | `ALLOWED_DEV_ORIGINS` | 可选 | Next.js 开发服务器额外允许的来源（逗号分隔，适合局域网或反向代理本地联调）。 |
+   | `[1/4]` 站点与部署 | `SITE_URL` | **自建生产构建必填**；本地开发与 Vercel 等平台可留空 | 完整的 HTTP 或 HTTPS 站点根地址（例如 `https://example.com`），不含末尾斜杠或子路径；本地开发默认 `http://localhost:3000`。 |
+   | `[1/4]` 站点与部署 | `NIMORA_DEPLOY_MODE` | 可选 | 部署形态：`self-hosted`（有持久本地盘，默认）或 `serverless`（无持久本地盘，Vercel 等环境自动识别）。 |
+   | `[2/4]` 数据库与目录 | `DATABASE_URL` | **`serverless` 必填**；`self-hosted` 可选 | PostgreSQL 连接字符串（`postgres://...` 或 `postgresql://...`）。`self-hosted` 留空时使用嵌入式 PGlite；`serverless` 未配置时首页会提示待配置数据库。 |
+   | `[2/4]` 数据库与目录 | `DATABASE_PATH` | 可选，默认 `.data/pgdata` | 仅在 `self-hosted` 且留空 `DATABASE_URL` 时生效，指定本地 PGlite 数据目录路径。 |
+   | `[2/4]` 数据库与目录 | `DATA_DIR` | 可选，默认取 `dirname(DATABASE_PATH)` | 仅在 `self-hosted` 生效，用于保存本地媒体文件 `media/` 与自动生成的 `auth-secret`。 |
+   | `[3/4]` 管理员认证与加密 | `AUTH_SECRET` | `serverless` 开启后台登录及加密存库必填；`self-hosted` 留空自动生成 | Better Auth 会话签名密钥，同时作为后台 S3/R2 凭据与 AI API Key 入库加密（AES-256-GCM）的根密钥。 |
+   | `[3/4]` 管理员认证与加密 | `GITHUB_CLIENT_ID` | 登录后台必填 | GitHub OAuth App 的 Client ID。 |
+   | `[3/4]` 管理员认证与加密 | `GITHUB_CLIENT_SECRET` | 登录后台必填 | GitHub OAuth App 的 Client Secret。 |
+   | `[3/4]` 管理员认证与加密 | `ADMIN_GITHUB_ID` | 登录后台必填 | 唯一管理员的 **GitHub 数字账号 ID**（不是用户名，也不是 Client ID）。 |
+   | `[3/4]` 管理员认证与加密 | `TOOL_APPROVAL_SECRET` | 可选 | Agent 保存草稿人工审批令牌的 HMAC 签名密钥；留空时自动由 `AUTH_SECRET` 派生。 |
+   | `[4/4]` 开发与容器 | `ALLOWED_DEV_ORIGINS` | 可选 | Next.js 开发服务器额外允许的来源（逗号分隔，适合局域网或反向代理本地联调）。 |
 
 3. **配置 GitHub OAuth 回调地址**
 
    在 GitHub Settings → Developer settings → OAuth Apps 中创建应用：
-   - **Homepage URL**：填写你的站点根地址（本地开发为 `http://localhost:3000`，生产环境为 `SITE_URL`）。
+   - **Homepage URL**：填写你的站点根地址（本地开发为 `http://localhost:3000`，生产环境为 `SITE_URL` 或 Vercel 域名）。
    - **Authorization callback URL**：必须填写为：
      ```text
      <SITE_URL>/api/auth/callback/github
@@ -72,9 +61,13 @@
 
    `predev` 钩子会自动执行 `npm run setup`，完成建库、执行 `./drizzle` 下所有 PostgreSQL 迁移并准备会话密钥。访问 `http://localhost:3000` 即可浏览站点。
 
-5. **站点与个人资料配置**
+5. **后台设置与扩展配置**
 
-   默认站点信息与示例个人资料位于 [content/site.json](./content/site.json)，会在全新空库首次初始化时一次性写入数据库。之后无需改源码，登录 `/admin/site` 即可直接编辑站点名称、简介、社交链接、Projects 与 Work Experience（支持随时导出或导入 `site.json`）；首页各区块顺序与精选条目的显示开关在 `/admin/home` 控制。
+   默认站点信息与示例个人资料位于 [content/site.json](./content/site.json)，会在全新空库首次初始化时一次性写入数据库。登录 `/admin` 后可在统一设置中心完成全部配置（支持即时生效）：
+   - `/admin/settings/site`：站点标题、简介、作者信息、社交链接、Projects 与 Work Experience（支持随时导出或导入 `site.json`）。
+   - `/admin/settings/homepage`：首页各区块顺序、显隐与精选条目。
+   - `/admin/settings/storage`：切换本地磁盘或配置 Cloudflare R2 / AWS S3 / MinIO 对象存储（密钥加密存入数据库）并测试连接。
+   - `/admin/settings/agent`：配置 OpenAI / Anthropic / Google 官方 API Key 或任意第三方兼容供应商，测试连接拉取模型并设置侧边抽屉可用模型。
 
 ---
 
@@ -82,14 +75,14 @@
 
 ### 1. 数据库与目录结构
 
-- **远程 / 容器化 PostgreSQL 模式**（设置 `DATABASE_URL`）：业务与认证数据全部存储在目标 PostgreSQL 实例；若同时配置 `S3_BUCKET` 与 `AUTH_SECRET`，容器/函数节点自身完全无状态。
+- **远程 / 容器化 PostgreSQL 模式**（设置 `DATABASE_URL`）：业务数据、会话与加密后的存储/AI 凭据全部保存在目标 PostgreSQL 实例；媒体文件存放在后台配置的 S3/R2 私有桶，应用容器自身完全无状态。
 - **零依赖单机模式**（留空 `DATABASE_URL`）：数据统一落地在 `DATA_DIR`（默认为 `.data/`）：
 
 ```text
 <持久化目录>/
 ├── pgdata/           # 嵌入式 PostgreSQL（PGlite）数据目录
-├── auth-secret       # 首次初始化自动生成的 Better Auth 会话签名密钥
-└── media/            # 经过校验与 WebP 转码后的站内媒体文件
+├── auth-secret       # 首次初始化自动生成的会话与加密根密钥
+└── media/            # 本地存储模式下转码后的 WebP 媒体文件
 ```
 
 - **Drizzle 迁移**：数据库表结构定义于 `modules/*/server/schema.ts`。更新代码后运行 `npm run setup`（生产使用 `npm run setup -- --production`）会按 `./drizzle` 顺序应用增量 PostgreSQL 迁移。`npm run dev` 与 `npm start` 都会通过 `predev` / `prestart` 自动触发该脚本。
@@ -99,7 +92,7 @@
 仓库内的 `content/` 目录同时作为人类可读的数据格式文档与首次空库初始化数据源：
 - `content/site.json`：默认站点信息、个人资料、Projects 与 Work Experience（`nimora-site/v1`）。
 - `content/blog/*.md`：带 YAML front matter（`id`、`title`、`description`、`format: nimora-post/v1`）的示例文章。
-- `content/gallery/`：示例图片与 `gallery.json` 元数据清单（仅在具备持久化本地盘或配置了 `S3_BUCKET` 时自动初始化）。
+- `content/gallery/`：示例图片与 `gallery.json` 元数据清单（仅在具备持久化本地盘或已配置 S3/R2 存储时自动初始化）。
 
 仅当全新空库首次执行 `npm run setup` 时会一次性写入上述默认数据并记录标记；之后你在后台修改或删除示例文章、画廊与配置，不会因为重启或重新部署而复活。后续如需增量导入新文章或单篇导入导出：
 
@@ -150,24 +143,24 @@ docker compose up -d --build
 
 ## 方案 B：无状态托管部署（Serverless，如 Vercel）
 
-平台兼容层会在 `serverless` 形态下统一执行无持久盘约束，并自动对接受支持平台的默认域名。下面以自带 [vercel.json](./vercel.json) 的 Vercel 为例（会在构建时执行 `npx tsx scripts/setup.ts --production && npm run build`）：
+平台兼容层会在 `serverless` 形态下统一执行无持久盘约束，并自动对接受支持平台的默认域名。下面以自带 [vercel.json](./vercel.json) 的 Vercel 为例（构建时自动执行 `npx tsx scripts/setup.ts --production && npm run build`）：
 
 ### 第一步：部署与挂载 PostgreSQL
 
-1. 点击 [README](./README.md) 中的 **Deploy with Vercel** 按钮（自带免费 Neon PostgreSQL 集成，自动注入 `DATABASE_URL`）；或手动 Import 仓库（若先不配 `DATABASE_URL`，站点外壳仍可打开并提示配置数据库连接，补齐环境变量后触发 Redeploy 即可完成建表与初始示例数据写入）。
-2. 完成数据库配置并上线后，即可浏览带示例文章与站点资料的公开站（在配置 `S3_BUCKET` 前，后台图片上传保持关闭，不会写入临时本地盘）。
+1. 点击 [README](./README.md) 中的 **Deploy with Vercel** 按钮（自动挂载 Neon PostgreSQL 并注入 `DATABASE_URL`）；或手动 Import 仓库（若先不配 `DATABASE_URL`，站点外壳仍可打开并提示配置数据库连接，补齐环境变量后触发 Redeploy 即可完成建表与初始示例数据写入）。
+2. 完成首次部署后，即可访问公开站点浏览自动写入的示例文章与站点资料。
 
-### 第二步：按需开启 `/admin` 后台登录
+### 第二步：开启 `/admin` 后台登录与加密根密钥
 
 1. 拿到第一步的线上地址（例如 `https://your-site.vercel.app`）后，在 GitHub Developer Settings 创建一个 OAuth App，将回调地址设为：
    `https://your-site.vercel.app/api/auth/callback/github`
-2. 在 Vercel 项目 **Settings -> Environment Variables** 中补充：
-   - `GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET`、`ADMIN_GITHUB_ID`（数字账号 ID 可通过上文 `https://api.github.com/users/<用户名>` 查询）
-   - `AUTH_SECRET`（全平台通用生成命令：`node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`）
+2. 在 Vercel 项目 **Settings -> Environment Variables** 中添加以下 4 个必需变量：
+   - `GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET`、`ADMIN_GITHUB_ID`（数字账号 ID 可通过 `https://api.github.com/users/<用户名>` 查询）
+   - `AUTH_SECRET`（生成命令：`node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`）
 3. 触发一次 Redeploy，即可通过 `/admin` 登录后台在线写作与发布。
 
-### 第三步：按需开启图片上传与画廊（任意 S3 兼容对象存储）
+### 第三步：按需在后台启用图床（S3 / R2）与 AI 写作助手
 
-仅需在需要在线上传图片时配置；不配置不影响浏览公开页面和纯文本文章撰写。支持 Cloudflare R2、AWS S3、MinIO 等标准 S3 协议私有桶（站点通过 `/media/[id]` 校验草稿/发布权限后再转发图像字节，无需开启桶的公开访问）：
-- `S3_BUCKET`、`S3_REGION`（R2 填 `auto`）、`S3_ENDPOINT`（R2 填 `https://<Account_ID>.r2.cloudflarestorage.com`，末尾**不要带桶名**）、`S3_ACCESS_KEY_ID`、`S3_SECRET_ACCESS_KEY`
-- 在 Vercel Serverless Functions 环境下，受平台单次请求体上限约束，单张图片建议控制在 **4.5 MB** 以内（自托管 VPS/Docker 上限为 `10 MB`）。
+无需再前往 Vercel 修改环境变量，登录后台进入设置中心即可完成图形化配置与连通测试：
+- **对象存储（`/admin/settings/storage`）**：填入任意 S3 兼容私有桶的 `Bucket`、`Region`（R2 填 `auto`）、`Endpoint URL`（R2 填 `https://<Account_ID>.r2.cloudflarestorage.com`，末尾不要带桶名）、`Access Key ID` 与 `Secret Access Key`，点击 `Test connection` 通过后保存；Vercel Serverless Functions 单次请求体受平台限制，单张图片建议控制在 **4.5 MB** 以内（自托管 VPS/Docker 上限为 `10 MB`）。
+- **AI 供应商（`/admin/settings/agent`）**：在 OpenAI / Anthropic / Google 官方卡片或第三方自定义供应商卡片填写 Key、拉取模型并保存后，全站页头右上角即可使用 AI 侧边抽屉协助检索草稿、配图与改写。
