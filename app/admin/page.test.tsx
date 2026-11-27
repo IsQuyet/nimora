@@ -1,78 +1,78 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { PostSummary } from '@/modules/posts/model'
-import AdminPage from './page'
+import AdminOverviewPage from './page'
 
-const getAdminPosts = vi.hoisted(() => vi.fn())
-vi.mock('@/modules/posts/server/admin', () => ({ getAdminPosts }))
-vi.mock('next/navigation', async importOriginal => ({
-  ...await importOriginal<typeof import('next/navigation')>(),
-  useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }),
-}))
+const getAdminOverviewData = vi.hoisted(() => vi.fn())
+
+vi.mock('@/modules/agent/server/overview', () => ({ getAdminOverviewData }))
 
 beforeEach(() => {
-  getAdminPosts.mockReset()
-  getAdminPosts.mockResolvedValue([])
-})
-
-describe('管理员文章列表', () => {
-  it('权限检查失败时不渲染文章列表', async () => {
-    const denied = new Error('Redirect to sign-in')
-    getAdminPosts.mockRejectedValue(denied)
-
-    await expect(AdminPage()).rejects.toBe(denied)
-  })
-
-  it('没有文章时显示空状态', async () => {
-    render(await AdminPage())
-
-    expect(screen.getByText('No posts yet.')).toBeDefined()
-    expect(screen.queryByRole('list', { name: 'Posts' })).toBeNull()
-    expect(screen.getByRole('link', { name: 'Import Markdown' }).getAttribute('href')).toBe('/admin/import')
-  })
-
-  it('展示草稿摘要与发布状态，仅为已有发布版本提供公开阅读链接', async () => {
-    const posts: PostSummary[] = [
+  getAdminOverviewData.mockReset().mockResolvedValue({
+    posts: [
       {
         id: '3f4229bc-e848-47fc-88b0-358c90b111b5',
-        title: 'Draft title',
-        description: 'Private description.',
-        updatedAt: '2026-11-13T12:00:00Z',
+        title: 'Architecture Notes',
+        description: 'Draft post',
+        updatedAt: '2026-11-27T00:00:00.000Z',
         status: 'draft',
       },
-      {
-        id: '68767e8c-c86e-4b97-bb15-356c2553f49c',
-        title: 'Published title',
-        description: 'Published description.',
-        updatedAt: '2026-11-12T12:00:00Z',
-        status: 'published',
-      },
-      {
-        id: '9ea8d4be-4b45-46d2-954c-3e1da354d33f',
-        title: 'Edited title',
-        description: 'Edited description.',
-        updatedAt: '2026-11-11T12:00:00Z',
-        status: 'modified',
-      },
-    ]
-    getAdminPosts.mockResolvedValue(posts)
+    ],
+    galleryItems: [],
+    mediaCount: 0,
+    storageSettings: {
+      deployMode: 'self-hosted',
+      hasPersistentDisk: true,
+      encryptionReady: true,
+      activeMode: 'local',
+      mode: 'local',
+      bucket: '',
+      region: 'auto',
+      endpoint: '',
+      accessKeyId: '',
+      hasSecretAccessKey: false,
+      secretAccessKeyMask: '',
+      keyPrefix: 'media',
+      forcePathStyle: false,
+      updatedAt: null,
+    },
+    agentSettings: {
+      encryptionReady: true,
+      providers: [],
+      models: [
+        {
+          id: 'm1',
+          providerId: 'p1',
+          providerName: 'OpenRouter',
+          protocol: 'openai-chat',
+          modelId: 'claude-sonnet-4-5',
+          label: 'Claude Sonnet 4.5',
+          isReasoning: false,
+          isDefault: true,
+          enabled: true,
+          sortOrder: 0,
+          createdAt: '2026-11-27T00:00:00.000Z',
+        },
+      ],
+      recentRuns: [],
+    },
+  })
+})
 
-    render(await AdminPage())
+describe('后台 Overview 仪表盘', () => {
+  it('未登录时由鉴权守卫抛出重定向', async () => {
+    const denied = new Error('Redirect to sign-in')
+    getAdminOverviewData.mockRejectedValue(denied)
+    await expect(AdminOverviewPage()).rejects.toBe(denied)
+  })
 
-    const items = within(screen.getByRole('list', { name: 'Posts' })).getAllByRole('listitem')
-    expect(items).toHaveLength(3)
-    const labels = ['Draft', 'Published', 'Unpublished changes']
-    for (const [index, item] of items.entries()) {
-      expect(within(item).getByRole('heading', { name: posts[index].title })).toBeDefined()
-      expect(within(item).getByText(posts[index].description)).toBeDefined()
-      expect(within(item).getByText(labels[index])).toBeDefined()
-      expect(within(item).getByText(`/blog/${posts[index].id}`)).toBeDefined()
-      expect(item.querySelector('time')?.getAttribute('datetime')).toBe(posts[index].updatedAt)
-    }
-    expect(within(items[0]).queryByRole('link', { name: 'View published' })).toBeNull()
-    expect(within(items[1]).getByRole('link', { name: 'View published' }).getAttribute('href'))
-      .toBe(`/blog/${posts[1].id}`)
-    expect(within(items[2]).getByRole('link', { name: 'View published' }).getAttribute('href'))
-      .toBe(`/blog/${posts[2].id}`)
+  it('聚合文章统计、媒体与存储就绪状态及 AI 默认模型入口', async () => {
+    render(await AdminOverviewPage())
+
+    expect(screen.getByRole('heading', { name: 'Overview', level: 1 })).toBeDefined()
+    expect(screen.getByText('Architecture Notes')).toBeDefined()
+    expect(screen.getByText('Local disk')).toBeDefined()
+    expect(screen.getByText('Claude Sonnet 4.5')).toBeDefined()
+    expect(screen.getByRole('link', { name: 'Manage posts' }).getAttribute('href')).toBe('/admin/posts')
+    expect(screen.getByRole('link', { name: 'Agent settings' }).getAttribute('href')).toBe('/admin/settings/agent')
   })
 })

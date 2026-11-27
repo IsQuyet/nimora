@@ -52,7 +52,7 @@ export default async function RootLayout({
   children: React.ReactNode
 }>) {
   const { profileName } = await getSiteShell()
-  const agentRuntime = getAgentRuntimeStatus()
+  const agentRuntime = await getAgentRuntimeStatus()
 
   return (
     <html lang="en" className={`${geist.variable} ${geistMono.variable}`} suppressHydrationWarning>
@@ -72,6 +72,7 @@ export default async function RootLayout({
                   databaseConfigured={agentRuntime.databaseConfigured}
                   protocol={agentRuntime.protocol}
                   model={agentRuntime.model}
+                  models={agentRuntime.models}
                 />
               }
             />

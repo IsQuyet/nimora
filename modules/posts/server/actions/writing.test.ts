@@ -67,7 +67,7 @@ describe('明确草稿 Server Actions', () => {
     expect(store.write).toHaveBeenCalledExactlyOnceWith(input)
     const paths = vi.mocked(revalidatePath).mock.calls.map(([path]) => path)
     expect(paths).toEqual([
-      '/admin', `/admin/posts/${draft.id}`, `/admin/posts/${draft.id}/history`,
+      '/admin', '/admin/posts', `/admin/posts/${draft.id}`, `/admin/posts/${draft.id}/history`,
       ...(intent === 'publish' ? ['/', '/blog', `/blog/${draft.id}`, '/sitemap.xml'] : []),
     ])
     expect(store.inspect).not.toHaveBeenCalled()

@@ -162,7 +162,7 @@ export function MediaLibrary({ items }: { items: SiteMediaItem[] }) {
                     {galleryReferences.map(ref => (
                       <li key={`gallery:${ref.galleryId}`} className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
                         <Link
-                          href={routes.admin.gallery}
+                          href={routes.admin.media}
                           className="min-w-0 truncate underline underline-offset-4 transition-colors hover:text-muted-foreground"
                         >
                           Gallery: {ref.title}

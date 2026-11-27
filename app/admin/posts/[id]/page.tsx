@@ -22,7 +22,7 @@ export default async function EditDraftPage({ params }: EditDraftPageProps) {
       <main>
         <PageHeader
           title="Edit draft"
-          back={{ href: routes.admin.home, label: 'Back to posts' }}
+          back={{ href: routes.admin.posts, label: 'Back to posts' }}
           description={<p className="text-xs break-all">/blog/{draft.id}</p>}
         />
         <PostEditor key={draft.id} postId={draft.id} initial={draft} />

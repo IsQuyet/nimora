@@ -42,7 +42,7 @@ export function GalleryActions() {
       <CopyLink />
       {session.data && (
         <Button asChild variant="quiet" size="text">
-          <Link href={routes.admin.gallery}>
+          <Link href={routes.admin.media}>
             <PencilIcon />
             Manage gallery
           </Link>
