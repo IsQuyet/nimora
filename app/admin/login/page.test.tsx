@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import LoginPage from './page'
 
@@ -34,5 +34,18 @@ describe('管理员登录提示', () => {
 
     expect(screen.queryByRole('alert')).toBeNull()
     expect(screen.getByRole('button', { name: 'Continue with GitHub' })).toBeDefined()
+  })
+
+  it('未配置 OAuth 环境变量时展示 Callback URL、GitHub 数字 ID 查询与 AUTH_SECRET 生成工具', async () => {
+    mocks.getAuthOptions.mockReturnValue(null)
+    render(await LoginPage({ searchParams: Promise.resolve({}) }))
+
+    expect(screen.getByText('Set up GitHub admin sign-in')).toBeDefined()
+    expect(screen.getByText(/\/api\/auth\/callback\/github/)).toBeDefined()
+    expect(screen.getByLabelText('GitHub username')).toBeDefined()
+
+    const generateButton = screen.getByRole('button', { name: 'Generate AUTH_SECRET' })
+    fireEvent.click(generateButton)
+    expect(screen.getByRole('button', { name: 'Regenerate AUTH_SECRET' })).toBeDefined()
   })
 })

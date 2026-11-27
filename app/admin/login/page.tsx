@@ -3,12 +3,22 @@ import { redirect } from 'next/navigation'
 import { Focus } from '@/components/layout/canvas'
 import { PageHeader } from '@/components/layout/page-header'
 import { getAdminSession, getAuthOptions } from '@/modules/auth/server/auth'
+import { AdminOAuthSetupGuide } from '@/modules/auth/ui/admin-setup-tools'
 import { AuthButton } from '@/modules/auth/ui/auth-button'
 import { DatabaseNotConfiguredNotice } from '@/modules/site/ui/database-notice'
 import { isDatabaseConfigured } from '@/lib/server/platform'
+import { getSiteUrl } from '@/lib/server/site-config'
 import { routes } from '@/lib/routes'
 
 export const metadata: Metadata = { title: 'Sign in' }
+
+function resolveOriginSafely() {
+  try {
+    return getSiteUrl().origin
+  } catch {
+    return ''
+  }
+}
 
 type LoginPageProps = {
   searchParams: Promise<{ error?: string }>
@@ -35,6 +45,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   if (await getAdminSession()) redirect(routes.admin.home)
 
   const configured = getAuthOptions() !== null
+  const siteOrigin = configured ? '' : resolveOriginSafely()
   const { error } = await searchParams
 
   return (
@@ -48,9 +59,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           {configured ? (
             <AuthButton action="sign-in" />
           ) : (
-            <p className="text-sm text-muted-foreground">
-              Administrator sign-in is not configured.
-            </p>
+            <AdminOAuthSetupGuide fallbackOrigin={siteOrigin} />
           )}
           {error && (
             <p role="alert" className="text-sm text-muted-foreground">
