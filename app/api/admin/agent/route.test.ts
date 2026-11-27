@@ -9,6 +9,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { closeDatabaseConnections, initializeDatabase, openDatabase } from '@/lib/server/database'
 import { createAgentConversationStore } from '@/modules/agent/server/conversation-store'
 import * as agentModule from '@/modules/agent/server/agent'
+import {
+  importAgentModelsForProvider,
+  saveAgentProvider,
+} from '@/modules/agent/server/provider-store'
 import { getAdminSession } from '@/modules/auth/server/auth'
 import { createTestAdminSession } from '@/test/admin-session'
 import { GET as listConversations, POST as createConversation } from './conversations/route'
@@ -16,19 +20,44 @@ import { DELETE as deleteConversation, GET as getConversation } from './conversa
 import { GET as listModels } from './models/route'
 import { POST } from './route'
 
-vi.mock('next/server', () => ({ connection: vi.fn(async () => {}) }))
+vi.mock('next/server', async importOriginal => ({
+  ...(await importOriginal<typeof import('next/server')>()),
+  connection: vi.fn(async () => {}),
+}))
 vi.mock('@/modules/auth/server/auth', () => ({ getAdminSession: vi.fn() }))
 
 let directory: string
 let filename: string
 const origin = 'http://localhost:3000'
+const masterSecret = 'agent-route-test-auth-secret'
+
+async function seedConfiguredModel() {
+  const db = await openDatabase(filename)
+  try {
+    const provider = await saveAgentProvider(
+      db,
+      {
+        name: 'Test OpenAI',
+        protocol: 'openai-responses',
+        baseUrl: '',
+        apiKey: 'sk-test-placeholder',
+        enabled: true,
+        statelessStore: true,
+      },
+      { masterSecret },
+    )
+    await importAgentModelsForProvider(db, provider.id, ['gpt-4.1-mini', 'o3-mini'])
+  } finally {
+    await db.close()
+  }
+}
 
 beforeEach(async () => {
   directory = mkdtempSync(join(tmpdir(), 'nim-agent-route-'))
   filename = join(directory, 'pgdata')
   vi.stubEnv('DATABASE_PATH', filename)
   vi.stubEnv('SITE_URL', origin)
-  vi.stubEnv('AI_API_KEY', 'sk-test-placeholder')
+  vi.stubEnv('AUTH_SECRET', masterSecret)
   vi.mocked(getAdminSession).mockReset().mockResolvedValue(createTestAdminSession())
   await initializeDatabase(filename)
 })
@@ -63,7 +92,7 @@ const samplePayload = {
 }
 
 describe('管理员 Agent Route Handler 与会话接口', () => {
-  it('校验来源、环境配置、管理员鉴权与请求体', async () => {
+  it('校验来源、数据库配置就绪状态、管理员鉴权与请求体', async () => {
     const missingOrigin = new Request(`${origin}/api/admin/agent`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -72,9 +101,8 @@ describe('管理员 Agent Route Handler 与会话接口', () => {
     expect((await POST(missingOrigin)).status).toBe(403)
     expect((await POST(makeRequest(samplePayload, { origin: 'https://evil.example' }))).status).toBe(403)
 
-    vi.stubEnv('AI_API_KEY', '')
+    // 尚未配置供应商与模型时返回 503
     expect((await POST(makeRequest(samplePayload))).status).toBe(503)
-    vi.stubEnv('AI_API_KEY', 'sk-test-placeholder')
 
     vi.mocked(getAdminSession).mockResolvedValueOnce(null)
     expect((await POST(makeRequest(samplePayload))).status).toBe(401)
@@ -83,7 +111,8 @@ describe('管理员 Agent Route Handler 与会话接口', () => {
     expect((await POST(makeRequest({ messages: [] }))).status).toBe(400)
   })
 
-  it('管理员鉴权通过后返回流式 UIMessage 响应并持久化会话历史与运行轨迹', async () => {
+  it('管理员鉴权通过且已配置模型后返回流式 UIMessage 响应并持久化会话与轨迹', async () => {
+    await seedConfiguredModel()
     const conversationId = randomUUID()
     const mockModel = new MockLanguageModelV4({
       doStream: async () => ({
@@ -97,17 +126,8 @@ describe('管理员 Agent Route Handler 与会话接口', () => {
               finishReason: { unified: 'stop', raw: undefined },
               logprobs: undefined,
               usage: {
-                inputTokens: {
-                  total: 10,
-                  noCache: 10,
-                  cacheRead: undefined,
-                  cacheWrite: undefined,
-                },
-                outputTokens: {
-                  total: 6,
-                  text: 6,
-                  reasoning: undefined,
-                },
+                inputTokens: { total: 10, noCache: 10, cacheRead: undefined, cacheWrite: undefined },
+                outputTokens: { total: 6, text: 6, reasoning: undefined },
               },
             },
           ],
@@ -151,7 +171,9 @@ describe('管理员 Agent Route Handler 与会话接口', () => {
     }
   })
 
-  it('支持后台会话列表、创建、详情读取与删除接口并校验权限', async () => {
+  it('支持后台会话 CRUD 及已启用模型列表接口并校验权限', async () => {
+    await seedConfiguredModel()
+
     vi.mocked(getAdminSession).mockResolvedValueOnce(null)
     expect((await listConversations(new Request(`${origin}/api/admin/agent/conversations`))).status).toBe(401)
 
@@ -185,6 +207,15 @@ describe('管理员 Agent Route Handler 与会话接口', () => {
     )
     expect(delRes.status).toBe(200)
     expect((await delRes.json()).deleted).toBe(true)
+
+    const modelsRes = await listModels()
+    expect(modelsRes.status).toBe(200)
+    const modelsJson = await modelsRes.json()
+    expect(modelsJson.configured).toBe(true)
+    expect(modelsJson.models.map((item: { modelId: string }) => item.modelId)).toEqual([
+      'gpt-4.1-mini',
+      'o3-mini',
+    ])
 
     vi.mocked(getAdminSession).mockResolvedValueOnce(null)
     expect((await listModels()).status).toBe(401)

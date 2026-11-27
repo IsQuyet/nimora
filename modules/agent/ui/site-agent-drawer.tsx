@@ -11,9 +11,8 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@/components/ui/sheet'
-import { routes } from '@/lib/routes'
 import { authClient } from '@/modules/auth/client'
-import type { AgentProtocol } from '../model'
+import type { AgentModelOption, AgentProtocol } from '../model'
 import { AgentWorkspace } from './agent-workspace'
 
 const UUID_PATH_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -43,11 +42,13 @@ export function SiteAgentDrawer({
   databaseConfigured,
   protocol,
   model,
+  models = [],
 }: {
   configured: boolean
   databaseConfigured: boolean
   protocol?: AgentProtocol
   model: string
+  models?: AgentModelOption[]
 }) {
   const pathname = usePathname()
   const router = useRouter()
@@ -55,9 +56,6 @@ export function SiteAgentDrawer({
   const [open, setOpen] = useState(false)
 
   if (!session.data) return null
-  if (pathname === routes.admin.agent || pathname.startsWith(`${routes.admin.agent}/`)) {
-    return null
-  }
 
   const routeContext = extractAgentPostContext(pathname)
 
@@ -88,6 +86,7 @@ export function SiteAgentDrawer({
           databaseConfigured={databaseConfigured}
           protocol={protocol}
           model={model}
+          models={models}
           contextPost={routeContext ? { id: routeContext.postId } : undefined}
           onDraftSaved={handleDraftSaved}
         />

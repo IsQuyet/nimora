@@ -65,6 +65,7 @@ import {
   type AdminAgentUIMessage,
   type AgentConversationDetail,
   type AgentConversationSummary,
+  type AgentModelOption,
   type AgentProtocol,
   type SavePostDraftToolOutput,
 } from '../model'
@@ -94,6 +95,7 @@ export type AgentWorkspaceProps = {
   databaseConfigured: boolean
   protocol?: AgentProtocol
   model: string
+  models?: AgentModelOption[]
   variant?: 'page' | 'drawer'
   contextPost?: {
     id: string
@@ -408,7 +410,8 @@ function AgentWorkspaceInner({
   databaseConfigured,
   protocol,
   model,
-  variant = 'page',
+  models = [],
+  variant = 'drawer',
   contextPost,
   initialConversations = [],
   initialDetail = null,
@@ -745,7 +748,11 @@ function AgentWorkspaceInner({
 
         {!configured && (
           <p role="status" className="rounded-xl border bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
-            Missing <code className="text-foreground">AI_API_KEY</code> in server environment. Configure it in <code className="text-foreground">.env.local</code> to talk to the assistant.
+            No enabled AI provider or model is configured yet.{' '}
+            <Link href={routes.admin.settingsAgent} className="font-medium text-foreground underline underline-offset-4">
+              Configure in Settings → Agent
+            </Link>
+            .
           </p>
         )}
 
@@ -895,7 +902,7 @@ function AgentWorkspaceInner({
               placeholder={
                 ready
                   ? 'Ask about drafts, media, or paste an image…'
-                  : 'Configure database and AI_API_KEY first…'
+                  : 'Configure database and AI provider first…'
               }
             />
           </PromptInputBody>
@@ -912,6 +919,7 @@ function AgentWorkspaceInner({
               <AgentModelPicker
                 defaultModel={model}
                 selectedModel={selectedModel}
+                models={models}
                 configured={configured}
                 disabled={isBusy}
                 onSelectModel={setSelectedModel}
