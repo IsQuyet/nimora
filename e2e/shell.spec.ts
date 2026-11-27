@@ -141,8 +141,10 @@ test('短页面与长页面切换时保持同一视口内容宽度，不因滚�
     }
   })
   expect(shortMetrics.scrollable).toBe(false)
+  await expect(page.locator('[data-slot="overlay-scrollbar"]')).toHaveAttribute('data-scrollable', 'false')
 
   await page.goto(`/blog/${post.id}`)
+  await expect(page.locator('[data-slot="overlay-scrollbar"]')).toHaveAttribute('data-scrollable', 'true')
   const longMetrics = await page.evaluate(() => {
     const box = document.querySelector('header .canvas')!.getBoundingClientRect()
     return {
@@ -156,4 +158,17 @@ test('短页面与长页面切换时保持同一视口内容宽度，不因滚�
   expect(longMetrics.clientWidth).toBe(shortMetrics.clientWidth)
   expect(longMetrics.headerX).toBe(shortMetrics.headerX)
   expect(longMetrics.headerWidth).toBe(shortMetrics.headerWidth)
+
+  await page.getByRole('button', { name: 'Theme' }).click()
+  const lockedMetrics = await page.evaluate(() => {
+    const box = document.querySelector('header .canvas')!.getBoundingClientRect()
+    return {
+      locked: document.body.getAttribute('data-scroll-locked'),
+      headerX: box.x,
+      headerWidth: box.width,
+    }
+  })
+  expect(lockedMetrics.locked).toBe('1')
+  expect(lockedMetrics.headerX).toBe(longMetrics.headerX)
+  expect(lockedMetrics.headerWidth).toBe(longMetrics.headerWidth)
 })

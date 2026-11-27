@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from 'next/font/google'
 import './globals.css'
 import { Header } from '@/modules/site/ui/header'
 import { Footer } from '@/modules/site/ui/footer'
+import { OverlayScrollbar } from '@/components/layout/overlay-scrollbar'
 import { ThemeProvider } from 'next-themes'
 import { getSiteUrl } from '@/lib/server/site-config'
 import { getAgentRuntimeStatus } from '@/modules/agent/server/agent'
@@ -79,6 +80,7 @@ export default async function RootLayout({
             <div className="flex-1">{children}</div>
             <Footer />
           </div>
+          <OverlayScrollbar />
         </ThemeProvider>
       </body>
     </html>
