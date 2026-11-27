@@ -1,5 +1,38 @@
-import { index, integer, jsonb, pgTable, primaryKey, serial, text } from 'drizzle-orm/pg-core'
+import { boolean, index, integer, jsonb, pgTable, primaryKey, serial, text, uniqueIndex } from 'drizzle-orm/pg-core'
 import { posts } from '@/modules/posts/server/schema'
+import { AGENT_PROTOCOLS, type AgentProtocol } from '../model'
+
+export const agentProviders = pgTable('agent_providers', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  protocol: text('protocol', { enum: AGENT_PROTOCOLS }).$type<AgentProtocol>().notNull(),
+  baseUrl: text('base_url'),
+  encryptedApiKey: text('encrypted_api_key').notNull(),
+  apiKeyMask: text('api_key_mask').notNull(),
+  enabled: boolean('enabled').notNull(),
+  statelessStore: boolean('stateless_store').notNull(),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+}, table => [
+  index('agent_providers_updated_idx').on(table.updatedAt, table.id),
+])
+
+export const agentModels = pgTable('agent_models', {
+  id: text('id').primaryKey(),
+  providerId: text('provider_id')
+    .notNull()
+    .references(() => agentProviders.id, { onDelete: 'cascade' }),
+  modelId: text('model_id').notNull(),
+  label: text('label').notNull(),
+  isReasoning: boolean('is_reasoning').notNull(),
+  isDefault: boolean('is_default').notNull(),
+  enabled: boolean('enabled').notNull(),
+  sortOrder: integer('sort_order').notNull(),
+  createdAt: text('created_at').notNull(),
+}, table => [
+  uniqueIndex('agent_models_provider_model_unique').on(table.providerId, table.modelId),
+  index('agent_models_provider_order_idx').on(table.providerId, table.sortOrder, table.id),
+])
 
 export const agentConversations = pgTable('agent_conversations', {
   id: text('id').primaryKey(),

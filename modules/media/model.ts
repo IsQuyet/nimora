@@ -61,3 +61,60 @@ export const mediaUploadResponseSchema = z.discriminatedUnion('status', [
 ])
 
 export type MediaUploadResponse = z.infer<typeof mediaUploadResponseSchema>
+
+export const MEDIA_STORAGE_MODES = ['local', 's3'] as const
+export type MediaStorageMode = (typeof MEDIA_STORAGE_MODES)[number]
+
+function isValidOptionalHttpUrl(value: string) {
+  if (!value) return true
+  try {
+    const parsed = new URL(value)
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
+export const mediaStorageSettingsInputSchema = z.object({
+  mode: z.enum(MEDIA_STORAGE_MODES),
+  bucket: z.string().trim().max(120).default(''),
+  region: z.string().trim().max(64).default('auto'),
+  endpoint: z
+    .string()
+    .trim()
+    .max(500)
+    .default('')
+    .refine(isValidOptionalHttpUrl, { error: 'Endpoint 必须是合法的 http:// 或 https:// 地址。' }),
+  accessKeyId: z.string().trim().max(200).default(''),
+  secretAccessKey: z.string().trim().max(500).optional(),
+  keyPrefix: z.string().trim().max(120).default('media'),
+  forcePathStyle: z.boolean().default(false),
+}).superRefine((value, context) => {
+  if (value.mode === 's3') {
+    if (!value.bucket) {
+      context.addIssue({ code: 'custom', path: ['bucket'], message: '请填写存储桶名称（Bucket）。' })
+    }
+    if (!value.accessKeyId) {
+      context.addIssue({ code: 'custom', path: ['accessKeyId'], message: '请填写 Access Key ID。' })
+    }
+  }
+})
+
+export type MediaStorageSettingsInput = z.infer<typeof mediaStorageSettingsInputSchema>
+
+export type MediaStorageSettingsView = {
+  deployMode: 'self-hosted' | 'serverless'
+  hasPersistentDisk: boolean
+  encryptionReady: boolean
+  activeMode: MediaStorageMode | 'unconfigured'
+  mode: MediaStorageMode
+  bucket: string
+  region: string
+  endpoint: string
+  accessKeyId: string
+  hasSecretAccessKey: boolean
+  secretAccessKeyMask: string
+  keyPrefix: string
+  forcePathStyle: boolean
+  updatedAt: string | null
+}

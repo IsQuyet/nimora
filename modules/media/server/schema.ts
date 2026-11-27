@@ -1,6 +1,14 @@
 import { sql } from 'drizzle-orm'
-import { check, integer, pgTable, text } from 'drizzle-orm/pg-core'
-import { MAX_MEDIA_IMAGE_PIXELS, MAX_MEDIA_UPLOAD_BYTES, mediaStateSchema, mediaTypeSchema, type MediaAsset } from '../model'
+import { boolean, check, integer, pgTable, text } from 'drizzle-orm/pg-core'
+import {
+  MAX_MEDIA_IMAGE_PIXELS,
+  MAX_MEDIA_UPLOAD_BYTES,
+  MEDIA_STORAGE_MODES,
+  mediaStateSchema,
+  mediaTypeSchema,
+  type MediaAsset,
+  type MediaStorageMode,
+} from '../model'
 
 export const mediaAssets = pgTable('media_assets', {
   id: text('id').primaryKey(),
@@ -18,3 +26,17 @@ export const mediaAssets = pgTable('media_assets', {
   check('media_assets_dimensions_check', sql`${table.width} > 0 and ${table.height} > 0 and ${table.width}::bigint * ${table.height}::bigint <= ${sql.raw(String(MAX_MEDIA_IMAGE_PIXELS))}`),
   check('media_assets_state_check', sql`${table.state} in (${sql.raw(mediaStateSchema.options.map(state => `'${state}'`).join(', '))})`),
 ])
+
+export const mediaStorageSettings = pgTable('media_storage_settings', {
+  key: text('key').primaryKey(),
+  mode: text('mode', { enum: MEDIA_STORAGE_MODES }).$type<MediaStorageMode>().notNull(),
+  bucket: text('bucket').notNull(),
+  region: text('region').notNull(),
+  endpoint: text('endpoint'),
+  accessKeyId: text('access_key_id').notNull(),
+  encryptedSecretAccessKey: text('encrypted_secret_access_key').notNull(),
+  secretAccessKeyMask: text('secret_access_key_mask').notNull(),
+  keyPrefix: text('key_prefix').notNull(),
+  forcePathStyle: boolean('force_path_style').notNull(),
+  updatedAt: text('updated_at').notNull(),
+})
