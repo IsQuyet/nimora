@@ -22,6 +22,24 @@
 | [`ui/alert-dialog.tsx`](./ui/alert-dialog.tsx) | shadcn `alert-dialog`（`2bdd25c` 引入、`be5194c` 更新） | 遮罩改用 `bg-overlay`，弹窗改用 `bg-popover` / 语义变量 |
 | [`ui/dropdown-menu.tsx`](./ui/dropdown-menu.tsx) | shadcn `dropdown-menu`（`9fcf23c` 引入） | 精简对齐站点主题与管理员菜单所需导出，使用语义色变量 |
 | [`ui/sheet.tsx`](./ui/sheet.tsx) | shadcn `sheet`（`9fcf23c` 引入） | 支持 `side: 'left' | 'right'`，适配桌面与移动端抽屉宽度及 `bg-popover` / `bg-overlay` |
+| [`ui/dialog.tsx`](./ui/dialog.tsx) | shadcn `dialog`（随 `@ai-elements/model-selector` 引入） | 遮罩改用语义变量 `bg-overlay`（替代 `bg-black/50`） |
+| 其余原版 shadcn 原语 | `button-group`、`collapsible`、`command`、`hover-card`、`input`、`input-group`、`select`、`separator`、`spinner`、`textarea`、`tooltip` | 保持上游原版（随 `@ai-elements` 拉入） |
+
+---
+
+## `components/ai-elements/` 基线记录（Vercel AI Elements）
+
+通过 `npx shadcn@latest add @ai-elements/<name>` 引入（`components.json` 已登记 `@ai-elements` 注册表）：
+
+| 文件 | 本地兼容适配摘要 |
+| --- | --- |
+| [`ai-elements/conversation.tsx`](./ai-elements/conversation.tsx) | 保持上游原版（`StickToBottom` 自动滚底 + 回到底部悬浮按钮） |
+| [`ai-elements/message.tsx`](./ai-elements/message.tsx) | 保持上游原版（`from` 左右消息分栏与气泡） |
+| [`ai-elements/prompt-input.tsx`](./ai-elements/prompt-input.tsx) | 保持上游原版（禁拖拽自动增高输入、IME 防误发送、附件/工具栏插槽） |
+| [`ai-elements/reasoning.tsx`](./ai-elements/reasoning.tsx) | 保持上游原版（流式自动展开与耗时折叠） |
+| [`ai-elements/model-selector.tsx`](./ai-elements/model-selector.tsx) | 保持上游原版（基于 `CommandDialog` 的可搜索模型弹窗） |
+| [`ai-elements/shimmer.tsx`](./ai-elements/shimmer.tsx) | 将动态 `motion.create` 收口为模块级静态映射以通过 React Compiler ESLint 校验 |
+| [`ai-elements/speech-input.tsx`](./ai-elements/speech-input.tsx) | Ref 同步移入 `useEffect`、脉冲边框与按钮文字改为语义色 `border-destructive/30` / `text-background`以通过 ESLint 校验 |
 
 ---
 

@@ -138,7 +138,7 @@ describe('AgentWorkspace 组件', () => {
   it('支持选择图片附件预览并在发送时作为 FileUIPart 提交', async () => {
     render(<AgentWorkspace configured databaseConfigured model="gpt-4.1-mini" />)
 
-    const fileInput = screen.getByLabelText('Attach files') as HTMLInputElement
+    const fileInput = screen.getByLabelText('Upload files') as HTMLInputElement
     const imageFile = new File(['png-bytes'], 'sketch.png', { type: 'image/png' })
     fireEvent.change(fileInput, { target: { files: [imageFile] } })
 
@@ -147,7 +147,7 @@ describe('AgentWorkspace 组件', () => {
     })
     expect(screen.getByText('sketch.png')).toBeDefined()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
 
     await waitFor(() => {
       expect(sendMessage).toHaveBeenCalledWith({
@@ -365,7 +365,7 @@ describe('AgentWorkspace 组件', () => {
         expect(screen.getByRole('option', { name: /deepseek-chat/ })).toBeDefined()
       })
 
-      fireEvent.change(screen.getByRole('textbox', { name: 'Search models' }), {
+      fireEvent.change(screen.getByPlaceholderText('Search or enter model…'), {
         target: { value: 'claude' },
       })
 

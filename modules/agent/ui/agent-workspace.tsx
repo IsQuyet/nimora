@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ClipboardEvent, type FormEvent, type KeyboardEvent } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useChat } from '@ai-sdk/react'
 import {
@@ -14,29 +14,58 @@ import {
   BotIcon,
   CheckCircle2Icon,
   FileTextIcon,
+  HistoryIcon,
   Loader2Icon,
   MessageSquarePlusIcon,
   PaperclipIcon,
-  SendIcon,
   ShieldAlertIcon,
-  SquareIcon,
   Trash2Icon,
   WrenchIcon,
   XCircleIcon,
   XIcon,
 } from 'lucide-react'
+import {
+  Conversation,
+  ConversationContent,
+  ConversationEmptyState,
+  ConversationScrollButton,
+} from '@/components/ai-elements/conversation'
+import { Message, MessageContent } from '@/components/ai-elements/message'
+import {
+  PromptInput,
+  PromptInputBody,
+  PromptInputButton,
+  PromptInputFooter,
+  PromptInputHeader,
+  PromptInputProvider,
+  PromptInputSubmit,
+  PromptInputTextarea,
+  PromptInputTools,
+  usePromptInputAttachments,
+  usePromptInputController,
+} from '@/components/ai-elements/prompt-input'
+import { Reasoning, ReasoningContent, ReasoningTrigger } from '@/components/ai-elements/reasoning'
+import { SpeechInput } from '@/components/ai-elements/speech-input'
 import { Button } from '@/components/ui/button'
-import { Textarea } from '@/components/primitives/field'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { TooltipProvider } from '@/components/ui/tooltip'
 import { routes } from '@/lib/routes'
 import { cn } from '@/lib/utils'
 import {
   ADMIN_AGENT_SUGGESTIONS,
   AGENT_TOOL_LABELS,
   type AdminAgentToolName,
-  type AgentProtocol,
   type AdminAgentUIMessage,
   type AgentConversationDetail,
   type AgentConversationSummary,
+  type AgentProtocol,
   type SavePostDraftToolOutput,
 } from '../model'
 import { AgentMarkdown, isSafeLocalMediaUrl } from './agent-markdown'
@@ -82,26 +111,20 @@ function createConversationUuid(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID()
   }
-  return 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/[xy]/g, char => {
-    const random = Math.floor(Math.random() * 16)
-    const value = char === 'x' ? random : (random & 0x3) | 0x8
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, char => {
+    const rand = Math.floor(Math.random() * 16)
+    const value = char === 'x' ? rand : (rand & 0x3) | 0x8
     return value.toString(16)
   })
 }
 
-function formatToolLabel(name: string): string {
-  return name in AGENT_TOOL_LABELS
-    ? AGENT_TOOL_LABELS[name as AdminAgentToolName]
-    : name
-}
-
-function summarizeOutput(output: unknown): string {
-  if (typeof output === 'string') return output
+function summarizeOutput(value: unknown): string {
+  if (value === undefined || value === null) return ''
   try {
-    const serialized = JSON.stringify(output, null, 2)
-    return serialized.length > 1400 ? `${serialized.slice(0, 1400)}\n...` : serialized
+    const formatted = JSON.stringify(value, null, 2)
+    return formatted.length > 1200 ? `${formatted.slice(0, 1200)}\n…` : formatted
   } catch {
-    return String(output)
+    return String(value)
   }
 }
 
@@ -110,37 +133,19 @@ function isRenderableImageFilePart(part: FileUIPart): boolean {
   return part.url.startsWith('data:image/') || isSafeLocalMediaUrl(part.url)
 }
 
-function resolveAttachmentMediaType(file: File): string {
-  if (file.type && ALLOWED_MIME_TYPES.has(file.type)) return file.type
-  const lower = file.name.toLowerCase()
-  if (lower.endsWith('.md') || lower.endsWith('.markdown')) return 'text/markdown'
-  if (lower.endsWith('.txt')) return 'text/plain'
-  if (lower.endsWith('.json')) return 'application/json'
-  if (lower.endsWith('.csv')) return 'text/csv'
-  return file.type
-}
-
-function readFileAsDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        resolve(reader.result)
-      } else {
-        reject(new Error('Could not read file as data URL.'))
-      }
-    }
-    reader.onerror = () => reject(reader.error ?? new Error('Failed to read file.'))
-    reader.readAsDataURL(file)
-  })
-}
-
-function findReadDraftBaselines(messages: ReadonlyArray<AdminAgentUIMessage>): Map<string, DraftBaseline> {
-  const map = new Map<string, DraftBaseline>()
+function findReadDraftBaselines(messages: AdminAgentUIMessage[]): Map<string, DraftBaseline> {
+  const baselines = new Map<string, DraftBaseline>()
   for (const message of messages) {
     for (const part of message.parts) {
-      if (part.type === 'tool-read_post_draft' && part.state === 'output-available' && part.output.found) {
-        map.set(part.output.id, {
+      if (
+        part.type === 'tool-read_post_draft' &&
+        part.state === 'output-available' &&
+        part.output &&
+        typeof part.output === 'object' &&
+        'found' in part.output &&
+        part.output.found
+      ) {
+        baselines.set(part.output.id, {
           title: part.output.title,
           description: part.output.description,
           body: part.output.body,
@@ -149,7 +154,7 @@ function findReadDraftBaselines(messages: ReadonlyArray<AdminAgentUIMessage>): M
       }
     }
   }
-  return map
+  return baselines
 }
 
 function ToolCallCard({
@@ -166,108 +171,82 @@ function ToolCallCard({
   disabled: boolean
 }) {
   const [expanded, setExpanded] = useState(false)
-  const toolName = getToolName(part)
-  const label = formatToolLabel(toolName)
+  const toolName = getToolName(part) as AdminAgentToolName
+  const label = AGENT_TOOL_LABELS[toolName] ?? toolName
+  const isApprovalRequested = part.state === 'approval-requested'
+  const isSaveTool = part.type === 'tool-save_post_draft'
 
-  const stateBadge = (() => {
-    switch (part.state) {
-      case 'input-streaming':
-      case 'input-available':
-        return (
-          <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-            <Loader2Icon className="size-3.5 animate-spin" />
-            Running
-          </span>
-        )
-      case 'output-available':
-        return (
-          <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-            <CheckCircle2Icon className="size-3.5" />
-            Done
-          </span>
-        )
-      case 'output-error':
-        return (
-          <span className="inline-flex items-center gap-1 text-xs text-destructive">
-            <XCircleIcon className="size-3.5" />
-            Error
-          </span>
-        )
-      case 'approval-requested':
-        return (
-          <span className="inline-flex items-center gap-1 text-xs font-medium text-foreground">
-            <ShieldAlertIcon className="size-3.5" />
-            Needs approval
-          </span>
-        )
-      case 'approval-responded':
-        return (
-          <span className="text-xs text-muted-foreground">
-            {part.approval.approved ? 'Approved — saving…' : 'Denied'}
-          </span>
-        )
-      case 'output-denied':
-        return <span className="text-xs text-destructive">Denied</span>
-    }
-  })()
+  const statusText =
+    part.state === 'approval-requested'
+      ? 'Needs approval'
+      : part.state === 'approval-responded'
+        ? 'Approval submitted'
+        : part.state === 'output-available'
+          ? 'Done'
+          : part.state === 'output-error'
+            ? 'Failed'
+            : part.state === 'output-denied'
+              ? 'Declined'
+              : 'Running…'
 
-  const baseline =
-    part.type === 'tool-save_post_draft' && part.input?.postId
-      ? baselines.get(part.input.postId) ??
-        (contextPost && contextPost.id === part.input.postId && contextPost.body !== undefined
-          ? {
-              title: contextPost.title ?? '',
-              description: contextPost.description ?? '',
-              body: contextPost.body,
-              revisionId: contextPost.revisionId,
-            }
-          : null)
-      : null
+  const saveInput = isSaveTool && part.input ? part.input : null
+  const saveBaseline =
+    saveInput?.postId && contextPost && contextPost.id === saveInput.postId
+      ? {
+          title: contextPost.title ?? '',
+          description: contextPost.description ?? '',
+          body: contextPost.body ?? '',
+          revisionId: contextPost.revisionId ?? null,
+        }
+      : saveInput?.postId
+        ? baselines.get(saveInput.postId) ?? null
+        : null
 
   return (
-    <div className="rounded-lg border bg-muted/40 px-3 py-2 text-xs">
+    <div
+      className={cn(
+        'rounded-lg border px-3 py-2.5 text-xs',
+        isApprovalRequested ? 'border-foreground/30 bg-muted/60' : 'bg-muted/30',
+      )}
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
-          <WrenchIcon className="size-3.5 text-muted-foreground" />
-          {label}
-          <code className="font-mono text-[11px] text-muted-foreground">{toolName}</code>
-        </span>
-        <div className="flex items-center gap-2">
-          {stateBadge}
-          {(part.state === 'output-available' || part.state === 'input-available') && (
-            <button
-              type="button"
-              onClick={() => setExpanded(current => !current)}
-              className="text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground"
-            >
-              {expanded ? 'Hide details' : 'Details'}
-            </button>
+        <div className="flex items-center gap-2 font-medium text-foreground">
+          {isApprovalRequested ? (
+            <ShieldAlertIcon className="size-3.5 text-foreground" />
+          ) : part.state === 'output-available' ? (
+            <CheckCircle2Icon className="size-3.5 text-foreground" />
+          ) : part.state === 'output-error' || part.state === 'output-denied' ? (
+            <XCircleIcon className="size-3.5 text-destructive" />
+          ) : (
+            <Loader2Icon className="size-3.5 animate-spin text-muted-foreground" />
           )}
+          <span>{label}</span>
+          <span className="rounded-full border px-2 py-0.5 text-[11px] font-normal text-muted-foreground">
+            {statusText}
+          </span>
         </div>
+        {(part.input !== undefined || part.state === 'output-available') && (
+          <button
+            type="button"
+            onClick={() => setExpanded(prev => !prev)}
+            className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+          >
+            {expanded ? 'Hide details' : 'Details'}
+          </button>
+        )}
       </div>
 
-      {part.state === 'approval-requested' && !part.approval.isAutomatic && (
-        <div className="mt-2 space-y-2 border-t pt-2">
-          {part.approval.requestReason && (
-            <p className="text-foreground">{part.approval.requestReason}</p>
-          )}
-          {part.type === 'tool-save_post_draft' && part.input ? (
-            <DraftApprovalPreview
-              postId={part.input.postId}
-              expectedRevisionId={part.input.expectedRevisionId}
-              title={part.input.title}
-              description={part.input.description}
-              body={part.input.body}
-              baseline={baseline}
-            />
-          ) : (
-            part.input !== undefined && (
-              <pre className="overflow-x-auto rounded bg-background/80 p-2 font-mono text-[11px] text-foreground">
-                {summarizeOutput(part.input)}
-              </pre>
-            )
-          )}
-          <div className="flex flex-wrap items-center gap-2 pt-1">
+      {isApprovalRequested && isSaveTool && saveInput && (
+        <div className="mt-3 space-y-2.5 border-t pt-2.5">
+          <DraftApprovalPreview
+            postId={saveInput.postId ?? null}
+            expectedRevisionId={saveInput.expectedRevisionId ?? null}
+            title={saveInput.title ?? ''}
+            description={saveInput.description ?? ''}
+            body={saveInput.body ?? ''}
+            baseline={saveBaseline}
+          />
+          <div className="flex flex-wrap gap-2">
             <Button
               type="button"
               size="sm"
@@ -295,40 +274,27 @@ function ToolCallCard({
         </div>
       )}
 
-      {part.state === 'output-denied' && (
-        <p className="mt-1.5 text-muted-foreground">
-          Action cancelled by author — draft was not modified.
-          {part.approval.reason ? ` (${part.approval.reason})` : ''}
-        </p>
+      {isSaveTool && part.state === 'output-available' && part.output.status === 'saved' && (
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t pt-2">
+          <span className="text-muted-foreground">
+            {part.output.action === 'created' ? 'Created draft' : 'Saved draft'} · rev #{part.output.draft.revisionId}
+          </span>
+          <div className="flex items-center gap-3">
+            <Link href={routes.admin.post(part.output.draft.id)} className="font-medium text-foreground underline underline-offset-4">
+              Open in editor
+            </Link>
+            <Link
+              href={routes.admin.postHistory(part.output.draft.id)}
+              className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+            >
+              Revision history
+            </Link>
+          </div>
+        </div>
       )}
 
-      {part.state === 'output-available' && part.type === 'tool-save_post_draft' && (
-        <div className="mt-2 border-t pt-2">
-          {part.output.status === 'saved' ? (
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-foreground">
-                {part.output.action === 'created' ? 'Created draft' : 'Updated draft'} · rev #
-                {part.output.draft.revisionId}
-              </span>
-              <div className="flex items-center gap-3">
-                <Link
-                  href={part.output.editorHref as never}
-                  className="font-medium text-foreground underline underline-offset-4"
-                >
-                  Open in editor
-                </Link>
-                <Link
-                  href={part.output.historyHref as never}
-                  className="text-muted-foreground underline underline-offset-4 hover:text-foreground"
-                >
-                  Revision history
-                </Link>
-              </div>
-            </div>
-          ) : (
-            <p className="text-destructive">{part.output.message}</p>
-          )}
-        </div>
+      {isSaveTool && part.state === 'output-available' && part.output.status !== 'saved' && (
+        <p className="mt-2 border-t pt-2 text-destructive">{part.output.message}</p>
       )}
 
       {part.state === 'output-error' && (
@@ -382,7 +348,63 @@ function FileAttachmentPart({ part }: { part: FileUIPart }) {
   )
 }
 
-export function AgentWorkspace({
+function PendingAttachmentList() {
+  const attachments = usePromptInputAttachments()
+  if (attachments.files.length === 0) return null
+
+  return (
+    <PromptInputHeader>
+      <ul aria-label="Pending attachments" className="flex flex-wrap gap-2">
+        {attachments.files.map(file => (
+          <li
+            key={file.id}
+            className="inline-flex items-center gap-2 rounded-lg border bg-muted/40 px-2.5 py-1.5 text-xs"
+          >
+            {file.mediaType?.startsWith('image/') && file.url ? (
+              <>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={file.url}
+                  alt={file.filename ?? 'Attachment preview'}
+                  className="size-8 rounded object-cover"
+                />
+              </>
+            ) : (
+              <FileTextIcon className="size-4 text-muted-foreground" />
+            )}
+            <span className="max-w-40 truncate text-foreground">{file.filename || file.mediaType}</span>
+            <button
+              type="button"
+              aria-label={`Remove ${file.filename || 'attachment'}`}
+              onClick={() => attachments.remove(file.id)}
+              className="text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <XIcon className="size-3.5" />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </PromptInputHeader>
+  )
+}
+
+function AttachFilesButton({ disabled }: { disabled: boolean }) {
+  const attachments = usePromptInputAttachments()
+  return (
+    <PromptInputButton
+      aria-label="Attach"
+      disabled={disabled || attachments.files.length >= MAX_ATTACHMENTS}
+      size="sm"
+      tooltip="Attach images or text files"
+      onClick={() => attachments.openFileDialog()}
+    >
+      <PaperclipIcon className="size-3.5" />
+      <span>Attach</span>
+    </PromptInputButton>
+  )
+}
+
+function AgentWorkspaceInner({
   configured,
   databaseConfigured,
   protocol,
@@ -393,16 +415,13 @@ export function AgentWorkspace({
   initialDetail = null,
   onDraftSaved,
 }: AgentWorkspaceProps) {
-  const fileInputRef = useRef<HTMLInputElement>(null)
-  const messagesEndRef = useRef<HTMLDivElement>(null)
+  const promptController = usePromptInputController()
   const [conversations, setConversations] = useState<AgentConversationSummary[]>(initialConversations)
   const [activeConversationId, setActiveConversationId] = useState<string>(
     () => initialDetail?.conversation.id ?? createConversationUuid(),
   )
   const [selectedModel, setSelectedModel] = useState<string>(() => initialDetail?.conversation.model || model)
   const [loadingConversation, setLoadingConversation] = useState(false)
-  const [input, setInput] = useState('')
-  const [attachments, setAttachments] = useState<FileUIPart[]>([])
   const [attachmentError, setAttachmentError] = useState<string | null>(null)
   const [stoppedMessageIds, setStoppedMessageIds] = useState<ReadonlySet<string>>(() => new Set())
   const [abortedWithoutMessage, setAbortedWithoutMessage] = useState(false)
@@ -480,13 +499,9 @@ export function AgentWorkspace({
 
   const isBusy = status === 'submitted' || status === 'streaming'
   const ready = configured && databaseConfigured
-  const canSend = ready && !isBusy && (Boolean(input.trim()) || attachments.length > 0)
+  const hasComposerContent =
+    Boolean(promptController.textInput.value.trim()) || promptController.attachments.files.length > 0
   const baselines = useMemo(() => findReadDraftBaselines(messages), [messages])
-
-  useEffect(() => {
-    if (messages.length === 0) return
-    messagesEndRef.current?.scrollIntoView?.({ block: 'end', behavior: isBusy ? 'auto' : 'smooth' })
-  }, [messages, isBusy])
 
   async function selectConversation(id: string) {
     if (isBusy || id === activeConversationId) return
@@ -513,7 +528,7 @@ export function AgentWorkspace({
     setMessages([])
     setStoppedMessageIds(new Set())
     setAbortedWithoutMessage(false)
-    setAttachments([])
+    promptController.attachments.clear()
     setAttachmentError(null)
   }
 
@@ -529,70 +544,9 @@ export function AgentWorkspace({
     }
   }
 
-  async function addFiles(fileList: FileList | File[]) {
-    const incoming = Array.from(fileList)
-    if (incoming.length === 0) return
-
-    setAttachmentError(null)
-    const remainingSlots = MAX_ATTACHMENTS - attachments.length
-    if (remainingSlots <= 0) {
-      setAttachmentError(`At most ${MAX_ATTACHMENTS} attachments per message.`)
-      return
-    }
-
-    const accepted: FileUIPart[] = []
-    for (const file of incoming.slice(0, remainingSlots)) {
-      const mediaType = resolveAttachmentMediaType(file)
-      if (!ALLOWED_MIME_TYPES.has(mediaType)) {
-        setAttachmentError(
-          `Unsupported file type: ${file.name || mediaType || 'unknown'}. Allowed: images, .md, .txt, .json, .csv.`,
-        )
-        continue
-      }
-      if (file.size > MAX_ATTACHMENT_BYTES) {
-        setAttachmentError(`"${file.name}" exceeds the ${MAX_ATTACHMENT_BYTES / 1024 / 1024} MiB attachment limit.`)
-        continue
-      }
-      try {
-        const url = await readFileAsDataUrl(file)
-        accepted.push({
-          type: 'file',
-          filename: file.name || undefined,
-          mediaType,
-          url,
-        })
-      } catch {
-        setAttachmentError(`Could not read "${file.name}".`)
-      }
-    }
-
-    if (incoming.length > remainingSlots) {
-      setAttachmentError(`At most ${MAX_ATTACHMENTS} attachments per message. Extra files were skipped.`)
-    }
-    if (accepted.length > 0) {
-      setAttachments(current => [...current, ...accepted])
-    }
-  }
-
-  function handleFileInputChange(event: ChangeEvent<HTMLInputElement>) {
-    if (event.target.files) {
-      void addFiles(event.target.files)
-    }
-    event.target.value = ''
-  }
-
-  function handlePaste(event: ClipboardEvent<HTMLTextAreaElement>) {
-    const pastedFiles = Array.from(event.clipboardData.files)
-    if (pastedFiles.length === 0) return
-    event.preventDefault()
-    void addFiles(pastedFiles)
-  }
-
-  async function submitPrompt(rawText: string, files: FileUIPart[] = attachments) {
-    const trimmed = rawText.trim()
-    if ((!trimmed && files.length === 0) || isBusy || !ready) return
-    setInput('')
-    setAttachments([])
+  async function submitPrompt(text: string, files: FileUIPart[]) {
+    const trimmed = text.trim()
+    if (!ready || isBusy || (!trimmed && files.length === 0)) return
     setAttachmentError(null)
     setAbortedWithoutMessage(false)
     await sendMessage({
@@ -601,35 +555,30 @@ export function AgentWorkspace({
     })
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    void submitPrompt(input, attachments)
-  }
-
-  function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.nativeEvent.isComposing) return
-    if (event.key === 'Enter' && !event.shiftKey) {
-      event.preventDefault()
-      void submitPrompt(input, attachments)
-    }
-  }
-
   function handleStop() {
-    const lastMessage = messages[messages.length - 1]
-    if (lastMessage?.role === 'assistant') {
+    const lastAssistant = [...messages].reverse().find(item => item.role === 'assistant')
+    if (lastAssistant) {
       setStoppedMessageIds(current => {
         const next = new Set(current)
-        next.add(lastMessage.id)
+        next.add(lastAssistant.id)
         return next
       })
     } else {
       setAbortedWithoutMessage(true)
     }
-    void stop()
+    stop()
   }
 
   function handleApprovalResponse(args: { id: string; approved: boolean; reason?: string }) {
     void addToolApprovalResponse(args)
+  }
+
+  function handleSpeechTranscript(transcript: string) {
+    const clean = transcript.trim()
+    if (!clean) return
+    const current = promptController.textInput.value
+    const separator = current && !/\s$/.test(current) ? ' ' : ''
+    promptController.textInput.setInput(`${current}${separator}${clean}`)
   }
 
   const isDrawer = variant === 'drawer'
@@ -705,19 +654,12 @@ export function AgentWorkspace({
       )}
 
       <div className={cn(isDrawer ? 'flex min-h-0 flex-1 flex-col gap-3' : 'min-w-0 space-y-4')}>
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-muted/40 px-3.5 py-2.5 text-xs">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-muted/40 px-3.5 py-2 text-xs">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
             <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
               <BotIcon className="size-3.5" />
               Draft-safe Author Mode
             </span>
-            <AgentModelPicker
-              defaultModel={model}
-              selectedModel={selectedModel}
-              configured={configured}
-              disabled={isBusy}
-              onSelectModel={setSelectedModel}
-            />
             {protocol && (
               <span>Protocol: <code className="text-foreground">{protocol}</code></span>
             )}
@@ -729,17 +671,61 @@ export function AgentWorkspace({
               <span>Tools: 7 scoped tools</span>
             )}
           </div>
-          {isDrawer && messages.length > 0 && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={isBusy}
-              onClick={startNewConversation}
-            >
-              <MessageSquarePlusIcon className="size-3.5" />
-              New chat
-            </Button>
+          {isDrawer && (
+            <div className="flex items-center gap-1">
+              <DropdownMenu
+                onOpenChange={open => {
+                  if (open && conversations.length === 0) {
+                    void refreshConversationList()
+                  }
+                }}
+              >
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={isBusy || loadingConversation}
+                    aria-label="Conversation history"
+                  >
+                    <HistoryIcon className="size-3.5" />
+                    History
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent className="w-64">
+                  <DropdownMenuLabel>Recent conversations</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  {conversations.length > 0 ? (
+                    conversations.slice(0, 12).map(item => (
+                      <DropdownMenuItem
+                        key={item.id}
+                        onSelect={() => void selectConversation(item.id)}
+                        className="flex items-center justify-between gap-2"
+                      >
+                        <span className="min-w-0 truncate">{item.title}</span>
+                        <span className="shrink-0 text-[11px] text-muted-foreground">
+                          {item.messageCount}
+                        </span>
+                      </DropdownMenuItem>
+                    ))
+                  ) : (
+                    <p className="px-2.5 py-2 text-xs text-muted-foreground">No saved conversations.</p>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+              {messages.length > 0 && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={isBusy}
+                  onClick={startNewConversation}
+                >
+                  <MessageSquarePlusIcon className="size-3.5" />
+                  New chat
+                </Button>
+              )}
+            </div>
           )}
         </div>
 
@@ -755,56 +741,58 @@ export function AgentWorkspace({
           </p>
         )}
 
-        <section
+        <Conversation
           aria-label="Agent conversation"
           className={cn(
-            'min-w-0 space-y-4 overflow-y-auto pr-1',
-            isDrawer ? 'min-h-0 flex-1' : 'max-h-[60vh] min-h-72',
+            'min-w-0 rounded-xl border bg-background/60',
+            isDrawer ? 'min-h-0 flex-1' : 'h-[60vh] min-h-80',
           )}
         >
-          {messages.length === 0 ? (
-            <div className="rounded-xl border border-dashed p-5">
-              <p className="text-sm font-medium text-foreground">
-                {contextPost
-                  ? 'Ask the assistant to review this draft, suggest media, or propose edits:'
-                  : 'Ask the assistant to inspect drafts, match media assets, or draft a new post for your approval:'}
-              </p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {suggestions.map(suggestion => (
-                  <Button
-                    key={suggestion}
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={!ready || isBusy}
-                    className="h-auto max-w-full shrink justify-start rounded-2xl whitespace-normal break-words py-2 text-left leading-snug"
-                    onClick={() => void submitPrompt(suggestion, [])}
-                  >
-                    {suggestion}
-                  </Button>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <ul aria-label="Messages" className="space-y-4">
-              {messages.map((message, messageIndex) => {
+          <ConversationContent className={cn(isDrawer ? 'gap-4 p-3' : 'gap-6 p-4')}>
+            {messages.length === 0 ? (
+              <ConversationEmptyState className="gap-4 p-4 text-left items-stretch justify-start">
+                <p className="text-sm font-medium text-foreground">
+                  {contextPost
+                    ? 'Ask the assistant to review this draft, suggest media, or propose edits:'
+                    : 'Ask the assistant to inspect drafts, match media assets, or draft a new post for your approval:'}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {suggestions.map(suggestion => (
+                    <Button
+                      key={suggestion}
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={!ready || isBusy}
+                      className="h-auto max-w-full shrink justify-start rounded-2xl whitespace-normal break-words py-2 text-left leading-snug"
+                      onClick={() => void submitPrompt(suggestion, [])}
+                    >
+                      {suggestion}
+                    </Button>
+                  ))}
+                </div>
+              </ConversationEmptyState>
+            ) : (
+              messages.map((message, messageIndex) => {
                 const isLastStreamingAssistant =
                   isBusy && message.role === 'assistant' && messageIndex === messages.length - 1
                 const wasStopped = message.role === 'assistant' && stoppedMessageIds.has(message.id)
+
                 return (
-                  <li
-                    key={message.id}
-                    className={
-                      message.role === 'user'
-                        ? 'ml-auto max-w-2xl rounded-xl border bg-muted/60 px-4 py-3'
-                        : 'rounded-xl border bg-card px-4 py-4'
-                    }
-                  >
-                    <p className="mb-2 text-xs font-medium text-muted-foreground">
-                      {message.role === 'user' ? 'You' : 'Nimora Assistant'}
-                    </p>
-                    <div className="space-y-3">
+                  <Message key={message.id} from={message.role}>
+                    <MessageContent>
                       {message.parts.map((part, index) => {
+                        if (part.type === 'reasoning') {
+                          return (
+                            <Reasoning
+                              key={`${message.id}-reasoning-${index}`}
+                              isStreaming={isLastStreamingAssistant && part.state === 'streaming'}
+                            >
+                              <ReasoningTrigger />
+                              <ReasoningContent>{part.text}</ReasoningContent>
+                            </Reasoning>
+                          )
+                        }
                         if (part.type === 'text') {
                           if (message.role === 'assistant') {
                             return (
@@ -816,7 +804,7 @@ export function AgentWorkspace({
                             )
                           }
                           return (
-                            <div key={`${message.id}-text-${index}`} className="whitespace-pre-wrap text-sm leading-relaxed text-foreground">
+                            <div key={`${message.id}-text-${index}`} className="whitespace-pre-wrap leading-relaxed">
                               {part.text}
                             </div>
                           )
@@ -836,139 +824,121 @@ export function AgentWorkspace({
                             />
                           )
                         }
-                        if (part.type === 'step-start' && index > 0) {
-                          return <hr key={`${message.id}-step-${index}`} className="border-border" />
-                        }
-                        return null
+                        if (part.type === 'step-start') return null
+                        return (
+                          <div
+                            key={`${message.id}-part-${index}`}
+                            className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"
+                          >
+                            <WrenchIcon className="size-3" />
+                            <span>{part.type}</span>
+                          </div>
+                        )
                       })}
-                    </div>
-                    {wasStopped && (
-                      <p role="status" className="mt-3 border-t pt-2 text-xs text-muted-foreground">
-                        Generation stopped by user.
-                      </p>
-                    )}
-                  </li>
+                      {wasStopped && (
+                        <p className="text-xs italic text-muted-foreground">
+                          Generation stopped by user.
+                        </p>
+                      )}
+                    </MessageContent>
+                  </Message>
                 )
-              })}
-            </ul>
-          )}
+              })
+            )}
+            {abortedWithoutMessage && (
+              <p role="status" className="text-xs italic text-muted-foreground">
+                Generation stopped by user.
+              </p>
+            )}
+          </ConversationContent>
+          <ConversationScrollButton />
+        </Conversation>
 
-          {abortedWithoutMessage && (
-            <p role="status" className="rounded-xl border bg-muted/40 px-4 py-2.5 text-xs text-muted-foreground">
-              Generation stopped by user before a reply started.
-            </p>
-          )}
+        {error && (
+          <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+            {error.message || 'Agent request failed. Check your API configuration and try again.'}
+          </p>
+        )}
 
-          {error && (
-            <p role="alert" className="rounded-xl border border-destructive/40 bg-muted/40 px-4 py-3 text-sm text-destructive">
-              {error.message || 'The assistant request failed. Check server logs or proxy configuration.'}
-            </p>
-          )}
-          <div ref={messagesEndRef} />
-        </section>
+        {attachmentError && (
+          <p role="alert" className="text-xs text-destructive">
+            {attachmentError}
+          </p>
+        )}
 
-        <form onSubmit={handleSubmit} className="space-y-3 rounded-xl border bg-card p-3.5">
-          <input
-            ref={fileInputRef}
-            type="file"
-            multiple
-            accept={ACCEPT_ATTRIBUTE}
-            aria-label="Attach files"
-            className="sr-only"
-            onChange={handleFileInputChange}
-          />
-
-          {attachments.length > 0 && (
-            <ul aria-label="Pending attachments" className="flex flex-wrap gap-2">
-              {attachments.map((file, index) => (
-                <li
-                  key={`${file.filename ?? 'file'}-${index}`}
-                  className="flex items-center gap-2 rounded-lg border bg-muted/40 px-2.5 py-1.5 text-xs"
-                >
-                  {file.mediaType.startsWith('image/') ? (
-                    <>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={file.url}
-                        alt={file.filename ?? 'Attachment preview'}
-                        className="size-8 rounded object-cover"
-                      />
-                    </>
-                  ) : (
-                    <FileTextIcon className="size-4 text-muted-foreground" />
-                  )}
-                  <span className="max-w-40 truncate text-foreground">{file.filename || file.mediaType}</span>
-                  <button
-                    type="button"
-                    aria-label={`Remove ${file.filename || 'attachment'}`}
-                    onClick={() => setAttachments(current => current.filter((_, itemIndex) => itemIndex !== index))}
-                    className="text-muted-foreground transition-colors hover:text-foreground"
-                  >
-                    <XIcon className="size-3.5" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          {attachmentError && (
-            <p role="alert" className="text-xs text-destructive">
-              {attachmentError}
-            </p>
-          )}
-
-          <label htmlFor="agent-prompt" className="sr-only">
-            Prompt
-          </label>
-          <Textarea
-            id="agent-prompt"
-            rows={isDrawer ? 2 : 3}
-            value={input}
-            disabled={!ready}
-            placeholder={
-              ready
-                ? 'Ask about drafts, media, or paste an image… (Enter to send, Shift+Enter for newline)'
-                : 'Configure database and AI_API_KEY first…'
-            }
-            onChange={event => setInput(event.target.value)}
-            onKeyDown={handleKeyDown}
-            onPaste={handlePaste}
-          />
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={!ready || isBusy || attachments.length >= MAX_ATTACHMENTS}
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <PaperclipIcon className="size-3.5" />
-                Attach
-              </Button>
-              <span className="text-xs text-muted-foreground">
+        <PromptInput
+          accept={ACCEPT_ATTRIBUTE}
+          multiple
+          maxFiles={MAX_ATTACHMENTS}
+          maxFileSize={MAX_ATTACHMENT_BYTES}
+          onError={err => setAttachmentError(err.message)}
+          onSubmit={async ({ text, files }) => {
+            await submitPrompt(text, files)
+          }}
+        >
+          <PendingAttachmentList />
+          <PromptInputBody>
+            <label htmlFor="agent-prompt" className="sr-only">
+              Prompt
+            </label>
+            <PromptInputTextarea
+              id="agent-prompt"
+              disabled={!ready}
+              placeholder={
+                ready
+                  ? 'Ask about drafts, media, or paste an image…'
+                  : 'Configure database and AI_API_KEY first…'
+              }
+            />
+          </PromptInputBody>
+          <PromptInputFooter>
+            <PromptInputTools>
+              <AttachFilesButton disabled={!ready || isBusy} />
+              <AgentModelPicker
+                defaultModel={model}
+                selectedModel={selectedModel}
+                configured={configured}
+                disabled={isBusy}
+                onSelectModel={setSelectedModel}
+              />
+              <SpeechInput
+                aria-label="Voice input"
+                disabled={!ready || isBusy}
+                size="icon-sm"
+                variant="ghost"
+                onTranscriptionChange={handleSpeechTranscript}
+              />
+            </PromptInputTools>
+            <PromptInputTools>
+              <span className="hidden text-xs text-muted-foreground sm:inline">
                 {status === 'submitted'
-                  ? 'Connecting to agent…'
+                  ? 'Connecting…'
                   : status === 'streaming'
-                    ? 'Streaming response & tool execution…'
+                    ? 'Streaming…'
                     : 'Ready'}
               </span>
-            </div>
-            <div className="flex items-center gap-2">
-              {isBusy && (
-                <Button type="button" variant="outline" size="sm" onClick={handleStop}>
-                  <SquareIcon className="size-3.5" />
-                  Stop
-                </Button>
-              )}
-              <Button type="submit" size="sm" disabled={!canSend}>
-                <SendIcon className="size-3.5" />
-                Send
-              </Button>
-            </div>
-          </div>
-        </form>
+              <PromptInputSubmit
+                status={status}
+                onStop={handleStop}
+                disabled={!ready || (!isBusy && !hasComposerContent)}
+              />
+            </PromptInputTools>
+          </PromptInputFooter>
+        </PromptInput>
       </div>
     </div>
+  )
+}
+
+/**
+ * 管理员写作助手共享工作区（独立控制台页面与全站顶栏抽屉共用同一交互内核）。
+ */
+export function AgentWorkspace(props: AgentWorkspaceProps) {
+  return (
+    <TooltipProvider>
+      <PromptInputProvider>
+        <AgentWorkspaceInner {...props} />
+      </PromptInputProvider>
+    </TooltipProvider>
   )
 }
