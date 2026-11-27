@@ -9,9 +9,11 @@ import {
   isGalleryMediaPublished,
   listGalleryMediaReferences,
 } from '@/modules/gallery/server/media'
+import { createGalleryStore } from '@/modules/gallery/server/store'
 import { mediaIdSchema, type MediaAsset } from '@/modules/media/model'
 import { mediaAssets } from '@/modules/media/server/schema'
 import { createConfiguredMediaStorage, type MediaStorage } from '@/modules/media/server/storage'
+import { getMediaStorageSettingsView } from '@/modules/media/server/storage-settings'
 import { createMediaStore } from '@/modules/media/server/store'
 import {
   findPostMediaBlocker,
@@ -87,11 +89,29 @@ export async function deleteSiteAdminMedia(
 export function withAdminSiteMediaDatabase<T>(
   operation: (database: AppDatabase, storage: MediaStorage) => Promise<T> | T,
 ) {
-  return withAdmin(() => withDatabase(database => operation(database, createConfiguredMediaStorage())))
+  return withAdmin(() => withDatabase(async database => operation(database, await createConfiguredMediaStorage(database))))
 }
 
 export async function getSiteAdminMedia() {
   const result = await withAdminSiteMediaDatabase((database, storage) => listSiteAdminMedia(database, storage))
+  if (!result.authorized) redirect(routes.admin.login)
+  return result.value
+}
+
+/** 单次鉴权与单数据库连接顺序加载 Media & Gallery 合并管理页所需全部数据，避免并发连接竞争 PGlite 事务。 */
+export async function getAdminMediaPageData() {
+  const result = await withAdmin(() =>
+    withDatabase(async database => {
+      const storageSettings = await getMediaStorageSettingsView(database)
+      const storage = await createConfiguredMediaStorage(database)
+      const galleryItems = await createGalleryStore(database).listAll()
+      const assets = (await createMediaStore(database, storage).list()).filter(
+        asset => asset.state === 'ready',
+      )
+      const mediaItems = await listSiteAdminMedia(database, storage)
+      return { galleryItems, assets, mediaItems, storageSettings }
+    }),
+  )
   if (!result.authorized) redirect(routes.admin.login)
   return result.value
 }

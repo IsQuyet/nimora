@@ -2,12 +2,11 @@ import { existsSync, readFileSync } from 'node:fs'
 import { extname, join } from 'node:path'
 import { z } from 'zod'
 import type { AppDatabase } from '@/lib/server/database'
-import { hasMediaUploadStorage } from '@/lib/server/platform'
 import { galleryIdSchema } from '@/modules/gallery/model'
 import { galleryItems } from '@/modules/gallery/server/schema'
 import { createGalleryStore, type SeedGalleryInput } from '@/modules/gallery/server/store'
 import { mediaIdSchema } from '@/modules/media/model'
-import { createConfiguredMediaStorage, type MediaStorage } from '@/modules/media/server/storage'
+import { createConfiguredMediaStorage, hasConfiguredMediaStorage, type MediaStorage } from '@/modules/media/server/storage'
 import { createMediaStore } from '@/modules/media/server/store'
 import { prepareMediaUpload } from '@/modules/media/server/upload'
 import { readBlogMarkdownDirectory } from '@/modules/posts/server/directory-import'
@@ -73,7 +72,7 @@ export async function bootstrapDatabaseSeed(
   options: BootstrapSeedOptions = {},
 ): Promise<BootstrapSeedResult> {
   const root = options.root ?? process.cwd()
-  const canSeedGallery = options.canSeedGallery ?? hasMediaUploadStorage()
+  const canSeedGallery = options.canSeedGallery ?? await hasConfiguredMediaStorage(database)
   const siteStore = createSiteStore(database)
   let seedState = await siteStore.getSeedState()
 
@@ -126,7 +125,7 @@ export async function bootstrapDatabaseSeed(
         const manifest = galleryManifestSchema.parse(
           JSON.parse(readFileSync(/* turbopackIgnore: true */ manifestPath, 'utf8')),
         )
-        const storage = options.storage ?? createConfiguredMediaStorage()
+        const storage = options.storage ?? await createConfiguredMediaStorage(database)
         const mediaStore = createMediaStore(database, storage)
         const galleryStore = createGalleryStore(database)
         const seedItems: SeedGalleryInput[] = []

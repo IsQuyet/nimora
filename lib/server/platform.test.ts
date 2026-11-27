@@ -1,7 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import {
-  hasMediaUploadStorage,
   isDatabaseConfigured,
   resolvePlatformEnvironment,
 } from './platform'
@@ -16,7 +15,6 @@ describe('平台兼容层与运行形态识别', () => {
       providerLabel: 'local',
     })
     expect(isDatabaseConfigured({})).toBe(true)
-    expect(hasMediaUploadStorage({})).toBe(true)
   })
 
   it('Vercel 平台信号归类为 serverless 且提取对应默认域名', () => {
@@ -33,9 +31,7 @@ describe('平台兼容层与运行形态识别', () => {
       providerLabel: 'vercel',
     })
     expect(isDatabaseConfigured(env)).toBe(false)
-    expect(hasMediaUploadStorage(env)).toBe(false)
     expect(isDatabaseConfigured({ ...env, DATABASE_URL: 'postgres://db.test/app' })).toBe(true)
-    expect(hasMediaUploadStorage({ ...env, S3_BUCKET: 'media-bucket' })).toBe(true)
   })
 
   it('NIMORA_DEPLOY_MODE 显式配置优先级高于平台信号，非法值明确报错', () => {

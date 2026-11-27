@@ -1,11 +1,11 @@
 import { unstable_rethrow } from 'next/navigation'
 import { withAdmin } from '@/modules/auth/server/admin'
 import { getSiteUrl } from '@/lib/server/site-config'
-import { hasMediaUploadStorage, isDatabaseConfigured } from '@/lib/server/platform'
+import { isDatabaseConfigured } from '@/lib/server/platform'
 import { mediaUploadResponseSchema, MAX_MEDIA_UPLOAD_BYTES } from '@/modules/media/model'
 import { prepareMediaUpload } from '@/modules/media/server/upload'
 import { createMediaStore } from '@/modules/media/server/store'
-import { createConfiguredMediaStorage } from '@/modules/media/server/storage'
+import { createConfiguredMediaStorage, hasConfiguredMediaStorage } from '@/modules/media/server/storage'
 import { withDatabase } from '@/lib/server/database'
 import { routes } from '@/lib/routes'
 
@@ -75,8 +75,8 @@ async function acceptUpload(request: Request) {
   })
   if (prepared.status === 'invalid') return jsonError(prepared.message, 400)
 
-  const result = await withDatabase(database =>
-    createMediaStore(database, createConfiguredMediaStorage()).upload(prepared.value))
+  const result = await withDatabase(async database =>
+    createMediaStore(database, await createConfiguredMediaStorage(database)).upload(prepared.value))
   if (result.status === 'conflict') {
     return jsonError('This upload ID already belongs to a different image.', 409)
   }
@@ -106,8 +106,8 @@ export async function POST(request: Request) {
     }
     if (requestOrigin.origin !== getSiteUrl().origin) return jsonError('This upload request is not allowed.', 403)
     if (!isDatabaseConfigured()) return jsonError('Database (DATABASE_URL) is not configured.', 503)
-    if (!hasMediaUploadStorage()) {
-      return jsonError('Object storage (S3_BUCKET) is not configured for this serverless deployment.', 503)
+    if (!(await hasConfiguredMediaStorage())) {
+      return jsonError('Object storage is not configured for this serverless deployment.', 503)
     }
     const upload = await withAdmin(() => acceptUpload(request))
     if (!upload.authorized) return jsonError('Sign in to upload images.', 401)
