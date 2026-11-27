@@ -19,6 +19,7 @@ export async function writeDraftAction(input: unknown): Promise<WritingFeedback>
     const written = await store.write(command)
     if (written.status === 'success') {
       revalidatePath(routes.admin.home)
+      revalidatePath(routes.admin.posts)
       revalidatePath(routes.admin.post(command.postId))
       revalidatePath(routes.admin.postHistory(command.postId))
       if (command.intent === 'publish') {

@@ -54,7 +54,12 @@ describe('修订恢复入口', () => {
   it('绑定目标与完整编辑基线，成功后仅刷新管理页面并导航', async () => {
     await expect(restoreRevisionAction(id, input, { status: 'idle' })).rejects.toThrow(`Redirect: /admin/posts/${id}`)
     expect(mocks.restoreRevision).toHaveBeenCalledExactlyOnceWith(id, 4, 1)
-    expect(mocks.revalidatePath.mock.calls).toEqual([['/admin'], [`/admin/posts/${id}`], [`/admin/posts/${id}/history`]])
+    expect(mocks.revalidatePath.mock.calls).toEqual([
+      ['/admin'],
+      ['/admin/posts'],
+      [`/admin/posts/${id}`],
+      [`/admin/posts/${id}/history`],
+    ])
     expect(mocks.redirect).toHaveBeenCalledExactlyOnceWith(`/admin/posts/${id}`)
   })
 

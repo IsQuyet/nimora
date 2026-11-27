@@ -34,20 +34,18 @@ describe('页头头像管理入口 AdminEntry', () => {
     expect(screen.getByRole('link', { name: 'Admin' }).getAttribute('href')).toBe('/admin')
   })
 
-  it('登录后展开头像菜单包含写作、Agent、站点设置与退出等全部入口', () => {
+  it('登录后展开头像菜单包含总览、文章、媒体与设置中心入口', () => {
     render(<AdminEntry />)
     const trigger = screen.getByRole('button', { name: 'Admin menu' })
     fireEvent.keyDown(trigger, { key: 'Enter' })
 
     const expectedLinks: Array<[string, string]> = [
-      ['Content', '/admin'],
+      ['Overview', '/admin'],
+      ['Posts', '/admin/posts'],
       ['New draft', '/admin/posts/new'],
       ['Import Markdown', '/admin/import'],
-      ['Agent assistant', '/admin/agent'],
-      ['Gallery', '/admin/gallery'],
       ['Media', '/admin/media'],
-      ['Homepage', '/admin/home'],
-      ['Site settings', '/admin/site'],
+      ['Settings', '/admin/settings/site'],
     ]
     for (const [label, href] of expectedLinks) {
       const item = screen.getByRole('menuitem', { name: label })

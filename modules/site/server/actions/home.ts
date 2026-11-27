@@ -33,7 +33,8 @@ export async function saveHomeConfigAction(
     async store => {
       await store.saveConfig(parsed.data)
       revalidatePath(routes.home)
-      revalidatePath(routes.admin.homepage)
+      revalidatePath(routes.admin.home)
+      revalidatePath(routes.admin.settingsHomepage)
       return { status: 'success' }
     },
   )

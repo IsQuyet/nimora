@@ -61,6 +61,7 @@ export async function importMarkdownAction(
 
   const id = result.value.id
   revalidatePath(routes.admin.home)
+  revalidatePath(routes.admin.posts)
   revalidatePath(routes.admin.post(id))
   revalidatePath(routes.admin.postHistory(id))
   revalidatePath(routes.admin.import)

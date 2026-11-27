@@ -40,8 +40,9 @@ export async function saveSiteConfigAction(
       const config = await store.getConfig()
       revalidatePath('/', 'layout')
       revalidatePath(routes.home)
-      revalidatePath(routes.admin.site)
-      revalidatePath(routes.admin.homepage)
+      revalidatePath(routes.admin.home)
+      revalidatePath(routes.admin.settingsSite)
+      revalidatePath(routes.admin.settingsHomepage)
       return { status: 'success', config }
     },
   )
@@ -65,8 +66,9 @@ export async function importSiteConfigAction(source: string): Promise<SaveSiteCo
       const config = await store.getConfig()
       revalidatePath('/', 'layout')
       revalidatePath(routes.home)
-      revalidatePath(routes.admin.site)
-      revalidatePath(routes.admin.homepage)
+      revalidatePath(routes.admin.home)
+      revalidatePath(routes.admin.settingsSite)
+      revalidatePath(routes.admin.settingsHomepage)
       return { status: 'success', config }
     },
   )

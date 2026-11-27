@@ -4,12 +4,12 @@ import type { SiteMediaItem } from '@/modules/site/media'
 import AdminMediaPage from './page'
 
 const mocks = vi.hoisted(() => ({
-  getSiteAdminMedia: vi.fn(),
+  getAdminMediaPageData: vi.fn(),
   deleteMediaAssetAction: vi.fn(),
   refresh: vi.fn(),
 }))
 
-vi.mock('@/modules/site/server/media-admin', () => ({ getSiteAdminMedia: mocks.getSiteAdminMedia }))
+vi.mock('@/modules/site/server/media-admin', () => ({ getAdminMediaPageData: mocks.getAdminMediaPageData }))
 vi.mock('@/modules/site/server/actions/media', () => ({ deleteMediaAssetAction: mocks.deleteMediaAssetAction }))
 vi.mock('next/navigation', async importOriginal => ({
   ...await importOriginal<typeof import('next/navigation')>(),
@@ -84,19 +84,59 @@ function makeItems(): SiteMediaItem[] {
 
 beforeEach(() => {
   vi.resetAllMocks()
-  mocks.getSiteAdminMedia.mockResolvedValue(makeItems())
+  mocks.getAdminMediaPageData.mockResolvedValue({
+    galleryItems: [],
+    assets: [],
+    mediaItems: makeItems(),
+    storageSettings: {
+      deployMode: 'self-hosted',
+      hasPersistentDisk: true,
+      encryptionReady: true,
+      activeMode: 'local',
+      mode: 'local',
+      bucket: '',
+      region: 'auto',
+      endpoint: '',
+      accessKeyId: '',
+      hasSecretAccessKey: false,
+      secretAccessKeyMask: '',
+      keyPrefix: 'media',
+      forcePathStyle: false,
+      updatedAt: null,
+    },
+  })
   mocks.deleteMediaAssetAction.mockResolvedValue({ status: 'success', id: unusedId })
 })
 
 describe('管理员媒体管理页', () => {
   it('未登录时由鉴权守卫抛出重定向', async () => {
     const denied = new Error('Redirect to sign-in')
-    mocks.getSiteAdminMedia.mockRejectedValue(denied)
+    mocks.getAdminMediaPageData.mockRejectedValue(denied)
     await expect(AdminMediaPage()).rejects.toBe(denied)
   })
 
   it('无媒体时显示空状态', async () => {
-    mocks.getSiteAdminMedia.mockResolvedValue([])
+    mocks.getAdminMediaPageData.mockResolvedValue({
+      galleryItems: [],
+      assets: [],
+      mediaItems: [],
+      storageSettings: {
+        deployMode: 'self-hosted',
+        hasPersistentDisk: true,
+        encryptionReady: true,
+        activeMode: 'local',
+        mode: 'local',
+        bucket: '',
+        region: 'auto',
+        endpoint: '',
+        accessKeyId: '',
+        hasSecretAccessKey: false,
+        secretAccessKeyMask: '',
+        keyPrefix: 'media',
+        forcePathStyle: false,
+        updatedAt: null,
+      },
+    })
     render(await AdminMediaPage())
     expect(screen.getByText('No media uploaded yet.')).toBeDefined()
     expect(screen.queryByRole('list', { name: 'Media assets' })).toBeNull()
@@ -115,7 +155,7 @@ describe('管理员媒体管理页', () => {
     expect(within(cards[1]).getByRole('link', { name: 'Published' }).getAttribute('href')).toBe(`/blog/${postId}`)
     expect(within(cards[1]).queryByRole('button', { name: 'Delete' })).toBeNull()
 
-    expect(within(cards[2]).getByRole('link', { name: 'Gallery: Harbor Dawn' }).getAttribute('href')).toBe('/admin/gallery')
+    expect(within(cards[2]).getByRole('link', { name: 'Gallery: Harbor Dawn' }).getAttribute('href')).toBe('/admin/media')
     expect(within(cards[2]).getByRole('link', { name: 'Published' }).getAttribute('href')).toBe(`/gallery/${galleryId}`)
     expect(within(cards[2]).queryByRole('button', { name: 'Delete' })).toBeNull()
 

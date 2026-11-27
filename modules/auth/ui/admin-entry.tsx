@@ -4,13 +4,11 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
-  BotIcon,
   FilePlusIcon,
   FilesIcon,
   FileUpIcon,
   ImageIcon,
-  ImagesIcon,
-  LayoutGridIcon,
+  LayoutDashboardIcon,
   LogOutIcon,
   Settings2Icon,
   UserRoundIcon,
@@ -66,11 +64,17 @@ export function AdminEntry() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent className="min-w-48">
-        <DropdownMenuLabel>Writing</DropdownMenuLabel>
+        <DropdownMenuLabel>Workspace</DropdownMenuLabel>
         <DropdownMenuItem asChild>
           <Link href={routes.admin.home}>
+            <LayoutDashboardIcon />
+            Overview
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href={routes.admin.posts}>
             <FilesIcon />
-            Content
+            Posts
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
@@ -85,20 +89,8 @@ export function AdminEntry() {
             Import Markdown
           </Link>
         </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link href={routes.admin.agent}>
-            <BotIcon />
-            Agent assistant
-          </Link>
-        </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuLabel>Site &amp; media</DropdownMenuLabel>
-        <DropdownMenuItem asChild>
-          <Link href={routes.admin.gallery}>
-            <ImagesIcon />
-            Gallery
-          </Link>
-        </DropdownMenuItem>
+        <DropdownMenuLabel>Assets &amp; settings</DropdownMenuLabel>
         <DropdownMenuItem asChild>
           <Link href={routes.admin.media}>
             <ImageIcon />
@@ -106,15 +98,9 @@ export function AdminEntry() {
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
-          <Link href={routes.admin.homepage}>
-            <LayoutGridIcon />
-            Homepage
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link href={routes.admin.site}>
+          <Link href={routes.admin.settingsSite}>
             <Settings2Icon />
-            Site settings
+            Settings
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />

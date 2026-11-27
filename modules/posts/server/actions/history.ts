@@ -34,6 +34,7 @@ export async function restoreRevisionAction(
   if (result.status === 'error') return result
 
   revalidatePath(routes.admin.home)
+  revalidatePath(routes.admin.posts)
   revalidatePath(routes.admin.post(id))
   revalidatePath(routes.admin.postHistory(id))
   redirect(routes.admin.post(id))

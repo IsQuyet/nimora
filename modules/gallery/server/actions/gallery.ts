@@ -36,9 +36,9 @@ function revalidateGalleryPaths(id?: string) {
   revalidatePath(routes.home)
   revalidatePath(routes.gallery)
   if (id) revalidatePath(routes.galleryItem(id))
-  revalidatePath(routes.admin.gallery)
+  revalidatePath(routes.admin.home)
   revalidatePath(routes.admin.media)
-  revalidatePath(routes.admin.homepage)
+  revalidatePath(routes.admin.settingsHomepage)
   revalidatePath('/sitemap.xml')
 }
 

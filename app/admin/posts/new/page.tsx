@@ -26,7 +26,7 @@ export default async function NewDraftPage({ searchParams }: {
       <main>
         <PageHeader
           title="New draft"
-          back={{ href: routes.admin.home, label: 'Back to posts' }}
+          back={{ href: routes.admin.posts, label: 'Back to posts' }}
           description={<p>Write in Markdown and save a draft.</p>}
         />
         <PostEditor key={id} postId={id} initial={initial} />

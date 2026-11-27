@@ -17,7 +17,7 @@ export default async function ImportPage() {
   return (
     <Focus>
       <main>
-        <PageHeader title="Import Markdown" back={{ href: routes.admin.home, label: 'Back to posts' }} />
+        <PageHeader title="Import Markdown" back={{ href: routes.admin.posts, label: 'Back to posts' }} />
         <div className="space-y-8">
           <section className="space-y-3 text-muted-foreground">
             <p>

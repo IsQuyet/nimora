@@ -36,6 +36,6 @@ describe('Markdown 导入页面', () => {
     expect(screen.getByText(/Description is optional and defaults to an empty string/)).toBeDefined()
     expect(screen.getByText(/The UTF-8 Markdown body is preserved exactly/)).toBeDefined()
     expect(container.querySelector('pre code')?.textContent).toBe('---\ntitle: Imported draft\n---\n\n# Markdown body\n')
-    expect(screen.getByRole('link', { name: 'Back to posts' }).getAttribute('href')).toBe('/admin')
+    expect(screen.getByRole('link', { name: 'Back to posts' }).getAttribute('href')).toBe('/admin/posts')
   })
 })
