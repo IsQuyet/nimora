@@ -5,7 +5,7 @@
 ## 一、核心架构与产品约定
 
 1. **模块划分与依赖方向**（由 `eslint.config.mjs` 的 `moduleTiers` 强制检查）
-   - 顶层按能力划分为 `modules/auth`、`modules/markdown`、`modules/media`、`modules/posts`、`modules/gallery`、`modules/search`、`modules/site`。
+   - 顶层按能力划分为 `modules/auth`、`modules/markdown`、`modules/media`、`modules/posts`、`modules/gallery`、`modules/search`、`modules/site`、`modules/agent`。
    - `lib/` 与 `components/` 不认识具体业务；模块内 `server/` 仅在服务端运行，浏览器端只能通过 `server/actions/` 调用；同层模块互不引用。
    - 新增内容栏目或 Agent 能力时按 `modules/<能力>/` 建模块并登记到 `eslint.config.mjs` 分层中，跨内容能力放在内容模块之上的一层。
 
@@ -37,9 +37,9 @@
 ## 二、已完成阶段
 
 - [x] **P0：收口与模块化重构**：文章 UUID 契约、Server Action 统一包装、ESLint 模块依赖边界与语义颜色约束。
-- [x] **P1：媒体能力、Gallery 与首页策展**：`/admin/media` 引用保护、WebP 转码与本地/S3 双后端；`/gallery` 灯箱与 `/admin/home` 策展。
+- [x] **P1：媒体能力、Gallery 与首页策展**：`/admin/media` 引用保护、WebP 转码与本地/S3 双后端；`/gallery` 灯箱与 `/admin/settings/homepage` 首页策展。
 - [x] **P2：跨内容站内搜索**：`modules/search/` 全站检索（`Ctrl/Cmd+K` 与 `/search`）。
-- [x] **P3：独立建仓与纯数据库驱动底座**：脱离上游 fork 独立建仓 `IsQuyet/nimora`；落地平台兼容层 `lib/server/platform.ts`、`site_settings` / `site_entries` 入库与 `/admin/site`、动态 `generateMetadata()`、以及 `content/` 目录自动发现与一次性 Bootstrap Seed。
+- [x] **P3：独立建仓与纯数据库驱动底座**：脱离上游 fork 独立建仓 `IsQuyet/nimora`；落地平台兼容层 `lib/server/platform.ts`、`site_settings` / `site_entries` 入库与 `/admin/settings/site`、动态 `generateMetadata()`、以及 `content/` 目录自动发现与一次性 Bootstrap Seed。
 
 ---
 
@@ -67,6 +67,7 @@
   - [x] 延续站内工具只读隔离与 `save_post_draft` 基于 `post_revisions` 的 HMAC 人工审批边界。
 
 ### Phase 3：线上真实环境闭环验收
-- [ ] 在 GitHub 授权 Vercel App 访问 `IsQuyet/nimora` 并完成仓库绑定与代码推送，在空白 Neon 库自动触发首次建表与 Seed。
+- [x] 已绑定 Vercel 与 `IsQuyet/nimora`（生产分支 `main`），并完成两次生产部署（均为 Ready）。
+- [ ] 在空白 Neon 库验证首次建表与 Seed 自动触发（部署已成功，Seed 结果尚未核对）。
 - [ ] 仅配置最小启动环境变量（`DATABASE_URL`、GitHub OAuth、`AUTH_SECRET`、`ADMIN_GITHUB_ID`），随后在 `/admin/settings` 图形界面完成 R2 存储与 AI 供应商配置及连通测试。
 - [ ] 在真实域名与真机环境下验收登录、媒体上传、侧边抽屉 Agent 对话及中文输入法（IME）编辑器交互。
