@@ -30,6 +30,11 @@ export function getDatabaseTarget() {
   return getLocalDatabasePath()
 }
 
+/** 生成可安全写入日志的数据库描述：PostgreSQL 连接串含凭据，一律不回显；嵌入式 PGlite 仅显示本地目录。 */
+export function describeDatabaseTarget(target: string) {
+  return isPostgresUrl(target) ? 'PostgreSQL' : `PGlite（${target}）`
+}
+
 export function getDataDirectory() {
   const explicit = process.env.DATA_DIR?.trim()
   if (explicit) return resolve(/* turbopackIgnore: true */ explicit)
