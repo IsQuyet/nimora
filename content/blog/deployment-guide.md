@@ -1,0 +1,91 @@
+---
+id: 9a4f6cd8-744f-4c2b-b45c-b9594b2be761
+title: Nimora 部署教程
+description: 从零把 Nimora 部署上线：Vercel + Neon 一键部署、开启 GitHub 登录的管理后台、配置图片存储与 AI 供应商，以及本地与 Docker 自托管的最短路径。
+format: nimora-post/v1
+---
+
+这篇教程只讲最短路径。完整的环境变量表、数据脚本和更多部署方式见仓库里的 [INSTALLATION.md](https://github.com/IsQuyet/nimora/blob/main/INSTALLATION.md)。部署完成后，你可以在 `/admin/posts` 删除本文。
+
+## 准备工作
+
+- 一个 GitHub 账号：既用于部署，也用于登录管理后台。
+- 一个 Vercel 账号（部署到 Vercel 时需要）。
+- 本地开发需要 Node.js 24 或更高版本和 Git。
+
+## 方案一：Vercel + Neon 一键部署
+
+### 1. 部署站点
+
+点击仓库 README 里的 **Deploy with Vercel** 按钮，按引导完成两件事：
+
+1. 把仓库克隆到你自己的 GitHub 账号下。
+2. 挂载 **Neon PostgreSQL**。Vercel 会自动写入 `DATABASE_URL`。
+
+首次构建时会自动执行建表迁移和初始化，并在空库里导入 `content/` 下的示例站点资料、示例文章与示例画廊。示例数据只在全新空库里导入一次，你删除之后不会再恢复。构建完成后，公开站点就可以访问了。
+
+### 2. 开启管理后台
+
+后台默认是关闭的，需要补上 4 个环境变量。打开 `https://<你的域名>/admin/login`，页面里有 4 步向导，按它操作即可：
+
+1. 在 GitHub 创建一个 OAuth App。页面会给出可直接复制的 Homepage URL 和回调地址（Authorization callback URL，形如 `https://<你的域名>/api/auth/callback/github`）。创建后得到 `GITHUB_CLIENT_ID`，并生成 `GITHUB_CLIENT_SECRET`。
+2. 输入你的 GitHub 用户名，查出对应的数字账号 ID，作为 `ADMIN_GITHUB_ID`。只有这个账号可以登录后台。
+3. 生成 `AUTH_SECRET`，它是 32 字节的随机密钥。
+4. 把这 4 个变量填入配置。
+
+在 Vercel 项目的 **Settings → Environment Variables** 里添加这 4 个变量，然后到 **Deployments** 触发一次 **Redeploy**。
+
+> `AUTH_SECRET` 设置后不要再更换。后台里保存的存储与 AI 密钥是用它加密存入数据库的，换了密钥就无法解密。
+
+### 3. 在后台完成设置
+
+登录 `/admin` 后进入 `/admin/settings`，按需配置：
+
+| 页面 | 作用 |
+| --- | --- |
+| `/admin/settings/site` | 站点名称、作者简介、社交链接、项目与经历，支持 JSON 导入导出 |
+| `/admin/settings/homepage` | 首页板块的顺序、显隐与精选内容 |
+| `/admin/settings/storage` | 图片存储：本地磁盘或 S3 / Cloudflare R2 |
+| `/admin/settings/agent` | AI 供应商、模型与协议兼容开关 |
+
+使用 Cloudflare R2 时，Region 填 `auto`，Endpoint 填 `https://<Account_ID>.r2.cloudflarestorage.com`。Vercel 这类 Serverless 环境下，单张图片建议控制在 4.5 MB 以内。
+
+存储和 AI 的密钥只进不出：保存后后台只显示是否已配置，不会回显明文。
+
+## 方案二：本地运行
+
+```bash
+git clone https://github.com/IsQuyet/nimora.git
+cd nimora
+npm ci
+cp .env.example .env.local
+npm run dev
+```
+
+`DATABASE_URL` 留空时，本地会使用内置的 PGlite 数据库，数据保存在 `.data/` 目录，不需要安装 PostgreSQL。启动前会自动建表并导入示例数据，访问 `http://localhost:3000` 即可预览。要使用后台，同样需要按上文第 2 步配置 GitHub 登录的 4 个变量，回调地址改成 `http://localhost:3000/api/auth/callback/github`。
+
+## 方案三：Docker Compose 自托管
+
+仓库自带 `Dockerfile` 和 `compose.yaml`（PostgreSQL 17 加 Nimora）：
+
+```bash
+cp .env.example .env
+# 编辑 .env，填写 SITE_URL 与后台登录相关变量
+docker compose up -d --build
+```
+
+在公网使用时，建议用 Nginx 或 Caddy 终止 HTTPS 再反向代理到 Nimora，并透传 `Host`、`X-Forwarded-Proto` 和 `X-Forwarded-Host`。
+
+## 写下第一篇文章
+
+- 在 `/admin/posts/new` 直接写作，也可以在 `/admin/import` 上传 `.md` 或 `.markdown` 文件，导入后是草稿，确认后再发布。
+- 命令行批量导入：`npm run db:import`，会把 `content/blog/` 下的文章导入为已发布。
+- 文章的 front matter 需要 `id`（UUID）、`title`、`description` 和 `format: nimora-post/v1`。支持的正文语法见 [Markdown 语法示范](/blog/8b9e6c1a-4c3b-4e92-9f41-2d8a7f5e3c10)。
+
+## 常见问题
+
+**打开站点提示数据库未配置。** 部署到 Serverless 平台时必须提供 `DATABASE_URL`。在 Vercel 上请确认 Neon 已挂载到当前项目。
+
+**GitHub 登录后回到登录页或报错。** 先检查 OAuth App 的回调地址是否和站点域名完全一致，再确认 `ADMIN_GITHUB_ID` 填的是数字 ID，而不是用户名。
+
+**换了 `AUTH_SECRET` 以后存储或 AI 配置失效。** 旧的加密数据无法用新密钥解密，需要在对应的设置页重新填写密钥。
