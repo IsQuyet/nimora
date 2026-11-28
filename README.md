@@ -1,5 +1,10 @@
 <img src="/public/cover.jpg" alt="Nimora 个人网站封面图" width="100%" />
 
+[![CI](https://github.com/IsQuyet/nimora/actions/workflows/ci.yml/badge.svg)](https://github.com/IsQuyet/nimora/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/github/license/IsQuyet/nimora)](./LICENSE)
+[![Node.js >=24](https://img.shields.io/badge/node-%3E%3D24-339933?logo=node.js&logoColor=white)](https://nodejs.org)
+[![Next.js 16](https://img.shields.io/badge/Next.js-16-000000?logo=next.js&logoColor=white)](https://nextjs.org)
+
 **在线预览：[nimora-murex.vercel.app](https://nimora-murex.vercel.app)**
 
 Nimora 是一个极简个人网站与独立出版平台，演进自 [ibelick/nim](https://github.com/ibelick/nim)，基于 Next.js、React、Tailwind CSS、Motion、Drizzle ORM（PostgreSQL）、Better Auth 与 Vercel AI SDK 构建。统一采用 PostgreSQL 数据模型，既可零配置在本地用内置 PGlite 跑通，也支持 Docker Compose 自建或 Vercel + Neon 无服务器部署。
