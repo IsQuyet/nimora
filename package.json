@@ -2,6 +2,7 @@
   "name": "nimora",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "homepage": "https://nimora-murex.vercel.app",
   "repository": {
     "type": "git",
