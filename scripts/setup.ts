@@ -1,5 +1,5 @@
 import { loadEnvConfig } from '@next/env'
-import { getDatabaseTarget } from '../lib/server/data-paths'
+import { describeDatabaseTarget, getDatabaseTarget } from '../lib/server/data-paths'
 import { initializeDatabase, withDatabase } from '../lib/server/database'
 import { isDatabaseConfigured, resolvePlatformEnvironment } from '../lib/server/platform'
 import { initializeAuthSecret } from '../modules/auth/server/secret'
@@ -22,7 +22,7 @@ async function setup() {
   initializeAuthSecret()
   const seed = await withDatabase(database => bootstrapDatabaseSeed(database), target)
 
-  console.log(`数据库已初始化（${platform.deployMode} / ${platform.providerLabel}）：${target}`)
+  console.log(`数据库已初始化（${platform.deployMode} / ${platform.providerLabel}）：${describeDatabaseTarget(target)}`)
   if (seed.coreSeeded || seed.gallerySeeded) {
     console.log(`已写入初始示例数据：文章 ${seed.importedPosts} 篇，画廊 ${seed.importedGallery} 张。`)
   }
