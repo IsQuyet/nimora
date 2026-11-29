@@ -129,6 +129,26 @@ npm run db:post-file -- export <postId> ./out.md --published
 
 内置的高亮语言包括 `javascript`、`typescript`、`jsx`、`tsx`、`rust`、`shellscript`（别名 `bash`、`sh`）、`sql`、`json`、`jsonc`、`yaml`、`toml`、`ini`、`markdown`、`html`、`xml`、`vue`、`css`、`scss`、`less`、`graphql`、`diff`、`python`、`go`、`c`、`cpp`、`java`、`kotlin`、`swift`、`ruby`、`php`、`csharp`（别名 `cs`）、`dockerfile`、`nginx` 与 `powershell`。没有标语言或语言不在列表内时，按纯文本显示。
 
+## 数学公式
+
+用 `$$` 包裹 LaTeX 写公式，由 KaTeX 渲染。独立成块时，`$$` 各占一行：
+
+```markdown
+$$
+\int_0^1 x^2\,dx = \frac{1}{3}
+$$
+```
+
+渲染效果：
+
+$$
+\int_0^1 x^2\,dx = \frac{1}{3}
+$$
+
+放在句子中间就是行内公式，例如质能方程 $$E = mc^2$$ 描述了质量与能量的关系。
+
+公式只认双美元符号 `$$`，单个 `$` 不会触发公式，所以像"价格从 $5 涨到 $10"这样的文字会照常显示。公式有语法错误时，只会在那一处显示错误信息，不影响整篇文章。
+
 ## 脚注
 
 脚注适合放补充说明和出处，文末会自动汇总并提供返回链接。[^note] 同一个脚注也可以被多次引用。[^note]
@@ -154,7 +174,7 @@ npm run db:post-file -- export <postId> ./out.md --published
 ## 不支持的写法
 
 - **原始 HTML** 会被忽略，不会渲染。需要排版效果时请使用上面的 Markdown 语法。
-- **数学公式与流程图（Mermaid）** 目前没有接入渲染，写进正文只会按普通文本或代码块显示。
+- **流程图（Mermaid）** 目前没有接入渲染，写进正文只会按代码块显示。
 - **`==高亮==`、emoji 短码（如 `:smile:`）与定义列表** 不是标准 Markdown 语法，不会被识别。
 
 写完之后想了解如何把站点部署到线上，可以接着看 [部署教程](/blog/9a4f6cd8-744f-4c2b-b45c-b9594b2be761)。

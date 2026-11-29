@@ -1,10 +1,16 @@
 import { defaultUrlTransform, type Options } from 'react-markdown'
 import { markdownRemarkPlugins, markdownRehypeOptions } from './syntax'
 import rehypePrettyCode, { type Options as PrettyCodeOptions } from 'rehype-pretty-code'
+import rehypeKatex, { type Options as KatexOptions } from 'rehype-katex'
 import rehypeSlug from 'rehype-slug'
 import rehypeAutolinkHeadings, { type Options as HeadingLinkOptions } from 'rehype-autolink-headings'
 import { getMarkdownHighlighter, MARKDOWN_CODE_THEME } from './highlighter'
 import { CodeBlock } from './ui/code-block'
+import 'katex/dist/katex.min.css'
+
+// 公式语法错误由 rehype-katex 捕获，只在该公式处显示错误信息，不会让整篇文章渲染失败；
+// strict 设为 ignore，公式里写中文等非 ASCII 字符时不输出警告。
+const katexOptions = { strict: 'ignore' } satisfies KatexOptions
 
 const prettyCodeOptions = {
   defaultLang: { block: 'plaintext' },
@@ -30,6 +36,8 @@ export const markdownRenderOptions = {
   remarkPlugins: markdownRemarkPlugins,
   remarkRehypeOptions: markdownRehypeOptions,
   rehypePlugins: [
+    // 先处理公式，避免独立成块的公式被当作代码块高亮。
+    [rehypeKatex, katexOptions],
     [rehypePrettyCode, prettyCodeOptions],
     rehypeSlug,
     [rehypeAutolinkHeadings, headingLinkOptions],
