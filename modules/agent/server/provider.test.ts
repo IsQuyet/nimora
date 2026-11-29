@@ -1,14 +1,10 @@
 // @vitest-environment node
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   closeDatabaseConnections,
-  initializeDatabase,
-  openDatabase,
   type ManagedDatabase,
 } from '@/lib/server/database'
+import { startSharedTestDatabase, type SharedTestDatabase } from '@/test/pglite-db'
 import { createProtocolLanguageModel, fetchUpstreamModels } from './provider'
 import {
   buildProviderOptions,
@@ -21,22 +17,26 @@ import {
   setDefaultAgentModel,
 } from './provider-store'
 
-let directory: string
-let filename: string
+let shared: SharedTestDatabase
 let database: ManagedDatabase
 const masterSecret = 'agent-provider-test-master-secret'
 
+beforeAll(async () => {
+  shared = await startSharedTestDatabase()
+})
+
 beforeEach(async () => {
-  directory = mkdtempSync(join(tmpdir(), 'nim-agent-provider-'))
-  filename = join(directory, 'pgdata')
-  await initializeDatabase(filename)
-  database = await openDatabase(filename)
+  await shared.reset()
+  database = await shared.open()
 })
 
 afterEach(async () => {
   await database?.close()
   await closeDatabaseConnections()
-  if (directory) rmSync(directory, { recursive: true, force: true })
+})
+
+afterAll(async () => {
+  await shared?.close()
 })
 
 describe('AI 多协议适配器、上游 /models 拉取与数据库配置', () => {

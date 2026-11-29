@@ -3,8 +3,9 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { initializeDatabase, openDatabase, type ManagedDatabase } from '@/lib/server/database'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { type ManagedDatabase } from '@/lib/server/database'
+import { startSharedTestDatabase, type SharedTestDatabase } from '@/test/pglite-db'
 import { createGalleryStore } from '@/modules/gallery/server/store'
 import { createFileMediaStorage } from '@/modules/media/server/storage'
 import { posts } from '@/modules/posts/server/schema'
@@ -12,19 +13,27 @@ import { createPostStore } from '@/modules/posts/server/store'
 import { bootstrapDatabaseSeed } from './bootstrap-seed'
 import { createSiteStore } from './site-store'
 
+let shared: SharedTestDatabase
 let directory: string
 let database: ManagedDatabase
 
+beforeAll(async () => {
+  shared = await startSharedTestDatabase()
+})
+
 beforeEach(async () => {
   directory = mkdtempSync(join(tmpdir(), 'nim-bootstrap-seed-'))
-  const target = join(directory, 'pgdata')
-  await initializeDatabase(target)
-  database = await openDatabase(target)
+  await shared.reset()
+  database = await shared.open()
 })
 
 afterEach(async () => {
   await database?.close()
   if (directory) rmSync(directory, { recursive: true, force: true })
+})
+
+afterAll(async () => {
+  await shared?.close()
 })
 
 describe('空库一次性示例数据引导 (Bootstrap Seed)', () => {

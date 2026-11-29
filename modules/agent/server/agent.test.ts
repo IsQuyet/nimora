@@ -5,13 +5,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { ModelMessage, ToolApprovalResponse } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   closeDatabaseConnections,
-  initializeDatabase,
-  openDatabase,
   type ManagedDatabase,
 } from '@/lib/server/database'
+import { startSharedTestDatabase, type SharedTestDatabase } from '@/test/pglite-db'
 import { createFileMediaStorage, type MediaStorage } from '@/modules/media/server/storage'
 import { createMediaStore } from '@/modules/media/server/store'
 import { prepareMediaUpload } from '@/modules/media/server/upload'
@@ -22,16 +21,19 @@ import { createTestDraft, publishTestDraft, saveTestDraft } from '@/test/post-co
 import { MAX_TOOL_BODY_CHARS } from '../model'
 import { createAdminWritingAgent } from './agent'
 
+let shared: SharedTestDatabase
 let directory: string
-let filename: string
 let database: ManagedDatabase
 let storage: MediaStorage
 
+beforeAll(async () => {
+  shared = await startSharedTestDatabase()
+})
+
 beforeEach(async () => {
   directory = mkdtempSync(join(tmpdir(), 'nim-agent-server-'))
-  filename = join(directory, 'pgdata')
-  await initializeDatabase(filename)
-  database = await openDatabase(filename)
+  await shared.reset()
+  database = await shared.open()
   storage = createFileMediaStorage(join(directory, 'media'))
 })
 
@@ -40,6 +42,10 @@ afterEach(async () => {
   await closeDatabaseConnections()
   vi.restoreAllMocks()
   if (directory) rmSync(directory, { recursive: true, force: true })
+})
+
+afterAll(async () => {
+  await shared?.close()
 })
 
 const usage = {

@@ -3,11 +3,12 @@ import { randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { eq } from 'drizzle-orm'
 import { mediaAssets } from '@/modules/media/server/schema'
 import { postPublicationMedia, postPublications, postRevisions, posts } from './schema'
-import { initializeDatabase, openDatabase, type ManagedDatabase } from '@/lib/server/database'
+import { type ManagedDatabase } from '@/lib/server/database'
+import { startSharedTestDatabase, type SharedTestDatabase } from '@/test/pglite-db'
 import { createWritingStore } from './writing-store'
 import { importPublishedPosts } from './store'
 import { isMediaPublished } from './storage'
@@ -17,21 +18,29 @@ import { prepareMediaUpload } from '@/modules/media/server/upload'
 import { createTestDraft, publishTestDraft } from '@/test/post-commands'
 import { createTestImage } from '@/test/media-fixtures'
 
+let shared: SharedTestDatabase
 let directory: string
 let database: ManagedDatabase
 let png: Buffer
 
+beforeAll(async () => {
+  shared = await startSharedTestDatabase()
+  png = await createTestImage()
+})
+
 beforeEach(async () => {
   directory = mkdtempSync(join(tmpdir(), 'nim-publication-media-'))
-  const target = join(directory, 'pgdata')
-  await initializeDatabase(target)
-  database = await openDatabase(target)
-  png = await createTestImage()
+  await shared.reset()
+  database = await shared.open()
 })
 
 afterEach(async () => {
   await database?.close()
   if (directory) rmSync(directory, { recursive: true, force: true })
+})
+
+afterAll(async () => {
+  await shared?.close()
 })
 
 async function prepared(id: string = randomUUID(), bytes: Uint8Array = png) {

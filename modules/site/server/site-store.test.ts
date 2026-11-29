@@ -1,25 +1,28 @@
 // @vitest-environment node
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { initializeDatabase, openDatabase, type ManagedDatabase } from '@/lib/server/database'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { type ManagedDatabase } from '@/lib/server/database'
+import { startSharedTestDatabase, type SharedTestDatabase } from '@/test/pglite-db'
 import { parseSiteConfigBundle, serializeSiteConfigBundle } from '../site-model'
 import { createSiteStore } from './site-store'
 
-let directory: string
+let shared: SharedTestDatabase
 let database: ManagedDatabase
 
+beforeAll(async () => {
+  shared = await startSharedTestDatabase()
+})
+
 beforeEach(async () => {
-  directory = mkdtempSync(join(tmpdir(), 'nim-site-store-'))
-  const target = join(directory, 'pgdata')
-  await initializeDatabase(target)
-  database = await openDatabase(target)
+  await shared.reset()
+  database = await shared.open()
 })
 
 afterEach(async () => {
   await database?.close()
-  if (directory) rmSync(directory, { recursive: true, force: true })
+})
+
+afterAll(async () => {
+  await shared?.close()
 })
 
 describe('站点配置与条目存储', () => {

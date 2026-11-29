@@ -1,13 +1,11 @@
 // @vitest-environment node
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { eq, sql } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { initializeDatabase, openDatabase, type ManagedDatabase } from '@/lib/server/database'
+import { startSharedTestDatabase, type SharedTestDatabase } from '@/test/pglite-db'
 import { createPostStore, importPublishedPosts, type PostStore } from './store'
 import { createWritingStore } from './writing-store'
 import type { WritingStore } from '../writing'
@@ -15,7 +13,7 @@ import { createTestDraft, publishTestDraft, saveTestDraft } from '@/test/post-co
 import type { DraftPost, PostContent, PostMutationResult } from '../model'
 import { postDrafts, postPublications, postPublished, postRevisions, posts } from './schema'
 
-let directory: string
+let shared: SharedTestDatabase
 let target: string
 let database: ManagedDatabase
 let store: PostStore
@@ -46,6 +44,8 @@ async function snapshot() {
   }
 }
 
+const activeRejectTriggers: Array<[string, 'INSERT' | 'UPDATE']> = []
+
 async function createRejectTrigger(table: string, operation: 'INSERT' | 'UPDATE', message: string) {
   await database.execute(sql.raw(`
     CREATE OR REPLACE FUNCTION reject_${table}_${operation.toLowerCase()}()
@@ -60,6 +60,7 @@ async function createRejectTrigger(table: string, operation: 'INSERT' | 'UPDATE'
     BEFORE ${operation} ON ${table}
     FOR EACH ROW EXECUTE FUNCTION reject_${table}_${operation.toLowerCase()}();
   `))
+  activeRejectTriggers.push([table, operation])
 }
 
 async function dropRejectTrigger(table: string, operation: 'INSERT' | 'UPDATE') {
@@ -67,18 +68,28 @@ async function dropRejectTrigger(table: string, operation: 'INSERT' | 'UPDATE') 
   await database.execute(sql.raw(`DROP FUNCTION IF EXISTS reject_${table}_${operation.toLowerCase()}();`))
 }
 
+beforeAll(async () => {
+  shared = await startSharedTestDatabase()
+  target = shared.url
+})
+
 beforeEach(async () => {
-  directory = mkdtempSync(join(tmpdir(), 'nim-posts-'))
-  target = join(directory, 'pgdata')
-  await initializeDatabase(target)
+  await shared.reset()
   database = await openDatabase(target)
   store = createPostStore(database)
   writer = createWritingStore(database)
 })
 
 afterEach(async () => {
+  while (activeRejectTriggers.length > 0) {
+    const [table, operation] = activeRejectTriggers.pop()!
+    await dropRejectTrigger(table, operation)
+  }
   await database?.close()
-  if (directory) rmSync(directory, { recursive: true, force: true })
+})
+
+afterAll(async () => {
+  await shared?.close()
 })
 
 describe('文章修订与草稿', () => {

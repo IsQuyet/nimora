@@ -1,37 +1,37 @@
 // @vitest-environment node
 import { randomUUID } from 'node:crypto'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import {
   closeDatabaseConnections,
-  initializeDatabase,
-  openDatabase,
   type ManagedDatabase,
 } from '@/lib/server/database'
 import { posts } from '@/modules/posts/server/schema'
 import { createWritingStore } from '@/modules/posts/server/writing-store'
 import { createTestDraft } from '@/test/post-commands'
+import { startSharedTestDatabase, type SharedTestDatabase } from '@/test/pglite-db'
 import type { AdminAgentUIMessage } from '../model'
 import { createAgentConversationStore } from './conversation-store'
 
-let directory: string
-let filename: string
+let shared: SharedTestDatabase
 let database: ManagedDatabase
 
+beforeAll(async () => {
+  shared = await startSharedTestDatabase()
+})
+
 beforeEach(async () => {
-  directory = mkdtempSync(join(tmpdir(), 'nim-agent-conv-'))
-  filename = join(directory, 'pgdata')
-  await initializeDatabase(filename)
-  database = await openDatabase(filename)
+  await shared.reset()
+  database = await shared.open()
 })
 
 afterEach(async () => {
   await database?.close()
   await closeDatabaseConnections()
-  if (directory) rmSync(directory, { recursive: true, force: true })
+})
+
+afterAll(async () => {
+  await shared?.close()
 })
 
 describe('Agent 会话与轨迹持久化存储', () => {

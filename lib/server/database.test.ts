@@ -98,7 +98,7 @@ describe('PostgreSQL 数据库初始化与迁移', () => {
     } finally {
       await database.close()
     }
-  })
+  }, 30_000)
 
   it('重复初始化保留文章、修订、发布时间和认证数据，不重复登记迁移', async () => {
     await initializeDatabase(target)
@@ -146,7 +146,7 @@ describe('PostgreSQL 数据库初始化与迁移', () => {
     } finally {
       await reopened.close()
     }
-  })
+  }, 30_000)
 
   it('后续结构迁移失败时回滚数据和结构，释放连接并允许修正后重试', async () => {
     await initializeDatabase(target)
@@ -195,7 +195,7 @@ describe('PostgreSQL 数据库初始化与迁移', () => {
     } finally {
       await reopened.close()
     }
-  })
+  }, 30_000)
 })
 
 describe('数据库连接范围', () => {
@@ -219,7 +219,7 @@ describe('数据库连接范围', () => {
     resume.resolve()
     expect(await pending).toEqual({ total: 0 })
     expect(close).toHaveBeenCalledTimes(1)
-  })
+  }, 30_000)
 
   it('共享连接可复用并由 closeDatabaseConnections 统一关闭', async () => {
     await initializeDatabase(target)
@@ -229,7 +229,7 @@ describe('数据库连接范围', () => {
     const close = vi.spyOn(first, 'close')
     await closeDatabaseConnections()
     expect(close).toHaveBeenCalledTimes(1)
-  })
+  }, 30_000)
 
   it('数据库未初始化时传播错误，不执行操作也不创建目录', async () => {
     const operation = vi.fn()

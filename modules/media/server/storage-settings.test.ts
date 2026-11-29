@@ -1,14 +1,7 @@
 // @vitest-environment node
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  closeDatabaseConnections,
-  initializeDatabase,
-  openDatabase,
-  type ManagedDatabase,
-} from '@/lib/server/database'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { closeDatabaseConnections, type ManagedDatabase } from '@/lib/server/database'
+import { startSharedTestDatabase, type SharedTestDatabase } from '@/test/pglite-db'
 import {
   getMediaStorageSettingsView,
   resolveConfiguredS3Config,
@@ -16,22 +9,26 @@ import {
   testMediaStorageConnection,
 } from './storage-settings'
 
-let directory: string
-let filename: string
+let shared: SharedTestDatabase
 let database: ManagedDatabase
 
+beforeAll(async () => {
+  shared = await startSharedTestDatabase()
+})
+
 beforeEach(async () => {
-  directory = mkdtempSync(join(tmpdir(), 'nim-storage-settings-'))
-  filename = join(directory, 'pgdata')
-  await initializeDatabase(filename)
-  database = await openDatabase(filename)
+  await shared.reset()
+  database = await shared.open()
 })
 
 afterEach(async () => {
   await database?.close()
   await closeDatabaseConnections()
   vi.unstubAllEnvs()
-  if (directory) rmSync(directory, { recursive: true, force: true })
+})
+
+afterAll(async () => {
+  await shared?.close()
 })
 
 describe('媒体存储配置入库与加密', () => {
