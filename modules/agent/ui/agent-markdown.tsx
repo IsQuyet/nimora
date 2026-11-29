@@ -4,8 +4,9 @@ import { memo, type ComponentPropsWithoutRef } from 'react'
 import Markdown, { defaultUrlTransform, MarkdownHooks, type Components } from 'react-markdown'
 import { MEDIA_PATH_PREFIX } from '@/lib/routes'
 import { markdownRenderOptions } from '@/modules/markdown/render-options'
-import { markdownRemarkPlugins } from '@/modules/markdown/syntax'
+import { markdownRehypeOptions, markdownRemarkPlugins } from '@/modules/markdown/syntax'
 import { CodeBlock } from '@/modules/markdown/ui/code-block'
+import { MarkdownTable } from '@/modules/markdown/ui/markdown-table'
 import { MarkdownProse } from '@/modules/markdown/ui/prose'
 
 /** 仅允许渲染站内 /media/<id> 图片，防止不可信外链图片在浏览器端静默发起请求泄漏上下文。 */
@@ -57,6 +58,7 @@ function AgentMarkdownLink({ href, children, ...props }: ComponentPropsWithoutRe
 
 const syncComponents: Components = {
   pre: CodeBlock,
+  table: MarkdownTable,
   img: AgentMarkdownImage,
   a: AgentMarkdownLink,
 }
@@ -71,6 +73,7 @@ function SyncAgentMarkdown({ source }: { source: string }) {
   return (
     <Markdown
       remarkPlugins={markdownRemarkPlugins}
+      remarkRehypeOptions={markdownRehypeOptions}
       skipHtml
       urlTransform={defaultUrlTransform}
       components={syncComponents}

@@ -6,6 +6,7 @@ import rehypeSlug from 'rehype-slug'
 import rehypeAutolinkHeadings, { type Options as HeadingLinkOptions } from 'rehype-autolink-headings'
 import { getMarkdownHighlighter, MARKDOWN_CODE_THEME } from './highlighter'
 import { MarkdownPre } from './ui/markdown-pre'
+import { MarkdownTable } from './ui/markdown-table'
 import 'katex/dist/katex.min.css'
 
 // 公式语法错误由 rehype-katex 捕获，只在该公式处显示错误信息，不会让整篇文章渲染失败；
@@ -46,5 +47,6 @@ export const markdownRenderOptions = {
   urlTransform: defaultUrlTransform,
   components: {
     pre: MarkdownPre,
+    table: MarkdownTable,
   },
 } satisfies Pick<Options, 'remarkPlugins' | 'remarkRehypeOptions' | 'rehypePlugins' | 'skipHtml' | 'urlTransform' | 'components'>
