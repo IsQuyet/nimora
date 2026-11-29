@@ -24,7 +24,7 @@ export async function GET(_request: Request, { params }: RouteContext) {
 
   const result = await withAdmin(async () => {
     const database = await getSharedDatabase()
-    const detail = await createAgentConversationStore(database).getConversation(id)
+    const detail = await createAgentConversationStore(database).getConversation(id, { userId: null })
     if (!detail) return jsonAgentError('Conversation not found.', 404)
     return Response.json(detail, { headers: { 'Cache-Control': 'no-store' } })
   })
@@ -48,7 +48,7 @@ export async function DELETE(request: Request, { params }: RouteContext) {
 
   const result = await withAdmin(async () => {
     const database = await getSharedDatabase()
-    const deleted = await createAgentConversationStore(database).deleteConversation(id)
+    const deleted = await createAgentConversationStore(database).deleteConversation(id, { userId: null })
     if (!deleted) return jsonAgentError('Conversation not found.', 404)
     return Response.json({ deleted: true, id }, { headers: { 'Cache-Control': 'no-store' } })
   })

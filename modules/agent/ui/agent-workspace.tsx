@@ -61,13 +61,15 @@ import { cn } from '@/lib/utils'
 import {
   ADMIN_AGENT_SUGGESTIONS,
   AGENT_TOOL_LABELS,
-  type AdminAgentToolName,
-  type AdminAgentUIMessage,
+  PUBLIC_AGENT_SUGGESTIONS,
+  type AgentAnyToolName,
   type AgentConversationDetail,
   type AgentConversationSummary,
   type AgentModelOption,
   type AgentProtocol,
+  type AgentQuotaStatus,
   type SavePostDraftToolOutput,
+  type SharedAgentUIMessage,
 } from '../model'
 import { AgentMarkdown, isSafeLocalMediaUrl } from './agent-markdown'
 import { AgentModelPicker } from './agent-model-picker'
@@ -87,12 +89,13 @@ const ALLOWED_MIME_TYPES = new Set([
 ])
 const ACCEPT_ATTRIBUTE = Array.from(ALLOWED_MIME_TYPES).join(',')
 
-type ToolPart = Extract<AdminAgentUIMessage['parts'][number], { toolCallId: string }>
+type ToolPart = Extract<SharedAgentUIMessage['parts'][number], { toolCallId: string }>
 type SavedDraftOutput = Extract<SavePostDraftToolOutput, { status: 'saved' }>['draft']
 
 export type AgentWorkspaceProps = {
   configured: boolean
   databaseConfigured: boolean
+  mode?: 'admin' | 'public'
   protocol?: AgentProtocol
   model: string
   models?: AgentModelOption[]
@@ -106,6 +109,8 @@ export type AgentWorkspaceProps = {
   }
   initialConversations?: AgentConversationSummary[]
   initialDetail?: AgentConversationDetail | null
+  quotaStatus?: AgentQuotaStatus | null
+  onQuotaRefresh?: () => void
   onDraftSaved?: (draft: SavedDraftOutput) => void
 }
 
@@ -135,7 +140,7 @@ function isRenderableImageFilePart(part: FileUIPart): boolean {
   return part.url.startsWith('data:image/') || isSafeLocalMediaUrl(part.url)
 }
 
-function findReadDraftBaselines(messages: AdminAgentUIMessage[]): Map<string, DraftBaseline> {
+function findReadDraftBaselines(messages: SharedAgentUIMessage[]): Map<string, DraftBaseline> {
   const baselines = new Map<string, DraftBaseline>()
   for (const message of messages) {
     for (const part of message.parts) {
@@ -173,7 +178,7 @@ function ToolCallCard({
   disabled: boolean
 }) {
   const [expanded, setExpanded] = useState(false)
-  const toolName = getToolName(part) as AdminAgentToolName
+  const toolName = getToolName(part) as AgentAnyToolName
   const label = AGENT_TOOL_LABELS[toolName] ?? toolName
   const isApprovalRequested = part.state === 'approval-requested'
   const isSaveTool = part.type === 'tool-save_post_draft'
@@ -408,6 +413,7 @@ function AttachFilesButton({ disabled }: { disabled: boolean }) {
 function AgentWorkspaceInner({
   configured,
   databaseConfigured,
+  mode = 'admin',
   protocol,
   model,
   models = [],
@@ -415,14 +421,22 @@ function AgentWorkspaceInner({
   contextPost,
   initialConversations = [],
   initialDetail = null,
+  quotaStatus = null,
+  onQuotaRefresh,
   onDraftSaved,
 }: AgentWorkspaceProps) {
+  const isPublic = mode === 'public'
+  const chatApi = isPublic ? routes.agentApi : routes.admin.agentApi
+  const conversationsApi = isPublic ? routes.agentConversationsApi : routes.admin.agentConversationsApi
+  const conversationApi = isPublic ? routes.agentConversationApi : routes.admin.agentConversationApi
+
   const promptController = usePromptInputController()
   const [conversations, setConversations] = useState<AgentConversationSummary[]>(initialConversations)
   const [activeConversationId, setActiveConversationId] = useState<string>(
     () => initialDetail?.conversation.id ?? createConversationUuid(),
   )
   const [selectedModel, setSelectedModel] = useState<string>(() => initialDetail?.conversation.model || model)
+  const effectiveModel = selectedModel || model
   const [loadingConversation, setLoadingConversation] = useState(false)
   const [attachmentError, setAttachmentError] = useState<string | null>(null)
   const [stoppedMessageIds, setStoppedMessageIds] = useState<ReadonlySet<string>>(() => new Set())
@@ -434,25 +448,25 @@ function AgentWorkspaceInner({
   const transport = useMemo(
     () =>
       new DefaultChatTransport({
-        api: routes.admin.agentApi,
+        api: chatApi,
         prepareSendMessagesRequest: ({ id, messages }) => ({
           body: {
             conversationId: id,
             postId: contextPostId,
-            model: selectedModel,
+            model: effectiveModel,
             messages,
           },
         }),
       }),
-    [contextPostId, selectedModel],
+    [chatApi, contextPostId, effectiveModel],
   )
 
   async function refreshConversationList() {
     if (!databaseConfigured) return
     try {
       const url = contextPost?.id
-        ? `${routes.admin.agentConversationsApi}?postId=${encodeURIComponent(contextPost.id)}`
-        : routes.admin.agentConversationsApi
+        ? `${conversationsApi}?postId=${encodeURIComponent(contextPost.id)}`
+        : conversationsApi
       const response = await fetch(url, { cache: 'no-store' })
       if (!response.ok) return
       const payload = (await response.json()) as { conversations?: AgentConversationSummary[] }
@@ -465,9 +479,9 @@ function AgentWorkspaceInner({
   }
 
   const { messages, status, error, sendMessage, addToolApprovalResponse, stop, setMessages } =
-    useChat<AdminAgentUIMessage>({
+    useChat<SharedAgentUIMessage>({
       id: activeConversationId,
-      messages: initialDetail?.messages ?? [],
+      messages: (initialDetail?.messages ?? []) as SharedAgentUIMessage[],
       transport,
       sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
       onFinish({ isAbort, message }) {
@@ -496,11 +510,14 @@ function AgentWorkspaceInner({
           }
         }
         void refreshConversationList()
+        if (isPublic) {
+          onQuotaRefresh?.()
+        }
       },
     })
 
   const isBusy = status === 'submitted' || status === 'streaming'
-  const ready = configured && databaseConfigured
+  const ready = configured && databaseConfigured && (!isPublic || !quotaStatus?.blocked)
   const hasComposerContent =
     Boolean(promptController.textInput.value.trim()) || promptController.attachments.files.length > 0
   const baselines = useMemo(() => findReadDraftBaselines(messages), [messages])
@@ -509,14 +526,14 @@ function AgentWorkspaceInner({
     if (isBusy || id === activeConversationId) return
     setLoadingConversation(true)
     try {
-      const response = await fetch(routes.admin.agentConversationApi(id), { cache: 'no-store' })
+      const response = await fetch(conversationApi(id), { cache: 'no-store' })
       if (!response.ok) return
       const detail = (await response.json()) as AgentConversationDetail
       setActiveConversationId(detail.conversation.id)
       if (detail.conversation.model) {
         setSelectedModel(detail.conversation.model)
       }
-      setMessages(detail.messages)
+      setMessages(detail.messages as SharedAgentUIMessage[])
       setStoppedMessageIds(new Set())
       setAbortedWithoutMessage(false)
     } finally {
@@ -536,7 +553,7 @@ function AgentWorkspaceInner({
 
   async function deleteSavedConversation(id: string) {
     if (isBusy) return
-    const response = await fetch(routes.admin.agentConversationApi(id), {
+    const response = await fetch(conversationApi(id), {
       method: 'DELETE',
     })
     if (!response.ok) return
@@ -584,13 +601,21 @@ function AgentWorkspaceInner({
   }
 
   const isDrawer = variant === 'drawer'
-  const suggestions = contextPost
-    ? [
-        `读取当前文章草稿（${contextPost.id}），帮我检查结构并给出精简建议`,
-        '看看媒体库里有哪些现成图片适合插进当前文章，给出 Markdown 引用语法',
-        `帮我润色当前文章（${contextPost.id}）的开头段落，并用 save_post_draft 提交保存审批`,
-      ]
-    : ADMIN_AGENT_SUGGESTIONS
+  const suggestions = isPublic
+    ? contextPost
+      ? [
+          `读取这篇文章（${contextPost.id}），帮我总结核心观点与结论`,
+          '这篇文章涉及的背景概念或前置知识有哪些？请结合站内内容解答',
+          '站内还有哪些与这篇文章主题相关的已发布内容？',
+        ]
+      : PUBLIC_AGENT_SUGGESTIONS
+    : contextPost
+      ? [
+          `读取当前文章草稿（${contextPost.id}），帮我检查结构并给出精简建议`,
+          '看看媒体库里有哪些现成图片适合插进当前文章，给出 Markdown 引用语法',
+          `帮我润色当前文章（${contextPost.id}）的开头段落，并用 save_post_draft 提交保存审批`,
+        ]
+      : ADMIN_AGENT_SUGGESTIONS
 
   return (
     <div
@@ -661,7 +686,7 @@ function AgentWorkspaceInner({
             {!isDrawer && (
               <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
                 <BotIcon className="size-3.5" />
-                Draft-safe Author Mode
+                {isPublic ? 'Read-Only Site Mode' : 'Draft-safe Author Mode'}
               </span>
             )}
             {!isDrawer && protocol && (
@@ -677,9 +702,15 @@ function AgentWorkspaceInner({
               isDrawer && (
                 <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
                   <BotIcon className="size-3.5" />
-                  Site context
+                  {isPublic ? 'Site assistant' : 'Site context'}
                 </span>
               )
+            )}
+            {isPublic && quotaStatus && (
+              <span className="text-[11px] text-muted-foreground">
+                {quotaStatus.remainingRequests}/{quotaStatus.dailyRequestLimit} reqs ·{' '}
+                {quotaStatus.remainingTokens.toLocaleString()} tokens left
+              </span>
             )}
           </div>
           {isDrawer && (
@@ -748,11 +779,17 @@ function AgentWorkspaceInner({
 
         {!configured && (
           <p role="status" className="rounded-xl border bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
-            No enabled AI provider or model is configured yet.{' '}
-            <Link href={routes.admin.settingsAgent} className="font-medium text-foreground underline underline-offset-4">
-              Configure in Settings → Agent
-            </Link>
-            .
+            {isPublic ? (
+              'Public AI chat is currently disabled or no public model is selected yet.'
+            ) : (
+              <>
+                No enabled AI provider or model is configured yet.{' '}
+                <Link href={routes.admin.settingsAgent} className="font-medium text-foreground underline underline-offset-4">
+                  Configure in Settings → Agent
+                </Link>
+                .
+              </>
+            )}
           </p>
         )}
 
@@ -767,9 +804,13 @@ function AgentWorkspaceInner({
             {messages.length === 0 ? (
               <ConversationEmptyState className="gap-4 p-4 text-left items-stretch justify-start">
                 <p className="text-sm font-medium text-foreground">
-                  {contextPost
-                    ? 'Ask the assistant to review this draft, suggest media, or propose edits:'
-                    : 'Ask the assistant to inspect drafts, match media assets, or draft a new post for your approval:'}
+                  {isPublic
+                    ? contextPost
+                      ? 'Ask the assistant about this published article or related site content:'
+                      : 'Ask the assistant about published articles, gallery items, or site profile:'
+                    : contextPost
+                      ? 'Ask the assistant to review this draft, suggest media, or propose edits:'
+                      : 'Ask the assistant to inspect drafts, match media assets, or draft a new post for your approval:'}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {suggestions.map(suggestion => (
@@ -901,14 +942,18 @@ function AgentWorkspaceInner({
               disabled={!ready}
               placeholder={
                 ready
-                  ? 'Ask about drafts, media, or paste an image…'
-                  : 'Configure database and AI provider first…'
+                  ? isPublic
+                    ? 'Ask about published posts, gallery, or projects…'
+                    : 'Ask about drafts, media, or paste an image…'
+                  : isPublic
+                    ? 'Public assistant is unavailable right now…'
+                    : 'Configure database and AI provider first…'
               }
             />
           </PromptInputBody>
           <PromptInputFooter>
             <PromptInputTools>
-              <AttachFilesButton disabled={!ready || isBusy} />
+              {!isPublic && <AttachFilesButton disabled={!ready || isBusy} />}
               <SpeechInput
                 aria-label="Voice input"
                 disabled={!ready || isBusy}
@@ -918,7 +963,7 @@ function AgentWorkspaceInner({
               />
               <AgentModelPicker
                 defaultModel={model}
-                selectedModel={selectedModel}
+                selectedModel={effectiveModel}
                 models={models}
                 configured={configured}
                 disabled={isBusy}

@@ -32,6 +32,7 @@ export async function GET(request: Request) {
     const database = await getSharedDatabase()
     const conversations = await createAgentConversationStore(database).listConversations({
       postId: postIdParsed?.data,
+      userId: null,
     })
     return Response.json({ conversations }, { headers: { 'Cache-Control': 'no-store' } })
   })

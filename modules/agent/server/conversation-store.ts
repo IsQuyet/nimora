@@ -1,6 +1,6 @@
 import 'server-only'
 import { randomUUID } from 'node:crypto'
-import { asc, count, desc, eq } from 'drizzle-orm'
+import { and, asc, count, desc, eq, isNull, type SQL } from 'drizzle-orm'
 import type { AppDatabase } from '@/lib/server/database'
 import { posts } from '@/modules/posts/server/schema'
 import {
@@ -19,30 +19,56 @@ async function resolveExistingPostId(database: Pick<AppDatabase, 'select'>, post
   return row ? row.id : null
 }
 
+function buildUserScopePredicate(userId: string | null | undefined): SQL | undefined {
+  if (userId === undefined) return undefined
+  return userId === null ? isNull(agentConversations.userId) : eq(agentConversations.userId, userId)
+}
+
 export type AgentConversationStore = {
-  listConversations(options?: { postId?: string | null; limit?: number }): Promise<AgentConversationSummary[]>
-  getConversation(id: string): Promise<AgentConversationDetail | null>
-  createConversation(input: { id?: string; title?: string; postId?: string | null; model: string }): Promise<AgentConversationSummary>
+  listConversations(options?: { postId?: string | null; userId?: string | null; limit?: number }): Promise<AgentConversationSummary[]>
+  getConversation(id: string, options?: { userId?: string | null }): Promise<AgentConversationDetail | null>
+  createConversation(input: {
+    id?: string
+    title?: string
+    postId?: string | null
+    userId?: string | null
+    model: string
+  }): Promise<AgentConversationSummary>
   saveMessages(input: {
     conversationId: string
+    userId?: string | null
     postId?: string | null
     model: string
     messages: AdminAgentUIMessage[]
   }): Promise<AgentConversationSummary>
   recordRun(input: {
     conversationId: string
+    userId?: string | null
     model: string
     stepCount: number
     inputTokens: number
     outputTokens: number
     stoppedBy: string
   }): Promise<AgentRunSummary>
-  deleteConversation(id: string): Promise<boolean>
+  deleteConversation(id: string, options?: { userId?: string | null }): Promise<boolean>
 }
 
 export function createAgentConversationStore(database: AppDatabase): AgentConversationStore {
-  async function listConversations(options: { postId?: string | null; limit?: number } = {}): Promise<AgentConversationSummary[]> {
+  async function listConversations(options: {
+    postId?: string | null
+    userId?: string | null
+    limit?: number
+  } = {}): Promise<AgentConversationSummary[]> {
     const limit = Math.min(Math.max(options.limit ?? 30, 1), 100)
+    const conditions: SQL[] = []
+    if (options.postId) {
+      conditions.push(eq(agentConversations.postId, options.postId))
+    }
+    const userPredicate = buildUserScopePredicate(options.userId)
+    if (userPredicate) {
+      conditions.push(userPredicate)
+    }
+
     const baseQuery = database
       .select({
         id: agentConversations.id,
@@ -56,9 +82,7 @@ export function createAgentConversationStore(database: AppDatabase): AgentConver
       .from(agentConversations)
       .leftJoin(agentMessages, eq(agentMessages.conversationId, agentConversations.id))
 
-    const filtered = options.postId
-      ? baseQuery.where(eq(agentConversations.postId, options.postId))
-      : baseQuery
+    const filtered = conditions.length > 0 ? baseQuery.where(and(...conditions)) : baseQuery
 
     return filtered
       .groupBy(agentConversations.id)
@@ -66,11 +90,17 @@ export function createAgentConversationStore(database: AppDatabase): AgentConver
       .limit(limit)
   }
 
-  async function getConversation(id: string): Promise<AgentConversationDetail | null> {
+  async function getConversation(id: string, options: { userId?: string | null } = {}): Promise<AgentConversationDetail | null> {
+    const conditions: SQL[] = [eq(agentConversations.id, id)]
+    const userPredicate = buildUserScopePredicate(options.userId)
+    if (userPredicate) {
+      conditions.push(userPredicate)
+    }
+
     const [row] = await database
       .select()
       .from(agentConversations)
-      .where(eq(agentConversations.id, id))
+      .where(and(...conditions))
       .limit(1)
     if (!row) return null
 
@@ -116,6 +146,7 @@ export function createAgentConversationStore(database: AppDatabase): AgentConver
     id?: string
     title?: string
     postId?: string | null
+    userId?: string | null
     model: string
   }): Promise<AgentConversationSummary> {
     const now = new Date().toISOString()
@@ -127,6 +158,7 @@ export function createAgentConversationStore(database: AppDatabase): AgentConver
       .values({
         id,
         title,
+        userId: input.userId ?? null,
         postId: linkedPostId,
         model: input.model,
         createdAt: now,
@@ -138,6 +170,7 @@ export function createAgentConversationStore(database: AppDatabase): AgentConver
 
   async function saveMessages(input: {
     conversationId: string
+    userId?: string | null
     postId?: string | null
     model: string
     messages: AdminAgentUIMessage[]
@@ -149,6 +182,10 @@ export function createAgentConversationStore(database: AppDatabase): AgentConver
         .from(agentConversations)
         .where(eq(agentConversations.id, input.conversationId))
         .for('update')
+
+      if (existing && input.userId !== undefined && existing.userId !== input.userId) {
+        throw new Error('无权访问该对话记录。')
+      }
 
       const derived = deriveConversationTitle(input.messages)
       const linkedPostId =
@@ -163,6 +200,7 @@ export function createAgentConversationStore(database: AppDatabase): AgentConver
           .values({
             id: input.conversationId,
             title: derived,
+            userId: input.userId ?? null,
             postId: linkedPostId ?? null,
             model: input.model,
             createdAt: now,
@@ -218,6 +256,7 @@ export function createAgentConversationStore(database: AppDatabase): AgentConver
 
   async function recordRun(input: {
     conversationId: string
+    userId?: string | null
     model: string
     stepCount: number
     inputTokens: number
@@ -229,6 +268,7 @@ export function createAgentConversationStore(database: AppDatabase): AgentConver
       .insert(agentRuns)
       .values({
         conversationId: input.conversationId,
+        userId: input.userId ?? null,
         model: input.model,
         stepCount: input.stepCount,
         inputTokens: input.inputTokens,
@@ -249,10 +289,16 @@ export function createAgentConversationStore(database: AppDatabase): AgentConver
     }
   }
 
-  async function deleteConversation(id: string): Promise<boolean> {
+  async function deleteConversation(id: string, options: { userId?: string | null } = {}): Promise<boolean> {
+    const conditions: SQL[] = [eq(agentConversations.id, id)]
+    const userPredicate = buildUserScopePredicate(options.userId)
+    if (userPredicate) {
+      conditions.push(userPredicate)
+    }
+
     const deleted = await database
       .delete(agentConversations)
-      .where(eq(agentConversations.id, id))
+      .where(and(...conditions))
       .returning({ id: agentConversations.id })
     return deleted.length > 0
   }

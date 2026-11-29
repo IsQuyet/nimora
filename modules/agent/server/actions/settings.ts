@@ -10,6 +10,7 @@ import type {
   AgentProtocol,
   AgentProviderInput,
   AgentProviderPublic,
+  AgentQuotaPolicyInput,
   AgentSettingsData,
 } from '../../model'
 import type { UpstreamModelDiscovery } from '../provider'
@@ -23,6 +24,7 @@ import {
   saveAgentProvider,
   setDefaultAgentModel,
 } from '../provider-store'
+import { saveAgentQuotaPolicy } from '../quota-store'
 
 type ActionError = { status: 'error'; message: string; signInRequired?: boolean }
 
@@ -175,5 +177,29 @@ export async function deleteAgentModelAction(modelId: string): Promise<AgentSett
     return { status: 'error', message: '请先以管理员身份登录。', signInRequired: true }
   }
   revalidateAgentPaths()
+  return result.value
+}
+
+export async function saveAgentQuotaPolicyAction(
+  input: AgentQuotaPolicyInput,
+): Promise<AgentSettingsActionResult> {
+  const result = await withAdmin(async () => {
+    try {
+      const settings = await withDatabase(async database => {
+        await saveAgentQuotaPolicy(database, input)
+        return getAgentSettingsData(database)
+      })
+      revalidateAgentPaths()
+      return { status: 'success' as const, settings, message: '已更新访客 AI 配额策略。' }
+    } catch (error) {
+      return {
+        status: 'error' as const,
+        message: error instanceof Error ? error.message : '保存访客配额策略失败。',
+      }
+    }
+  })
+  if (!result.authorized) {
+    return { status: 'error', message: '请先以管理员身份登录。', signInRequired: true }
+  }
   return result.value
 }

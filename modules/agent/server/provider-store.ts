@@ -19,6 +19,7 @@ import {
   type AgentSettingsData,
 } from '../model'
 import { createProtocolLanguageModel, fetchUpstreamModels, type UpstreamModelDiscovery } from './provider'
+import { getAgentQuotaPolicy } from './quota-store'
 import { agentModels, agentProviders, agentRuns } from './schema'
 
 const AGENT_PROVIDER_SECRET_CONTEXT = 'agent:provider:v1'
@@ -106,12 +107,16 @@ export async function listModelConfigs(database: AppDatabase): Promise<AgentMode
     isReasoning: model.isReasoning,
     isDefault: model.isDefault,
     enabled: model.enabled,
+    publicEnabled: model.publicEnabled,
     sortOrder: model.sortOrder,
     createdAt: model.createdAt,
   }))
 }
 
-export async function listEnabledModelOptions(database: AppDatabase): Promise<AgentModelOption[]> {
+export async function listEnabledModelOptions(
+  database: AppDatabase,
+  options: { publicOnly?: boolean } = {},
+): Promise<AgentModelOption[]> {
   const rows = await database
     .select({
       model: agentModels,
@@ -129,7 +134,9 @@ export async function listEnabledModelOptions(database: AppDatabase): Promise<Ag
     )
 
   return rows
-    .filter(({ model, providerEnabled }) => providerEnabled && model.enabled)
+    .filter(({ model, providerEnabled }) =>
+      providerEnabled && model.enabled && (!options.publicOnly || model.publicEnabled),
+    )
     .map(({ model, providerName, protocol }) => ({
       id: model.id,
       providerId: model.providerId,
@@ -139,11 +146,12 @@ export async function listEnabledModelOptions(database: AppDatabase): Promise<Ag
       label: model.label || model.modelId,
       isReasoning: model.isReasoning,
       isDefault: model.isDefault,
+      publicEnabled: model.publicEnabled,
     }))
 }
 
 export async function getAgentSettingsData(database: AppDatabase): Promise<AgentSettingsData> {
-  const [providers, models, recentRuns] = await Promise.all([
+  const [providers, models, recentRuns, quotaPolicy] = await Promise.all([
     listProviders(database),
     listModelConfigs(database),
     database
@@ -160,6 +168,7 @@ export async function getAgentSettingsData(database: AppDatabase): Promise<Agent
       .from(agentRuns)
       .orderBy(desc(agentRuns.id))
       .limit(20),
+    getAgentQuotaPolicy(database),
   ])
 
   return {
@@ -167,6 +176,7 @@ export async function getAgentSettingsData(database: AppDatabase): Promise<Agent
     providers,
     models,
     recentRuns,
+    quotaPolicy,
   }
 }
 
@@ -336,6 +346,7 @@ export async function saveAgentModel(
           isReasoning: parsed.isReasoning,
           isDefault: shouldDefault,
           enabled: shouldDefault ? true : parsed.enabled,
+          publicEnabled: parsed.publicEnabled,
           sortOrder: parsed.sortOrder,
         })
         .where(eq(agentModels.id, parsed.id))
@@ -353,6 +364,7 @@ export async function saveAgentModel(
         isReasoning: parsed.isReasoning,
         isDefault: shouldDefault,
         enabled: shouldDefault ? true : parsed.enabled,
+        publicEnabled: parsed.publicEnabled,
         sortOrder: parsed.sortOrder,
         createdAt: now,
       })
@@ -362,6 +374,7 @@ export async function saveAgentModel(
           label,
           isReasoning: parsed.isReasoning,
           enabled: shouldDefault ? true : parsed.enabled,
+          publicEnabled: parsed.publicEnabled,
           ...(shouldDefault ? { isDefault: true } : {}),
         },
       })
@@ -421,6 +434,7 @@ export async function importAgentModelsForProvider(
           isReasoning: false,
           isDefault,
           enabled: true,
+          publicEnabled: false,
           sortOrder: index,
           createdAt: now,
         })
@@ -463,7 +477,7 @@ export async function deleteAgentModel(database: AppDatabase, id: string): Promi
 export async function resolveConfiguredModelTarget(
   database: AppDatabase,
   requestedModelKey?: string | null,
-  options: { masterSecret?: string | null } = {},
+  options: { masterSecret?: string | null; publicOnly?: boolean } = {},
 ): Promise<ResolvedModelTarget | null> {
   const rows = await database
     .select({
@@ -479,7 +493,9 @@ export async function resolveConfiguredModelTarget(
       asc(agentModels.id),
     )
 
-  const enabledRows = rows.filter(({ model, provider }) => provider.enabled && model.enabled)
+  const enabledRows = rows.filter(
+    ({ model, provider }) => provider.enabled && model.enabled && (!options.publicOnly || model.publicEnabled),
+  )
   if (enabledRows.length === 0) return null
 
   const normalizedKey = requestedModelKey?.trim()
