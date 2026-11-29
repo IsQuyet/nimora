@@ -32,6 +32,9 @@ export default async function AdminOverviewPage() {
                 <Link href={routes.admin.newPost}>New draft</Link>
               </Button>
               <Button asChild variant="outline">
+                <Link href={routes.admin.comments}>Comments</Link>
+              </Button>
+              <Button asChild variant="outline">
                 <Link href={routes.admin.settingsSite}>Settings</Link>
               </Button>
               <Button asChild variant="ghost">

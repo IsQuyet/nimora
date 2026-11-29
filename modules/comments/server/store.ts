@@ -1,0 +1,462 @@
+import 'server-only'
+import { randomUUID } from 'node:crypto'
+import { and, asc, desc, eq, inArray } from 'drizzle-orm'
+import type { AppDatabase } from '@/lib/server/database'
+import type { UserControlStatus } from '@/modules/auth/model'
+import { account, user, userControls } from '@/modules/auth/server/schema'
+import { postPublications, postPublished, postRevisions } from '@/modules/posts/server/schema'
+import {
+  COMMENT_COOLDOWN_SECONDS,
+  createCommentInputSchema,
+  moderateCommentInputSchema,
+  updateCommentInputSchema,
+  type AdminCommentItem,
+  type CommentEntry,
+  type CommentStatus,
+  type PublicCommentThread,
+} from '../model'
+import { postComments } from './schema'
+
+function resolveAdminGithubId(environment: NodeJS.ProcessEnv = process.env): string {
+  return environment.ADMIN_GITHUB_ID?.trim() ?? ''
+}
+
+async function resolveAdminAuthorSet(database: Pick<AppDatabase, 'select'>, userIds: string[]): Promise<Set<string>> {
+  const adminGithubId = resolveAdminGithubId()
+  if (!adminGithubId || userIds.length === 0) return new Set()
+
+  const uniqueIds = Array.from(new Set(userIds))
+  const rows = await database
+    .select({
+      userId: account.userId,
+      accountId: account.accountId,
+    })
+    .from(account)
+    .where(and(inArray(account.userId, uniqueIds), eq(account.providerId, 'github')))
+
+  return new Set(rows.filter(row => row.accountId === adminGithubId).map(row => row.userId))
+}
+
+function mapCommentRow(
+  row: {
+    id: string
+    postId: string
+    userId: string
+    parentId: string | null
+    body: string
+    status: CommentStatus
+    createdAt: string
+    updatedAt: string
+    authorName: string
+    authorImage: string | null
+  },
+  adminUserIds: ReadonlySet<string>,
+  viewerUserId?: string | null,
+): CommentEntry {
+  return {
+    id: row.id,
+    postId: row.postId,
+    parentId: row.parentId,
+    body: row.body,
+    status: row.status,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    author: {
+      id: row.userId,
+      name: row.authorName,
+      image: row.authorImage,
+      isAdmin: adminUserIds.has(row.userId),
+    },
+    isOwn: Boolean(viewerUserId && row.userId === viewerUserId),
+  }
+}
+
+export type CreateCommentResult =
+  | { status: 'created'; comment: CommentEntry }
+  | { status: 'blocked'; message: string }
+  | { status: 'not_found'; message: string }
+  | { status: 'rate_limited'; retryAfterSeconds: number; message: string }
+  | { status: 'invalid'; message: string }
+
+export type UpdateCommentResult =
+  | { status: 'updated'; comment: CommentEntry }
+  | { status: 'blocked' | 'forbidden' | 'not_found'; message: string }
+
+export type DeleteCommentResult =
+  | { status: 'deleted'; postId: string }
+  | { status: 'forbidden' | 'not_found'; message: string }
+
+export type ModerateCommentResult =
+  | { status: 'updated'; postId: string; statusValue: CommentStatus }
+  | { status: 'not_found'; message: string }
+
+export function createCommentStore(database: AppDatabase) {
+  async function listVisibleForPost(
+    postId: string,
+    viewer: { userId?: string | null; isAdmin?: boolean } = {},
+  ): Promise<PublicCommentThread[]> {
+    const rows = await database
+      .select({
+        id: postComments.id,
+        postId: postComments.postId,
+        userId: postComments.userId,
+        parentId: postComments.parentId,
+        body: postComments.body,
+        status: postComments.status,
+        createdAt: postComments.createdAt,
+        updatedAt: postComments.updatedAt,
+        authorName: user.name,
+        authorImage: user.image,
+      })
+      .from(postComments)
+      .innerJoin(user, eq(postComments.userId, user.id))
+      .where(eq(postComments.postId, postId))
+      .orderBy(asc(postComments.createdAt), asc(postComments.id))
+
+    const adminUserIds = await resolveAdminAuthorSet(
+      database,
+      rows.map(row => row.userId),
+    )
+
+    const isAdmin = Boolean(viewer.isAdmin)
+    const viewerUserId = viewer.userId ?? null
+
+    function isRowVisible(row: (typeof rows)[number]): boolean {
+      if (isAdmin) return true
+      if (row.status === 'published') return true
+      if (viewerUserId && row.userId === viewerUserId && row.status === 'pending') return true
+      return false
+    }
+
+    const threadMap = new Map<string, PublicCommentThread>()
+    const visibleReplies: Array<(typeof rows)[number]> = []
+
+    for (const row of rows) {
+      if (!isRowVisible(row)) continue
+      if (!row.parentId) {
+        threadMap.set(row.id, {
+          ...mapCommentRow(row, adminUserIds, viewerUserId),
+          replies: [],
+        })
+      } else {
+        visibleReplies.push(row)
+      }
+    }
+
+    for (const reply of visibleReplies) {
+      if (!reply.parentId) continue
+      const parentThread = threadMap.get(reply.parentId)
+      if (!parentThread) continue
+
+      // 非管理员禁止看到“未公开父评论下属于别人的评论”或“孤儿回复”
+      const parentVisibleForReply =
+        isAdmin ||
+        parentThread.status === 'published' ||
+        (Boolean(viewerUserId) && parentThread.isOwn && reply.userId === viewerUserId)
+      if (!parentVisibleForReply) continue
+
+      parentThread.replies.push(mapCommentRow(reply, adminUserIds, viewerUserId))
+    }
+
+    return Array.from(threadMap.values())
+  }
+
+  async function createComment(input: {
+    postId: string
+    userId: string
+    parentId?: string | null
+    body: string
+    isAdmin?: boolean
+    now?: Date
+  }): Promise<CreateCommentResult> {
+    const parsed = createCommentInputSchema.parse({
+      postId: input.postId,
+      parentId: input.parentId ?? null,
+      body: input.body,
+    })
+    const now = input.now ?? new Date()
+    const nowIso = now.toISOString()
+    const nowMs = now.getTime()
+    const isAdmin = Boolean(input.isAdmin)
+
+    return database.transaction(async tx => {
+      const [control] = await tx
+        .select()
+        .from(userControls)
+        .where(eq(userControls.userId, input.userId))
+        .limit(1)
+      if (control?.status === 'blocked') {
+        return { status: 'blocked', message: '你的账号已被限制发表评论。' }
+      }
+
+      const [publishedPost] = await tx
+        .select({ postId: postPublished.postId })
+        .from(postPublished)
+        .where(eq(postPublished.postId, parsed.postId))
+        .limit(1)
+      if (!publishedPost) {
+        return { status: 'not_found', message: '该文章不存在或尚未公开发布。' }
+      }
+
+      if (!isAdmin) {
+        const [latest] = await tx
+          .select({ createdAt: postComments.createdAt })
+          .from(postComments)
+          .where(eq(postComments.userId, input.userId))
+          .orderBy(desc(postComments.createdAt), desc(postComments.id))
+          .limit(1)
+
+        if (latest) {
+          const elapsedMs = nowMs - Date.parse(latest.createdAt)
+          const cooldownMs = COMMENT_COOLDOWN_SECONDS * 1000
+          if (Number.isFinite(elapsedMs) && elapsedMs < cooldownMs) {
+            const retryAfterSeconds = Math.max(1, Math.ceil((cooldownMs - elapsedMs) / 1000))
+            return {
+              status: 'rate_limited',
+              retryAfterSeconds,
+              message: `发表评论过于频繁，请在 ${retryAfterSeconds} 秒后再试。`,
+            }
+          }
+        }
+      }
+
+      if (parsed.parentId) {
+        const [parent] = await tx
+          .select()
+          .from(postComments)
+          .where(and(eq(postComments.id, parsed.parentId), eq(postComments.postId, parsed.postId)))
+          .limit(1)
+
+        if (!parent) {
+          return { status: 'invalid', message: '所回复的父评论不存在。' }
+        }
+        if (parent.parentId !== null) {
+          return { status: 'invalid', message: '仅支持两级讨论（主评论与子回复）。' }
+        }
+        const canReply =
+          isAdmin ||
+          parent.status === 'published' ||
+          (parent.status === 'pending' && parent.userId === input.userId)
+        if (!canReply) {
+          return { status: 'invalid', message: '无法回复该评论。' }
+        }
+      }
+
+      const id = randomUUID()
+      const status: CommentStatus = isAdmin ? 'published' : 'pending'
+      const [inserted] = await tx
+        .insert(postComments)
+        .values({
+          id,
+          postId: parsed.postId,
+          userId: input.userId,
+          parentId: parsed.parentId ?? null,
+          body: parsed.body,
+          status,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        })
+        .returning()
+
+      const [authorRow] = await tx
+        .select({ name: user.name, image: user.image })
+        .from(user)
+        .where(eq(user.id, input.userId))
+        .limit(1)
+
+      return {
+        status: 'created',
+        comment: {
+          id: inserted.id,
+          postId: inserted.postId,
+          parentId: inserted.parentId,
+          body: inserted.body,
+          status: inserted.status,
+          createdAt: inserted.createdAt,
+          updatedAt: inserted.updatedAt,
+          author: {
+            id: input.userId,
+            name: authorRow?.name ?? 'User',
+            image: authorRow?.image ?? null,
+            isAdmin,
+          },
+          isOwn: true,
+        },
+      }
+    })
+  }
+
+  async function updateOwnComment(input: {
+    id: string
+    userId: string
+    body: string
+    isAdmin?: boolean
+    now?: Date
+  }): Promise<UpdateCommentResult> {
+    const parsed = updateCommentInputSchema.parse({ id: input.id, body: input.body })
+    const nowIso = (input.now ?? new Date()).toISOString()
+    const isAdmin = Boolean(input.isAdmin)
+
+    return database.transaction(async tx => {
+      const [control] = await tx
+        .select()
+        .from(userControls)
+        .where(eq(userControls.userId, input.userId))
+        .limit(1)
+      if (control?.status === 'blocked') {
+        return { status: 'blocked', message: '你的账号已被限制修改评论。' }
+      }
+
+      const [existing] = await tx
+        .select()
+        .from(postComments)
+        .where(eq(postComments.id, parsed.id))
+        .limit(1)
+      if (!existing) {
+        return { status: 'not_found', message: '评论不存在或已被删除。' }
+      }
+      if (existing.userId !== input.userId) {
+        return { status: 'forbidden', message: '只能编辑自己发表的评论。' }
+      }
+      if (existing.status === 'hidden' && !isAdmin) {
+        return { status: 'forbidden', message: '该评论已被管理员隐藏，无法编辑。' }
+      }
+
+      // 普通用户编辑已经公开精选的评论后自动回到待精选（pending），防止通过二次修改植入恶意内容
+      const nextStatus: CommentStatus = isAdmin ? existing.status : 'pending'
+      const [updated] = await tx
+        .update(postComments)
+        .set({
+          body: parsed.body,
+          status: nextStatus,
+          updatedAt: nowIso,
+        })
+        .where(eq(postComments.id, parsed.id))
+        .returning()
+
+      const [authorRow] = await tx
+        .select({ name: user.name, image: user.image })
+        .from(user)
+        .where(eq(user.id, input.userId))
+        .limit(1)
+
+      return {
+        status: 'updated',
+        comment: {
+          id: updated.id,
+          postId: updated.postId,
+          parentId: updated.parentId,
+          body: updated.body,
+          status: updated.status,
+          createdAt: updated.createdAt,
+          updatedAt: updated.updatedAt,
+          author: {
+            id: input.userId,
+            name: authorRow?.name ?? 'User',
+            image: authorRow?.image ?? null,
+            isAdmin,
+          },
+          isOwn: true,
+        },
+      }
+    })
+  }
+
+  async function deleteComment(input: {
+    id: string
+    actorUserId: string
+    isAdmin?: boolean
+  }): Promise<DeleteCommentResult> {
+    const [existing] = await database
+      .select()
+      .from(postComments)
+      .where(eq(postComments.id, input.id))
+      .limit(1)
+
+    if (!existing) {
+      return { status: 'not_found', message: '评论不存在或已被删除。' }
+    }
+    if (!input.isAdmin && existing.userId !== input.actorUserId) {
+      return { status: 'forbidden', message: '无权删除他人的评论。' }
+    }
+
+    await database.delete(postComments).where(eq(postComments.id, input.id))
+    return { status: 'deleted', postId: existing.postId }
+  }
+
+  async function moderateComment(input: {
+    id: string
+    status: CommentStatus
+    now?: Date
+  }): Promise<ModerateCommentResult> {
+    const parsed = moderateCommentInputSchema.parse({ id: input.id, status: input.status })
+    const nowIso = (input.now ?? new Date()).toISOString()
+    const [updated] = await database
+      .update(postComments)
+      .set({
+        status: parsed.status,
+        updatedAt: nowIso,
+      })
+      .where(eq(postComments.id, parsed.id))
+      .returning({ id: postComments.id, postId: postComments.postId, status: postComments.status })
+
+    if (!updated) {
+      return { status: 'not_found', message: '评论不存在或已被删除。' }
+    }
+    return { status: 'updated', postId: updated.postId, statusValue: updated.status }
+  }
+
+  async function listForAdmin(options: { status?: CommentStatus | 'all'; limit?: number } = {}): Promise<AdminCommentItem[]> {
+    const limit = Math.min(Math.max(options.limit ?? 100, 1), 300)
+    const baseQuery = database
+      .select({
+        id: postComments.id,
+        postId: postComments.postId,
+        userId: postComments.userId,
+        parentId: postComments.parentId,
+        body: postComments.body,
+        status: postComments.status,
+        createdAt: postComments.createdAt,
+        updatedAt: postComments.updatedAt,
+        authorName: user.name,
+        authorImage: user.image,
+        controlStatus: userControls.status,
+        postTitle: postRevisions.title,
+      })
+      .from(postComments)
+      .innerJoin(user, eq(postComments.userId, user.id))
+      .leftJoin(userControls, eq(userControls.userId, postComments.userId))
+      .leftJoin(postPublished, eq(postPublished.postId, postComments.postId))
+      .leftJoin(postPublications, eq(postPublications.id, postPublished.publicationId))
+      .leftJoin(postRevisions, eq(postRevisions.id, postPublications.revisionId))
+
+    const filtered =
+      options.status && options.status !== 'all'
+        ? baseQuery.where(eq(postComments.status, options.status))
+        : baseQuery
+
+    const rows = await filtered
+      .orderBy(desc(postComments.createdAt), desc(postComments.id))
+      .limit(limit)
+
+    const adminUserIds = await resolveAdminAuthorSet(
+      database,
+      rows.map(row => row.userId),
+    )
+
+    return rows.map(row => ({
+      ...mapCommentRow(row, adminUserIds),
+      postTitle: row.postTitle ?? null,
+      authorStatus: (row.controlStatus as UserControlStatus | null) ?? 'active',
+    }))
+  }
+
+  return {
+    listVisibleForPost,
+    createComment,
+    updateOwnComment,
+    deleteComment,
+    moderateComment,
+    listForAdmin,
+  }
+}

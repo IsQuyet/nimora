@@ -35,6 +35,9 @@ export default async function AdminPostsPage() {
                 <Link href={routes.admin.newPost}>New draft</Link>
               </Button>
               <Button asChild variant="outline">
+                <Link href={routes.admin.comments}>Comments</Link>
+              </Button>
+              <Button asChild variant="outline">
                 <Link href={routes.admin.import}>Import Markdown</Link>
               </Button>
             </>

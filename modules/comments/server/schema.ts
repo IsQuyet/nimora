@@ -1,0 +1,23 @@
+import { index, pgTable, text, type AnyPgColumn } from 'drizzle-orm/pg-core'
+import { user } from '@/modules/auth/server/schema'
+import { posts } from '@/modules/posts/server/schema'
+import { COMMENT_STATUSES, type CommentStatus } from '../model'
+
+export const postComments = pgTable('post_comments', {
+  id: text('id').primaryKey(),
+  postId: text('post_id')
+    .notNull()
+    .references(() => posts.id, { onDelete: 'cascade' }),
+  userId: text('user_id')
+    .notNull()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  parentId: text('parent_id').references((): AnyPgColumn => postComments.id, { onDelete: 'cascade' }),
+  body: text('body').notNull(),
+  status: text('status', { enum: COMMENT_STATUSES }).$type<CommentStatus>().notNull(),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+}, table => [
+  index('post_comments_post_status_created_idx').on(table.postId, table.status, table.createdAt, table.id),
+  index('post_comments_user_created_idx').on(table.userId, table.createdAt, table.id),
+  index('post_comments_parent_idx').on(table.parentId, table.createdAt, table.id),
+])
