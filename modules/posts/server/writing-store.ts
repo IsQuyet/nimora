@@ -10,6 +10,7 @@ import {
   type ReceiptResult,
   type WritingAcknowledgement,
   type WritingCommand,
+  type WritingCommandInput,
   type WritingResult,
   type WritingStore,
 } from '../writing'
@@ -36,6 +37,10 @@ async function getReceipt(database: PostDatabase, operationId: string) {
       title: postRevisions.title,
       description: postRevisions.description,
       body: postRevisions.body,
+      category: postRevisions.category,
+      tags: postRevisions.tags,
+      coverImage: postRevisions.coverImage,
+      customPublishedAt: postRevisions.customPublishedAt,
     },
     publication: { id: postPublications.id, publishedAt: postPublications.publishedAt },
   }).from(postWriteReceipts)
@@ -43,11 +48,20 @@ async function getReceipt(database: PostDatabase, operationId: string) {
     .innerJoin(postRevisions, eq(postRevisions.id, postWriteReceipts.revisionId))
     .leftJoin(postPublications, eq(postPublications.id, postWriteReceipts.publicationId))
     .where(eq(postWriteReceipts.operationId, operationId)).limit(1)
-  return row ?? null
+  if (!row) return null
+  return {
+    ...row,
+    publication: row.publication
+      ? {
+          id: row.publication.id,
+          publishedAt: row.draft.customPublishedAt ?? row.publication.publishedAt,
+        }
+      : null,
+  }
 }
 
 export function createWritingStore(database: AppDatabase): WritingStore {
-  async function write(input: WritingCommand): Promise<WritingResult> {
+  async function write(input: WritingCommandInput): Promise<WritingResult> {
     const parsed = writingCommandSchema.safeParse(input)
     if (!parsed.success) return { status: 'invalid', message: parsed.error.issues[0].message }
     const command = parsed.data

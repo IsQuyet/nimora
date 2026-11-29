@@ -59,7 +59,7 @@ test('上传图片在光标处插入原生 Markdown，仅发布时关联公开�
   const mediaId = result.media.id
   const mediaUrl = result.media.url
   await expect(page.getByText('Recovery copy saved on this browser.', { exact: true })).toBeVisible()
-  await expect(body).toContainText(mediaUrl)
+  await expect(body.locator(`img[src="${mediaUrl}"]`)).toBeVisible()
 
   const copy = await localCopy(page, draft.id)
   expect(copy).toMatchObject({ content: { body: `Before after ![tiny](${mediaUrl})` } })
@@ -131,11 +131,13 @@ test('上传期间继续输入并移动光标，响应仍插入跟随原文移�
   await page.getByRole('button', { name: 'Upload and insert', exact: true }).click()
   await stored.promise
   try {
-    await body.press('ControlOrMeta+Home')
+    await body.click()
+    await page.keyboard.press('ControlOrMeta+Home')
+    await page.keyboard.press('Home')
     await body.pressSequentially('Prefix ')
-    await body.press('ControlOrMeta+Home')
+    await page.keyboard.press('ControlOrMeta+Home')
   } finally { release.resolve() }
-  await expect(body).toContainText(mediaUrl)
+  await expect(body.locator(`img[src="${mediaUrl}"]`)).toBeVisible()
   await expect.poll(() => localCopy(page, draft.id)).toMatchObject({ content: { body: `Prefix Before after ![tiny](${mediaUrl})` } })
   expect(await snapshot(runtime, draft.id)).toEqual(baseline)
 })
@@ -163,11 +165,11 @@ test('服务器已接收但响应中断时，只有明确重试才核对同一�
   expect(uploadedIds).toHaveLength(1)
   expect(await snapshot(runtime, draft.id)).toEqual(baseline)
   await page.evaluate(() => window.dispatchEvent(new Event('online')))
-  await expect(body).not.toContainText('/media/')
+  await expect(body.locator('img[src^="/media/"]')).toHaveCount(0)
   expect(uploadedIds).toHaveLength(1)
   await page.getByRole('button', { name: 'Retry upload', exact: true }).click()
   const url = `/media/${uploadedIds[0]}`
-  await expect(body).toContainText(url)
+  await expect(body.locator(`img[src="${url}"]`)).toBeVisible()
   expect(uploadedIds).toEqual([uploadedIds[0], uploadedIds[0]])
   await expect.poll(() => localCopy(page, draft.id)).toMatchObject({ content: { body: `Before after ![tiny](${url})` } })
   expect(await snapshot(runtime, draft.id)).toEqual(baseline)
@@ -193,7 +195,7 @@ test('上传成功但正文未保存时，图片保持私有且正文仍为本�
   if (upload.status !== 'success') throw new Error('The upload must succeed.')
   expect(upload.media.url).toBe(`/media/${upload.media.id}`)
   await expect(page.getByText('Recovery copy saved on this browser.', { exact: true })).toBeVisible()
-  await expect(page.getByRole('textbox', { name: 'Body', exact: true })).toContainText(upload.media.url)
+  await expect(page.getByRole('textbox', { name: 'Body', exact: true }).locator(`img[src="${upload.media.url}"]`)).toBeVisible()
   expect(await snapshot(runtime, postId)).toEqual({ posts: [], revisions: [], drafts: [], publications: [], published: [], receipts: [] })
   const anonymous = await browser.newContext()
   try {

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEven
 import type { Route } from 'next'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowLeftIcon, Columns2Icon, DownloadIcon, ExternalLinkIcon, HistoryIcon } from 'lucide-react'
+import { ArrowLeftIcon, Columns2Icon, DownloadIcon, ExternalLinkIcon, HistoryIcon, SlidersHorizontalIcon } from 'lucide-react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -15,6 +15,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { PostMetadataForm } from './post-metadata-form'
 import { MarkdownComparison } from './version-comparison'
 import { extractMarkdownHeadings } from '@/modules/markdown/headings'
 import { MarkdownEditor, type MarkdownEditorHandle } from '@/modules/markdown/ui/editor'
@@ -45,6 +46,7 @@ export type PostEditorProps = {
   transport?: WritingTransport
   surface?: 'admin' | 'inline'
   publishedAt?: string
+  publishedContent?: PostContent | null
   onExitInline?: () => void
 }
 
@@ -85,6 +87,7 @@ export function PostEditor({
   transport: connection = transport,
   surface = 'admin',
   publishedAt,
+  publishedContent = null,
   onExitInline,
 }: PostEditorProps) {
   const isInline = surface === 'inline'
@@ -101,6 +104,7 @@ export function PostEditor({
   const [comparisonFeedback, setComparisonFeedback] = useState<ReturnType<typeof publishedPostReadSchema.parse> | null>(null)
   const [pendingDeleteCopySessionId, setPendingDeleteCopySessionId] = useState<string | null>(null)
   const [exitConfirmOpen, setExitConfirmOpen] = useState(false)
+  const [metadataOpen, setMetadataOpen] = useState(false)
   const [uploadingImage, setUploadingImage] = useState(false)
   const [imageUploadError, setImageUploadError] = useState<string | null>(null)
   const { session, snapshot } = useWritingSession({ postId, initial, transport: connection })
@@ -165,9 +169,16 @@ export function PostEditor({
     if (comparisonLoads > 0) comparisonRef.current?.scrollIntoView()
   }, [comparisonLoads])
 
-  function edit(field: keyof PostContent, value: string) {
-    session.edit({ ...content, [field]: value })
+  function editContent(patch: Partial<PostContent>) {
+    session.edit({ ...content, ...patch })
   }
+
+  function edit(field: 'title' | 'description' | 'body', value: string) {
+    editContent({ [field]: value })
+  }
+
+  const hasUnpublishedDraftChanges =
+    isInline && publishedContent !== null && !samePostContent(content, publishedContent)
 
   async function handleImageFiles(files: File[]) {
     const imageFile = files.find(file => ALLOWED_IMAGE_MIME.has(file.type))
@@ -401,7 +412,12 @@ export function PostEditor({
               </section>
             )}
 
-            <header className={cn('space-y-2', isInline && 'border-b border-border/60 pb-6')}>
+            <header className={cn('space-y-3', isInline && 'border-b border-border/60 pb-6')}>
+              {hasUnpublishedDraftChanges && (
+                <p role="status" className="rounded-lg border border-border bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground">
+                  {t.posts.unpublishedDraftNotice}
+                </p>
+              )}
               <div>
                 <Label htmlFor={`${prefix}-title`} className={cn(isInline ? 'sr-only' : 'text-xs text-muted-foreground')}>
                   {t.editor.titleLabel}
@@ -415,10 +431,24 @@ export function PostEditor({
                   className="h-auto rounded-none border-0 border-b border-transparent bg-transparent px-0 py-1 text-2xl font-medium shadow-none focus-visible:border-border focus-visible:ring-0 md:text-2xl"
                 />
               </div>
-              {isInline && publishedAt && (
-                <time dateTime={publishedAt} className="block text-sm text-muted-foreground">
-                  {formatDate(publishedAt, locale, 'long')}
-                </time>
+              {isInline && (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  {publishedAt ? (
+                    <time dateTime={publishedAt} className="text-sm text-muted-foreground">
+                      {formatDate(publishedAt, locale, 'long')}
+                    </time>
+                  ) : <span />}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={metadataOpen ? 'secondary' : 'outline'}
+                    aria-expanded={metadataOpen}
+                    onClick={() => setMetadataOpen(open => !open)}
+                  >
+                    <SlidersHorizontalIcon className="size-3.5" />
+                    {t.posts.metadataToggle}
+                  </Button>
+                </div>
               )}
               <div>
                 <Label htmlFor={`${prefix}-description`} className={cn(isInline ? 'sr-only' : 'text-xs text-muted-foreground')}>
@@ -435,6 +465,15 @@ export function PostEditor({
                 />
               </div>
             </header>
+
+            {(!isInline || metadataOpen) && (
+              <PostMetadataForm
+                compact={isInline}
+                prefix={prefix}
+                value={content}
+                onChange={editContent}
+              />
+            )}
 
             {isInline && headings.length > 0 && (
               <div className="md:hidden">

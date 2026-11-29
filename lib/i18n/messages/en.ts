@@ -569,6 +569,23 @@ export const enMessages = {
       'Could not confirm the import. Your file selection is preserved. Check your drafts before retrying.',
     checkSavedDraftNewTab: 'Check saved draft in a new tab',
     startNewImport: 'Start new import',
+    metadataHeading: 'Metadata',
+    metadataToggle: 'Metadata',
+    categoryLabel: 'Category',
+    categoryPlaceholder: 'e.g. Engineering, Notes',
+    tagsLabel: 'Tags',
+    tagsPlaceholder: 'Add tag and press Enter…',
+    removeTagLabel: (tag: string) => `Remove tag ${tag}`,
+    coverImageLabel: 'Cover image',
+    coverImagePlaceholder: '/media/… or https://…',
+    chooseCoverFromMedia: 'Choose from media',
+    uploadCoverBtn: 'Upload cover',
+    clearCoverBtn: 'Clear cover',
+    noReadyMedia: 'No uploaded media images available yet.',
+    publishTimeLabel: 'Custom publish time',
+    publishTimeReset: 'Use publish time',
+    unpublishedDraftNotice: 'Editing latest draft (contains unpublished changes compared with the live post).',
+    loadingInlineError: 'Could not load the inline editor.',
   },
   searchPage: {
     title: 'Search',
@@ -605,9 +622,12 @@ export const enMessages = {
   },
   editor: {
     toolbarLabel: 'Markdown formatting',
+    modeVisual: 'Visual',
+    modeSource: 'Source',
     modeLive: 'Live',
     modeSplit: 'Split',
     modePreview: 'Preview',
+    insertBlock: 'Insert',
     undo: 'Undo',
     redo: 'Redo',
     heading2: 'Heading 2',
@@ -617,6 +637,8 @@ export const enMessages = {
     strikethrough: 'Strikethrough',
     inlineCode: 'Inline code',
     link: 'Link',
+    removeLink: 'Remove link',
+    linkPlaceholder: 'https://example.com',
     bulletList: 'Bullet list',
     orderedList: 'Ordered list',
     taskList: 'Task list',
@@ -626,9 +648,20 @@ export const enMessages = {
     table: 'Table',
     mathBlock: 'Math block',
     mermaidBlock: 'Mermaid diagram',
+    footnote: 'Footnote',
     divider: 'Divider',
     slashMenuLabel: 'Insert Markdown block',
-    slashHint: 'Type / at line start for blocks · drop or paste images',
+    slashHint: 'Type / to insert a block · drop or paste images',
+    bodyPlaceholder: 'Start writing, or type / to insert a block…',
+    editMathTitle: 'Edit formula (LaTeX)',
+    latexPlaceholder: 'e.g. E = mc^2',
+    applyBtn: 'Apply',
+    cancelBtn: 'Cancel',
+    addRow: '+ Row',
+    deleteRow: '- Row',
+    addColumn: '+ Col',
+    deleteColumn: '- Col',
+    deleteTable: 'Delete table',
     uploadingImage: 'Uploading pasted image…',
     uploadImageFailed: 'Could not upload pasted or dropped image.',
     unsupportedImageType: 'Unsupported image format.',
@@ -1345,6 +1378,23 @@ export type Messages = {
     importFallbackError: string
     checkSavedDraftNewTab: string
     startNewImport: string
+    metadataHeading: string
+    metadataToggle: string
+    categoryLabel: string
+    categoryPlaceholder: string
+    tagsLabel: string
+    tagsPlaceholder: string
+    removeTagLabel: (tag: string) => string
+    coverImageLabel: string
+    coverImagePlaceholder: string
+    chooseCoverFromMedia: string
+    uploadCoverBtn: string
+    clearCoverBtn: string
+    noReadyMedia: string
+    publishTimeLabel: string
+    publishTimeReset: string
+    unpublishedDraftNotice: string
+    loadingInlineError: string
   }
   searchPage: {
     title: string

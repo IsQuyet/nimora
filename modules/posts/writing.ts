@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { actionFailureSchema } from '@/modules/auth/failure'
-import { draftPostSchema, postContentSchema, postFieldsSchema, postIdSchema, revisionIdSchema } from './model'
+import { draftPostSchema, postContentSchema, postFieldsSchema, postIdSchema, revisionIdSchema, type PostContentInput } from './model'
 
 export const operationIdentitySchema = z.object({
   postId: postIdSchema,
@@ -16,6 +16,7 @@ export const writingCommandSchema = operationIdentitySchema.extend({
 }).strict()
 
 export type WritingCommand = z.infer<typeof writingCommandSchema>
+export type WritingCommandInput = Omit<WritingCommand, 'content'> & { content: PostContentInput }
 export type WritingIntent = WritingCommand['intent']
 
 export const writingAcknowledgementSchema = z.object({
@@ -48,7 +49,7 @@ export const draftReadResultSchema = z.discriminatedUnion('status', [
 
 export type WritingStore = {
   getDraft(id: string): Promise<z.infer<typeof draftPostSchema> | null>
-  write(command: WritingCommand): Promise<WritingResult>
+  write(command: WritingCommandInput): Promise<WritingResult>
   inspect(operation: OperationIdentity): Promise<ReceiptResult>
 }
 

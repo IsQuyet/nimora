@@ -5,9 +5,9 @@ import { revisionHistoryQuerySchema, REVISION_PAGE_SIZE, type PostRevisionHistor
 import { identifiedPostContentSchema, postContentFields, postContentSchema, postIdSchema, postStatusSchema, samePostContent } from '../model'
 import type {
   DraftPost,
-  ImportPostInput,
+  ImportPostSeedInput,
   PostMutationResult,
-  PostContent,
+  PostContentInput,
   PostPublication,
   PostRevision,
   PublishedPost,
@@ -18,9 +18,9 @@ import { postDrafts, postPublications, postPublished, postRevisions, posts } fro
 import { getDraft, getPublishedPost, insertDraft, updateDraft, writePublication } from './storage'
 
 export type PostStore = {
-  createImportedDraftOnce(id: string, content: PostContent): Promise<PostMutationResult<DraftPost>>
+  createImportedDraftOnce(id: string, content: PostContentInput): Promise<PostMutationResult<DraftPost>>
   restoreRevision(id: string, revisionId: number, expectedRevisionId: number): Promise<PostMutationResult<DraftPost>>
-  importDraft(input: ImportPostInput): Promise<DraftPost>
+  importDraft(input: ImportPostSeedInput): Promise<DraftPost>
   getDraft(id: string): Promise<DraftPost | null>
   getPublishedPost(id: string): Promise<PublishedPost | null>
   getRevision(id: string, revisionId: number): Promise<PostRevision | null>
@@ -31,7 +31,7 @@ export type PostStore = {
   listPublishedPosts(): Promise<PublishedPostSummary[]>
 }
 
-export async function importPublishedPosts(database: AppDatabase, inputs: ImportPostInput[]) {
+export async function importPublishedPosts(database: AppDatabase, inputs: ImportPostSeedInput[]) {
   return database.transaction(async transaction => {
     let imported = 0
     let skipped = 0
@@ -52,7 +52,7 @@ export async function importPublishedPosts(database: AppDatabase, inputs: Import
 }
 
 export function createPostStore(database: AppDatabase): PostStore {
-  async function createImportedDraftOnce(id: string, input: PostContent): Promise<PostMutationResult<DraftPost>> {
+  async function createImportedDraftOnce(id: string, input: PostContentInput): Promise<PostMutationResult<DraftPost>> {
     postIdSchema.parse(id)
     const content = postContentSchema.parse(input)
     return database.transaction(async (transaction): Promise<PostMutationResult<DraftPost>> => {
@@ -88,7 +88,7 @@ export function createPostStore(database: AppDatabase): PostStore {
     })
   }
 
-  async function importDraft(input: ImportPostInput) {
+  async function importDraft(input: ImportPostSeedInput) {
     const content = postContentSchema.parse(input)
     const id = identifiedPostContentSchema.shape.id.parse(input.id)
     return database.transaction(async transaction => {
@@ -142,10 +142,13 @@ export function createPostStore(database: AppDatabase): PostStore {
       id: posts.id,
       title: draft.title,
       description: draft.description,
+      category: draft.category,
+      tags: draft.tags,
+      coverImage: draft.coverImage,
       updatedAt: draft.createdAt,
       status: sql<PostSummary['status']>`case
         when ${postPublished.publicationId} is null then ${postStatusSchema.enum.draft}
-        when ${and(...postContentFields.map(field => eq(draft[field], published[field])))} then ${postStatusSchema.enum.published}
+        when ${and(...postContentFields.map(field => sql`${draft[field]} is not distinct from ${published[field]}`))} then ${postStatusSchema.enum.published}
         else ${postStatusSchema.enum.modified}
       end`,
     }).from(posts).innerJoin(postDrafts, eq(postDrafts.postId, posts.id))
@@ -157,15 +160,19 @@ export function createPostStore(database: AppDatabase): PostStore {
   }
 
   async function listPublishedPosts() {
+    const effectivePublishedAt = sql<string>`coalesce(${postRevisions.customPublishedAt}, ${postPublications.publishedAt})`
     return database.select({
       id: posts.id,
       title: postRevisions.title,
       description: postRevisions.description,
-      publishedAt: postPublications.publishedAt,
+      category: postRevisions.category,
+      tags: postRevisions.tags,
+      coverImage: postRevisions.coverImage,
+      publishedAt: effectivePublishedAt,
     }).from(posts).innerJoin(postPublished, eq(postPublished.postId, posts.id))
       .innerJoin(postPublications, eq(postPublications.id, postPublished.publicationId))
       .innerJoin(postRevisions, eq(postRevisions.id, postPublications.revisionId))
-      .orderBy(desc(postPublications.publishedAt), asc(posts.id))
+      .orderBy(desc(effectivePublishedAt), asc(posts.id))
   }
 
   return {
@@ -195,15 +202,16 @@ export type PublishedPostSearchDocument = {
 
 /** 查询所有公开版本文章及其正文，供跨内容站内检索使用。 */
 export async function listPublishedPostDocuments(database: Pick<AppDatabase, 'select'>): Promise<PublishedPostSearchDocument[]> {
+  const effectivePublishedAt = sql<string>`coalesce(${postRevisions.customPublishedAt}, ${postPublications.publishedAt})`
   return database.select({
     id: posts.id,
     title: postRevisions.title,
     description: postRevisions.description,
     body: postRevisions.body,
-    publishedAt: postPublications.publishedAt,
+    publishedAt: effectivePublishedAt,
   }).from(posts)
     .innerJoin(postPublished, eq(postPublished.postId, posts.id))
     .innerJoin(postPublications, eq(postPublications.id, postPublished.publicationId))
     .innerJoin(postRevisions, eq(postRevisions.id, postPublications.revisionId))
-    .orderBy(desc(postPublications.publishedAt), asc(posts.id))
+    .orderBy(desc(effectivePublishedAt), asc(posts.id))
 }

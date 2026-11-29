@@ -18,10 +18,18 @@ async function openNewDraft(page: Page) {
   await expect(page.getByRole('button', { name: 'Save draft', exact: true })).toBeEnabled()
 }
 
+async function fillRawMarkdownBody(page: Page, body: string) {
+  const sourceBtn = page.getByRole('button', { name: 'Source', exact: true })
+  if (await sourceBtn.isVisible()) {
+    await sourceBtn.click()
+  }
+  await page.getByLabel('Body', { exact: true }).fill(body)
+}
+
 async function createDraft(page: Page, title: string, body = '# First snapshot') {
   await openNewDraft(page)
   await page.getByLabel('Title', { exact: true }).fill(title)
-  await page.getByLabel('Body', { exact: true }).fill(body)
+  await fillRawMarkdownBody(page, body)
   await save(page)
   await expect(page).toHaveURL(/\/admin\/posts\/[0-9a-f-]{36}$/)
   const id = new URL(page.url()).pathname.split('/').at(-1)
@@ -94,7 +102,7 @@ test('发布当前可见内容，私有修改和历史恢复不改变公开版�
   const original = (await snapshot(runtime, id)).revisions[0]
   await page.getByLabel('Title', { exact: true }).fill('Published visible title')
   await page.getByLabel('Description', { exact: true }).fill('Public summary')
-  await page.getByLabel('Body', { exact: true }).fill('# Public snapshot\n\nPUBLIC_MARKER')
+  await fillRawMarkdownBody(page, '# Public snapshot\n\nPUBLIC_MARKER')
   await publish(page)
   const live = await snapshot(runtime, id)
   expect(live.revisions).toHaveLength(2)
@@ -105,7 +113,7 @@ test('发布当前可见内容，私有修改和历史恢复不改变公开版�
   expect(await (await page.request.get('/')).text()).toContain('Published visible title')
   expect(await (await page.request.get('/sitemap.xml')).text()).toContain(`/blog/${id}`)
 
-  await page.getByLabel('Body', { exact: true }).fill('# Private snapshot\n\nPRIVATE_MARKER')
+  await fillRawMarkdownBody(page, '# Private snapshot\n\nPRIVATE_MARKER')
   await save(page)
   expect((await snapshot(runtime, id)).publications).toEqual(live.publications)
   await page.goto(`/admin/posts/${id}/history?revisionId=${original.id}`)
@@ -137,10 +145,10 @@ test('旧编辑基线拒绝覆盖，过期会话重登后原标签页仍能保�
   if (await staleRecovery.isVisible()) {
     await staleRecovery.getByRole('button', { name: 'Continue without restoring', exact: true }).click()
   }
-  await page.getByLabel('Body', { exact: true }).fill('# Current saved revision')
+  await fillRawMarkdownBody(page, '# Current saved revision')
   await save(page)
   const before = await snapshot(runtime, id)
-  await stale.getByLabel('Body', { exact: true }).fill('# Keep this stale input')
+  await fillRawMarkdownBody(stale, '# Keep this stale input')
   await expectLocalBody(stale, id, '# Keep this stale input')
   await stale.getByRole('button', { name: 'Publish', exact: true }).click()
   await expect(stale.getByRole('region', { name: 'Draft conflict' })).toBeVisible()
@@ -148,7 +156,7 @@ test('旧编辑基线拒绝覆盖，过期会话重登后原标签页仍能保�
   expect(await snapshot(runtime, id)).toEqual(before)
 
   await expireSession(page, runtime)
-  await page.getByLabel('Body', { exact: true }).fill('# Keep this after expiry')
+  await fillRawMarkdownBody(page, '# Keep this after expiry')
   await page.getByRole('button', { name: 'Save draft', exact: true }).click()
   await expect(page.getByRole('form', { name: 'Draft' }).getByRole('alert')).toContainText('Sign in to save or publish this draft.')
   expect(await snapshot(runtime, id)).toEqual(before)
@@ -213,7 +221,16 @@ test('文件 ID 决定草稿目标，下载保留 UTF-8 原文且不改变公开
   expect(download.headers()['content-disposition']).toContain(`${draft.id}.md`)
   const parsed = parseMarkdownFile(await download.text())
   assert.ok(parsed.success)
-  expect(parsed.data).toEqual({ id: draft.id, title: 'Imported title', description: '', body })
+  expect(parsed.data).toEqual({
+    id: draft.id,
+    title: 'Imported title',
+    description: '',
+    body,
+    category: '',
+    tags: [],
+    coverImage: '',
+    customPublishedAt: null,
+  })
   const published = parseMarkdownFile(await (await page.request.get(`/admin/posts/${draft.id}/export?stage=published`)).text())
   assert.ok(published.success)
   expect(published.data.body).toBe('# Original public body')
@@ -254,7 +271,7 @@ test('提交丢响应以原回执重试，保存发布断网与远端变化均�
   await login()
   await openNewDraft(page)
   await page.getByLabel('Title', { exact: true }).fill('Lost response creation')
-  await page.getByLabel('Body', { exact: true }).fill('# Keep after response loss')
+  await fillRawMarkdownBody(page, '# Keep after response loss')
   const committedResponse = Promise.withResolvers<void>()
   const dropResponse = Promise.withResolvers<void>()
   const creationOperations: string[] = []
@@ -320,7 +337,7 @@ test('提交丢响应以原回执重试，保存发布断网与远端变化均�
         await route.abort('internetdisconnected')
       } else await route.continue()
     })
-    await page.getByLabel('Body', { exact: true }).fill(body)
+    await fillRawMarkdownBody(page, body)
     await page.getByRole('button', { name: intent === 'save' ? 'Save draft' : 'Publish', exact: true }).click()
     await expect(page.getByLabel('Saving status')).toContainText('The previous operation is not confirmed. Your input is preserved.')
     await expectLocalBody(page, created[0].id, body)
@@ -340,7 +357,7 @@ test('提交丢响应以原回执重试，保存发布断网与远端变化均�
 
   await openNewDraft(page)
   await page.getByLabel('Title', { exact: true }).fill('Changed response creation')
-  await page.getByLabel('Body', { exact: true }).fill('# Actually committed first text')
+  await fillRawMarkdownBody(page, '# Actually committed first text')
   const changedOperations: string[] = []
   drop = true
   await page.route(`${runtime.origin}/**`, async route => {
@@ -363,7 +380,7 @@ test('提交丢响应以原回执重试，保存发布断网与远端变化均�
   expect((await snapshot(runtime, changed[0].id)).revisions).toHaveLength(1)
   const localBody = '# Keep these different local edits'
   const remoteBody = '# Remote import after response loss'
-  await page.getByLabel('Body', { exact: true }).fill(localBody)
+  await fillRawMarkdownBody(page, localBody)
   await withStore(runtime, store => store.importDraft({
     id: changed[0].id, title: 'Changed response creation', description: 'Imported remotely', body: remoteBody,
   }))

@@ -1,52 +1,121 @@
 import { createRef } from 'react'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { EditorView } from '@codemirror/view'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { MarkdownEditor, type MarkdownEditorHandle } from './editor'
 
-function editor() {
-  const content = screen.getByRole<HTMLDivElement>('textbox', { name: 'Body' })
-  const view = EditorView.findFromDOM(content)
-  if (!view) throw new Error('CodeMirror editor was not mounted.')
-  return view
+beforeAll(() => {
+  if (typeof Range !== 'undefined') {
+    Range.prototype.getClientRects ??= () =>
+      ({
+        length: 0,
+        item: () => null,
+        [Symbol.iterator]: function* () {},
+      }) as unknown as DOMRectList
+    Range.prototype.getBoundingClientRect ??= () =>
+      ({
+        top: 0,
+        left: 0,
+        bottom: 0,
+        right: 0,
+        width: 0,
+        height: 0,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      }) as DOMRect
+  }
+})
+
+async function visualTextbox() {
+  return screen.findByRole<HTMLDivElement>('textbox', { name: 'Body' })
 }
 
-describe('Markdown 实时编辑器', () => {
-  it('就地呈现常用 Markdown 标记，光标进入后显示语法，源文档保持原样', async () => {
+describe('Markdown Tiptap WYSIWYG 编辑器', () => {
+  it('直接用 .prose 所见即所得渲染标题、格式、任务列表、公式（忽略单 $）、Alert 与注脚', async () => {
     const onChange = vi.fn()
+    const source = [
+      '# Title',
+      '',
+      '**bold** and *italic* ~~removed~~ with `code` and [link](https://example.test).',
+      '',
+      'Price $5 to $10 and inline $$E = mc^2$$.',
+      '',
+      '- [x] complete',
+      '- [ ] continue',
+      '',
+      '> [!NOTE]',
+      '> Callout body',
+      '',
+      'Reference[^note1].',
+      '',
+      '[^note1]: Footnote detail.',
+    ].join('\n')
+
     render(
       <>
         <label id="body-label">Body</label>
-        <MarkdownEditor id="body" labelId="body-label" value="" onChange={onChange} />
+        <MarkdownEditor id="body" labelId="body-label" value={source} onChange={onChange} />
       </>,
     )
 
-    const source = '# Title\n\n**bold** and *italic* ~~removed~~ with `code` and [link](https://example.test).'
-    const view = editor()
-    act(() => view.dispatch({
-      changes: { from: 0, to: view.state.doc.length, insert: source },
-      selection: { anchor: source.length },
-    }))
+    const dom = await visualTextbox()
+    await waitFor(() => {
+      expect(dom.querySelector('h1')?.textContent).toContain('Title')
+    })
 
-    expect(view.state.doc.toString()).toBe(source)
-    expect(onChange).toHaveBeenLastCalledWith(source)
-    await waitFor(() => expect(view.dom.querySelector('.cm-md-link')).not.toBeNull(), { timeout: 10_000 })
-    expect(view.dom.querySelector('.cm-md-heading-1')).toBeDefined()
-    expect(view.dom.querySelector('.cm-md-strong')?.textContent).toContain('bold')
-    expect(view.dom.querySelector('.cm-md-emphasis')?.textContent).toContain('italic')
-    expect(view.dom.querySelector('.cm-md-strikethrough')?.textContent).toContain('removed')
-    expect(view.dom.querySelector('.cm-md-inline-code')?.textContent).toContain('code')
-    expect(view.dom.querySelector('.cm-md-link')?.textContent).toContain('link')
-    expect(view.contentDOM.textContent).not.toContain('# Title')
-    expect(view.contentDOM.textContent).not.toContain('**bold**')
-    expect(view.contentDOM.textContent).not.toContain('https://example.test')
+    expect(dom.className).toContain('prose')
+    expect(dom.querySelector('strong')?.textContent).toBe('bold')
+    expect(dom.querySelector('em')?.textContent).toBe('italic')
+    expect(dom.querySelector('s')?.textContent).toBe('removed')
+    expect(dom.querySelector('code')?.textContent).toBe('code')
+    expect(dom.querySelector('a')?.getAttribute('href')).toBe('https://example.test')
+    expect(dom.textContent).toContain('Price $5 to $10')
+    expect(dom.querySelector('[data-type="inline-math"] .katex')).not.toBeNull()
+    expect(dom.querySelectorAll('li[data-type="taskItem"] input[type="checkbox"]')).toHaveLength(2)
+    expect(dom.querySelector('.markdown-alert-note')?.textContent).toContain('Callout body')
+    expect(dom.querySelector('sup[data-footnote-ref]')?.textContent).toContain('[note1]')
+    expect(dom.querySelector('[data-footnote-definition]')?.textContent).toContain('Footnote detail.')
+    expect(onChange).not.toHaveBeenCalled()
+  })
 
-    act(() => view.dispatch({ selection: { anchor: 2 } }))
-    expect(view.contentDOM.textContent).toContain('# Title')
-    expect(view.state.doc.toString()).toBe(source)
-  }, 15_000)
+  it('含表格或代码块的初始文档挂载后不产生虚假未保存回调', async () => {
+    const onChange = vi.fn()
+    const tableSource = '# Published body\n\n| Name | Value |\n| --- | --- |\n| Old | 1 |'
+    render(
+      <>
+        <label id="body-label">Body</label>
+        <MarkdownEditor id="body" labelId="body-label" value={tableSource} onChange={onChange} />
+      </>,
+    )
 
-  it('外部恢复或切换服务器文本不会回报成新的用户输入', async () => {
+    const dom = await visualTextbox()
+    await waitFor(() => expect(dom.querySelector('table')).not.toBeNull())
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
+  it('支持 Visual 与 Source 模式互切且保持 Markdown 双向同步', async () => {
+    const onChange = vi.fn()
+    const initial = 'Hello **world**'
+    render(
+      <>
+        <label id="body-label">Body</label>
+        <MarkdownEditor id="body" labelId="body-label" value={initial} onChange={onChange} />
+      </>,
+    )
+
+    const visual = await visualTextbox()
+    await waitFor(() => expect(visual.querySelector('strong')?.textContent).toBe('world'))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Source' }))
+    const sourceBox = await visualTextbox()
+    expect(sourceBox.textContent).toContain('Hello **world**')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Visual' }))
+    const visualAgain = await visualTextbox()
+    await waitFor(() => expect(visualAgain.querySelector('strong')?.textContent).toBe('world'))
+  })
+
+  it('外部恢复或切换服务器文本时更新正文且不触发新的 onChange', async () => {
     const onChange = vi.fn()
     const renderResult = render(
       <>
@@ -55,99 +124,67 @@ describe('Markdown 实时编辑器', () => {
       </>,
     )
 
-    const view = editor()
-    act(() => view.dispatch({
-      changes: { from: 0, to: view.state.doc.length, insert: 'Local edit' },
-    }))
-    expect(onChange).toHaveBeenLastCalledWith('Local edit')
-    onChange.mockClear()
+    const dom = await visualTextbox()
+    await waitFor(() => expect(dom.textContent).toContain('Initial'))
+    expect(onChange).not.toHaveBeenCalled()
 
-    await act(async () => renderResult.rerender(
-      <>
-        <label id="body-label">Body</label>
-        <MarkdownEditor id="body" labelId="body-label" value="Recovered server text" onChange={onChange} />
-      </>,
-    ))
+    await act(async () =>
+      renderResult.rerender(
+        <>
+          <label id="body-label">Body</label>
+          <MarkdownEditor id="body" labelId="body-label" value="Recovered **server** text" onChange={onChange} />
+        </>,
+      ),
+    )
 
-    expect(view.state.doc.toString()).toBe('Recovered server text')
+    await waitFor(() => expect(dom.querySelector('strong')?.textContent).toBe('server'))
     expect(onChange).not.toHaveBeenCalled()
   })
 
-  it('保留 GFM 任务列表的源语法并在正文位置呈现状态标记', () => {
-    const source = '- [x] complete\n- [ ] continue\n\nOutside'
-    render(
-      <>
-        <label id="body-label">Body</label>
-        <MarkdownEditor id="body" labelId="body-label" value={source} onChange={() => {}} />
-      </>,
-    )
-
-    const view = editor()
-    act(() => view.dispatch({ selection: { anchor: source.length } }))
-
-    expect(view.state.doc.toString()).toBe(source)
-    expect(view.contentDOM.textContent).toContain('☑')
-    expect(view.contentDOM.textContent).toContain('□')
-    expect(view.contentDOM.textContent).not.toContain('[x]')
-    expect(view.contentDOM.textContent).not.toContain('[ ]')
-  })
-
-  it('将上传的图片 Markdown 插入当前光标并通知父写作会话', () => {
+  it('准备异步图片插入并在完成时落盘，外部重置或释放后旧插入点失效', async () => {
     const onChange = vi.fn()
     const editorRef = createRef<MarkdownEditorHandle>()
-    render(
+    const renderUi = (val: string) => (
       <>
         <label id="body-label">Body</label>
-        <MarkdownEditor ref={editorRef} id="body" labelId="body-label" value="Before after" onChange={onChange} />
-      </>,
+        <MarkdownEditor ref={editorRef} id="body" labelId="body-label" value={val} onChange={onChange} />
+      </>
     )
-    const view = editor()
-    act(() => view.dispatch({ selection: { anchor: 7 } }))
-    const insertion = editorRef.current?.prepareImageInsertion()
-    act(() => expect(insertion?.insert('![photo](/media/264efa5a-5f48-4f4d-bbc3-56021a5f6342)')).toBe(true))
 
-    const expected = 'Before ![photo](/media/264efa5a-5f48-4f4d-bbc3-56021a5f6342) after'
-    expect(view.state.doc.toString()).toBe(expected)
-    expect(onChange).toHaveBeenLastCalledWith(expected)
-  })
+    const mounted = render(renderUi('Before after'))
+    const dom = await visualTextbox()
+    await waitFor(() => expect(dom.textContent).toContain('Before after'))
 
-  it('上传开始时的插入点随输入移动，不追随之后移动的光标，也不替换新输入', () => {
-    const editorRef = createRef<MarkdownEditorHandle>()
-    render(<><label id="body-label">Body</label><MarkdownEditor ref={editorRef} id="body" labelId="body-label" value="Before after" onChange={() => {}} /></>)
-    const view = editor()
-    act(() => view.dispatch({ selection: { anchor: 7 } }))
-    const insertion = editorRef.current?.prepareImageInsertion()
-    act(() => view.dispatch({ changes: { from: 0, insert: 'New ' }, selection: { anchor: 0 } }))
-    act(() => expect(insertion?.insert('![photo](/media/example)')).toBe(true))
-    expect(view.state.doc.toString()).toBe('New Before ![photo](/media/example) after')
+    const mediaId = '264efa5a-5f48-4f4d-bbc3-56021a5f6342'
+    let insertion = null as ReturnType<MarkdownEditorHandle['prepareImageInsertion']>
+    act(() => {
+      insertion = editorRef.current?.prepareImageInsertion() ?? null
+    })
+    expect(insertion).not.toBeNull()
+
+    await act(async () => {
+      expect(insertion?.insert(`![photo](/media/${mediaId})`)).toBe(true)
+    })
+    await waitFor(() => expect(dom.querySelector(`img[src="/media/${mediaId}"]`)).not.toBeNull())
     expect(insertion?.insert('duplicate')).toBe(false)
-  })
 
-  it('外部替换正文后旧插入点失效，不让迟到的上传修改恢复内容', () => {
-    const editorRef = createRef<MarkdownEditorHandle>()
-    const renderEditor = (value: string) => <><label id="body-label">Body</label><MarkdownEditor ref={editorRef} id="body" labelId="body-label" value={value} onChange={() => {}} /></>
-    const mounted = render(renderEditor('Old document'))
-    const insertion = editorRef.current?.prepareImageInsertion()
-    mounted.rerender(renderEditor('Restored document'))
-    expect(insertion?.insert('![photo](/media/example)')).toBe(false)
-    expect(editor().state.doc.toString()).toBe('Restored document')
-  })
+    const staleInsertion = editorRef.current?.prepareImageInsertion()
+    await act(async () => mounted.rerender(renderUi('Restored document')))
+    expect(staleInsertion?.insert(`![late](/media/${mediaId})`)).toBe(false)
 
-  it('释放插入点或卸载编辑器后不再修改文档', () => {
-    const editorRef = createRef<MarkdownEditorHandle>()
-    const mounted = render(<><label id="body-label">Body</label><MarkdownEditor ref={editorRef} id="body" labelId="body-label" value="Document" onChange={() => {}} /></>)
     const released = editorRef.current?.prepareImageInsertion()
     released?.release()
-    expect(released?.insert('late image')).toBe(false)
-    const pending = editorRef.current?.prepareImageInsertion()
+    expect(released?.insert(`![released](/media/${mediaId})`)).toBe(false)
+
+    const pendingBeforeUnmount = editorRef.current?.prepareImageInsertion()
     mounted.unmount()
-    expect(pending?.insert('late image')).toBe(false)
+    expect(pendingBeforeUnmount?.insert('late image')).toBe(false)
   })
 
-  it('光标离开合法图片语法时就地呈现图片，光标进入后揭示源码，且拒绝不安全或相对路径图片', async () => {
+  it('仅渲染本站 /media 或 http(s) 安全图片，拦截相对路径与 javascript: 协议', async () => {
     const id = '264efa5a-5f48-4f4d-bbc3-56021a5f6342'
-    const mediaSyntax = `![Architecture diagram](/media/${id})`
-    const source = `Intro\n\n${mediaSyntax}\n\n![Relative](image.png)\n\n![Unsafe](javascript:alert(1))`
+    const source = `![Architecture](/media/${id})\n\n![Relative](image.png)\n\n![Unsafe](javascript:alert(1))`
+
     render(
       <>
         <label id="body-label">Body</label>
@@ -155,25 +192,14 @@ describe('Markdown 实时编辑器', () => {
       </>,
     )
 
-    const view = editor()
-    act(() => view.dispatch({ selection: { anchor: 0 } }))
-
-    await waitFor(() => expect(view.dom.querySelector(`img[src="/media/${id}"]`)).not.toBeNull())
-    const rendered = view.dom.querySelector<HTMLImageElement>(`img[src="/media/${id}"]`)!
-    expect(rendered.alt).toBe('Architecture diagram')
-    expect(view.contentDOM.textContent).not.toContain(`/media/${id}`)
-    expect(view.contentDOM.textContent).toContain('![Relative](image.png)')
-    expect(view.contentDOM.textContent).toContain('![Unsafe](javascript:alert(1))')
-    expect(view.dom.querySelectorAll('img.cm-md-image-img')).toHaveLength(1)
-
-    const imageOffset = source.indexOf(mediaSyntax) + 4
-    act(() => view.dispatch({ selection: { anchor: imageOffset } }))
-    expect(view.dom.querySelector(`img[src="/media/${id}"]`)).toBeNull()
-    expect(view.contentDOM.textContent).toContain(mediaSyntax)
-    expect(view.state.doc.toString()).toBe(source)
+    const dom = await visualTextbox()
+    await waitFor(() => expect(dom.querySelector(`img[src="/media/${id}"]`)).not.toBeNull())
+    expect(dom.querySelectorAll('img')).toHaveLength(1)
+    expect(dom.querySelector('img[src="image.png"]')).toBeNull()
+    expect(dom.querySelector('img[src^="javascript:"]')).toBeNull()
   })
 
-  it('支持格式工具栏、/ 块命令菜单、KaTeX 公式实时排版（忽略单个 $ 价格）以及粘贴图片回调', async () => {
+  it('支持 + 插入块菜单添加任务清单与注脚，以及粘贴图片回调', async () => {
     const onChange = vi.fn()
     const onImageFiles = vi.fn()
     render(
@@ -182,42 +208,32 @@ describe('Markdown 实时编辑器', () => {
         <MarkdownEditor
           id="body"
           labelId="body-label"
-          value={'hello'}
+          value="Hello"
           onChange={onChange}
           onImageFiles={onImageFiles}
         />
       </>,
     )
 
-    const view = editor()
-    act(() => view.dispatch({ selection: { anchor: 0, head: 5 } }))
-    fireEvent.click(screen.getByRole('button', { name: 'Bold' }))
-    expect(view.state.doc.toString()).toBe('**hello**')
+    const dom = await visualTextbox()
+    await waitFor(() => expect(dom.textContent).toContain('Hello'))
 
-    act(() => view.dispatch({
-      changes: { from: 0, to: view.state.doc.length, insert: '/ta' },
-      selection: { anchor: 3 },
-    }))
-    await waitFor(() => {
-      expect(screen.getByRole('listbox', { name: 'Insert Markdown block' })).toBeDefined()
-    })
+    fireEvent.click(screen.getByRole('button', { name: 'Insert' }))
+    expect(screen.getByRole('listbox', { name: 'Insert Markdown block' })).toBeDefined()
     fireEvent.mouseDown(screen.getByRole('option', { name: /Task list/ }))
-    expect(view.state.doc.toString()).toBe('- [ ] ')
 
-    const mathAndPrice = 'Price $5 to $10 and inline $$E = mc^2$$.\n\n> [!NOTE]\n> Callout\n\nTail'
-    act(() => view.dispatch({
-      changes: { from: 0, to: view.state.doc.length, insert: mathAndPrice },
-      selection: { anchor: mathAndPrice.length },
-    }))
     await waitFor(() => {
-      expect(view.dom.querySelector('.cm-md-math-inline .katex')).not.toBeNull()
-      expect(view.dom.querySelector('.cm-md-alert-badge-note')?.textContent).toBe('NOTE')
+      expect(onChange).toHaveBeenCalled()
+      const last = onChange.mock.calls.at(-1)?.[0] as string
+      expect(last).toContain('- [ ]')
     })
-    expect(view.contentDOM.textContent).toContain('Price $5 to $10')
 
     const imgFile = new File(['png'], 'paste.png', { type: 'image/png' })
-    fireEvent.paste(view.contentDOM, {
-      clipboardData: { files: [imgFile] },
+    fireEvent.paste(dom, {
+      clipboardData: {
+        files: [imgFile],
+        getData: () => '',
+      },
     })
     expect(onImageFiles).toHaveBeenCalledWith([imgFile])
   })

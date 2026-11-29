@@ -57,6 +57,13 @@
       "when": 1795964348217,
       "tag": "0007_harsh_anthem",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795975295207,
+      "tag": "0008_ambitious_scorpion",
+      "breakpoints": true
     }
   ]
 }

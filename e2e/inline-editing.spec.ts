@@ -31,6 +31,10 @@ test('管理员在文章阅读页直接就地编辑并发布更新，且全站 A
   await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Inline Read Title')
 
   await page.getByLabel('Title', { exact: true }).fill('Updated Inline Title')
+  await page.getByRole('button', { name: 'Metadata', exact: true }).click()
+  await page.getByLabel('Category', { exact: true }).fill('Engineering')
+  await page.getByLabel('Tags', { exact: true }).fill('tiptap')
+  await page.getByLabel('Tags', { exact: true }).press('Enter')
   const body = page.getByRole('textbox', { name: 'Body', exact: true })
   await body.click()
   await body.press('ControlOrMeta+End')
@@ -47,5 +51,11 @@ test('管理员在文章阅读页直接就地编辑并发布更新，且全站 A
 
   await page.getByRole('button', { name: 'Exit inline editor', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Updated Inline Title', level: 1 })).toBeVisible()
+  await expect(page.getByText('Engineering', { exact: true })).toBeVisible()
+  await expect(page.getByText('#tiptap', { exact: true })).toBeVisible()
   await expect(page.getByText('Added in inline mode.')).toBeVisible()
+
+  await page.goto(`${runtime.origin}/blog`)
+  await expect(page.getByText('Engineering', { exact: true })).toBeVisible()
+  await expect(page.getByText('#tiptap', { exact: true })).toBeVisible()
 })

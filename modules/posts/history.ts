@@ -2,7 +2,10 @@ import { z } from 'zod'
 import type { ActionFailure } from '@/modules/auth/failure'
 import { revisionIdSchema, type DraftPost, type PostRevision, type PublishedPost } from './model'
 
-export type PostRevisionSummary = Omit<PostRevision, 'body' | 'description'>
+export type PostRevisionSummary = Pick<
+  PostRevision,
+  'id' | 'postId' | 'title' | 'createdAt' | 'source' | 'restoredFromRevisionId'
+>
 
 export type PostRevisionHistory = {
   draft: DraftPost

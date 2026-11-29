@@ -168,3 +168,90 @@
     transition: opacity 150ms ease;
   }
 }
+
+/* Tiptap 可视化编辑器与公开站共用 .prose 排版，仅补充空行提示、数学公式交互与表格选区语义色。 */
+.ProseMirror {
+  min-height: 20rem;
+  outline: none;
+}
+
+.ProseMirror > :first-child {
+  margin-top: 0;
+}
+
+.ProseMirror > :last-child {
+  margin-bottom: 0;
+}
+
+.ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--muted-foreground);
+  pointer-events: none;
+}
+
+.ProseMirror ul[data-type='taskList'] {
+  list-style: none;
+  padding-left: 0;
+}
+
+.ProseMirror li[data-type='taskItem'] {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding-left: 0;
+}
+
+.ProseMirror li[data-type='taskItem'] > label {
+  margin-top: 0.25rem;
+  user-select: none;
+}
+
+.ProseMirror li[data-type='taskItem'] > label input[type='checkbox'] {
+  accent-color: var(--foreground);
+}
+
+.ProseMirror li[data-type='taskItem'] > div {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ProseMirror li[data-type='taskItem'] > div > p {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.ProseMirror .tiptap-mathematics-render {
+  border-radius: 0.25rem;
+  transition: background-color 150ms ease;
+}
+
+.ProseMirror .tiptap-mathematics-render--editable {
+  cursor: pointer;
+}
+
+.ProseMirror .tiptap-mathematics-render--editable:hover {
+  background: color-mix(in oklab, var(--foreground) 7%, transparent);
+}
+
+.ProseMirror div[data-type='block-math'].tiptap-mathematics-render {
+  margin: 1.25rem 0;
+  overflow-x: auto;
+  padding: 0.75rem 1rem;
+  text-align: center;
+}
+
+.ProseMirror span[data-type='inline-math'].tiptap-mathematics-render {
+  padding: 0.0625rem 0.25rem;
+}
+
+.ProseMirror table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.ProseMirror td.selectedCell,
+.ProseMirror th.selectedCell {
+  background: color-mix(in oklab, var(--foreground) 8%, transparent);
+}

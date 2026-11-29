@@ -1,61 +1,91 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
-import dynamic from 'next/dynamic'
+import { useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { Panes } from '@/components/layout/panes'
 import { useI18n } from '@/lib/i18n'
 import type { MarkdownHeading } from '@/modules/markdown/headings'
 import { TableOfContents } from '@/modules/markdown/ui/toc'
-import { PostActions } from './post-actions'
-
-function InlineEditorLoadingFallback() {
-  const { t } = useI18n()
-  return (
-    <p role="status" className="py-12 text-sm text-muted-foreground">
-      {t.editor.loadingInlineEditor}
-    </p>
-  )
-}
-
-const LazyInlinePostLoader = dynamic(
-  () => import('./inline-post-loader').then(module => module.InlinePostLoader),
-  {
-    ssr: false,
-    loading: () => <InlineEditorLoadingFallback />,
-  },
-)
+import type { DraftPost, PostContent } from '../model'
+import { readDraftAction } from '../server/actions/writing'
+import type { InlinePostLoaderProps } from './inline-post-loader'
+import { InlineEditHeaderButton, PostActions } from './post-actions'
 
 type BlogPostInlineShellProps = {
   postId: string
   publishedAt: string
+  publishedContent: PostContent
   headings: MarkdownHeading[]
   headerSlot: ReactNode
   articleSlot: ReactNode
   commentsSlot: ReactNode
 }
 
+type InlineLoaderComponent = ComponentType<InlinePostLoaderProps>
+
+type InlinePhaseState =
+  | { phase: 'reading' }
+  | { phase: 'loading' }
+  | { phase: 'editing'; draft: DraftPost | null; Loader: InlineLoaderComponent }
+
 /**
- * 文章公开阅读与管理员就地编辑切换外壳：
+ * 文章公开阅读与管理员就地编辑无缝切换外壳：
  * - 普通访客与默认进入保持零编辑器 JS 开销的纯服务端 HTML 阅读视图；
- * - 管理员点击「Edit inline / 就地编辑」后按需动态加载统一编辑器核心。
+ * - 管理员点击文章头部的「就地编辑 / Edit inline」后，在保留现有正文、不闪烁白屏的前提下预加载编辑器与最新草稿；
+ * - 加载完成后原地平滑接管并保持当前滚动位置。
  */
 export function BlogPostInlineShell({
   postId,
   publishedAt,
+  publishedContent,
   headings,
   headerSlot,
   articleSlot,
   commentsSlot,
 }: BlogPostInlineShellProps) {
-  const [inlineEditing, setInlineEditing] = useState(false)
+  const { t } = useI18n()
+  const savedScrollYRef = useRef(0)
+  const [inlineState, setInlineState] = useState<InlinePhaseState>({ phase: 'reading' })
+  const [loadError, setLoadError] = useState<string | null>(null)
 
-  if (inlineEditing) {
+  async function enterInlineEdit() {
+    if (inlineState.phase === 'loading') return
+    savedScrollYRef.current = window.scrollY
+    setLoadError(null)
+    setInlineState({ phase: 'loading' })
+    try {
+      const [loadedModule, draftResult] = await Promise.all([
+        import('./inline-post-loader'),
+        readDraftAction(postId),
+      ])
+      if (draftResult.status !== 'success') {
+        setLoadError(draftResult.message)
+        setInlineState({ phase: 'reading' })
+        return
+      }
+      setInlineState({
+        phase: 'editing',
+        draft: draftResult.value,
+        Loader: loadedModule.InlinePostLoader,
+      })
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: savedScrollYRef.current })
+      })
+    } catch {
+      setLoadError(t.posts.loadingInlineError)
+      setInlineState({ phase: 'reading' })
+    }
+  }
+
+  if (inlineState.phase === 'editing') {
+    const LoadedInlinePostLoader = inlineState.Loader
     return (
       <div className="space-y-12">
-        <LazyInlinePostLoader
+        <LoadedInlinePostLoader
           postId={postId}
+          initialDraft={inlineState.draft}
           publishedAt={publishedAt}
-          onExitInline={() => setInlineEditing(false)}
+          publishedContent={publishedContent}
+          onExitInline={() => setInlineState({ phase: 'reading' })}
         />
         {commentsSlot}
       </div>
@@ -73,12 +103,27 @@ export function BlogPostInlineShell({
             </div>
           )}
           <div className={headings.length > 0 ? 'shrink-0 md:border-t md:pt-6' : 'shrink-0'}>
-            <PostActions postId={postId} onEnterInlineEdit={() => setInlineEditing(true)} />
+            <PostActions postId={postId} />
           </div>
         </>
       }
     >
-      {headerSlot}
+      <div className="mb-8 max-w-160 space-y-3">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0 flex-1">{headerSlot}</div>
+          <div className="shrink-0 pt-1">
+            <InlineEditHeaderButton
+              loading={inlineState.phase === 'loading'}
+              onClick={() => void enterInlineEdit()}
+            />
+          </div>
+        </div>
+        {loadError && (
+          <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+            {loadError}
+          </p>
+        )}
+      </div>
       {headings.length > 0 && (
         <div className="mb-8 max-w-160 md:hidden">
           <TableOfContents headings={headings} variant="inline" />

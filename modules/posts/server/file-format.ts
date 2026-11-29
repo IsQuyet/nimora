@@ -1,12 +1,16 @@
 import { parseDocument, stringify } from 'yaml'
 import { z } from 'zod'
-import { postContentSchema, postIdSchema, type ImportDraftInput, type ImportPostInput } from '../model'
+import { postContentSchema, postIdSchema, type ImportDraftInput, type ImportPostSeedInput } from '../model'
 
 export const POST_FILE_FORMAT = 'nimora-post/v1'
 
 export const postFileMetadataSchema = z.strictObject({
   ...postContentSchema.omit({ body: true }).shape,
   description: postContentSchema.shape.description.default(''),
+  category: postContentSchema.shape.category,
+  tags: postContentSchema.shape.tags,
+  coverImage: postContentSchema.shape.coverImage,
+  customPublishedAt: postContentSchema.shape.customPublishedAt,
   format: z.literal(POST_FILE_FORMAT).default(POST_FILE_FORMAT),
   id: postIdSchema.optional(),
 })
@@ -39,30 +43,42 @@ export function parseMarkdownFile(source: string): MarkdownFileResult {
   if (!parsed.success) {
     return { success: false, message: parsed.error.issues.map(issue => issue.message).join(' ') }
   }
-  const { id, title, description } = parsed.data
+  const { id, title, description, category, tags, coverImage, customPublishedAt } = parsed.data
   return {
     success: true,
     data: {
       ...(id === undefined ? {} : { id }),
       title,
       description,
+      category,
+      tags,
+      coverImage,
+      customPublishedAt,
       body: remaining.slice(closing.index + closing[0].length),
     },
   }
 }
 
-export function serializeMarkdownFile(input: ImportPostInput): string {
+export function serializeMarkdownFile(input: ImportPostSeedInput): string {
   const content = postContentSchema.parse(input)
   const metadata = postFileMetadataSchema.required({ id: true }).parse({
     id: input.id,
     title: content.title,
     description: content.description,
+    category: content.category,
+    tags: content.tags,
+    coverImage: content.coverImage,
+    customPublishedAt: content.customPublishedAt,
   })
   const frontMatter = stringify({
     format: metadata.format,
     id: metadata.id,
     title: metadata.title,
     description: metadata.description,
+    ...(metadata.category ? { category: metadata.category } : {}),
+    ...(metadata.tags.length > 0 ? { tags: metadata.tags } : {}),
+    ...(metadata.coverImage ? { coverImage: metadata.coverImage } : {}),
+    ...(metadata.customPublishedAt ? { customPublishedAt: metadata.customPublishedAt } : {}),
   }, { lineWidth: 0, defaultStringType: 'QUOTE_DOUBLE', defaultKeyType: 'PLAIN' })
   return `---\n${frontMatter}---\n${content.body}`
 }

@@ -31,6 +31,7 @@ async function textPoint(page: Page, needle: string, offset: number) {
     while ((node = walker.nextNode())) {
       const start = node.textContent?.indexOf(target.needle) ?? -1
       if (start < 0) continue
+      node.parentElement?.scrollIntoView({ block: 'center', inline: 'nearest' })
       const range = document.createRange()
       range.setStart(node, start + target.offset)
       range.setEnd(node, start + target.offset + 1)
@@ -54,31 +55,19 @@ async function caretState(page: Page) {
 }
 
 const clickCases = [
-  { name: '加粗', source: 'Before **Bold sample** after\n\nOutside', needle: 'Bold sample', offset: 3 },
-  { name: '斜体', source: 'Before *Italic sample* after\n\nOutside', needle: 'Italic sample', offset: 3 },
-  { name: '删除线', source: 'Before ~~Removed sample~~ after\n\nOutside', needle: 'Removed sample', offset: 3 },
-  { name: '行内代码', source: 'Before `code sample` after\n\nOutside', needle: 'code sample', offset: 3 },
-  { name: '链接', source: 'Before [Link sample](https://example.test) after\n\nOutside', needle: 'Link sample', offset: 3 },
-  ...[1, 2, 3, 4, 5, 6].map(level => ({ name: `${level} 级标题`, source: `${'#'.repeat(level)} Heading sample\n\nOutside`, needle: 'Heading sample', offset: 3 })),
-  { name: '标题后的加粗', source: '## Heading\n\nBefore **Bold sample** after\n\nOutside', needle: 'Bold sample', offset: 3 },
-  { name: '多个标题后的正文', source: '# First\n\n## Second\n\nPlain sample\n\nOutside', needle: 'Plain sample', offset: 3 },
-  { name: '窄屏换行后的加粗', source: '## Heading\n\nA paragraph that wraps on a narrow screen before **Bold sample** and continues after it.\n\nOutside', needle: 'Bold sample', offset: 3 },
-  { name: '引用', source: '> Quoted sample\n\nOutside', needle: 'Quoted sample', offset: 3 },
-  { name: '列表', source: '- Listed sample\n\nOutside', needle: 'Listed sample', offset: 3 },
-]
-
-const markerCases = [
-  { name: '列表标记', source: '- Listed sample\n\nOutside', selector: '.cm-md-list-marker', line: '- Listed sample' },
-  { name: '有序列表标记', source: '1. Listed sample\n\nOutside', selector: '.cm-md-list-marker', line: '1. Listed sample' },
-  { name: '未完成任务', source: '- [ ] Task sample\n\nOutside', selector: '.cm-md-task-marker', line: '- [ ] Task sample' },
-  { name: '已完成任务', source: '- [x] Task sample\n\nOutside', selector: '.cm-md-task-marker', line: '- [x] Task sample' },
+  { name: '加粗', source: 'Before **Bold sample** after\n\nOutside', needle: 'Bold sample', offset: 3, expected: 'Before **BolΩd sample** after\n\nOutside' },
+  { name: '斜体', source: 'Before *Italic sample* after\n\nOutside', needle: 'Italic sample', offset: 3, expected: 'Before *ItaΩlic sample* after\n\nOutside' },
+  { name: '删除线', source: 'Before ~~Removed sample~~ after\n\nOutside', needle: 'Removed sample', offset: 3, expected: 'Before ~~RemΩoved sample~~ after\n\nOutside' },
+  { name: '标题', source: '## Heading sample\n\nOutside', needle: 'Heading sample', offset: 3, expected: '## HeaΩding sample\n\nOutside' },
+  { name: '引用', source: '> Quoted sample\n\nOutside', needle: 'Quoted sample', offset: 3, expected: '> QuoΩted sample\n\nOutside' },
+  { name: '列表', source: '- Listed sample\n\nOutside', needle: 'Listed sample', offset: 3, expected: '- LisΩted sample\n\nOutside' },
 ]
 
 for (const input of [
   { name: '鼠标', touch: false, viewport: { width: 1280, height: 900 } },
   { name: '触摸', touch: true, viewport: { width: 390, height: 844 } },
 ]) {
-  test.describe(`${input.name}编辑 Markdown`, () => {
+  test.describe(`${input.name}编辑 Tiptap Markdown`, () => {
     test.use({ viewport: input.viewport, hasTouch: input.touch, isMobile: input.touch })
 
     async function pointAtText(page: Page, needle: string, offset: number) {
@@ -88,67 +77,67 @@ for (const input of [
     }
 
     for (const scenario of clickCases) {
-      test(`直接点击${scenario.name}后在对应位置输入`, async ({ page, login, runtime }) => {
+      test(`所见即所得渲染并支持点击${scenario.name}原地精确输入`, async ({ page, login, runtime }) => {
         await login()
-        const draft = await withWritingStore(runtime, writer => createTestDraft(writer, { title: 'Markdown navigation', description: '', body: scenario.source }))
+        const draft = await withWritingStore(runtime, writer => createTestDraft(writer, { title: 'WYSIWYG click', description: '', body: scenario.source }))
         await page.goto(`/admin/posts/${draft.id}`)
         await expect(page.getByText('No unsaved changes.', { exact: true })).toBeVisible()
         const baseline = await snapshot(runtime, draft.id)
         const body = page.getByRole('textbox', { name: 'Body', exact: true })
-        await body.press('ControlOrMeta+End')
-        await page.getByLabel('Title', { exact: true }).focus()
+        await expect(body).toHaveClass(/\bprose\b/)
+
         await pointAtText(page, scenario.needle, scenario.offset)
         await expect.poll(() => caretState(page)).toMatchObject({ focused: true, collapsed: true, inside: true })
         await page.keyboard.insertText('Ω')
-        const position = scenario.source.indexOf(scenario.needle) + scenario.offset
-        const expected = `${scenario.source.slice(0, position)}Ω${scenario.source.slice(position)}`
-        await expect.poll(() => localBody(page)).toBe(expected)
+        await expect.poll(() => localBody(page)).toBe(scenario.expected)
         expect(await snapshot(runtime, draft.id)).toEqual(baseline)
       })
     }
 
-    for (const scenario of markerCases) {
-      test(`点击${scenario.name}进入对应行且不改写原文`, async ({ page, login, runtime }) => {
-        await login()
-        const draft = await withWritingStore(runtime, writer => createTestDraft(writer, { title: 'Marker navigation', description: '', body: scenario.source }))
-        await page.goto(`/admin/posts/${draft.id}`)
-        await expect(page.getByText('No unsaved changes.', { exact: true })).toBeVisible()
-        const baseline = await snapshot(runtime, draft.id)
-        const body = page.getByRole('textbox', { name: 'Body', exact: true })
-        await body.press('ControlOrMeta+End')
-        await page.getByLabel('Title', { exact: true }).focus()
-        const marker = page.locator(scenario.selector).first()
-        if (input.touch) await marker.tap()
-        else await marker.click()
-        await expect.poll(() => caretState(page)).toMatchObject({ focused: true, collapsed: true, inside: true })
-        await expect(body).toContainText(scenario.line)
-        await page.getByRole('button', { name: 'Save draft', exact: true }).click()
-        await expect(page.getByText('Draft saved.', { exact: true })).toBeVisible()
-        const saved = await snapshot(runtime, draft.id)
-        expect(saved.revisions).toEqual(baseline.revisions)
-        expect(saved.drafts).toEqual(baseline.drafts)
-        expect(saved.revisions.at(-1)?.body).toBe(scenario.source)
-      })
-    }
-
-    test('进入格式化片段才揭示语法，键盘移动后仍在正确位置输入', async ({ page, login, runtime }) => {
+    test('支持 Visual 与 Source 切换、$$ 公式（保留单 $）、Alert 与注脚双向同步', async ({ page, login, runtime }) => {
       await login()
-      const source = 'Before **Bold sample** after [Link sample](https://example.test)\n\nOutside'
-      const draft = await withWritingStore(runtime, writer => createTestDraft(writer, { title: 'Inline navigation', description: '', body: source }))
+      const richMarkdown = [
+        'Price $5 to $10 and inline $$E = mc^2$$.',
+        '',
+        '> [!NOTE]',
+        '> Alert message',
+        '',
+        'See detail[^1].',
+        '',
+        '[^1]: Footnote body.',
+      ].join('\n')
+
+      const draft = await withWritingStore(runtime, writer => createTestDraft(writer, { title: 'Rich Tiptap', description: '', body: richMarkdown }))
       await page.goto(`/admin/posts/${draft.id}`)
       await expect(page.getByText('No unsaved changes.', { exact: true })).toBeVisible()
-      const body = page.getByRole('textbox', { name: 'Body', exact: true })
-      await body.press('ControlOrMeta+End')
-      await expect(body).not.toContainText('**Bold sample**')
-      await pointAtText(page, 'Bold sample', 3)
-      await expect(body).toContainText('**Bold sample**')
-      await expect(body).not.toContainText('https://example.test')
-      await body.press('ArrowRight')
-      await page.keyboard.insertText('Ω')
-      const position = source.indexOf('Bold sample') + 4
-      await expect.poll(() => localBody(page)).toBe(`${source.slice(0, position)}Ω${source.slice(position)}`)
-      await body.press('ControlOrMeta+End')
-      await expect(body).not.toContainText('**Bold')
+
+      const visual = page.getByRole('textbox', { name: 'Body', exact: true })
+      await expect(visual).toContainText('Price $5 to $10')
+      await expect(visual.locator('[data-type="inline-math"] .katex')).toBeVisible()
+      await expect(visual.locator('.markdown-alert-note')).toContainText('Alert message')
+      await expect(visual.locator('[data-footnote-definition]')).toContainText('Footnote body.')
+
+      // 切换 Source 模式应看到纯净原始 Markdown
+      await page.getByRole('button', { name: 'Source', exact: true }).click()
+      const sourceBox = page.getByRole('textbox', { name: 'Body', exact: true })
+      await expect(sourceBox).toContainText('$$E = mc^2$$')
+      await expect(sourceBox).toContainText('> [!NOTE]')
+      await expect(sourceBox).toContainText('[^1]: Footnote body.')
+
+      // 切回 Visual 并使用 /task 块命令菜单插入任务清单后保存
+      await page.getByRole('button', { name: 'Visual', exact: true }).click()
+      await visual.click()
+      await visual.press('ControlOrMeta+End')
+      await page.keyboard.press('Enter')
+      await page.keyboard.type('/task')
+      await expect(page.getByRole('listbox', { name: 'Insert Markdown block' })).toBeVisible()
+      await page.getByRole('option', { name: /Task list/ }).dispatchEvent('mousedown')
+      await page.keyboard.type('Verify task round-trip')
+
+      await page.getByRole('button', { name: 'Save draft', exact: true }).click()
+      await expect(page.getByText('Draft saved.', { exact: true })).toBeVisible()
+      const saved = await snapshot(runtime, draft.id)
+      expect(saved.revisions.at(-1)?.body).toContain('- [ ] Verify task round-trip')
     })
   })
 }

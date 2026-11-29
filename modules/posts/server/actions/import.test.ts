@@ -20,8 +20,9 @@ const newPostId = '264efa5a-5f48-4f4d-bbc3-56021a5f6342'
 const targetId = '68767e8c-c86e-4b97-bb15-356c2553f49c'
 const body = '\r\n    indented\r\n\r\nlast line  \r\n'
 const source = `---\ntitle: Imported title\n---\n${body}`
+const emptyMeta = { category: '', tags: [] as string[], coverImage: '', customPublishedAt: null }
 const draft = {
-  id: newPostId, revisionId: 3, title: 'Imported title', description: '', body,
+  id: newPostId, revisionId: 3, title: 'Imported title', description: '', body, ...emptyMeta,
   createdAt: '2026-11-15T00:00:00Z', updatedAt: '2026-11-15T01:00:00Z',
 }
 
@@ -132,7 +133,7 @@ describe('Markdown 文件上传入口', () => {
     await expect(importMarkdownAction({ status: 'idle' }, upload()))
       .rejects.toThrow(`Redirect: /admin/posts/${newPostId}`)
     expect(mocks.createImportedDraftOnce).toHaveBeenCalledExactlyOnceWith(
-      newPostId, { title: 'Imported title', description: '', body },
+      newPostId, { title: 'Imported title', description: '', body, ...emptyMeta },
     )
     expect(mocks.importDraft).not.toHaveBeenCalled()
     expect(mocks.revalidatePath.mock.calls).toEqual([
@@ -146,7 +147,7 @@ describe('Markdown 文件上传入口', () => {
     await expect(importMarkdownAction({ status: 'idle' }, input))
       .rejects.toThrow(`Redirect: /admin/posts/${targetId}`)
     expect(mocks.importDraft).toHaveBeenCalledExactlyOnceWith({
-      id: targetId, title: 'Imported title', description: '', body,
+      id: targetId, title: 'Imported title', description: '', body, ...emptyMeta,
     })
     expect(mocks.createImportedDraftOnce).not.toHaveBeenCalled()
     expect(mocks.revalidatePath.mock.calls).toEqual([

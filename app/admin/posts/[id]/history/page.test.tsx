@@ -14,30 +14,31 @@ vi.mock('@/modules/posts/server/actions/history', () => ({ restoreRevisionAction
 const id = '264efa5a-5f48-4f4d-bbc3-56021a5f6342'
 
 function createHistory(): PostRevisionHistory {
+  const emptyMeta = { category: '', tags: [] as string[], coverImage: '', customPublishedAt: null }
   const publishedRevision: PostRevision = {
     id: 4, postId: id, title: 'Published title', description: 'Public summary',
-    body: 'PUBLIC_BODY_NOT_SELECTED', createdAt: '2026-11-15T01:00:00.000Z',
+    body: 'PUBLIC_BODY_NOT_SELECTED', ...emptyMeta, createdAt: '2026-11-15T01:00:00.000Z',
     source: 'publish', restoredFromRevisionId: null,
   }
   const draftRevision: PostRevision = {
     id: 7, postId: id, title: 'Current draft title', description: 'Current draft summary',
-    body: 'DRAFT_BODY_NOT_SELECTED', createdAt: '2026-11-14T01:00:00.000Z',
+    body: 'DRAFT_BODY_NOT_SELECTED', ...emptyMeta, createdAt: '2026-11-14T01:00:00.000Z',
     source: 'save', restoredFromRevisionId: null,
   }
   const selectedRevision: PostRevision = {
     id: 6, postId: id, title: 'Selected title', description: 'Selected description',
-    body: '# Selected snapshot\n\n| Name | Value |\n| --- | --- |\n| Selected | 1 |',
+    body: '# Selected snapshot\n\n| Name | Value |\n| --- | --- |\n| Selected | 1 |', ...emptyMeta,
     createdAt: '2026-11-13T01:00:00.000Z', source: 'restore', restoredFromRevisionId: 4,
   }
   return {
     draft: {
       id, revisionId: draftRevision.id, title: draftRevision.title,
-      description: draftRevision.description, body: draftRevision.body,
+      description: draftRevision.description, body: draftRevision.body, ...emptyMeta,
       createdAt: '2026-11-01T00:00:00.000Z', updatedAt: draftRevision.createdAt,
     },
     published: {
       id, revisionId: publishedRevision.id, publicationId: 3,
-      title: publishedRevision.title, description: publishedRevision.description, body: publishedRevision.body,
+      title: publishedRevision.title, description: publishedRevision.description, body: publishedRevision.body, ...emptyMeta,
       createdAt: '2026-11-01T00:00:00.000Z', publishedAt: '2026-11-15T02:00:00.000Z',
     },
     selectedRevision,

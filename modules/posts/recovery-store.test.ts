@@ -13,7 +13,7 @@ function copy(overrides: Partial<RecoveryCopy> = {}): RecoveryCopy {
     format: 'nim-recovery/v2',
     sessionId,
     postId,
-    content: { title: '', description: '', body: '  原始正文\r\n' },
+    content: { title: '', description: '', body: '  原始正文\r\n', category: '', tags: [], coverImage: '', customPublishedAt: null },
     remote: null,
     pending: null,
     updatedAt: time,
@@ -27,6 +27,10 @@ function remote(id = postId) {
     title: '远端标题',
     description: '',
     body: '远端正文',
+    category: '',
+    tags: [],
+    coverImage: '',
+    customPublishedAt: null,
     revisionId: 1,
     createdAt: time,
     updatedAt: time,
@@ -39,7 +43,7 @@ function pending(id = postId): NonNullable<RecoveryCopy['pending']> {
     postId: id,
     operationId: '33333333-3333-4333-8333-333333333333',
     expectedRevisionId: 1,
-    content: { title: '明确保存的标题', description: '', body: '待确认的正文' },
+    content: { title: '明确保存的标题', description: '', body: '待确认的正文', category: '', tags: [], coverImage: '', customPublishedAt: null },
   }
 }
 
@@ -102,7 +106,10 @@ describe('本机恢复副本的纯 schema 边界', () => {
 
   it.each(['save', 'publish'] as const)('pending 只容纳明确的 %s 命令，空文本副本仍可携带原请求', intent => {
     const command = { ...pending(), expectedRevisionId: null, intent }
-    const value = copy({ content: { title: '', description: '', body: '' }, pending: command })
+    const value = copy({
+      content: { title: '', description: '', body: '', category: '', tags: [], coverImage: '', customPublishedAt: null },
+      pending: command,
+    })
     expect(recoveryCopySchema.parse(value)).toEqual(value)
     expect(recoveryCopySchema.safeParse(copy({ pending: {
       ...command, content: { ...command.content, title: '  ' },

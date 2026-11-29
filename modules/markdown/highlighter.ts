@@ -3,6 +3,19 @@ import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
 
 export const MARKDOWN_CODE_THEME = 'tokyo-night'
 
+const SUPPORTED_LANGUAGE_SET = new Set<string>([
+  'javascript', 'typescript', 'jsx', 'tsx', 'rust', 'shellscript', 'sql', 'json', 'yaml', 'toml',
+  'markdown', 'html', 'css', 'diff', 'python', 'go', 'c', 'cpp', 'docker', 'powershell', 'java',
+  'kotlin', 'swift', 'ruby', 'php', 'csharp', 'xml', 'scss', 'less', 'jsonc', 'ini', 'vue',
+  'graphql', 'nginx',
+])
+
+const LANGUAGE_ALIASES: Record<string, string> = {
+  js: 'javascript', ts: 'typescript', rs: 'rust', sh: 'shellscript', bash: 'shellscript',
+  shell: 'shellscript', py: 'python', yml: 'yaml', md: 'markdown', dockerfile: 'docker',
+  kt: 'kotlin', rb: 'ruby', cs: 'csharp', 'c#': 'csharp', gql: 'graphql',
+}
+
 const languages = {
   javascript: () => import('shiki/langs/javascript.mjs'),
   typescript: () => import('shiki/langs/typescript.mjs'),
@@ -58,4 +71,57 @@ const getHighlighter = makeSingletonHighlighter(createHighlighter)
 
 export function getMarkdownHighlighter() {
   return getHighlighter({ themes: [MARKDOWN_CODE_THEME], langs: [], langAlias: aliases })
+}
+
+export type CodeHighlightToken = {
+  start: number
+  end: number
+  color: string
+}
+
+export function resolveShikiLanguage(rawLanguage: string): string | null {
+  const normalized = rawLanguage.trim().toLowerCase()
+  if (!normalized) return null
+  const resolved = LANGUAGE_ALIASES[normalized] ?? normalized
+  return SUPPORTED_LANGUAGE_SET.has(resolved) ? resolved : null
+}
+
+/**
+ * 在客户端或服务端对单个代码块进行 Shiki（tokyo-night）分词高亮。
+ * 复用纯 JS 正则引擎并按需加载语言，未知语言或超长代码块安全返回 null。
+ */
+export async function tokenizeMarkdownCode(
+  code: string,
+  rawLanguage: string,
+): Promise<CodeHighlightToken[] | null> {
+  const lang = resolveShikiLanguage(rawLanguage)
+  if (!lang) return null
+
+  const highlighter = await getMarkdownHighlighter()
+  const loaded = highlighter.getLoadedLanguages()
+  if (!loaded.includes(lang)) {
+    await highlighter.loadLanguage(lang as Parameters<typeof highlighter.loadLanguage>[0])
+  }
+
+  const { tokens } = highlighter.codeToTokens(code, {
+    lang: lang as Parameters<typeof highlighter.codeToTokens>[1]['lang'],
+    theme: MARKDOWN_CODE_THEME,
+  })
+
+  const result: CodeHighlightToken[] = []
+  let offset = 0
+  for (let lineIndex = 0; lineIndex < tokens.length; lineIndex += 1) {
+    const lineTokens = tokens[lineIndex]
+    for (const token of lineTokens) {
+      const length = token.content.length
+      if (token.color && length > 0) {
+        result.push({ start: offset, end: offset + length, color: token.color })
+      }
+      offset += length
+    }
+    if (lineIndex < tokens.length - 1) {
+      offset += 1
+    }
+  }
+  return result
 }
