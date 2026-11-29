@@ -80,6 +80,34 @@ const message = "hello"
     expect(tokens.some(token => token.textContent === keyword)).toBe(true)
   })
 
+  it.each([
+    ['java', 'public class Main { }'],
+    ['kotlin', 'fun main() { println("hi") }'],
+    ['kt', 'fun main() { println("hi") }'],
+    ['swift', 'let value: Int = 1'],
+    ['ruby', 'def hi; puts "x"; end'],
+    ['rb', 'def hi; puts "x"; end'],
+    ['php', '<?php echo "x";'],
+    ['csharp', 'public class Main { }'],
+    ['cs', 'public class Main { }'],
+    ['c#', 'public class Main { }'],
+    ['xml', '<a b="c"/>'],
+    ['scss', '.a { .b { color: red; } }'],
+    ['less', '@color: red;\n.a { color: @color; }'],
+    ['jsonc', '{ // comment\n  "a": 1 }'],
+    ['ini', '[section]\nkey=value'],
+    ['vue', '<template><div /></template>'],
+    ['graphql', 'query { viewer { id } }'],
+    ['gql', 'query { viewer { id } }'],
+    ['nginx', 'server { listen 80; }'],
+    ['dockerfile', 'FROM node:24\nRUN npm ci'],
+    ['docker', 'FROM node:24\nRUN npm ci'],
+  ])('按 %s 语言高亮并保留代码原文', async (language, source) => {
+    const { container } = render(await MarkdownContent({ source: `\`\`\`${language}\n${source}\n\`\`\`` }))
+    expect(container.querySelector('pre code')?.textContent?.trimEnd()).toBe(source)
+    expect(container.querySelector('pre code span[style]')).not.toBeNull()
+  })
+
   it('未知语言与无语言代码保持纯文本，行内代码不猜测为 JavaScript', async () => {
     const source = 'Inline `const value = 1`.\n\n```unknown-language\nfn main() {}\n```\n\n```\nplain text\n```'
     const { container } = render(await MarkdownContent({ source }))

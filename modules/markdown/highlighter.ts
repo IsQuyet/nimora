@@ -22,13 +22,28 @@ const languages = {
   go: () => import('shiki/langs/go.mjs'),
   c: () => import('shiki/langs/c.mjs'),
   cpp: () => import('shiki/langs/cpp.mjs'),
-  dockerfile: () => import('shiki/langs/dockerfile.mjs'),
+  docker: () => import('shiki/langs/docker.mjs'),
   powershell: () => import('shiki/langs/powershell.mjs'),
+  java: () => import('shiki/langs/java.mjs'),
+  kotlin: () => import('shiki/langs/kotlin.mjs'),
+  swift: () => import('shiki/langs/swift.mjs'),
+  ruby: () => import('shiki/langs/ruby.mjs'),
+  php: () => import('shiki/langs/php.mjs'),
+  csharp: () => import('shiki/langs/csharp.mjs'),
+  xml: () => import('shiki/langs/xml.mjs'),
+  scss: () => import('shiki/langs/scss.mjs'),
+  less: () => import('shiki/langs/less.mjs'),
+  jsonc: () => import('shiki/langs/jsonc.mjs'),
+  ini: () => import('shiki/langs/ini.mjs'),
+  vue: () => import('shiki/langs/vue.mjs'),
+  graphql: () => import('shiki/langs/graphql.mjs'),
+  nginx: () => import('shiki/langs/nginx.mjs'),
 }
 
 const aliases = {
   js: 'javascript', ts: 'typescript', rs: 'rust', sh: 'shellscript', bash: 'shellscript',
-  shell: 'shellscript', py: 'python', yml: 'yaml', md: 'markdown', docker: 'dockerfile',
+  shell: 'shellscript', py: 'python', yml: 'yaml', md: 'markdown', dockerfile: 'docker',
+  kt: 'kotlin', rb: 'ruby', cs: 'csharp', 'c#': 'csharp', gql: 'graphql',
 } satisfies Record<string, keyof typeof languages>
 
 const createHighlighter = createBundledHighlighter<string, string>({

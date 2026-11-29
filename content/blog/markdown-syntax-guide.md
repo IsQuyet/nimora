@@ -41,6 +41,27 @@ format: nimora-post/v1
 >
 > > 引用还可以再嵌套一层。
 
+## 提示块
+
+在引用块的第一行写上类型标记，就会变成带标题和色条的提示块。支持 `NOTE`、`TIP`、`IMPORTANT`、`WARNING` 和 `CAUTION` 五种类型，标记不区分大小写：
+
+> [!NOTE]
+> 补充说明或背景信息。
+
+> [!TIP]
+> 可以提高效率的小技巧。
+
+> [!IMPORTANT]
+> 必须知道的关键信息。
+
+> [!WARNING]
+> 需要注意的风险，忽略它可能会出问题。
+
+> [!CAUTION]
+> 可能造成数据丢失或不可逆后果的操作。
+
+标记必须单独占引用块的第一行，同一行后面再写文字，或者写了不认识的类型，都会按普通引用显示。提示块里可以继续写多个段落、列表和代码块。
+
 ## 列表
 
 无序列表与多级嵌套：
@@ -106,7 +127,7 @@ npm run db:post-file -- export <postId> ./out.md --published
 + const title = 'Published'
 ```
 
-内置的高亮语言包括 `javascript`、`typescript`、`jsx`、`tsx`、`rust`、`shellscript`（别名 `bash`、`sh`）、`sql`、`json`、`yaml`、`toml`、`markdown`、`html`、`css`、`diff`、`python`、`go`、`c`、`cpp`、`dockerfile` 与 `powershell`。没有标语言或语言不在列表内时，按纯文本显示。
+内置的高亮语言包括 `javascript`、`typescript`、`jsx`、`tsx`、`rust`、`shellscript`（别名 `bash`、`sh`）、`sql`、`json`、`jsonc`、`yaml`、`toml`、`ini`、`markdown`、`html`、`xml`、`vue`、`css`、`scss`、`less`、`graphql`、`diff`、`python`、`go`、`c`、`cpp`、`java`、`kotlin`、`swift`、`ruby`、`php`、`csharp`（别名 `cs`）、`dockerfile`、`nginx` 与 `powershell`。没有标语言或语言不在列表内时，按纯文本显示。
 
 ## 脚注
 
@@ -134,5 +155,6 @@ npm run db:post-file -- export <postId> ./out.md --published
 
 - **原始 HTML** 会被忽略，不会渲染。需要排版效果时请使用上面的 Markdown 语法。
 - **数学公式与流程图（Mermaid）** 目前没有接入渲染，写进正文只会按普通文本或代码块显示。
+- **`==高亮==`、emoji 短码（如 `:smile:`）与定义列表** 不是标准 Markdown 语法，不会被识别。
 
 写完之后想了解如何把站点部署到线上，可以接着看 [部署教程](/blog/9a4f6cd8-744f-4c2b-b45c-b9594b2be761)。
