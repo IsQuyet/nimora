@@ -50,6 +50,13 @@
       "when": 1795949370747,
       "tag": "0006_previous_talon",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795964348217,
+      "tag": "0007_harsh_anthem",
+      "breakpoints": true
     }
   ]
 }

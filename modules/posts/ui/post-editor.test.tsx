@@ -348,13 +348,16 @@ describe('明确保存与本机恢复编辑器', () => {
   it('删除本机副本需要确认，取消不删除', async () => {
     const source = copy('Old local text')
     local.copies.set(source.sessionId, source)
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     render(<PostEditor postId={id} initial={initial} transport={connection} />)
     const recovery = await screen.findByRole('region', { name: 'Local recovery copies' })
+
     fireEvent.click(within(recovery).getByRole('button', { name: 'Delete local copy' }))
+    expect(screen.getByText('Discard local recovery copy?')).toBeDefined()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(local.copies.has(source.sessionId)).toBe(true)
-    confirm.mockReturnValue(true)
+
     fireEvent.click(within(recovery).getByRole('button', { name: 'Delete local copy' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
     await waitFor(() => expect(local.copies.has(source.sessionId)).toBe(false))
     expect(write).not.toHaveBeenCalled()
   })

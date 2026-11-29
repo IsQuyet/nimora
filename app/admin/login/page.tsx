@@ -4,6 +4,8 @@ import { redirect } from 'next/navigation'
 import { Focus } from '@/components/layout/canvas'
 import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
+import { getMessages } from '@/lib/i18n'
+import { getRequestLocale } from '@/lib/i18n/server'
 import { getAuthOptions, getAuthSession } from '@/modules/auth/server/auth'
 import { AdminOAuthSetupGuide } from '@/modules/auth/ui/admin-setup-tools'
 import { AuthButton } from '@/modules/auth/ui/auth-button'
@@ -44,9 +46,10 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
     )
   }
 
-  const viewer = await getAuthSession()
+  const [viewer, locale] = await Promise.all([getAuthSession(), getRequestLocale()])
   if (viewer?.isAdmin) redirect(routes.admin.home)
 
+  const t = getMessages(locale)
   const configured = getAuthOptions() !== null
   const siteOrigin = configured ? '' : resolveOriginSafely()
   const { error } = await searchParams
@@ -56,17 +59,17 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
       <Focus>
         <main>
           <PageHeader
-            title="Account"
+            title={t.admin.memberTitle}
             description={
               <p>
-                Signed in as {viewer.user.name || 'GitHub member'}. Only the configured admin GitHub account can manage this site.
+                {viewer.user.name || 'GitHub member'} · {t.admin.memberDescription}
               </p>
             }
           />
           <div className="flex flex-wrap items-center gap-3">
-            <AuthButton action="sign-out" />
+            <AuthButton action="sign-out" label={t.common.signOut} />
             <Button asChild variant="ghost">
-              <Link href={routes.home}>Back to site</Link>
+              <Link href={routes.home}>{t.admin.backToHome}</Link>
             </Button>
           </div>
         </main>
@@ -83,7 +86,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         />
         <div className="space-y-6">
           {configured ? (
-            <AuthButton action="sign-in" />
+            <AuthButton action="sign-in" label={t.common.signInWithGithub} />
           ) : (
             <AdminOAuthSetupGuide fallbackOrigin={siteOrigin} />
           )}

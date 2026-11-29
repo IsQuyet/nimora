@@ -3,8 +3,19 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { usePathname } from 'next/navigation'
 import { CheckIcon, EyeOffIcon, MessageSquareIcon, PencilIcon, ReplyIcon, Trash2Icon } from 'lucide-react'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
+import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import { authClient } from '@/modules/auth/client'
 import { isAdminViewer, isBlockedViewer, type ViewerSessionShape } from '@/modules/auth/model'
@@ -18,16 +29,23 @@ import {
   updateOwnCommentAction,
 } from '../server/actions/comments'
 
-const dateFormatter = new Intl.DateTimeFormat('en', {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-  timeZone: 'UTC',
-})
-
-function CommentPlainText({ body }: { body: string }) {
+function CommentPlainText({
+  body,
+  replyToAuthorName,
+}: {
+  body: string
+  replyToAuthorName?: string | null
+}) {
+  const { t } = useI18n()
   const segments = splitPlainTextSegments(body)
+
   return (
-    <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">
+    <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed text-foreground">
+      {replyToAuthorName && (
+        <span className="mr-1.5 font-medium text-muted-foreground">
+          {t.comments.replyingToBadge(replyToAuthorName)}
+        </span>
+      )}
       {segments.map((segment, index) =>
         segment.kind === 'link' ? (
           <a
@@ -54,17 +72,18 @@ function CommentStatusBadge({
   status: CommentEntry['status']
   isAdmin: boolean
 }) {
+  const { t } = useI18n()
   if (status === 'published') return null
   if (status === 'hidden') {
     return (
-      <span className="rounded border border-destructive/40 bg-destructive/5 px-1.5 py-0.5 text-[10px] font-medium text-destructive">
-        Hidden
+      <span className="rounded border border-destructive/40 bg-destructive/5 px-2 py-0.5 text-xs font-medium text-destructive">
+        {t.comments.statusHidden}
       </span>
     )
   }
   return (
-    <span className="rounded border bg-muted/60 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-      {isAdmin ? 'Pending review' : 'Visible to you & author'}
+    <span className="rounded border bg-muted/60 px-2 py-0.5 text-xs font-medium text-muted-foreground">
+      {isAdmin ? t.comments.statusPendingAdmin : t.comments.statusPendingMember}
     </span>
   )
 }
@@ -81,7 +100,7 @@ function CommentEntryCard({
   onCancelEdit,
   onEditBodyChange,
   onSaveEdit,
-  onDelete,
+  onRequestDelete,
   onModerate,
   onStartReply,
 }: {
@@ -96,48 +115,56 @@ function CommentEntryCard({
   onCancelEdit: () => void
   onEditBodyChange: (value: string) => void
   onSaveEdit: (id: string) => void
-  onDelete: (id: string) => void
+  onRequestDelete: (id: string) => void
   onModerate: (id: string, status: CommentEntry['status']) => void
-  onStartReply?: (id: string) => void
+  onStartReply?: (entry: CommentEntry) => void
 }) {
+  const { t, formatDateTime } = useI18n()
+  const editTextareaRef = useRef<HTMLTextAreaElement>(null)
   const isEditing = editingId === entry.id
   const canEditOwn = entry.isOwn && entry.status !== 'hidden' && canInteract
   const canDelete = isAdmin || (entry.isOwn && canInteract)
+
+  useEffect(() => {
+    if (isEditing) {
+      editTextareaRef.current?.focus()
+    }
+  }, [isEditing])
 
   return (
     <article
       className={
         isReply
-          ? 'space-y-2 border-l pl-4 pt-3'
-          : 'space-y-2.5 rounded-2xl border bg-background/60 p-4'
+          ? 'space-y-2.5 border-l pl-3.5 pt-3 sm:pl-4'
+          : 'space-y-3 rounded-2xl border bg-background/60 p-4 sm:p-5'
       }
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="font-medium text-foreground">{entry.author.name}</span>
           {entry.author.isAdmin && (
-            <span className="rounded bg-primary px-1.5 py-0.5 text-[10px] font-medium text-primary-foreground">
-              Author
+            <span className="rounded bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">
+              {t.comments.authorBadge}
             </span>
           )}
           <CommentStatusBadge status={entry.status} isAdmin={isAdmin} />
-          <time dateTime={entry.createdAt} className="text-muted-foreground">
-            {dateFormatter.format(new Date(entry.createdAt))}
+          <time dateTime={entry.createdAt} className="text-xs text-muted-foreground sm:text-sm">
+            {formatDateTime(entry.createdAt)}
           </time>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 text-xs">
-          {!isReply && onStartReply && canInteract && (
+        <div className="flex flex-wrap items-center gap-1">
+          {onStartReply && canInteract && (
             <Button
               type="button"
               variant="ghost"
               size="sm"
               disabled={busy}
-              onClick={() => onStartReply(entry.id)}
-              className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+              onClick={() => onStartReply(entry)}
+              className="text-muted-foreground hover:text-foreground"
             >
               <ReplyIcon className="size-3.5" />
-              Reply
+              {t.comments.replyButton}
             </Button>
           )}
           {canEditOwn && !isEditing && (
@@ -147,10 +174,10 @@ function CommentEntryCard({
               size="sm"
               disabled={busy}
               onClick={() => onStartEdit(entry)}
-              className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+              className="text-muted-foreground hover:text-foreground"
             >
               <PencilIcon className="size-3.5" />
-              Edit
+              {t.comments.editButton}
             </Button>
           )}
           {isAdmin && entry.status !== 'published' && (
@@ -160,10 +187,9 @@ function CommentEntryCard({
               size="sm"
               disabled={busy}
               onClick={() => onModerate(entry.id, 'published')}
-              className="h-7 px-2 text-xs"
             >
               <CheckIcon className="size-3.5" />
-              Feature
+              {t.comments.featureButton}
             </Button>
           )}
           {isAdmin && entry.status !== 'hidden' && (
@@ -173,10 +199,10 @@ function CommentEntryCard({
               size="sm"
               disabled={busy}
               onClick={() => onModerate(entry.id, 'hidden')}
-              className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+              className="text-muted-foreground hover:text-foreground"
             >
               <EyeOffIcon className="size-3.5" />
-              Hide
+              {t.comments.hideButton}
             </Button>
           )}
           {canDelete && (
@@ -185,29 +211,30 @@ function CommentEntryCard({
               variant="ghost"
               size="sm"
               disabled={busy}
-              onClick={() => onDelete(entry.id)}
-              className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive"
+              onClick={() => onRequestDelete(entry.id)}
+              className="text-muted-foreground hover:text-destructive"
             >
               <Trash2Icon className="size-3.5" />
-              Delete
+              {t.common.delete}
             </Button>
           )}
         </div>
       </div>
 
       {isEditing ? (
-        <div className="space-y-2 pt-1">
+        <div className="space-y-2.5 pt-1">
           <Textarea
+            ref={editTextareaRef}
             value={editBody}
             maxLength={COMMENT_MAX_LENGTH}
             disabled={busy}
-            aria-label="Edit comment"
+            aria-label={t.comments.editLabel}
             onChange={event => onEditBodyChange(event.target.value)}
-            className="min-h-20"
+            className="min-h-24 text-[15px]"
           />
           <div className="flex items-center justify-end gap-2">
             <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={onCancelEdit}>
-              Cancel
+              {t.common.cancel}
             </Button>
             <Button
               type="button"
@@ -215,15 +242,21 @@ function CommentEntryCard({
               disabled={busy || !editBody.trim()}
               onClick={() => onSaveEdit(entry.id)}
             >
-              Save
+              {t.common.save}
             </Button>
           </div>
         </div>
       ) : (
-        <CommentPlainText body={entry.body} />
+        <CommentPlainText body={entry.body} replyToAuthorName={entry.replyToAuthor?.name} />
       )}
     </article>
   )
+}
+
+type ReplyTarget = {
+  threadId: string
+  targetCommentId: string
+  authorName: string
 }
 
 export function PostComments({
@@ -234,6 +267,7 @@ export function PostComments({
   initialThreads?: PublicCommentThread[]
 }) {
   const pathname = usePathname()
+  const { t } = useI18n()
   const session = authClient.useSession()
   const sessionData = session.data as ViewerSessionShape | null | undefined
   const viewerUserId = sessionData?.user?.id ?? null
@@ -244,21 +278,19 @@ export function PostComments({
 
   const [threads, setThreads] = useState<PublicCommentThread[]>(initialThreads)
   const [body, setBody] = useState('')
-  const [replyParentId, setReplyParentId] = useState<string | null>(null)
+  const [replyTarget, setReplyTarget] = useState<ReplyTarget | null>(null)
   const [replyBody, setReplyBody] = useState('')
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editBody, setEditBody] = useState('')
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [feedback, setFeedback] = useState<{ status: 'success' | 'error'; message: string } | null>(null)
   const hasHydratedViewerRef = useRef(false)
+  const replyTextareaRef = useRef<HTMLTextAreaElement>(null)
 
   useEffect(() => {
     if (!viewerUserId && !hasHydratedViewerRef.current) return
-    if (viewerUserId) {
-      hasHydratedViewerRef.current = true
-    } else {
-      hasHydratedViewerRef.current = false
-    }
+    hasHydratedViewerRef.current = Boolean(viewerUserId)
     let cancelled = false
     async function syncViewerThreads() {
       try {
@@ -280,6 +312,12 @@ export function PostComments({
     }
   }, [postId, viewerUserId])
 
+  useEffect(() => {
+    if (replyTarget) {
+      replyTextareaRef.current?.focus()
+    }
+  }, [replyTarget])
+
   async function handleSubmitTopLevel() {
     if (busy || !body.trim()) return
     setBusy(true)
@@ -295,27 +333,35 @@ export function PostComments({
       if (result.message) {
         setFeedback({ status: 'success', message: result.message })
       }
+    } catch {
+      setFeedback({ status: 'error', message: t.common.tryAgain })
     } finally {
       setBusy(false)
     }
   }
 
-  async function handleSubmitReply(parentId: string) {
+  async function handleSubmitReply(target: ReplyTarget) {
     if (busy || !replyBody.trim()) return
     setBusy(true)
     setFeedback(null)
     try {
-      const result = await createCommentAction({ postId, parentId, body: replyBody })
+      const result = await createCommentAction({
+        postId,
+        parentId: target.targetCommentId,
+        body: replyBody,
+      })
       if (result.status === 'error') {
         setFeedback({ status: 'error', message: result.message })
         return
       }
       setThreads(result.threads)
-      setReplyParentId(null)
+      setReplyTarget(null)
       setReplyBody('')
       if (result.message) {
         setFeedback({ status: 'success', message: result.message })
       }
+    } catch {
+      setFeedback({ status: 'error', message: t.common.tryAgain })
     } finally {
       setBusy(false)
     }
@@ -337,13 +383,17 @@ export function PostComments({
       if (result.message) {
         setFeedback({ status: 'success', message: result.message })
       }
+    } catch {
+      setFeedback({ status: 'error', message: t.common.tryAgain })
     } finally {
       setBusy(false)
     }
   }
 
-  async function handleDelete(id: string) {
-    if (busy) return
+  async function handleConfirmDelete() {
+    if (!pendingDeleteId || busy) return
+    const id = pendingDeleteId
+    setPendingDeleteId(null)
     setBusy(true)
     setFeedback(null)
     try {
@@ -356,6 +406,8 @@ export function PostComments({
       if (result.message) {
         setFeedback({ status: 'success', message: result.message })
       }
+    } catch {
+      setFeedback({ status: 'error', message: t.common.tryAgain })
     } finally {
       setBusy(false)
     }
@@ -375,6 +427,8 @@ export function PostComments({
       if (result.message) {
         setFeedback({ status: 'success', message: result.message })
       }
+    } catch {
+      setFeedback({ status: 'error', message: t.common.tryAgain })
     } finally {
       setBusy(false)
     }
@@ -387,16 +441,28 @@ export function PostComments({
     }
   }
 
+  function openReplyBox(entry: CommentEntry) {
+    const threadId = entry.parentId ?? entry.id
+    setEditingId(null)
+    setEditBody('')
+    setReplyTarget(current =>
+      current?.targetCommentId === entry.id
+        ? null
+        : { threadId, targetCommentId: entry.id, authorName: entry.author.name },
+    )
+    setReplyBody('')
+  }
+
   const totalCount = threads.reduce((sum, thread) => sum + 1 + thread.replies.length, 0)
 
   return (
-    <section aria-label="Comments" className="mt-16 max-w-160 space-y-6 border-t pt-10">
+    <section aria-label={t.comments.heading} className="mt-16 max-w-160 space-y-6 border-t pt-10">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <MessageSquareIcon className="size-4 text-muted-foreground" />
-          <h2 className="text-lg font-medium">Comments</h2>
+          <h2 className="text-lg font-medium">{t.comments.heading}</h2>
           {totalCount > 0 && (
-            <span className="text-xs text-muted-foreground">({totalCount})</span>
+            <span className="text-sm text-muted-foreground">({totalCount})</span>
           )}
         </div>
       </div>
@@ -406,8 +472,8 @@ export function PostComments({
           role={feedback.status === 'error' ? 'alert' : 'status'}
           className={
             feedback.status === 'error'
-              ? 'rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-xs text-destructive'
-              : 'rounded-xl border bg-muted/40 px-4 py-3 text-xs text-foreground'
+              ? 'rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive'
+              : 'rounded-xl border bg-muted/40 px-4 py-3 text-sm text-foreground'
           }
         >
           {feedback.message}
@@ -415,42 +481,38 @@ export function PostComments({
       )}
 
       {!isSignedIn ? (
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-muted/30 p-4">
-          <p className="text-xs text-muted-foreground">
-            Sign in with GitHub to leave a comment. New comments are visible to you and the author right away, and appear publicly once curated.
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-muted/30 p-4 sm:p-5">
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            {t.comments.signInPrompt}
           </p>
           <AuthButton
             action="sign-in"
             callbackURL={pathname}
             errorCallbackURL={pathname}
-            label="Sign in with GitHub"
+            label={t.common.signInWithGithub}
           />
         </div>
       ) : isBlocked ? (
-        <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-xs text-destructive">
-          Your account has been restricted from posting comments.
+        <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+          {t.comments.blockedNotice}
         </p>
       ) : (
-        <div className="space-y-3 rounded-2xl border bg-muted/20 p-4">
+        <div className="space-y-3 rounded-2xl border bg-muted/20 p-4 sm:p-5">
           <label htmlFor="new-comment-body" className="sr-only">
-            Write a comment
+            {t.comments.composerLabel}
           </label>
           <Textarea
             id="new-comment-body"
-            placeholder="Write a comment in plain text…"
+            placeholder={t.comments.composerPlaceholder}
             value={body}
             maxLength={COMMENT_MAX_LENGTH}
             disabled={busy}
             onChange={event => setBody(event.target.value)}
             onKeyDown={event => handleComposerKeyDown(event, () => void handleSubmitTopLevel())}
-            className="min-h-24 bg-background"
+            className="min-h-24 bg-background text-[15px]"
           />
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-            <span>
-              {isAdmin
-                ? 'Published immediately as author · Ctrl/Cmd+Enter to post'
-                : 'Plain text only · visible to you & author immediately · curated to public'}
-            </span>
+          <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground sm:text-sm">
+            <span>{isAdmin ? t.comments.adminComposerHint : t.comments.memberComposerHint}</span>
             <div className="flex items-center gap-3">
               <span>
                 {body.trim().length}/{COMMENT_MAX_LENGTH}
@@ -461,7 +523,7 @@ export function PostComments({
                 disabled={busy || !body.trim()}
                 onClick={() => void handleSubmitTopLevel()}
               >
-                Post comment
+                {t.comments.postButton}
               </Button>
             </div>
           </div>
@@ -480,6 +542,7 @@ export function PostComments({
                 editingId={editingId}
                 editBody={editBody}
                 onStartEdit={item => {
+                  setReplyTarget(null)
                   setEditingId(item.id)
                   setEditBody(item.body)
                 }}
@@ -489,27 +552,25 @@ export function PostComments({
                 }}
                 onEditBodyChange={setEditBody}
                 onSaveEdit={id => void handleSaveEdit(id)}
-                onDelete={id => void handleDelete(id)}
+                onRequestDelete={setPendingDeleteId}
                 onModerate={(id, status) => void handleModerate(id, status)}
-                onStartReply={id => {
-                  setReplyParentId(current => (current === id ? null : id))
-                  setReplyBody('')
-                }}
+                onStartReply={openReplyBox}
               />
 
-              {replyParentId === thread.id && canInteract && (
-                <div className="ml-6 space-y-2 rounded-xl border bg-muted/20 p-3">
+              {replyTarget && replyTarget.threadId === thread.id && canInteract && (
+                <div className="ml-3 space-y-2.5 rounded-xl border bg-muted/20 p-3.5 sm:ml-6">
                   <Textarea
+                    ref={replyTextareaRef}
                     value={replyBody}
                     maxLength={COMMENT_MAX_LENGTH}
                     disabled={busy}
-                    placeholder={`Reply to ${thread.author.name}…`}
-                    aria-label={`Reply to ${thread.author.name}`}
+                    placeholder={t.comments.replyPlaceholder(replyTarget.authorName)}
+                    aria-label={t.comments.replyPlaceholder(replyTarget.authorName)}
                     onChange={event => setReplyBody(event.target.value)}
                     onKeyDown={event =>
-                      handleComposerKeyDown(event, () => void handleSubmitReply(thread.id))
+                      handleComposerKeyDown(event, () => void handleSubmitReply(replyTarget))
                     }
-                    className="min-h-20 bg-background"
+                    className="min-h-20 bg-background text-[15px]"
                   />
                   <div className="flex items-center justify-end gap-2">
                     <Button
@@ -518,26 +579,26 @@ export function PostComments({
                       size="sm"
                       disabled={busy}
                       onClick={() => {
-                        setReplyParentId(null)
+                        setReplyTarget(null)
                         setReplyBody('')
                       }}
                     >
-                      Cancel
+                      {t.common.cancel}
                     </Button>
                     <Button
                       type="button"
                       size="sm"
                       disabled={busy || !replyBody.trim()}
-                      onClick={() => void handleSubmitReply(thread.id)}
+                      onClick={() => void handleSubmitReply(replyTarget)}
                     >
-                      Send reply
+                      {t.comments.sendReplyButton}
                     </Button>
                   </div>
                 </div>
               )}
 
               {thread.replies.length > 0 && (
-                <div className="ml-6 space-y-2">
+                <div className="ml-3 space-y-2 sm:ml-6">
                   {thread.replies.map(reply => (
                     <CommentEntryCard
                       key={reply.id}
@@ -549,6 +610,7 @@ export function PostComments({
                       editingId={editingId}
                       editBody={editBody}
                       onStartEdit={item => {
+                        setReplyTarget(null)
                         setEditingId(item.id)
                         setEditBody(item.body)
                       }}
@@ -558,8 +620,9 @@ export function PostComments({
                       }}
                       onEditBodyChange={setEditBody}
                       onSaveEdit={id => void handleSaveEdit(id)}
-                      onDelete={id => void handleDelete(id)}
+                      onRequestDelete={setPendingDeleteId}
                       onModerate={(id, status) => void handleModerate(id, status)}
+                      onStartReply={openReplyBox}
                     />
                   ))}
                 </div>
@@ -568,10 +631,28 @@ export function PostComments({
           ))}
         </div>
       ) : (
-        <p className="text-xs text-muted-foreground">
-          No curated comments yet.
-        </p>
+        <p className="text-sm text-muted-foreground">{t.comments.empty}</p>
       )}
+
+      <AlertDialog
+        open={Boolean(pendingDeleteId)}
+        onOpenChange={open => {
+          if (!open) setPendingDeleteId(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t.comments.deleteConfirmTitle}</AlertDialogTitle>
+            <AlertDialogDescription>{t.comments.deleteConfirmDescription}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void handleConfirmDelete()}>
+              {t.common.delete}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </section>
   )
 }

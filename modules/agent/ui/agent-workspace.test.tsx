@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { I18nProvider } from '@/lib/i18n'
 import type { AdminAgentUIMessage } from '../model'
 import { AgentWorkspace } from './agent-workspace'
 
@@ -34,14 +35,59 @@ describe('AgentWorkspace 组件', () => {
     render(<AgentWorkspace configured databaseConfigured model="gpt-4.1-mini" />)
 
     const suggestion = screen.getByRole('button', {
-      name: /盘点所有文章/,
+      name: /List all posts including drafts/,
     })
     fireEvent.click(suggestion)
 
     expect(sendMessage).toHaveBeenCalledWith({
-      text: expect.stringContaining('盘点所有文章'),
+      text: expect.stringContaining('List all posts including drafts'),
       files: undefined,
     })
+  })
+
+  it('在中文 I18nProvider 下切换为中文快捷提问，并在删除历史对话前弹出确认框', async () => {
+    const fetchMock = vi.fn(async () => new Response('{}', { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    try {
+      render(
+        <I18nProvider locale="zh" preference="zh">
+          <AgentWorkspace
+            configured
+            databaseConfigured
+            variant="page"
+            model="gpt-4.1-mini"
+            initialConversations={[
+              {
+                id: '44444444-4444-4444-8444-444444444444',
+                title: 'Architecture notes',
+                postId: null,
+                model: 'gpt-4.1-mini',
+                createdAt: '2026-11-28T00:00:00Z',
+                updatedAt: '2026-11-28T00:00:00Z',
+                messageCount: 2,
+              },
+            ]}
+          />
+        </I18nProvider>,
+      )
+
+      expect(screen.getByRole('button', { name: /盘点所有文章/ })).toBeDefined()
+
+      fireEvent.click(screen.getByRole('button', { name: '删除对话 Architecture notes' }))
+      expect(fetchMock).not.toHaveBeenCalled()
+      expect(screen.getByText('确认删除这条对话？')).toBeDefined()
+
+      fireEvent.click(screen.getByRole('button', { name: '删除' }))
+      await waitFor(() => {
+        expect(fetchMock).toHaveBeenCalledWith(
+          '/api/admin/agent/conversations/44444444-4444-4444-8444-444444444444',
+          { method: 'DELETE' },
+        )
+      })
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('能统一渲染工具调用卡片、详情展开以及含站内图片的 Markdown 回复', () => {

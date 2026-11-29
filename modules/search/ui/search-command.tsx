@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { SearchIcon, XIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import { cn } from '@/lib/utils'
 import {
@@ -15,12 +16,6 @@ import {
   type SearchScope,
 } from '../model'
 import { SearchResults } from './search-results'
-
-const SCOPE_LABELS: Record<SearchScope, string> = {
-  all: 'All',
-  posts: 'Posts',
-  gallery: 'Gallery',
-}
 
 function emptyResponse(query: string, scope: SearchScope): SearchResponse {
   return {
@@ -36,7 +31,13 @@ function emptyResponse(query: string, scope: SearchScope): SearchResponse {
 /** 页头搜索触发器与 Ctrl/Cmd+K 快捷搜索弹窗。 */
 export function SearchTrigger() {
   const router = useRouter()
+  const { locale, t } = useI18n()
   const [open, setOpen] = useState(false)
+  const scopeLabels: Record<SearchScope, string> = {
+    all: t.searchPage.scopeAll,
+    posts: t.searchPage.scopePosts,
+    gallery: t.searchPage.scopeGallery,
+  }
   const [query, setQuery] = useState('')
   const [scope, setScope] = useState<SearchScope>('all')
   const [response, setResponse] = useState<SearchResponse>(() => emptyResponse('', 'all'))
@@ -127,7 +128,7 @@ export function SearchTrigger() {
   return (
     <DialogPrimitive.Root open={open} onOpenChange={setOpen}>
       <DialogPrimitive.Trigger asChild>
-        <Button type="button" variant="ghost" size="icon" aria-label="Search" title="Search (Ctrl+K)">
+        <Button type="button" variant="ghost" size="icon" aria-label={t.searchPage.title} title={`${t.searchPage.title} (Ctrl+K)`}>
           <SearchIcon />
         </Button>
       </DialogPrimitive.Trigger>
@@ -193,12 +194,12 @@ export function SearchTrigger() {
                       : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
-                  {SCOPE_LABELS[candidate]}
+                  {scopeLabels[candidate]}
                   {trimmedQuery ? ` (${activeResponse.counts[candidate]})` : ''}
                 </button>
               ))}
             </div>
-            {isLoading && <span className="text-muted-foreground">Searching…</span>}
+            {isLoading && <span className="text-muted-foreground">{t.common.loading}</span>}
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
@@ -209,6 +210,7 @@ export function SearchTrigger() {
                 response={activeResponse}
                 activeIndex={activeIndex}
                 onNavigate={closeDialog}
+                locale={locale}
               />
             )}
           </div>

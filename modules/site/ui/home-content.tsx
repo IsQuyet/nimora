@@ -13,6 +13,7 @@ import {
 import Link from 'next/link'
 import { AnimatedBackground } from '@/components/motion/animated-background'
 import { GalleryGrid } from '@/modules/gallery/ui/gallery-grid'
+import { useI18n } from '@/lib/i18n'
 import type { HomepageData } from '../home-model'
 import { routes } from '@/lib/routes'
 
@@ -141,6 +142,7 @@ function SectionHeading({ children, action }: { children: React.ReactNode; actio
 }
 
 export function HomeContent({ data }: HomeContentProps) {
+  const { t } = useI18n()
   const { profile, writing, sections } = data
 
   return (
@@ -177,7 +179,7 @@ export function HomeContent({ data }: HomeContentProps) {
           <SectionHeading
             action={
               <Link href={routes.blog} className="text-sm text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground">
-                All posts
+                {t.blog.allPosts}
               </Link>
             }
           >
@@ -210,7 +212,7 @@ export function HomeContent({ data }: HomeContentProps) {
               </AnimatedBackground>
             </div>
           ) : (
-            <p className="text-muted-foreground">No posts yet.</p>
+            <p className="text-muted-foreground">{t.posts.noPostsYet}</p>
           )}
         </Section>
       )}
@@ -222,7 +224,7 @@ export function HomeContent({ data }: HomeContentProps) {
               <SectionHeading
                 action={
                   <Link href={routes.gallery} className="text-sm text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground">
-                    All photos
+                    {t.gallery.allPhotos}
                   </Link>
                 }
               >

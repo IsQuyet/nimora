@@ -12,6 +12,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@/components/ui/sheet'
+import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import { authClient } from '@/modules/auth/client'
 import { isAdminViewer, isBlockedViewer, type ViewerSessionShape } from '@/modules/auth/model'
@@ -74,6 +75,7 @@ export function SiteAgentDrawer({
 }) {
   const pathname = usePathname()
   const router = useRouter()
+  const { t } = useI18n()
   const session = authClient.useSession()
   const [open, setOpen] = useState(false)
   const [quotaStatus, setQuotaStatus] = useState<AgentQuotaStatus | null>(null)
@@ -206,7 +208,7 @@ export function SiteAgentDrawer({
   return (
     <Sheet open={open} onOpenChange={handleOpenChange}>
       <SheetTrigger asChild>
-        <Button type="button" variant="ghost" size="icon" aria-label="Agent assistant">
+        <Button type="button" variant="ghost" size="icon" aria-label={t.agent.drawerTitle}>
           <BotIcon />
         </Button>
       </SheetTrigger>
@@ -214,9 +216,9 @@ export function SiteAgentDrawer({
         side="right"
         className="w-full max-w-[95vw] sm:w-[34rem] sm:max-w-[34rem]"
       >
-        <SheetTitle className="px-0 pr-8">Agent assistant</SheetTitle>
+        <SheetTitle className="px-0 pr-8">{t.agent.drawerTitle}</SheetTitle>
         <SheetDescription className="sr-only">
-          AI assistant drawer scoped to the current workspace context.
+          {t.agent.adminDescSite}
         </SheetDescription>
 
         {isAdmin ? (
@@ -234,17 +236,17 @@ export function SiteAgentDrawer({
           />
         ) : !isSignedIn ? (
           <div className="mt-4 flex flex-col items-start gap-4 rounded-xl border bg-muted/30 p-5">
-            <div className="space-y-1.5">
-              <p className="text-sm font-medium text-foreground">Sign in to use the site assistant</p>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                Sign in with your GitHub account to chat with public read-only models about published articles, gallery works, and projects.
+            <div className="space-y-2">
+              <p className="text-base font-medium text-foreground">{t.agent.guestSignInTitle}</p>
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                {t.agent.guestSignInDesc}
               </p>
             </div>
             <AuthButton
               action="sign-in"
               callbackURL={pathname}
               errorCallbackURL={pathname}
-              label="Sign in with GitHub"
+              label={t.common.signInWithGithub}
             />
           </div>
         ) : isBlocked ? (
@@ -254,10 +256,10 @@ export function SiteAgentDrawer({
           >
             <div className="flex items-center gap-2 font-medium">
               <ShieldBanIcon className="size-4" />
-              <span>AI chat access restricted</span>
+              <span>{t.agent.blockedTitle}</span>
             </div>
-            <p className="text-xs text-muted-foreground">
-              Your account has been restricted by the site administrator from using the AI assistant.
+            <p className="text-sm text-muted-foreground">
+              {t.agent.blockedDesc}
             </p>
           </div>
         ) : (

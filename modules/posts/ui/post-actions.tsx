@@ -5,11 +5,13 @@ import Link from 'next/link'
 import { LinkIcon, PencilIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { TextMorph } from '@/components/motion/text-morph'
+import { useI18n } from '@/lib/i18n'
+import { routes } from '@/lib/routes'
 import { authClient } from '@/modules/auth/client'
 import { isAdminViewer, type ViewerSessionShape } from '@/modules/auth/model'
-import { routes } from '@/lib/routes'
 
 function CopyLink() {
+  const { t } = useI18n()
   const [copied, setCopied] = useState(false)
 
   useEffect(() => {
@@ -24,18 +26,23 @@ function CopyLink() {
       variant="quiet"
       size="text"
       onClick={async () => {
-        await navigator.clipboard.writeText(window.location.href)
-        setCopied(true)
+        try {
+          await navigator.clipboard.writeText(window.location.href)
+          setCopied(true)
+        } catch {
+          // 剪贴板权限受限时静默降级
+        }
       }}
     >
       <LinkIcon />
-      <TextMorph>{copied ? 'Copied link' : 'Copy link'}</TextMorph>
+      <TextMorph>{copied ? t.common.copiedLink : t.common.copyLink}</TextMorph>
     </Button>
   )
 }
 
 /** 针对当前文章的操作。编辑入口只在已登录管理员的浏览器里出现。 */
 export function PostActions({ postId }: { postId: string }) {
+  const { t } = useI18n()
   const session = authClient.useSession()
   const isAdmin = isAdminViewer(session.data as ViewerSessionShape | null | undefined)
 
@@ -46,7 +53,7 @@ export function PostActions({ postId }: { postId: string }) {
         <Button asChild variant="quiet" size="text">
           <Link href={routes.admin.post(postId)}>
             <PencilIcon />
-            Edit this post
+            {t.blog.editThisPost}
           </Link>
         </Button>
       )}

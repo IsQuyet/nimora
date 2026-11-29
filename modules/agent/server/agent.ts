@@ -2,6 +2,7 @@ import 'server-only'
 import { createHmac } from 'node:crypto'
 import { isStepCount, pruneMessages, ToolLoopAgent, type LanguageModel } from 'ai'
 import { redirect } from 'next/navigation'
+import type { Locale } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import { getSharedDatabase, type AppDatabase } from '@/lib/server/database'
 import { isDatabaseConfigured } from '@/lib/server/platform'
@@ -45,7 +46,7 @@ export type AgentRuntimeStatus = {
   quotaPolicy: AgentQuotaPolicy
 }
 
-function buildAdminWritingInstructions(contextPostId?: string | null): string {
+function buildAdminWritingInstructions(contextPostId?: string | null, locale: Locale = 'zh'): string {
   const lines = [
     '你是 Nimora 个人网站（博客、画廊与项目展示平台）的作者写作助手，目前正在管理员后台协助作者工作。',
     '工作守则：',
@@ -53,7 +54,9 @@ function buildAdminWritingInstructions(contextPostId?: string | null): string {
     '2. 当作者需要推荐或插入配图时，必须先调用 list_media_assets 或 list_published_gallery，并直接使用工具返回的 Markdown 图片语法（如 ![alt](/media/<id>)）。',
     '3. 你可以使用 save_post_draft 工具创建新草稿或更新现有草稿（绝不会直接公开发布）；更新已有草稿前必须先调用 read_post_draft 拿到当前 revisionId，并在 save_post_draft 中一并传入。',
     '4. 每次调用 save_post_draft 都会触发人工审批；如果作者拒绝了保存请求，请尊重决定并不要在未得到新指示前重复提交同一修改。',
-    '5. 回答尽量结构化、克制精炼，默认使用中文（保留专业英文术语）。',
+    locale === 'en'
+      ? '5. Keep replies concise, structured, and respond in English by default unless the author writes in another language.'
+      : '5. 回答尽量结构化、克制精炼，默认使用中文（保留专业英文术语）。',
   ]
   if (contextPostId) {
     lines.push(
@@ -63,13 +66,15 @@ function buildAdminWritingInstructions(contextPostId?: string | null): string {
   return lines.join('\n')
 }
 
-function buildPublicSiteInstructions(contextPostId?: string | null): string {
+function buildPublicSiteInstructions(contextPostId?: string | null, locale: Locale = 'zh'): string {
   const lines = [
     '你是 Nimora 个人网站（博客、画廊与项目展示平台）的公开站点助手，为已登录的网站读者提供只读问答与导览服务。',
     '工作守则：',
     '1. 仅可依据已公开发布的文章、已发布画廊作品与公开站点资料作答，所有站内事实必须通过工具实时查询，严禁凭空编造。',
     '2. 你没有任何读取未发布草稿、未公开媒体或写入站内数据的权限；如读者询问未公开信息，请如实说明仅支持查阅已发布内容。',
-    '3. 回答尽量结构化、清晰准确，默认使用中文（保留专业英文术语）。',
+    locale === 'en'
+      ? '3. Keep answers clear, accurate, and respond in English by default unless the visitor writes in another language.'
+      : '3. 回答尽量结构化、清晰准确，默认使用中文（保留专业英文术语）。',
   ]
   if (contextPostId) {
     lines.push(
@@ -209,6 +214,7 @@ export function createAdminWritingAgent({
   providerOptions,
   approvalSecret = resolveToolApprovalSecret(),
   contextPostId = null,
+  locale = 'zh',
   onRunCompleted,
 }: {
   database: AppDatabase
@@ -217,11 +223,12 @@ export function createAdminWritingAgent({
   providerOptions?: OpenAIProviderStepOptions
   approvalSecret?: string
   contextPostId?: string | null
+  locale?: Locale
   onRunCompleted?: (metrics: AgentRunMetrics) => Promise<void> | void
 }) {
   return new ToolLoopAgent({
     model,
-    instructions: buildAdminWritingInstructions(contextPostId),
+    instructions: buildAdminWritingInstructions(contextPostId, locale),
     tools: createAdminAgentTools({ database, storage }),
     ...(providerOptions ? { providerOptions } : {}),
     toolApproval: {
@@ -245,6 +252,7 @@ export function createPublicSiteAgent({
   providerOptions,
   maxSteps = 8,
   contextPostId = null,
+  locale = 'zh',
   onRunCompleted,
 }: {
   database: AppDatabase
@@ -252,11 +260,12 @@ export function createPublicSiteAgent({
   providerOptions?: OpenAIProviderStepOptions
   maxSteps?: number
   contextPostId?: string | null
+  locale?: Locale
   onRunCompleted?: (metrics: AgentRunMetrics) => Promise<void> | void
 }) {
   return new ToolLoopAgent({
     model,
-    instructions: buildPublicSiteInstructions(contextPostId),
+    instructions: buildPublicSiteInstructions(contextPostId, locale),
     tools: createPublicAgentTools({ database }),
     ...(providerOptions ? { providerOptions } : {}),
     stopWhen: isStepCount(Math.min(Math.max(Math.trunc(maxSteps), 1), AGENT_MAX_STEPS_GUARD)),

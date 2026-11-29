@@ -34,8 +34,8 @@ export function DraftApprovalPreview({
   const descriptionChanged = Boolean(baseline && baseline.description !== description)
 
   return (
-    <div className="mt-2 space-y-2 rounded-lg border bg-background/80 p-3 text-xs">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-muted-foreground">
+    <div className="mt-2 space-y-2 rounded-lg border bg-background/80 p-3 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground sm:text-sm">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="font-medium text-foreground">
             {postId ? 'Update existing draft' : 'Create new draft'}
@@ -53,7 +53,7 @@ export function DraftApprovalPreview({
         </div>
         {diff && (
           <div className="flex items-center gap-2">
-            <span className="font-mono text-[11px] text-muted-foreground">
+            <span className="font-mono text-xs text-muted-foreground">
               +{diff.added} / -{diff.removed} lines
             </span>
             <button
@@ -90,7 +90,7 @@ export function DraftApprovalPreview({
         diff.hasChanges ? (
           <div
             aria-label="Draft diff preview"
-            className="max-h-56 overflow-auto rounded border bg-muted/20 font-mono text-[11px]"
+            className="max-h-56 overflow-auto rounded border bg-muted/20 font-mono text-xs"
           >
             {diff.lines.map((line, index) => (
               <div
@@ -109,7 +109,7 @@ export function DraftApprovalPreview({
               </div>
             ))}
             {diff.truncated && (
-              <p className="border-t px-2 py-1 text-[11px] text-muted-foreground">
+              <p className="border-t px-2 py-1 text-xs text-muted-foreground">
                 Diff preview truncated for large article. Switch to “Show full body” to inspect all text.
               </p>
             )}
@@ -120,7 +120,7 @@ export function DraftApprovalPreview({
           </p>
         )
       ) : (
-        <pre className="max-h-48 overflow-auto rounded border bg-muted/30 p-2 font-mono text-[11px] whitespace-pre-wrap text-foreground">
+        <pre className="max-h-48 overflow-auto rounded border bg-muted/30 p-2 font-mono text-xs whitespace-pre-wrap text-foreground">
           {body}
         </pre>
       )}

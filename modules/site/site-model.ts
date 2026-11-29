@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { SITE_LOCALE_PREFERENCES, type LocalePreference } from '@/lib/i18n/locales'
 
 export const SITE_CONFIG_FORMAT = 'nimora-site/v1'
 export const SITE_SETTINGS_SCHEMA_VERSION = 1
@@ -6,6 +7,7 @@ export const SITE_SETTINGS_SCHEMA_VERSION = 1
 export type SiteInfo = {
   name: string
   description: string
+  defaultLocale?: LocalePreference
 }
 
 export type SocialLink = {
@@ -95,6 +97,7 @@ const entryIdSchema = z
 export const siteInfoSchema = z.object({
   name: z.string().trim().min(1, { error: 'Enter a site name.' }).max(120),
   description: z.string().trim().max(320).default(''),
+  defaultLocale: z.enum(SITE_LOCALE_PREFERENCES).optional(),
 }).strict()
 
 export const socialLinkSchema = z.object({

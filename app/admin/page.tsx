@@ -2,17 +2,15 @@ import Link from 'next/link'
 import { Canvas } from '@/components/layout/canvas'
 import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
+import { formatDate, getMessages } from '@/lib/i18n'
+import { getRequestLocale } from '@/lib/i18n/server'
 import { routes } from '@/lib/routes'
 import { getAdminOverviewData } from '@/modules/agent/server/overview'
 
-const dateFormatter = new Intl.DateTimeFormat('en', {
-  dateStyle: 'medium',
-  timeZone: 'UTC',
-})
-
 export default async function AdminOverviewPage() {
-  const { posts, galleryItems, mediaCount, storageSettings, agentSettings } =
-    await getAdminOverviewData()
+  const [{ posts, galleryItems, mediaCount, storageSettings, agentSettings }, locale] =
+    await Promise.all([getAdminOverviewData(), getRequestLocale()])
+  const t = getMessages(locale)
 
   const publishedPostCount = posts.filter(post => post.status !== 'draft').length
   const pendingDraftCount = posts.filter(post => post.status !== 'published').length
@@ -24,21 +22,21 @@ export default async function AdminOverviewPage() {
     <Canvas>
       <main className="space-y-8">
         <PageHeader
-          title="Overview"
+          title={t.admin.overview}
           description={<p>Content inventory, storage &amp; AI readiness, and recent workspace activity.</p>}
           actions={
             <>
               <Button asChild variant="default">
-                <Link href={routes.admin.newPost}>New draft</Link>
+                <Link href={routes.admin.newPost}>{t.admin.newDraft}</Link>
               </Button>
               <Button asChild variant="outline">
-                <Link href={routes.admin.comments}>Comments</Link>
+                <Link href={routes.admin.comments}>{t.admin.comments}</Link>
               </Button>
               <Button asChild variant="outline">
-                <Link href={routes.admin.settingsSite}>Settings</Link>
+                <Link href={routes.admin.settingsSite}>{t.admin.settings}</Link>
               </Button>
               <Button asChild variant="ghost">
-                <Link href={routes.admin.guide}>Guide</Link>
+                <Link href={routes.admin.guide}>{t.admin.guide}</Link>
               </Button>
             </>
           }
@@ -50,9 +48,9 @@ export default async function AdminOverviewPage() {
             href={routes.admin.posts}
             className="rounded-2xl border p-4 transition-colors hover:bg-muted/30"
           >
-            <p className="text-xs text-muted-foreground">Posts</p>
+            <p className="text-sm text-muted-foreground">{t.admin.posts}</p>
             <p className="mt-1 text-2xl font-semibold">{posts.length}</p>
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
               {publishedPostCount} published · {pendingDraftCount} with draft changes
             </p>
           </Link>
@@ -61,9 +59,9 @@ export default async function AdminOverviewPage() {
             href={routes.admin.media}
             className="rounded-2xl border p-4 transition-colors hover:bg-muted/30"
           >
-            <p className="text-xs text-muted-foreground">Media &amp; Gallery</p>
+            <p className="text-sm text-muted-foreground">Media &amp; Gallery</p>
             <p className="mt-1 text-2xl font-semibold">{mediaCount}</p>
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
               {galleryItems.length} gallery entries ({publishedGalleryCount} published)
             </p>
           </Link>
@@ -72,7 +70,7 @@ export default async function AdminOverviewPage() {
             href={routes.admin.settingsStorage}
             className="rounded-2xl border p-4 transition-colors hover:bg-muted/30"
           >
-            <p className="text-xs text-muted-foreground">Media storage</p>
+            <p className="text-sm text-muted-foreground">Media storage</p>
             <p className="mt-1 text-base font-medium">
               {storageSettings.activeMode === 's3'
                 ? `S3 / R2 (${storageSettings.bucket})`
@@ -80,7 +78,7 @@ export default async function AdminOverviewPage() {
                   ? 'Local disk'
                   : 'Not configured'}
             </p>
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
               Mode: {storageSettings.deployMode} · Configure in Settings
             </p>
           </Link>
@@ -89,11 +87,11 @@ export default async function AdminOverviewPage() {
             href={routes.admin.settingsAgent}
             className="rounded-2xl border p-4 transition-colors hover:bg-muted/30"
           >
-            <p className="text-xs text-muted-foreground">AI Assistant</p>
+            <p className="text-sm text-muted-foreground">AI Assistant</p>
             <p className="mt-1 truncate text-base font-medium">
               {defaultModel ? defaultModel.label : 'Not configured'}
             </p>
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
               {agentSettings.providers.length} providers · {enabledModels.length} enabled models
             </p>
           </Link>
@@ -106,7 +104,7 @@ export default async function AdminOverviewPage() {
               <h2 className="font-medium">Recent posts</h2>
               <Link
                 href={routes.admin.posts}
-                className="text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
+                className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
               >
                 Manage posts
               </Link>
@@ -121,8 +119,8 @@ export default async function AdminOverviewPage() {
                     >
                       {post.title}
                     </Link>
-                    <time dateTime={post.updatedAt} className="shrink-0 text-xs text-muted-foreground">
-                      {dateFormatter.format(new Date(post.updatedAt))}
+                    <time dateTime={post.updatedAt} className="shrink-0 text-xs text-muted-foreground sm:text-sm">
+                      {formatDate(post.updatedAt, locale)}
                     </time>
                   </li>
                 ))}
@@ -137,7 +135,7 @@ export default async function AdminOverviewPage() {
               <h2 className="font-medium">Recent agent runs</h2>
               <Link
                 href={routes.admin.settingsAgent}
-                className="text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
+                className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
               >
                 Agent settings
               </Link>
@@ -145,9 +143,9 @@ export default async function AdminOverviewPage() {
             {agentSettings.recentRuns.length > 0 ? (
               <ul className="divide-y">
                 {agentSettings.recentRuns.slice(0, 5).map(run => (
-                  <li key={run.id} className="flex items-baseline justify-between gap-4 py-2.5 text-xs">
+                  <li key={run.id} className="flex items-baseline justify-between gap-4 py-2.5 text-sm">
                     <span className="min-w-0 truncate font-mono text-foreground">{run.model}</span>
-                    <span className="shrink-0 text-muted-foreground">
+                    <span className="shrink-0 text-xs text-muted-foreground sm:text-sm">
                       {run.stepCount} steps · {run.inputTokens + run.outputTokens} tok
                     </span>
                   </li>

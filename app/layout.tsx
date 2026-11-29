@@ -5,6 +5,8 @@ import { Header } from '@/modules/site/ui/header'
 import { Footer } from '@/modules/site/ui/footer'
 import { OverlayScrollbar } from '@/components/layout/overlay-scrollbar'
 import { ThemeProvider } from 'next-themes'
+import { I18nProvider } from '@/lib/i18n'
+import { getRequestLocaleContext } from '@/lib/i18n/server'
 import { getSiteUrl } from '@/lib/server/site-config'
 import { getAgentRuntimeStatus } from '@/modules/agent/server/agent'
 import { SiteAgentDrawer } from '@/modules/agent/ui/site-agent-drawer'
@@ -52,11 +54,14 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode
 }>) {
-  const { profileName } = await getSiteShell()
-  const agentRuntime = await getAgentRuntimeStatus()
+  const { site, profileName } = await getSiteShell()
+  const [{ locale, preference }, agentRuntime] = await Promise.all([
+    getRequestLocaleContext(site.defaultLocale ?? 'auto'),
+    getAgentRuntimeStatus(),
+  ])
 
   return (
-    <html lang="en" className={`${geist.variable} ${geistMono.variable}`} suppressHydrationWarning>
+    <html lang={locale} className={`${geist.variable} ${geistMono.variable}`} suppressHydrationWarning>
       <body className="bg-background text-foreground tracking-tight antialiased">
         <ThemeProvider
           enableSystem={true}
@@ -64,23 +69,25 @@ export default async function RootLayout({
           storageKey="theme"
           defaultTheme="system"
         >
-          <div className="flex min-h-screen flex-col">
-            <Header
-              title={profileName}
-              agentSlot={
-                <SiteAgentDrawer
-                  databaseConfigured={agentRuntime.databaseConfigured}
-                  publicChatEnabled={agentRuntime.quotaPolicy.publicChatEnabled}
-                  publicConfigured={agentRuntime.publicConfigured}
-                  publicModel={agentRuntime.publicModel}
-                  publicModels={agentRuntime.publicModels}
-                />
-              }
-            />
-            <div className="flex-1">{children}</div>
-            <Footer />
-          </div>
-          <OverlayScrollbar />
+          <I18nProvider locale={locale} preference={preference}>
+            <div className="flex min-h-screen flex-col">
+              <Header
+                title={profileName}
+                agentSlot={
+                  <SiteAgentDrawer
+                    databaseConfigured={agentRuntime.databaseConfigured}
+                    publicChatEnabled={agentRuntime.quotaPolicy.publicChatEnabled}
+                    publicConfigured={agentRuntime.publicConfigured}
+                    publicModel={agentRuntime.publicModel}
+                    publicModels={agentRuntime.publicModels}
+                  />
+                }
+              />
+              <div className="flex-1">{children}</div>
+              <Footer />
+            </div>
+            <OverlayScrollbar />
+          </I18nProvider>
         </ThemeProvider>
       </body>
     </html>

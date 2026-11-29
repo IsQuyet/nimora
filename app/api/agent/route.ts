@@ -3,6 +3,8 @@ import { createAgentUIStreamResponse, createIdGenerator } from 'ai'
 import { connection } from 'next/server'
 import { unstable_rethrow } from 'next/navigation'
 import { z } from 'zod'
+import { getMessages } from '@/lib/i18n'
+import { getRequestLocale } from '@/lib/i18n/server'
 import { getSharedDatabase } from '@/lib/server/database'
 import { isDatabaseConfigured } from '@/lib/server/platform'
 import type { PublicAgentUIMessage } from '@/modules/agent/model'
@@ -92,10 +94,22 @@ export async function POST(request: Request) {
         contextPostId = published?.id ?? null
       }
 
+      const locale = await getRequestLocale()
+      const tAgent = getMessages(locale).agent
       const reservation = await reserveAgentQuotaSlot(database, userId)
       if (!reservation.ok) {
+        const localizedMessage =
+          reservation.reason === 'blocked'
+            ? tAgent.quotaBlocked
+            : reservation.reason === 'disabled'
+              ? tAgent.quotaDisabled
+              : reservation.reason === 'in_flight'
+                ? tAgent.quotaInFlight
+                : reservation.reason === 'cooldown'
+                  ? tAgent.quotaCooldown(reservation.retryAfterSeconds ?? 1)
+                  : reservation.message
         return Response.json(
-          { error: reservation.message, reason: reservation.reason },
+          { error: localizedMessage, reason: reservation.reason },
           {
             status: reservation.status,
             headers: {
@@ -137,6 +151,7 @@ export async function POST(request: Request) {
           providerOptions: resolvedTarget.providerOptions,
           maxSteps: reservation.policy.maxStepsPerRun,
           contextPostId,
+          locale,
           onRunCompleted(metrics) {
             runMetrics = metrics
           },

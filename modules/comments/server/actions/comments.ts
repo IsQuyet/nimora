@@ -1,13 +1,22 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { getMessages } from '@/lib/i18n'
+import { getRequestLocale } from '@/lib/i18n/server'
 import { routes } from '@/lib/routes'
 import { withDatabase } from '@/lib/server/database'
 import { withAdmin } from '@/modules/auth/server/admin'
 import { getAdminSession } from '@/modules/auth/server/auth'
 import { withAuthUser } from '@/modules/auth/server/user'
-import type { AdminCommentItem, CommentStatus, PublicCommentThread } from '../../model'
-import { createCommentStore } from '../store'
+import {
+  createCommentInputSchema,
+  moderateCommentInputSchema,
+  updateCommentInputSchema,
+  type AdminCommentItem,
+  type CommentStatus,
+  type PublicCommentThread,
+} from '../../model'
+import { createCommentStore, type CreateCommentResult, type UpdateCommentResult } from '../store'
 
 export type CommentActionResult =
   | { status: 'success'; threads: PublicCommentThread[]; message?: string }
@@ -22,24 +31,64 @@ function revalidateCommentPaths(postId: string) {
   revalidatePath(routes.admin.comments)
 }
 
+function mapCreateErrorMessage(
+  outcome: Exclude<CreateCommentResult, { status: 'created' }>,
+  msg: ReturnType<typeof getMessages>['comments'],
+): string {
+  switch (outcome.status) {
+    case 'blocked':
+      return msg.blockedAction
+    case 'not_found':
+      return msg.postNotFound
+    case 'rate_limited':
+      return msg.rateLimited(outcome.retryAfterSeconds)
+    case 'invalid':
+      return outcome.reason === 'parent_not_found' ? msg.parentNotFound : msg.parentUnavailable
+  }
+}
+
+function mapUpdateErrorMessage(
+  outcome: Exclude<UpdateCommentResult, { status: 'updated' }>,
+  msg: ReturnType<typeof getMessages>['comments'],
+): string {
+  switch (outcome.status) {
+    case 'blocked':
+      return msg.blockedAction
+    case 'not_found':
+      return msg.notFound
+    case 'forbidden':
+      return outcome.reason === 'hidden' ? msg.hiddenNoEdit : msg.forbiddenEdit
+  }
+}
+
 export async function createCommentAction(input: {
   postId: string
   parentId?: string | null
   body: string
 }): Promise<CommentActionResult> {
+  const messages = getMessages(await getRequestLocale()).comments
+  const parsed = createCommentInputSchema.safeParse({
+    postId: input.postId,
+    parentId: input.parentId ?? null,
+    body: input.body,
+  })
+  if (!parsed.success) {
+    return { status: 'error', message: messages.invalidBody }
+  }
+
   const result = await withAuthUser(async authSession =>
     withDatabase(async database => {
       const store = createCommentStore(database)
       const outcome = await store.createComment({
-        postId: input.postId,
+        postId: parsed.data.postId,
         userId: authSession.user.id,
-        parentId: input.parentId ?? null,
-        body: input.body,
+        parentId: parsed.data.parentId ?? null,
+        body: parsed.data.body,
         isAdmin: authSession.isAdmin,
       })
 
       if (outcome.status !== 'created') {
-        return { status: 'error' as const, message: outcome.message }
+        return { status: 'error' as const, message: mapCreateErrorMessage(outcome, messages) }
       }
 
       const threads = await store.listVisibleForPost(outcome.comment.postId, {
@@ -51,9 +100,7 @@ export async function createCommentAction(input: {
       return {
         status: 'success' as const,
         threads,
-        message: authSession.isAdmin
-          ? '评论已发布。'
-          : '评论已提交，目前仅你和站点管理员可见，经作者精选后将公开展示。',
+        message: authSession.isAdmin ? messages.submittedPublished : messages.submittedPending,
       }
     }),
   )
@@ -61,7 +108,7 @@ export async function createCommentAction(input: {
   if (!result.authorized) {
     return {
       status: 'error',
-      message: result.reason === 'blocked' ? '你的账号已被限制发表评论。' : '请先使用 GitHub 登录。',
+      message: result.reason === 'blocked' ? messages.blockedAction : messages.signInRequired,
       signInRequired: result.reason === 'unauthenticated',
     }
   }
@@ -73,17 +120,23 @@ export async function updateOwnCommentAction(input: {
   postId: string
   body: string
 }): Promise<CommentActionResult> {
+  const messages = getMessages(await getRequestLocale()).comments
+  const parsed = updateCommentInputSchema.safeParse({ id: input.id, body: input.body })
+  if (!parsed.success) {
+    return { status: 'error', message: messages.invalidBody }
+  }
+
   const result = await withAuthUser(async authSession =>
     withDatabase(async database => {
       const store = createCommentStore(database)
       const outcome = await store.updateOwnComment({
-        id: input.id,
+        id: parsed.data.id,
         userId: authSession.user.id,
-        body: input.body,
+        body: parsed.data.body,
         isAdmin: authSession.isAdmin,
       })
       if (outcome.status !== 'updated') {
-        return { status: 'error' as const, message: outcome.message }
+        return { status: 'error' as const, message: mapUpdateErrorMessage(outcome, messages) }
       }
 
       const threads = await store.listVisibleForPost(outcome.comment.postId, {
@@ -95,7 +148,7 @@ export async function updateOwnCommentAction(input: {
       return {
         status: 'success' as const,
         threads,
-        message: authSession.isAdmin ? '评论已更新。' : '评论已更新，并重新进入作者待精选列表。',
+        message: authSession.isAdmin ? messages.updatedAdmin : messages.updatedMember,
       }
     }),
   )
@@ -103,7 +156,7 @@ export async function updateOwnCommentAction(input: {
   if (!result.authorized) {
     return {
       status: 'error',
-      message: result.reason === 'blocked' ? '你的账号已被限制修改评论。' : '请先使用 GitHub 登录。',
+      message: result.reason === 'blocked' ? messages.blockedAction : messages.signInRequired,
       signInRequired: result.reason === 'unauthenticated',
     }
   }
@@ -114,16 +167,25 @@ export async function deleteCommentAction(input: {
   id: string
   postId: string
 }): Promise<CommentActionResult> {
+  const messages = getMessages(await getRequestLocale()).comments
+  const idParsed = moderateCommentInputSchema.shape.id.safeParse(input.id)
+  if (!idParsed.success) {
+    return { status: 'error', message: messages.notFound }
+  }
+
   const result = await withAuthUser(async authSession =>
     withDatabase(async database => {
       const store = createCommentStore(database)
       const outcome = await store.deleteComment({
-        id: input.id,
+        id: idParsed.data,
         actorUserId: authSession.user.id,
         isAdmin: authSession.isAdmin,
       })
       if (outcome.status !== 'deleted') {
-        return { status: 'error' as const, message: outcome.message }
+        return {
+          status: 'error' as const,
+          message: outcome.status === 'forbidden' ? messages.forbiddenDelete : messages.notFound,
+        }
       }
 
       const threads = await store.listVisibleForPost(outcome.postId, {
@@ -131,14 +193,14 @@ export async function deleteCommentAction(input: {
         isAdmin: authSession.isAdmin,
       })
       revalidateCommentPaths(outcome.postId)
-      return { status: 'success' as const, threads, message: '评论已删除。' }
+      return { status: 'success' as const, threads, message: messages.deletedMessage }
     }),
   )
 
   if (!result.authorized) {
     return {
       status: 'error',
-      message: result.reason === 'blocked' ? '你的账号已被限制操作。' : '请先使用 GitHub 登录。',
+      message: result.reason === 'blocked' ? messages.blockedAction : messages.signInRequired,
       signInRequired: result.reason === 'unauthenticated',
     }
   }
@@ -150,16 +212,22 @@ export async function moderateCommentAction(input: {
   status: CommentStatus
   postId?: string
 }): Promise<CommentActionResult> {
+  const messages = getMessages(await getRequestLocale()).comments
+  const parsed = moderateCommentInputSchema.safeParse({ id: input.id, status: input.status })
+  if (!parsed.success) {
+    return { status: 'error', message: messages.notFound }
+  }
+
   const result = await withAdmin(async () => {
     const adminSession = await getAdminSession()
     return withDatabase(async database => {
       const store = createCommentStore(database)
-      const outcome = await store.moderateComment({ id: input.id, status: input.status })
+      const outcome = await store.moderateComment({ id: parsed.data.id, status: parsed.data.status })
       if (outcome.status !== 'updated') {
-        return { status: 'error' as const, message: outcome.message }
+        return { status: 'error' as const, message: messages.notFound }
       }
 
-      const targetPostId = input.postId ?? outcome.postId
+      const targetPostId = outcome.postId
       const threads = await store.listVisibleForPost(targetPostId, {
         userId: adminSession?.user.id ?? null,
         isAdmin: true,
@@ -170,16 +238,16 @@ export async function moderateCommentAction(input: {
         threads,
         message:
           outcome.statusValue === 'published'
-            ? '已精选并公开该评论。'
+            ? messages.moderatedPublished
             : outcome.statusValue === 'hidden'
-              ? '已隐藏该评论。'
-              : '已设为待精选状态。',
+              ? messages.moderatedHidden
+              : messages.moderatedPending,
       }
     })
   })
 
   if (!result.authorized) {
-    return { status: 'error', message: '请先以管理员身份登录。', signInRequired: true }
+    return { status: 'error', message: messages.adminRequired, signInRequired: true }
   }
   return result.value
 }
@@ -188,12 +256,18 @@ export async function adminModerateCommentListAction(input: {
   id: string
   status: CommentStatus
 }): Promise<ModerateCommentActionResult> {
+  const messages = getMessages(await getRequestLocale()).comments
+  const parsed = moderateCommentInputSchema.safeParse(input)
+  if (!parsed.success) {
+    return { status: 'error', message: messages.notFound }
+  }
+
   const result = await withAdmin(async () =>
     withDatabase(async database => {
       const store = createCommentStore(database)
-      const outcome = await store.moderateComment({ id: input.id, status: input.status })
+      const outcome = await store.moderateComment({ id: parsed.data.id, status: parsed.data.status })
       if (outcome.status !== 'updated') {
-        return { status: 'error' as const, message: outcome.message }
+        return { status: 'error' as const, message: messages.notFound }
       }
       revalidateCommentPaths(outcome.postId)
       const items = await store.listForAdmin()
@@ -202,41 +276,47 @@ export async function adminModerateCommentListAction(input: {
         items,
         message:
           outcome.statusValue === 'published'
-            ? '已精选公开该评论。'
+            ? messages.moderatedPublished
             : outcome.statusValue === 'hidden'
-              ? '已隐藏该评论。'
-              : '已设为待精选。',
+              ? messages.moderatedHidden
+              : messages.moderatedPending,
       }
     }),
   )
 
   if (!result.authorized) {
-    return { status: 'error', message: '请先以管理员身份登录。', signInRequired: true }
+    return { status: 'error', message: messages.adminRequired, signInRequired: true }
   }
   return result.value
 }
 
 export async function adminDeleteCommentListAction(id: string): Promise<ModerateCommentActionResult> {
+  const messages = getMessages(await getRequestLocale()).comments
+  const idParsed = moderateCommentInputSchema.shape.id.safeParse(id)
+  if (!idParsed.success) {
+    return { status: 'error', message: messages.notFound }
+  }
+
   const result = await withAdmin(async () => {
     const adminSession = await getAdminSession()
     return withDatabase(async database => {
       const store = createCommentStore(database)
       const outcome = await store.deleteComment({
-        id,
+        id: idParsed.data,
         actorUserId: adminSession?.user.id ?? '',
         isAdmin: true,
       })
       if (outcome.status !== 'deleted') {
-        return { status: 'error' as const, message: outcome.message }
+        return { status: 'error' as const, message: messages.notFound }
       }
       revalidateCommentPaths(outcome.postId)
       const items = await store.listForAdmin()
-      return { status: 'success' as const, items, message: '已删除评论。' }
+      return { status: 'success' as const, items, message: messages.deletedMessage }
     })
   })
 
   if (!result.authorized) {
-    return { status: 'error', message: '请先以管理员身份登录。', signInRequired: true }
+    return { status: 'error', message: messages.adminRequired, signInRequired: true }
   }
   return result.value
 }

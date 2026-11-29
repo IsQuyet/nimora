@@ -1,6 +1,8 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { getMessages } from '@/lib/i18n'
+import { getRequestLocale } from '@/lib/i18n/server'
 import { routes } from '@/lib/routes'
 import { withDatabase } from '@/lib/server/database'
 import { withAdmin } from '@/modules/auth/server/admin'
@@ -49,6 +51,7 @@ export type SaveAgentModelResult =
 export async function saveAgentProviderAction(
   input: AgentProviderInput,
 ): Promise<SaveAgentProviderResult> {
+  const t = getMessages(await getRequestLocale())
   const result = await withAdmin(async () => {
     try {
       const payload = await withDatabase(async database => {
@@ -61,27 +64,28 @@ export async function saveAgentProviderAction(
     } catch (error) {
       return {
         status: 'error' as const,
-        message: error instanceof Error ? error.message : '保存供应商配置失败。',
+        message: error instanceof Error ? error.message : t.common.tryAgain,
       }
     }
   })
 
   if (!result.authorized) {
-    return { status: 'error', message: '请先以管理员身份登录。', signInRequired: true }
+    return { status: 'error', message: t.comments.adminRequired, signInRequired: true }
   }
   return result.value
 }
 
 export async function deleteAgentProviderAction(providerId: string): Promise<AgentSettingsActionResult> {
+  const t = getMessages(await getRequestLocale())
   const result = await withAdmin(async () =>
     withDatabase(async database => {
       await deleteAgentProvider(database, providerId)
       const settings = await getAgentSettingsData(database)
-      return { status: 'success' as const, settings, message: '已删除供应商及其关联模型。' }
+      return { status: 'success' as const, settings, message: t.agentSettings.providerDeleted }
     }),
   )
   if (!result.authorized) {
-    return { status: 'error', message: '请先以管理员身份登录。', signInRequired: true }
+    return { status: 'error', message: t.comments.adminRequired, signInRequired: true }
   }
   revalidateAgentPaths()
   return result.value
@@ -93,11 +97,12 @@ export async function testAgentProviderAction(input: {
   baseUrl?: string
   apiKey?: string
 }): Promise<UpstreamModelDiscovery & { signInRequired?: boolean }> {
+  const t = getMessages(await getRequestLocale())
   const result = await withAdmin(() =>
     withDatabase(database => probeAgentProviderModels(database, input)),
   )
   if (!result.authorized) {
-    return { ok: false, models: [], message: '请先以管理员身份登录。', signInRequired: true }
+    return { ok: false, models: [], message: t.comments.adminRequired, signInRequired: true }
   }
   return result.value
 }
@@ -106,6 +111,7 @@ export async function importAgentModelsAction(input: {
   providerId: string
   modelIds: string[]
 }): Promise<AgentSettingsActionResult> {
+  const t = getMessages(await getRequestLocale())
   const result = await withAdmin(async () => {
     try {
       const settings = await withDatabase(async database => {
@@ -113,21 +119,22 @@ export async function importAgentModelsAction(input: {
         return getAgentSettingsData(database)
       })
       revalidateAgentPaths()
-      return { status: 'success' as const, settings, message: '已导入所选模型。' }
+      return { status: 'success' as const, settings, message: t.agentSettings.modelsImported }
     } catch (error) {
       return {
         status: 'error' as const,
-        message: error instanceof Error ? error.message : '导入模型失败。',
+        message: error instanceof Error ? error.message : t.common.tryAgain,
       }
     }
   })
   if (!result.authorized) {
-    return { status: 'error', message: '请先以管理员身份登录。', signInRequired: true }
+    return { status: 'error', message: t.comments.adminRequired, signInRequired: true }
   }
   return result.value
 }
 
 export async function saveAgentModelAction(input: AgentModelInput): Promise<SaveAgentModelResult> {
+  const t = getMessages(await getRequestLocale())
   const result = await withAdmin(async () => {
     try {
       const payload = await withDatabase(async database => {
@@ -140,41 +147,43 @@ export async function saveAgentModelAction(input: AgentModelInput): Promise<Save
     } catch (error) {
       return {
         status: 'error' as const,
-        message: error instanceof Error ? error.message : '保存模型配置失败。',
+        message: error instanceof Error ? error.message : t.common.tryAgain,
       }
     }
   })
   if (!result.authorized) {
-    return { status: 'error', message: '请先以管理员身份登录。', signInRequired: true }
+    return { status: 'error', message: t.comments.adminRequired, signInRequired: true }
   }
   return result.value
 }
 
 export async function setDefaultAgentModelAction(modelId: string): Promise<AgentSettingsActionResult> {
+  const t = getMessages(await getRequestLocale())
   const result = await withAdmin(async () =>
     withDatabase(async database => {
       await setDefaultAgentModel(database, modelId)
       const settings = await getAgentSettingsData(database)
-      return { status: 'success' as const, settings, message: '已设为默认模型。' }
+      return { status: 'success' as const, settings, message: t.agentSettings.defaultModelSet }
     }),
   )
   if (!result.authorized) {
-    return { status: 'error', message: '请先以管理员身份登录。', signInRequired: true }
+    return { status: 'error', message: t.comments.adminRequired, signInRequired: true }
   }
   revalidateAgentPaths()
   return result.value
 }
 
 export async function deleteAgentModelAction(modelId: string): Promise<AgentSettingsActionResult> {
+  const t = getMessages(await getRequestLocale())
   const result = await withAdmin(async () =>
     withDatabase(async database => {
       await deleteAgentModel(database, modelId)
       const settings = await getAgentSettingsData(database)
-      return { status: 'success' as const, settings, message: '已移除模型配置。' }
+      return { status: 'success' as const, settings, message: t.agentSettings.modelRemoved }
     }),
   )
   if (!result.authorized) {
-    return { status: 'error', message: '请先以管理员身份登录。', signInRequired: true }
+    return { status: 'error', message: t.comments.adminRequired, signInRequired: true }
   }
   revalidateAgentPaths()
   return result.value
@@ -183,6 +192,7 @@ export async function deleteAgentModelAction(modelId: string): Promise<AgentSett
 export async function saveAgentQuotaPolicyAction(
   input: AgentQuotaPolicyInput,
 ): Promise<AgentSettingsActionResult> {
+  const t = getMessages(await getRequestLocale())
   const result = await withAdmin(async () => {
     try {
       const settings = await withDatabase(async database => {
@@ -190,16 +200,16 @@ export async function saveAgentQuotaPolicyAction(
         return getAgentSettingsData(database)
       })
       revalidateAgentPaths()
-      return { status: 'success' as const, settings, message: '已更新访客 AI 配额策略。' }
+      return { status: 'success' as const, settings, message: t.agentSettings.quotaSaved }
     } catch (error) {
       return {
         status: 'error' as const,
-        message: error instanceof Error ? error.message : '保存访客配额策略失败。',
+        message: error instanceof Error ? error.message : t.common.tryAgain,
       }
     }
   })
   if (!result.authorized) {
-    return { status: 'error', message: '请先以管理员身份登录。', signInRequired: true }
+    return { status: 'error', message: t.comments.adminRequired, signInRequired: true }
   }
   return result.value
 }

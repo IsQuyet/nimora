@@ -4,6 +4,8 @@ import Link from 'next/link'
 import type { Route } from 'next'
 import { usePathname } from 'next/navigation'
 import { ADMIN_SETTINGS_LINKS, isAdminSectionActive } from '@/lib/admin-navigation'
+import { useI18n } from '@/lib/i18n'
+import { routes } from '@/lib/routes'
 import { cn } from '@/lib/utils'
 
 /**
@@ -11,10 +13,18 @@ import { cn } from '@/lib/utils'
  */
 export function SettingsNav() {
   const pathname = usePathname()
+  const { t } = useI18n()
+
+  const labelByHref: Record<string, string> = {
+    [routes.admin.settingsSite]: t.admin.settingsSite,
+    [routes.admin.settingsHomepage]: t.admin.settingsHomepage,
+    [routes.admin.settingsStorage]: t.admin.settingsStorage,
+    [routes.admin.settingsAgent]: t.admin.settingsAgent,
+  }
 
   return (
     <nav
-      aria-label="Settings sections"
+      aria-label={t.admin.settingsNav}
       className="mb-8 flex flex-wrap items-center gap-1 border-b pb-3"
     >
       {ADMIN_SETTINGS_LINKS.map(section => {
@@ -31,7 +41,7 @@ export function SettingsNav() {
                 : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
             )}
           >
-            {section.label}
+            {labelByHref[section.href] ?? section.label}
           </Link>
         )
       })}

@@ -6,18 +6,30 @@ import { usePathname } from 'next/navigation'
 import { MenuIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
+import { useI18n } from '@/lib/i18n'
+import { routes } from '@/lib/routes'
 import { cn } from '@/lib/utils'
 import { DESTINATIONS, isCurrent } from '../navigation'
 
 // 页头从 md 起放得下精选栏目。更窄时全部栏目都在侧边导航里。
 const everythingPinned = DESTINATIONS.every(destination => destination.pinned)
 
+function useDestinationLabels(): Record<string, string> {
+  const { t } = useI18n()
+  return {
+    [routes.blog]: t.nav.writing,
+    [routes.gallery]: t.nav.gallery,
+  }
+}
+
 /** 页头里的精选栏目。 */
 export function PinnedNavigation() {
   const pathname = usePathname()
+  const { t } = useI18n()
+  const labels = useDestinationLabels()
 
   return (
-    <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
+    <nav aria-label={t.nav.mainNav} className="hidden items-center gap-1 md:flex">
       {DESTINATIONS.filter(destination => destination.pinned).map(destination => (
         <Link
           key={destination.href}
@@ -25,7 +37,7 @@ export function PinnedNavigation() {
           aria-current={isCurrent(destination, pathname) ? 'page' : undefined}
           className="rounded-full px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:text-foreground"
         >
-          {destination.label}
+          {labels[destination.href] ?? destination.label}
         </Link>
       ))}
     </nav>
@@ -35,6 +47,8 @@ export function PinnedNavigation() {
 /** 侧边导航：收着页头没有显示的栏目，没有这样的栏目时不出现开关。 */
 export function NavigationDrawer({ title }: { title: string }) {
   const pathname = usePathname()
+  const { t } = useI18n()
+  const labels = useDestinationLabels()
   const [open, setOpen] = useState(false)
 
   return (
@@ -43,7 +57,7 @@ export function NavigationDrawer({ title }: { title: string }) {
         <Button
           variant="ghost"
           size="icon"
-          aria-label="Open navigation"
+          aria-label={t.nav.openNavigation}
           className={cn('-ml-2', everythingPinned && 'md:hidden')}
         >
           <MenuIcon />
@@ -51,8 +65,8 @@ export function NavigationDrawer({ title }: { title: string }) {
       </SheetTrigger>
       <SheetContent>
         <SheetTitle>{title}</SheetTitle>
-        <SheetDescription className="sr-only">Site sections</SheetDescription>
-        <nav aria-label="All sections" className="flex flex-col gap-0.5">
+        <SheetDescription className="sr-only">{t.nav.siteSections}</SheetDescription>
+        <nav aria-label={t.nav.allSections} className="flex flex-col gap-0.5">
           {DESTINATIONS.map(destination => (
             <Link
               key={destination.href}
@@ -60,11 +74,11 @@ export function NavigationDrawer({ title }: { title: string }) {
               aria-current={isCurrent(destination, pathname) ? 'page' : undefined}
               onClick={() => setOpen(false)}
               className={cn(
-                'rounded-lg px-2.5 py-2 text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground aria-[current=page]:text-foreground',
+                'rounded-lg px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground aria-[current=page]:text-foreground',
                 destination.pinned && 'md:hidden',
               )}
             >
-              {destination.label}
+              {labels[destination.href] ?? destination.label}
             </Link>
           ))}
         </nav>

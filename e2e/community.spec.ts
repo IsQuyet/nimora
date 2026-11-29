@@ -31,12 +31,13 @@ test('普通 GitHub 用户评论（默认仅本人与作者可见）到管理员
 
   const postPath = `/blog/${post.id}`
 
-  // 1. 普通 GitHub 用户登录并回到文章页：顶栏只看到 Account menu（无 Admin），可提交纯文本评论
+  // 1. 普通 GitHub 用户登录并回到文章页：顶栏只看到 Account menu（无 Admin），且看不到 Edit this post；可提交纯文本评论
   await page.goto(postPath)
   await signInAsMember(page, runtime.origin, postPath)
   await expect(page).toHaveURL(new RegExp(`/blog/${post.id}$`))
   await expect(page.getByRole('button', { name: 'Account menu', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Admin menu', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Edit this post', exact: true })).toHaveCount(0)
 
   const commentsSection = page.getByRole('region', { name: 'Comments' })
   await commentsSection.getByPlaceholder('Write a comment in plain text…').fill('这是一条仅作者和本人可见的评论 **raw**')
@@ -45,15 +46,19 @@ test('普通 GitHub 用户评论（默认仅本人与作者可见）到管理员
   await expect(commentsSection.getByText('这是一条仅作者和本人可见的评论 **raw**')).toBeVisible()
   await expect(commentsSection.getByText('Visible to you & author')).toBeVisible()
 
-  // 2. 匿名访客打开同一篇文章：看不到未精选的 pending 评论
+  // 2. 匿名访客访问 /admin 时直接跳转登录页且不闪现后台导航，打开文章也看不到未精选评论
   const guestContext = await browser.newContext()
   const guestPage = await guestContext.newPage()
+  await guestPage.goto(`${runtime.origin}/admin`)
+  await expect(guestPage).toHaveURL(/\/admin\/login/)
+  await expect(guestPage.getByRole('navigation', { name: 'Admin sections' })).toHaveCount(0)
+
   await guestPage.goto(`${runtime.origin}${postPath}`)
   const guestComments = guestPage.getByRole('region', { name: 'Comments' })
   await expect(guestComments.getByText('这是一条仅作者和本人可见的评论 **raw**')).toHaveCount(0)
   await expect(guestComments.getByText('No curated comments yet.')).toBeVisible()
 
-  // 3. 管理员登录后台 /admin/comments 精选公开评论，并在设置页开启访客 AI 配额（未配模型也应保存成功）
+  // 3. 管理员登录后台 /admin/comments 精选公开评论，并在文章页回复一条二级评论；随后配置访客 AI 配额
   const adminContext = await browser.newContext()
   const adminPage = await adminContext.newPage()
   await adminPage.goto(runtime.origin)
@@ -62,24 +67,52 @@ test('普通 GitHub 用户评论（默认仅本人与作者可见）到管理员
   await adminPage.goto(`${runtime.origin}/admin/comments`)
   await expect(adminPage.getByText('这是一条仅作者和本人可见的评论 **raw**')).toBeVisible()
   await adminPage.getByRole('button', { name: 'Publish', exact: true }).click()
-  await expect(adminPage.getByText('已精选公开该评论。')).toBeVisible()
+  await expect(adminPage.getByText('Comment curated and published.')).toBeVisible()
 
-  // 匿名访客刷新文章页后现在可见已精选评论
+  await adminPage.goto(`${runtime.origin}${postPath}`)
+  const adminComments = adminPage.getByRole('region', { name: 'Comments' })
+  await adminComments.getByRole('button', { name: 'Reply', exact: true }).first().click()
+  await adminComments.getByPlaceholder(/Reply to @/).fill('Admin level-2 reply')
+  await adminComments.getByRole('button', { name: 'Send reply', exact: true }).click()
+  await expect(adminComments.getByText('Admin level-2 reply')).toBeVisible()
+
+  // 对二级回复继续点击回复：自动归并到一级主评论下并显示 @被回复人
+  await adminComments.getByRole('button', { name: 'Reply', exact: true }).nth(1).click()
+  await adminComments.getByPlaceholder('Reply to @Local administrator…').fill('Nested follow-up flattened')
+  await adminComments.getByRole('button', { name: 'Send reply', exact: true }).click()
+  await expect(adminComments.getByText('Nested follow-up flattened')).toBeVisible()
+  await expect(adminComments.getByText('@Local administrator').first()).toBeVisible()
+
+  // 匿名访客刷新文章页后现在可见已精选评论与作者两级扁平回复
   await guestPage.reload()
   await expect(guestPage.getByText('这是一条仅作者和本人可见的评论 **raw**')).toBeVisible()
+  await expect(guestPage.getByText('Admin level-2 reply')).toBeVisible()
+  await expect(guestPage.getByText('Nested follow-up flattened')).toBeVisible()
+  await expect(guestPage.getByText('@Local administrator').first()).toBeVisible()
   await guestContext.close()
 
-  // 4. 管理员在 Settings -> Agent 开启访客 AI 对话与配额，普通用户可打开全站只读抽屉查看配额
+  // 4. 管理员在 Settings -> Agent 开启访客 AI 对话与配额，普通用户可展开 AI 抽屉并查看配额
   await adminPage.goto(`${runtime.origin}/admin/settings/agent`)
   await adminPage.getByLabel('Enable public read-only AI assistant for signed-in visitors').check()
   await adminPage.getByRole('button', { name: 'Save quota policy', exact: true }).click()
-  await expect(adminPage.getByText('已更新访客 AI 配额策略。')).toBeVisible()
+  await expect(adminPage.getByText('Visitor AI quota policy saved.')).toBeVisible()
   await adminContext.close()
 
   await page.reload()
+  await expect(commentsSection.getByText('Nested follow-up flattened')).toBeVisible()
+
   const agentTrigger = page.getByRole('button', { name: 'Agent assistant', exact: true })
   await expect(agentTrigger).toBeVisible()
   await agentTrigger.click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByText(/20\/20 reqs/)).toBeVisible()
+  await page.keyboard.press('Escape')
+
+  // 5. 切换站点语言为简体中文并在刷新后持久化
+  await page.getByRole('button', { name: 'Language', exact: true }).click()
+  await page.getByRole('menuitemradio', { name: '简体中文', exact: true }).click()
+  await expect(page.getByRole('heading', { name: '评论' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '发表评论', exact: true })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: '评论' })).toBeVisible()
 })

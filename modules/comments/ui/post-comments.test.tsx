@@ -1,5 +1,6 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { I18nProvider } from '@/lib/i18n'
 import type { PublicCommentThread } from '../model'
 import { PostComments } from './post-comments'
 
@@ -7,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   useSession: vi.fn(),
   usePathname: vi.fn(),
   createCommentAction: vi.fn(),
+  deleteCommentAction: vi.fn(),
 }))
 
 vi.mock('next/navigation', () => ({
@@ -19,7 +21,7 @@ vi.mock('@/modules/auth/client', () => ({
 vi.mock('../server/actions/comments', () => ({
   createCommentAction: mocks.createCommentAction,
   updateOwnCommentAction: vi.fn(),
-  deleteCommentAction: vi.fn(),
+  deleteCommentAction: mocks.deleteCommentAction,
   moderateCommentAction: vi.fn(),
 }))
 
@@ -40,6 +42,7 @@ beforeEach(() => {
   mocks.usePathname.mockReset().mockReturnValue('/blog/11111111-1111-4111-8111-111111111111')
   mocks.useSession.mockReset().mockReturnValue({ data: null })
   mocks.createCommentAction.mockReset()
+  mocks.deleteCommentAction.mockReset()
 })
 
 describe('PostComments 纯文本评论区组件', () => {
@@ -85,6 +88,88 @@ describe('PostComments 纯文本评论区组件', () => {
     await waitFor(() => {
       expect(screen.getByText('My pending thought')).toBeDefined()
       expect(screen.getByText('Visible to you & author')).toBeDefined()
+    })
+  })
+
+  it('支持对二级回复点击回复并携带对应评论 parentId，同时渲染 @被回复人 标记与删除确认弹窗', async () => {
+    mocks.useSession.mockReturnValue({
+      data: { session: { id: 's1' }, user: { id: 'u-member' }, isAdmin: false, blocked: false },
+    })
+    mocks.createCommentAction.mockResolvedValue({
+      status: 'ok',
+      message: '已提交。',
+      threads: [],
+    })
+    mocks.deleteCommentAction.mockResolvedValue({
+      status: 'ok',
+      message: '已删除。',
+      threads: [],
+    })
+
+    const threadWithReply: PublicCommentThread = {
+      ...sampleThread,
+      replies: [
+        {
+          id: 'r1',
+          postId: sampleThread.postId,
+          parentId: sampleThread.id,
+          body: 'Level 2 reply',
+          status: 'published',
+          createdAt: '2026-11-29T10:05:00.000Z',
+          updatedAt: '2026-11-29T10:05:00.000Z',
+          author: { id: 'u2', name: 'Bob', image: null, isAdmin: false },
+          replyToAuthor: { id: 'u1', name: 'Alice' },
+          isOwn: true,
+        },
+      ],
+    }
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(JSON.stringify({ threads: [threadWithReply] }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+      ),
+    )
+
+    render(
+      <I18nProvider locale="zh" preference="zh">
+        <PostComments postId={sampleThread.postId} initialThreads={[threadWithReply]} />
+      </I18nProvider>,
+    )
+
+    expect(screen.getByText('@Alice')).toBeDefined()
+
+    const replyButtons = screen.getAllByRole('button', { name: '回复' })
+    expect(replyButtons).toHaveLength(2)
+    fireEvent.click(replyButtons[1])
+
+    const replyInput = screen.getByPlaceholderText('回复 @Bob…')
+    fireEvent.change(replyInput, { target: { value: 'Follow up on Bob' } })
+    fireEvent.click(screen.getByRole('button', { name: '发送回复' }))
+
+    await waitFor(() => {
+      expect(mocks.createCommentAction).toHaveBeenCalledWith({
+        postId: sampleThread.postId,
+        parentId: 'r1',
+        body: 'Follow up on Bob',
+      })
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: '删除' }))
+    expect(mocks.deleteCommentAction).not.toHaveBeenCalled()
+    expect(screen.getByText('确认删除这条评论？')).toBeDefined()
+
+    const confirmButtons = screen.getAllByRole('button', { name: '删除' })
+    fireEvent.click(confirmButtons[confirmButtons.length - 1])
+
+    await waitFor(() => {
+      expect(mocks.deleteCommentAction).toHaveBeenCalledWith({
+        id: 'r1',
+        postId: sampleThread.postId,
+      })
     })
   })
 })

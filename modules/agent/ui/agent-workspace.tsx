@@ -46,6 +46,16 @@ import {
 } from '@/components/ai-elements/prompt-input'
 import { Reasoning, ReasoningContent, ReasoningTrigger } from '@/components/ai-elements/reasoning'
 import { SpeechInput } from '@/components/ai-elements/speech-input'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -56,12 +66,11 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import { cn } from '@/lib/utils'
 import {
-  ADMIN_AGENT_SUGGESTIONS,
   AGENT_TOOL_LABELS,
-  PUBLIC_AGENT_SUGGESTIONS,
   type AgentAnyToolName,
   type AgentConversationDetail,
   type AgentConversationSummary,
@@ -177,6 +186,7 @@ function ToolCallCard({
   onApprovalResponse: (args: { id: string; approved: boolean; reason?: string }) => void
   disabled: boolean
 }) {
+  const { t } = useI18n()
   const [expanded, setExpanded] = useState(false)
   const toolName = getToolName(part) as AgentAnyToolName
   const label = AGENT_TOOL_LABELS[toolName] ?? toolName
@@ -185,16 +195,16 @@ function ToolCallCard({
 
   const statusText =
     part.state === 'approval-requested'
-      ? 'Needs approval'
+      ? t.agent.toolStatusNeedsApproval
       : part.state === 'approval-responded'
-        ? 'Approval submitted'
+        ? t.agent.toolStatusSubmitted
         : part.state === 'output-available'
-          ? 'Done'
+          ? t.agent.toolStatusDone
           : part.state === 'output-error'
-            ? 'Failed'
+            ? t.agent.toolStatusFailed
             : part.state === 'output-denied'
-              ? 'Declined'
-              : 'Running…'
+              ? t.agent.toolStatusDeclined
+              : t.agent.toolStatusRunning
 
   const saveInput = isSaveTool && part.input ? part.input : null
   const saveBaseline =
@@ -212,7 +222,7 @@ function ToolCallCard({
   return (
     <div
       className={cn(
-        'rounded-lg border px-3 py-2.5 text-xs',
+        'rounded-lg border px-3 py-2.5 text-sm',
         isApprovalRequested ? 'border-foreground/30 bg-muted/60' : 'bg-muted/30',
       )}
     >
@@ -228,7 +238,7 @@ function ToolCallCard({
             <Loader2Icon className="size-3.5 animate-spin text-muted-foreground" />
           )}
           <span>{label}</span>
-          <span className="rounded-full border px-2 py-0.5 text-[11px] font-normal text-muted-foreground">
+          <span className="rounded-full border px-2 py-0.5 text-xs font-normal text-muted-foreground">
             {statusText}
           </span>
         </div>
@@ -236,9 +246,9 @@ function ToolCallCard({
           <button
             type="button"
             onClick={() => setExpanded(prev => !prev)}
-            className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+            className="min-h-7 px-1 text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
           >
-            {expanded ? 'Hide details' : 'Details'}
+            {expanded ? t.agent.hideDetails : t.agent.details}
           </button>
         )}
       </div>
@@ -260,7 +270,7 @@ function ToolCallCard({
               disabled={disabled}
               onClick={() => onApprovalResponse({ id: part.approval.id, approved: true })}
             >
-              Approve &amp; save draft
+              {t.agent.approveSaveDraft}
             </Button>
             <Button
               type="button"
@@ -271,57 +281,57 @@ function ToolCallCard({
                 onApprovalResponse({
                   id: part.approval.id,
                   approved: false,
-                  reason: 'Author declined to save this draft.',
+                  reason: t.agent.denyReason,
                 })
               }
             >
-              Deny
+              {t.agent.deny}
             </Button>
           </div>
         </div>
       )}
 
       {isSaveTool && part.state === 'output-available' && part.output.status === 'saved' && (
-        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t pt-2">
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-xs">
           <span className="text-muted-foreground">
-            {part.output.action === 'created' ? 'Created draft' : 'Saved draft'} · rev #{part.output.draft.revisionId}
+            {part.output.action === 'created' ? t.agent.createdDraft : t.agent.savedDraft} · rev #{part.output.draft.revisionId}
           </span>
           <div className="flex items-center gap-3">
             <Link href={routes.admin.post(part.output.draft.id)} className="font-medium text-foreground underline underline-offset-4">
-              Open in editor
+              {t.agent.openInEditor}
             </Link>
             <Link
               href={routes.admin.postHistory(part.output.draft.id)}
               className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
             >
-              Revision history
+              {t.agent.revisionHistory}
             </Link>
           </div>
         </div>
       )}
 
       {isSaveTool && part.state === 'output-available' && part.output.status !== 'saved' && (
-        <p className="mt-2 border-t pt-2 text-destructive">{part.output.message}</p>
+        <p className="mt-2 border-t pt-2 text-xs text-destructive">{part.output.message}</p>
       )}
 
       {part.state === 'output-error' && (
-        <p className="mt-1.5 text-destructive">{part.errorText}</p>
+        <p className="mt-1.5 text-xs text-destructive">{part.errorText}</p>
       )}
 
       {expanded && (
         <div className="mt-2 space-y-2 border-t pt-2">
           {part.input !== undefined && (
             <div>
-              <p className="mb-1 text-[11px] font-medium text-muted-foreground">Input</p>
-              <pre className="overflow-x-auto rounded bg-background/80 p-2 font-mono text-[11px] text-foreground">
+              <p className="mb-1 text-xs font-medium text-muted-foreground">{t.agent.toolInput}</p>
+              <pre className="overflow-x-auto rounded bg-background/80 p-2 font-mono text-xs text-foreground">
                 {summarizeOutput(part.input)}
               </pre>
             </div>
           )}
           {part.state === 'output-available' && (
             <div>
-              <p className="mb-1 text-[11px] font-medium text-muted-foreground">Output</p>
-              <pre className="overflow-x-auto rounded bg-background/80 p-2 font-mono text-[11px] text-foreground">
+              <p className="mb-1 text-xs font-medium text-muted-foreground">{t.agent.toolOutput}</p>
+              <pre className="overflow-x-auto rounded bg-background/80 p-2 font-mono text-xs text-foreground">
                 {summarizeOutput(part.output)}
               </pre>
             </div>
@@ -333,13 +343,14 @@ function ToolCallCard({
 }
 
 function FileAttachmentPart({ part }: { part: FileUIPart }) {
+  const { t } = useI18n()
   if (isRenderableImageFilePart(part)) {
     return (
       <figure className="space-y-1">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={part.url}
-          alt={part.filename ?? 'Attached image'}
+          alt={part.filename ?? t.agent.attachedImageAlt}
           className="max-h-60 rounded-lg border bg-background/60 object-contain"
         />
         {part.filename && <figcaption className="text-xs text-muted-foreground">{part.filename}</figcaption>}
@@ -356,23 +367,24 @@ function FileAttachmentPart({ part }: { part: FileUIPart }) {
 }
 
 function PendingAttachmentList() {
+  const { t } = useI18n()
   const attachments = usePromptInputAttachments()
   if (attachments.files.length === 0) return null
 
   return (
     <PromptInputHeader>
-      <ul aria-label="Pending attachments" className="flex flex-wrap gap-2">
+      <ul aria-label={t.agent.pendingAttachments} className="flex flex-wrap gap-2">
         {attachments.files.map(file => (
           <li
             key={file.id}
-            className="inline-flex items-center gap-2 rounded-lg border bg-muted/40 px-2.5 py-1.5 text-xs"
+            className="inline-flex items-center gap-2 rounded-lg border bg-muted/40 py-1 pr-1 pl-2.5 text-xs"
           >
             {file.mediaType?.startsWith('image/') && file.url ? (
               <>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={file.url}
-                  alt={file.filename ?? 'Attachment preview'}
+                  alt={file.filename ?? t.agent.attachmentPreviewAlt}
                   className="size-8 rounded object-cover"
                 />
               </>
@@ -382,9 +394,9 @@ function PendingAttachmentList() {
             <span className="max-w-40 truncate text-foreground">{file.filename || file.mediaType}</span>
             <button
               type="button"
-              aria-label={`Remove ${file.filename || 'attachment'}`}
+              aria-label={t.agent.removeAttachment(file.filename || 'attachment')}
               onClick={() => attachments.remove(file.id)}
-              className="text-muted-foreground transition-colors hover:text-foreground"
+              className="inline-flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
               <XIcon className="size-3.5" />
             </button>
@@ -396,13 +408,14 @@ function PendingAttachmentList() {
 }
 
 function AttachFilesButton({ disabled }: { disabled: boolean }) {
+  const { t } = useI18n()
   const attachments = usePromptInputAttachments()
   return (
     <PromptInputButton
-      aria-label="Attach"
+      aria-label={t.agent.attachFiles}
       disabled={disabled || attachments.files.length >= MAX_ATTACHMENTS}
       size="icon-sm"
-      tooltip="Attach images or text files"
+      tooltip={t.agent.attachFilesTooltip}
       onClick={() => attachments.openFileDialog()}
     >
       <PaperclipIcon className="size-4" />
@@ -425,6 +438,7 @@ function AgentWorkspaceInner({
   onQuotaRefresh,
   onDraftSaved,
 }: AgentWorkspaceProps) {
+  const { t } = useI18n()
   const isPublic = mode === 'public'
   const chatApi = isPublic ? routes.agentApi : routes.admin.agentApi
   const conversationsApi = isPublic ? routes.agentConversationsApi : routes.admin.agentConversationsApi
@@ -438,6 +452,12 @@ function AgentWorkspaceInner({
   const [selectedModel, setSelectedModel] = useState<string>(() => initialDetail?.conversation.model || model)
   const effectiveModel = selectedModel || model
   const [loadingConversation, setLoadingConversation] = useState(false)
+  const [deletingConversationId, setDeletingConversationId] = useState<string | null>(null)
+  const [pendingDeleteConversation, setPendingDeleteConversation] = useState<{
+    id: string
+    title: string
+  } | null>(null)
+  const [conversationError, setConversationError] = useState<string | null>(null)
   const [attachmentError, setAttachmentError] = useState<string | null>(null)
   const [stoppedMessageIds, setStoppedMessageIds] = useState<ReadonlySet<string>>(() => new Set())
   const [abortedWithoutMessage, setAbortedWithoutMessage] = useState(false)
@@ -525,9 +545,13 @@ function AgentWorkspaceInner({
   async function selectConversation(id: string) {
     if (isBusy || id === activeConversationId) return
     setLoadingConversation(true)
+    setConversationError(null)
     try {
       const response = await fetch(conversationApi(id), { cache: 'no-store' })
-      if (!response.ok) return
+      if (!response.ok) {
+        setConversationError(t.agent.loadConversationFailed)
+        return
+      }
       const detail = (await response.json()) as AgentConversationDetail
       setActiveConversationId(detail.conversation.id)
       if (detail.conversation.model) {
@@ -536,6 +560,8 @@ function AgentWorkspaceInner({
       setMessages(detail.messages as SharedAgentUIMessage[])
       setStoppedMessageIds(new Set())
       setAbortedWithoutMessage(false)
+    } catch {
+      setConversationError(t.agent.loadConversationFailed)
     } finally {
       setLoadingConversation(false)
     }
@@ -549,17 +575,30 @@ function AgentWorkspaceInner({
     setAbortedWithoutMessage(false)
     promptController.attachments.clear()
     setAttachmentError(null)
+    setConversationError(null)
   }
 
   async function deleteSavedConversation(id: string) {
     if (isBusy) return
-    const response = await fetch(conversationApi(id), {
-      method: 'DELETE',
-    })
-    if (!response.ok) return
-    setConversations(current => current.filter(item => item.id !== id))
-    if (activeConversationId === id) {
-      startNewConversation()
+    setDeletingConversationId(id)
+    setConversationError(null)
+    try {
+      const response = await fetch(conversationApi(id), {
+        method: 'DELETE',
+      })
+      if (!response.ok) {
+        setConversationError(t.agent.deleteConversationFailed)
+        return
+      }
+      setConversations(current => current.filter(item => item.id !== id))
+      if (activeConversationId === id) {
+        startNewConversation()
+      }
+    } catch {
+      setConversationError(t.agent.deleteConversationFailed)
+    } finally {
+      setDeletingConversationId(null)
+      setPendingDeleteConversation(null)
     }
   }
 
@@ -603,19 +642,11 @@ function AgentWorkspaceInner({
   const isDrawer = variant === 'drawer'
   const suggestions = isPublic
     ? contextPost
-      ? [
-          `读取这篇文章（${contextPost.id}），帮我总结核心观点与结论`,
-          '这篇文章涉及的背景概念或前置知识有哪些？请结合站内内容解答',
-          '站内还有哪些与这篇文章主题相关的已发布内容？',
-        ]
-      : PUBLIC_AGENT_SUGGESTIONS
+      ? t.agent.publicContextSuggestions(contextPost.id)
+      : t.agent.publicSuggestions
     : contextPost
-      ? [
-          `读取当前文章草稿（${contextPost.id}），帮我检查结构并给出精简建议`,
-          '看看媒体库里有哪些现成图片适合插进当前文章，给出 Markdown 引用语法',
-          `帮我润色当前文章（${contextPost.id}）的开头段落，并用 save_post_draft 提交保存审批`,
-        ]
-      : ADMIN_AGENT_SUGGESTIONS
+      ? t.agent.adminContextSuggestions(contextPost.id)
+      : t.agent.adminSuggestions
 
   return (
     <div
@@ -624,7 +655,7 @@ function AgentWorkspaceInner({
       )}
     >
       {!isDrawer && (
-        <aside aria-label="Conversation history" className="space-y-3">
+        <aside aria-label={t.agent.conversationHistory} className="space-y-3">
           <Button
             type="button"
             variant="outline"
@@ -634,17 +665,17 @@ function AgentWorkspaceInner({
             className="w-full justify-start"
           >
             <MessageSquarePlusIcon className="size-3.5" />
-            New conversation
+            {t.agent.newConversation}
           </Button>
           {conversations.length > 0 ? (
-            <ul aria-label="Saved conversations" className="space-y-1">
+            <ul aria-label={t.agent.savedConversations} className="space-y-1">
               {conversations.map(item => {
                 const selected = item.id === activeConversationId
                 return (
                   <li
                     key={item.id}
                     className={cn(
-                      'group flex items-center gap-1 rounded-lg border px-2.5 py-2 text-xs transition-colors',
+                      'group flex items-center gap-1 rounded-lg border px-2.5 py-2 text-sm transition-colors',
                       selected ? 'bg-muted/70 text-foreground' : 'border-transparent hover:bg-muted/40',
                     )}
                   >
@@ -655,18 +686,18 @@ function AgentWorkspaceInner({
                       className="min-w-0 flex-1 text-left"
                     >
                       <p className="truncate font-medium">{item.title}</p>
-                      <p className="mt-0.5 text-[11px] text-muted-foreground">
-                        {item.messageCount} messages
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {t.agent.messageCount(item.messageCount)}
                       </p>
                     </button>
                     <button
                       type="button"
-                      aria-label={`Delete conversation ${item.title}`}
-                      disabled={isBusy}
-                      onClick={() => void deleteSavedConversation(item.id)}
-                      className="shrink-0 p-1 text-muted-foreground opacity-70 transition-opacity hover:text-destructive hover:opacity-100"
+                      aria-label={t.agent.deleteConversation(item.title)}
+                      disabled={isBusy || deletingConversationId === item.id}
+                      onClick={() => setPendingDeleteConversation({ id: item.id, title: item.title })}
+                      className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-70 transition-all hover:bg-muted hover:text-destructive hover:opacity-100"
                     >
-                      <Trash2Icon className="size-3.5" />
+                      <Trash2Icon className="size-4" />
                     </button>
                   </li>
                 )
@@ -674,42 +705,45 @@ function AgentWorkspaceInner({
             </ul>
           ) : (
             <p className="px-1 text-xs text-muted-foreground">
-              No saved conversations yet. Send a message to create one.
+              {t.agent.noSavedConversationsSidebar}
             </p>
           )}
         </aside>
       )}
 
       <div className={cn(isDrawer ? 'flex min-h-0 flex-1 flex-col gap-3' : 'min-w-0 space-y-4')}>
-        <div className="flex items-center justify-between gap-2 rounded-xl border bg-muted/40 px-3 py-1.5 text-xs">
+        <div className="flex items-center justify-between gap-2 rounded-xl border bg-muted/40 px-3 py-1.5 text-xs sm:text-sm">
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
             {!isDrawer && (
               <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
                 <BotIcon className="size-3.5" />
-                {isPublic ? 'Read-Only Site Mode' : 'Draft-safe Author Mode'}
+                {isPublic ? t.agent.modePublic : t.agent.modeAuthor}
               </span>
             )}
             {!isDrawer && protocol && (
-              <span>Protocol: <code className="text-foreground">{protocol}</code></span>
+              <span>{t.agent.protocolLabel} <code className="text-foreground">{protocol}</code></span>
             )}
             {contextPost ? (
               <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
                 {isDrawer && <BotIcon className="size-3.5 shrink-0 text-foreground" />}
-                <span>Context:</span>
+                <span>{t.agent.contextLabel}</span>
                 <code className="truncate text-foreground">{contextPost.title || contextPost.id.slice(0, 8)}</code>
               </span>
             ) : (
               isDrawer && (
                 <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
                   <BotIcon className="size-3.5" />
-                  {isPublic ? 'Site assistant' : 'Site context'}
+                  {isPublic ? t.agent.siteAssistant : t.agent.siteContext}
                 </span>
               )
             )}
             {isPublic && quotaStatus && (
-              <span className="text-[11px] text-muted-foreground">
-                {quotaStatus.remainingRequests}/{quotaStatus.dailyRequestLimit} reqs ·{' '}
-                {quotaStatus.remainingTokens.toLocaleString()} tokens left
+              <span className="text-xs text-muted-foreground">
+                {t.agent.quotaSummary(
+                  quotaStatus.remainingRequests,
+                  quotaStatus.dailyRequestLimit,
+                  quotaStatus.remainingTokens.toLocaleString(),
+                )}
               </span>
             )}
           </div>
@@ -728,14 +762,14 @@ function AgentWorkspaceInner({
                     variant="ghost"
                     size="sm"
                     disabled={isBusy || loadingConversation}
-                    aria-label="Conversation history"
+                    aria-label={t.agent.conversationHistory}
                   >
                     <HistoryIcon className="size-3.5" />
-                    History
+                    {t.agent.history}
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent className="w-64">
-                  <DropdownMenuLabel>Recent conversations</DropdownMenuLabel>
+                  <DropdownMenuLabel>{t.agent.recentConversations}</DropdownMenuLabel>
                   <DropdownMenuSeparator />
                   {conversations.length > 0 ? (
                     conversations.slice(0, 12).map(item => (
@@ -745,13 +779,13 @@ function AgentWorkspaceInner({
                         className="flex items-center justify-between gap-2"
                       >
                         <span className="min-w-0 truncate">{item.title}</span>
-                        <span className="shrink-0 text-[11px] text-muted-foreground">
+                        <span className="shrink-0 text-xs text-muted-foreground">
                           {item.messageCount}
                         </span>
                       </DropdownMenuItem>
                     ))
                   ) : (
-                    <p className="px-2.5 py-2 text-xs text-muted-foreground">No saved conversations.</p>
+                    <p className="px-2.5 py-2 text-xs text-muted-foreground">{t.agent.noSavedConversations}</p>
                   )}
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -764,7 +798,7 @@ function AgentWorkspaceInner({
                   onClick={startNewConversation}
                 >
                   <MessageSquarePlusIcon className="size-3.5" />
-                  New chat
+                  {t.agent.newChat}
                 </Button>
               )}
             </div>
@@ -773,21 +807,22 @@ function AgentWorkspaceInner({
 
         {!databaseConfigured && (
           <p role="status" className="rounded-xl border bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
-            Database (<code className="text-foreground">DATABASE_URL</code>) is not configured.
+            {t.agent.dbNotConfiguredPrefix}
+            <code className="text-foreground">DATABASE_URL</code>
+            {t.agent.dbNotConfiguredSuffix}
           </p>
         )}
 
         {!configured && (
           <p role="status" className="rounded-xl border bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
             {isPublic ? (
-              'Public AI chat is currently disabled or no public model is selected yet.'
+              t.agent.unconfiguredPublic
             ) : (
               <>
-                No enabled AI provider or model is configured yet.{' '}
+                {t.agent.unconfiguredAdminPrefix}{' '}
                 <Link href={routes.admin.settingsAgent} className="font-medium text-foreground underline underline-offset-4">
-                  Configure in Settings → Agent
+                  {t.agent.unconfiguredAdminLink}
                 </Link>
-                .
               </>
             )}
           </p>
@@ -806,11 +841,11 @@ function AgentWorkspaceInner({
                 <p className="text-sm font-medium text-foreground">
                   {isPublic
                     ? contextPost
-                      ? 'Ask the assistant about this published article or related site content:'
-                      : 'Ask the assistant about published articles, gallery items, or site profile:'
+                      ? t.agent.emptyPublicContext
+                      : t.agent.emptyPublicSite
                     : contextPost
-                      ? 'Ask the assistant to review this draft, suggest media, or propose edits:'
-                      : 'Ask the assistant to inspect drafts, match media assets, or draft a new post for your approval:'}
+                      ? t.agent.emptyAdminContext
+                      : t.agent.emptyAdminSite}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {suggestions.map(suggestion => (
@@ -893,7 +928,7 @@ function AgentWorkspaceInner({
                       })}
                       {wasStopped && (
                         <p className="text-xs italic text-muted-foreground">
-                          Generation stopped by user.
+                          {t.agent.stoppedByUser}
                         </p>
                       )}
                     </MessageContent>
@@ -903,16 +938,22 @@ function AgentWorkspaceInner({
             )}
             {abortedWithoutMessage && (
               <p role="status" className="text-xs italic text-muted-foreground">
-                Generation stopped by user.
+                {t.agent.stoppedByUser}
               </p>
             )}
           </ConversationContent>
           <ConversationScrollButton />
         </Conversation>
 
+        {conversationError && (
+          <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+            {conversationError}
+          </p>
+        )}
+
         {error && (
           <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">
-            {error.message || 'Agent request failed. Check your API configuration and try again.'}
+            {error.message || t.agent.requestFailed}
           </p>
         )}
 
@@ -928,7 +969,7 @@ function AgentWorkspaceInner({
           maxFiles={isPublic ? 0 : MAX_ATTACHMENTS}
           maxFileSize={MAX_ATTACHMENT_BYTES}
           onError={err =>
-            setAttachmentError(isPublic ? 'File attachments are disabled in public mode.' : err.message)
+            setAttachmentError(isPublic ? t.agent.attachmentsDisabledPublic : err.message)
           }
           onSubmit={async ({ text, files }) => {
             await submitPrompt(text, files)
@@ -945,11 +986,11 @@ function AgentWorkspaceInner({
               placeholder={
                 ready
                   ? isPublic
-                    ? 'Ask about published posts, gallery, or projects…'
-                    : 'Ask about drafts, media, or paste an image…'
+                    ? t.agent.promptPublic
+                    : t.agent.promptAdmin
                   : isPublic
-                    ? 'Public assistant is unavailable right now…'
-                    : 'Configure database and AI provider first…'
+                    ? t.agent.promptUnavailablePublic
+                    : t.agent.promptUnavailableAdmin
               }
             />
           </PromptInputBody>
@@ -957,7 +998,7 @@ function AgentWorkspaceInner({
             <PromptInputTools>
               {!isPublic && <AttachFilesButton disabled={!ready || isBusy} />}
               <SpeechInput
-                aria-label="Voice input"
+                aria-label={t.agent.voiceInput}
                 disabled={!ready || isBusy}
                 size="icon-sm"
                 variant="ghost"
@@ -980,6 +1021,34 @@ function AgentWorkspaceInner({
           </PromptInputFooter>
         </PromptInput>
       </div>
+
+      <AlertDialog
+        open={pendingDeleteConversation !== null}
+        onOpenChange={open => {
+          if (!open) setPendingDeleteConversation(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t.agent.deleteConversationConfirmTitle}</AlertDialogTitle>
+            <AlertDialogDescription>{t.agent.deleteConversationConfirmDesc}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={pendingDeleteConversation === null || deletingConversationId !== null}
+              onClick={() => {
+                if (pendingDeleteConversation) {
+                  void deleteSavedConversation(pendingDeleteConversation.id)
+                }
+              }}
+            >
+              {t.common.delete}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

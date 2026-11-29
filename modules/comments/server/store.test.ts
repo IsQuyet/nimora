@@ -116,19 +116,31 @@ describe('原生纯文本评论仓储（modules/comments/server/store.ts）', ()
     expect(bobView[0].replies).toHaveLength(1)
     expect(bobView[0].replies[0].status).toBe('pending')
 
-    // 拒绝三级嵌套回复
+    // Bob 的二级回复尚未精选时，Alice 看不到也无权回复它
+    const blockedReplyToPending = await store.createComment({
+      postId,
+      userId: aliceId,
+      parentId: reply.comment.id,
+      body: '回复未公开的子评论',
+      now: new Date(t0.getTime() + 60_000),
+    })
+    expect(blockedReplyToPending.status).toBe('invalid')
+
+    // 管理员发布 Bob 回复后，Alice 点 Bob 回复“再回复” -> 自动扁平归并至主评论并附带 replyToAuthor，且父隐藏仍会整组屏蔽
+    await store.moderateComment({ id: reply.comment.id, status: 'published' })
+    expect((await store.listVisibleForPost(postId))[0].replies).toHaveLength(1)
+
     const nested = await store.createComment({
       postId,
       userId: aliceId,
       parentId: reply.comment.id,
-      body: '试图三级嵌套',
-      now: new Date(t0.getTime() + 60_000),
+      body: '回复 Bob 的讨论',
+      now: new Date(t0.getTime() + 65_000),
     })
-    expect(nested.status).toBe('invalid')
-
-    // 管理员发布 Bob 回复，再把一级父评论设为 hidden：父评论一旦隐藏，访客与普通用户绝不能看到“孤儿回复”
-    await store.moderateComment({ id: reply.comment.id, status: 'published' })
-    expect((await store.listVisibleForPost(postId))[0].replies).toHaveLength(1)
+    expect(nested.status).toBe('created')
+    if (nested.status !== 'created') throw new Error('Expected flattened reply')
+    expect(nested.comment.parentId).toBe(created.comment.id)
+    expect(nested.comment.replyToAuthor).toEqual({ id: bobId, name: 'User bob' })
 
     await store.moderateComment({ id: created.comment.id, status: 'hidden' })
     expect(await store.listVisibleForPost(postId)).toHaveLength(0)
