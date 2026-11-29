@@ -345,78 +345,49 @@ describe('AgentWorkspace 组件', () => {
     expect(screen.getByText('Previous topic')).toBeDefined()
   })
 
-  it('模型选择器展示后台已启用模型并支持刷新与切换', async () => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          configured: true,
-          defaultModel: 'gpt-4.1-mini',
-          models: [
-            {
-              id: 'm1',
-              providerId: 'p1',
-              providerName: 'OpenAI',
-              protocol: 'openai-responses',
-              modelId: 'gpt-4.1-mini',
-              label: 'gpt-4.1-mini',
-              isReasoning: false,
-              isDefault: true,
-            },
-            {
-              id: 'm2',
-              providerId: 'p2',
-              providerName: 'Anthropic',
-              protocol: 'anthropic',
-              modelId: 'claude-sonnet-4-5',
-              label: 'Claude Sonnet 4.5',
-              isReasoning: false,
-              isDefault: false,
-            },
-          ],
-        }),
-        { status: 200, headers: { 'content-type': 'application/json' } },
-      ),
+  it('模型选择器展示已启用模型并支持检索与切换（不提供用户侧刷新按钮）', () => {
+    render(
+      <AgentWorkspace
+        configured
+        databaseConfigured
+        model="gpt-4.1-mini"
+        models={[
+          {
+            id: 'm1',
+            providerId: 'p1',
+            providerName: 'OpenAI',
+            protocol: 'openai-responses',
+            modelId: 'gpt-4.1-mini',
+            label: 'gpt-4.1-mini',
+            isReasoning: false,
+            isDefault: true,
+          },
+          {
+            id: 'm2',
+            providerId: 'p2',
+            providerName: 'Anthropic',
+            protocol: 'anthropic',
+            modelId: 'claude-sonnet-4-5',
+            label: 'Claude Sonnet 4.5',
+            isReasoning: false,
+            isDefault: false,
+          },
+        ]}
+      />,
     )
 
-    try {
-      render(
-        <AgentWorkspace
-          configured
-          databaseConfigured
-          model="gpt-4.1-mini"
-          models={[
-            {
-              id: 'm1',
-              providerId: 'p1',
-              providerName: 'OpenAI',
-              protocol: 'openai-responses',
-              modelId: 'gpt-4.1-mini',
-              label: 'gpt-4.1-mini',
-              isReasoning: false,
-              isDefault: true,
-            },
-          ]}
-        />,
-      )
+    fireEvent.click(screen.getByRole('button', { name: 'Select model' }))
 
-      fireEvent.click(screen.getByRole('button', { name: 'Select model' }))
-      fireEvent.click(screen.getByRole('button', { name: 'Refresh models' }))
+    expect(screen.queryByRole('button', { name: 'Refresh models' })).toBeNull()
+    expect(screen.getByRole('option', { name: /Claude Sonnet 4\.5/ })).toBeDefined()
 
-      await waitFor(() => {
-        expect(fetchSpy).toHaveBeenCalledWith('/api/admin/agent/models', { cache: 'no-store' })
-        expect(screen.getByRole('option', { name: /Claude Sonnet 4\.5/ })).toBeDefined()
-      })
+    fireEvent.change(screen.getByPlaceholderText('Filter enabled models…'), {
+      target: { value: 'Claude' },
+    })
 
-      fireEvent.change(screen.getByPlaceholderText('Filter enabled models…'), {
-        target: { value: 'Claude' },
-      })
+    expect(screen.queryByRole('option', { name: /gpt-4.1-mini/ })).toBeNull()
+    fireEvent.click(screen.getByRole('option', { name: /Claude Sonnet 4\.5/ }))
 
-      expect(screen.queryByRole('option', { name: /gpt-4.1-mini/ })).toBeNull()
-      fireEvent.click(screen.getByRole('option', { name: /Claude Sonnet 4\.5/ }))
-
-      expect(screen.getByRole('button', { name: 'Select model' }).textContent).toContain('Claude Sonnet 4.5')
-    } finally {
-      fetchSpy.mockRestore()
-    }
+    expect(screen.getByRole('button', { name: 'Select model' }).textContent).toContain('Claude Sonnet 4.5')
   })
 })

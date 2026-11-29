@@ -81,12 +81,12 @@ function createAuthInstance(database: AppDatabase, options: BetterAuthOptions) {
     plugins: [
       customSession(async ({ user, session }) => {
         const adminId = process.env.ADMIN_GITHUB_ID?.trim()
-        if (!adminId) return { user, session, isAdmin: false, blocked: false }
+        if (!adminId) return { user, session, isAdmin: false, blocked: false, flagsResolved: true }
         try {
           const flags = await withDatabase(db => resolveUserFlags(db, user.id, adminId))
-          return { user, session, ...flags }
+          return { user, session, ...flags, flagsResolved: true }
         } catch {
-          return { user, session, isAdmin: false, blocked: false }
+          return { user, session, isAdmin: false, blocked: false, flagsResolved: false }
         }
       }),
     ],
@@ -127,6 +127,20 @@ export const getAuthSession = cache(async () => {
 
   const adminId = process.env.ADMIN_GITHUB_ID?.trim()
   if (!adminId) return null
+
+  const withFlags = baseSession as typeof baseSession & {
+    isAdmin?: boolean
+    blocked?: boolean
+    flagsResolved?: boolean
+  }
+  if (withFlags.flagsResolved) {
+    return {
+      session: baseSession.session,
+      user: baseSession.user,
+      isAdmin: Boolean(withFlags.isAdmin),
+      blocked: Boolean(withFlags.blocked),
+    }
+  }
 
   const flags = await withDatabase(database => resolveUserFlags(database, baseSession.user.id, adminId))
   return {

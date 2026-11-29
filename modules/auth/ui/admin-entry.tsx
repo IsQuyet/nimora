@@ -56,8 +56,8 @@ export function AdminEntry() {
       setFailed(true)
       return
     }
-    await session.refetch()
     if (pathname.startsWith(routes.admin.home)) router.replace(routes.admin.login)
+    await session.refetch()
     router.refresh()
   }
 

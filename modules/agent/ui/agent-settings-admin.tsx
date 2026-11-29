@@ -261,6 +261,7 @@ export function AgentSettingsAdmin({
     if (message) {
       setFeedback({ status: 'success', message })
     }
+    window.dispatchEvent(new CustomEvent('nimora:agent-settings-updated'))
     router.refresh()
   }
 

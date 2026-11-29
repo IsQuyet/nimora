@@ -69,11 +69,7 @@ export default async function RootLayout({
               title={profileName}
               agentSlot={
                 <SiteAgentDrawer
-                  configured={agentRuntime.configured}
                   databaseConfigured={agentRuntime.databaseConfigured}
-                  protocol={agentRuntime.protocol}
-                  model={agentRuntime.model}
-                  models={agentRuntime.models}
                   publicChatEnabled={agentRuntime.quotaPolicy.publicChatEnabled}
                   publicConfigured={agentRuntime.publicConfigured}
                   publicModel={agentRuntime.publicModel}

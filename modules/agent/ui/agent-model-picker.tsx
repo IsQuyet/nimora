@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { CheckIcon, ChevronDownIcon, Loader2Icon, RefreshCwIcon, SparklesIcon } from 'lucide-react'
+import { CheckIcon, ChevronDownIcon, SparklesIcon } from 'lucide-react'
 import {
   ModelSelector,
   ModelSelectorContent,
@@ -14,18 +14,11 @@ import {
   ModelSelectorTrigger,
 } from '@/components/ai-elements/model-selector'
 import { PromptInputButton } from '@/components/ai-elements/prompt-input'
-import { Button } from '@/components/ui/button'
-import { routes } from '@/lib/routes'
 import type { AgentModelOption } from '../model'
 
-type CuratedModelsResponse = {
-  configured: boolean
-  defaultModel: string
-  models: AgentModelOption[]
-}
-
 /**
- * 基于官方 `@ai-elements/model-selector` 的模型切换器，展示后台 Settings → Agent 已启用的模型清单。
+ * 基于 `@ai-elements/model-selector` 的纯模型切换器。
+ * 仅从当前已授权清单中切换模型，模型配置与发现由管理员后台统一管理。
  */
 export function AgentModelPicker({
   defaultModel,
@@ -44,34 +37,9 @@ export function AgentModelPicker({
 }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
-  const [loading, setLoading] = useState(false)
-  const [errorText, setErrorText] = useState<string | null>(null)
-  const [loadedModels, setLoadedModels] = useState<AgentModelOption[]>(models)
-
-  async function refreshModels() {
-    if (!configured || loading) return
-    setLoading(true)
-    setErrorText(null)
-    try {
-      const response = await fetch(routes.admin.agentModelsApi, { cache: 'no-store' })
-      if (!response.ok) {
-        setErrorText(`HTTP ${response.status}`)
-        return
-      }
-      const payload = (await response.json()) as CuratedModelsResponse
-      if (Array.isArray(payload.models) && payload.models.length > 0) {
-        setLoadedModels(payload.models)
-      }
-    } catch {
-      setErrorText('Failed to refresh models')
-    } finally {
-      setLoading(false)
-    }
-  }
 
   const options = useMemo<AgentModelOption[]>(() => {
-    const base = loadedModels.length > 0 ? loadedModels : models
-    if (base.length > 0) return base
+    if (models.length > 0) return models
     if (!defaultModel && !selectedModel) return []
     const fallbackId = selectedModel || defaultModel
     return [
@@ -86,7 +54,7 @@ export function AgentModelPicker({
         isDefault: true,
       },
     ]
-  }, [loadedModels, models, defaultModel, selectedModel])
+  }, [models, defaultModel, selectedModel])
 
   function handleChoose(nextModel: string) {
     onSelectModel(nextModel)
@@ -169,23 +137,6 @@ export function AgentModelPicker({
             })}
           </ModelSelectorGroup>
         </ModelSelectorList>
-        <div className="flex items-center justify-between gap-2 border-t px-3 py-1.5 text-[11px] text-muted-foreground">
-          <span className="min-w-0 truncate">
-            {errorText ? errorText : `${options.length} enabled`}
-          </span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            aria-label="Refresh models"
-            disabled={loading}
-            onClick={() => void refreshModels()}
-            className="h-6 px-2 text-[11px]"
-          >
-            {loading ? <Loader2Icon className="size-3 animate-spin" /> : <RefreshCwIcon className="size-3" />}
-            Refresh
-          </Button>
-        </div>
       </ModelSelectorContent>
     </ModelSelector>
   )

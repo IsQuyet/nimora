@@ -923,11 +923,13 @@ function AgentWorkspaceInner({
         )}
 
         <PromptInput
-          accept={ACCEPT_ATTRIBUTE}
-          multiple
-          maxFiles={MAX_ATTACHMENTS}
+          accept={isPublic ? '' : ACCEPT_ATTRIBUTE}
+          multiple={!isPublic}
+          maxFiles={isPublic ? 0 : MAX_ATTACHMENTS}
           maxFileSize={MAX_ATTACHMENT_BYTES}
-          onError={err => setAttachmentError(err.message)}
+          onError={err =>
+            setAttachmentError(isPublic ? 'File attachments are disabled in public mode.' : err.message)
+          }
           onSubmit={async ({ text, files }) => {
             await submitPrompt(text, files)
           }}
