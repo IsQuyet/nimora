@@ -1,6 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
+import { useI18n } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { samePostContent, type PostContent, type PublishedPost } from '../model'
 import { MarkdownPreviewLoader } from '@/modules/markdown/ui/preview-loader'
@@ -27,27 +28,28 @@ function VersionPanel({
   description,
   body,
 }: ComparedVersion) {
+  const { t } = useI18n()
   return (
     <article aria-label={label} className="min-w-0 space-y-4 rounded-lg border border-border p-4">
       <header className="space-y-1 border-b border-border pb-3">
         <h3 className="font-medium">{label}</h3>
         <p className="text-xs text-muted-foreground">
-          {revisionId === null ? 'Not saved to a revision' : `Revision ${revisionId}`}
+          {revisionId === null ? t.posts.notSavedToRevision : t.posts.revisionNumber(revisionId)}
           {detail ? ` · ${detail}` : ''}
         </p>
       </header>
-      <section aria-label={`${label} title`} className="space-y-1">
-        <h4 className="text-xs font-medium text-muted-foreground">Title</h4>
-        <p>{title || 'Untitled'}</p>
+      <section aria-label={t.posts.panelTitleSuffix(label)} className="space-y-1">
+        <h4 className="text-xs font-medium text-muted-foreground">{t.posts.fieldTitle}</h4>
+        <p>{title || t.posts.untitled}</p>
       </section>
-      <section aria-label={`${label} summary`} className="space-y-1">
-        <h4 className="text-xs font-medium text-muted-foreground">Summary</h4>
-        {description ? <p>{description}</p> : <p className="text-muted-foreground">No summary.</p>}
+      <section aria-label={t.posts.panelSummarySuffix(label)} className="space-y-1">
+        <h4 className="text-xs font-medium text-muted-foreground">{t.posts.fieldSummary}</h4>
+        {description ? <p>{description}</p> : <p className="text-muted-foreground">{t.posts.noSummary}</p>}
       </section>
-      <section aria-label={`${label} body`} className="space-y-1">
-        <h4 className="text-xs font-medium text-muted-foreground">Body</h4>
+      <section aria-label={t.posts.panelBodySuffix(label)} className="space-y-1">
+        <h4 className="text-xs font-medium text-muted-foreground">{t.posts.fieldBody}</h4>
         <MarkdownProse className="max-w-none">
-          {body ? <MarkdownPreviewLoader source={body} /> : <p>Nothing in the body.</p>}
+          {body ? <MarkdownPreviewLoader source={body} /> : <p>{t.posts.noBody}</p>}
         </MarkdownProse>
       </section>
     </article>
@@ -55,23 +57,24 @@ function VersionPanel({
 }
 
 export function MarkdownComparison({ published, compared, action }: MarkdownComparisonProps) {
+  const { t } = useI18n()
   const identical = published !== null && samePostContent(published, compared)
 
   return (
-    <section aria-label="Rendered version comparison" className="@container space-y-4">
+    <section aria-label={t.posts.comparisonSectionLabel} className="@container space-y-4">
       <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
         <div className="space-y-1">
-          <h2 className="text-lg font-medium">Published comparison</h2>
+          <h2 className="text-lg font-medium">{t.posts.publishedComparisonTitle}</h2>
           {published ? (
             <p className="text-sm text-muted-foreground">
-              Published revision {published.revisionId} · Publication {published.publicationId}
+              {t.posts.publishedRevisionSummary(published.revisionId, published.publicationId)}
             </p>
           ) : (
             <p role="status" className="text-sm text-muted-foreground">
-              This post has not been published yet.
+              {t.posts.notPublishedYet}
             </p>
           )}
-          {identical && <p role="status" className="text-sm">These versions have no content differences.</p>}
+          {identical && <p role="status" className="text-sm">{t.posts.noContentDifferences}</p>}
         </div>
         {action}
       </header>
@@ -79,9 +82,9 @@ export function MarkdownComparison({ published, compared, action }: MarkdownComp
       <div className={cn('grid gap-4', published ? '@3xl:grid-cols-2' : 'max-w-2xl')}>
         {published && (
           <VersionPanel
-            label="Published version"
+            label={t.posts.publishedVersionLabel}
             revisionId={published.revisionId}
-            detail={`Publication ${published.publicationId}`}
+            detail={t.posts.publicationLabel(published.publicationId)}
             title={published.title}
             description={published.description}
             body={published.body}

@@ -11,7 +11,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { useI18n, type LocalePreference } from '@/lib/i18n'
+import { LOCALE_META, SUPPORTED_LOCALES, useI18n, type LocalePreference } from '@/lib/i18n'
 import { setLocalePreferenceAction } from '@/lib/i18n/actions'
 
 export function LocaleMenu() {
@@ -43,8 +43,11 @@ export function LocaleMenu() {
       <DropdownMenuContent>
         <DropdownMenuRadioGroup value={preference} onValueChange={handleSelect}>
           <DropdownMenuRadioItem value="auto">{t.nav.localeAuto}</DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value="en">{t.nav.localeEn}</DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value="zh">{t.nav.localeZh}</DropdownMenuRadioItem>
+          {SUPPORTED_LOCALES.map(code => (
+            <DropdownMenuRadioItem key={code} value={code}>
+              {LOCALE_META[code].nativeLabel}
+            </DropdownMenuRadioItem>
+          ))}
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>

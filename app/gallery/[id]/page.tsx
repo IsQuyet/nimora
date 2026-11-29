@@ -2,6 +2,8 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { Canvas } from '@/components/layout/canvas'
 import { PageHeader } from '@/components/layout/page-header'
+import { formatDate, getMessages } from '@/lib/i18n'
+import { getRequestLocale } from '@/lib/i18n/server'
 import { routes } from '@/lib/routes'
 import { getGalleryItem } from '@/modules/gallery/server/public'
 import { GalleryActions } from '@/modules/gallery/ui/gallery-actions'
@@ -9,11 +11,6 @@ import { GalleryActions } from '@/modules/gallery/ui/gallery-actions'
 type GalleryItemPageProps = {
   params: Promise<{ id: string }>
 }
-
-const dateFormatter = new Intl.DateTimeFormat('en', {
-  dateStyle: 'long',
-  timeZone: 'UTC',
-})
 
 export async function generateMetadata({
   params,
@@ -33,14 +30,15 @@ export async function generateMetadata({
 }
 
 export default async function GalleryItemPage({ params }: GalleryItemPageProps) {
-  const { id } = await params
+  const [{ id }, locale] = await Promise.all([params, getRequestLocale()])
   const item = await getGalleryItem(id)
   if (!item) notFound()
+  const t = getMessages(locale).gallery
 
   const metadataParts = [
     item.location || null,
-    item.takenAt ? `Taken ${dateFormatter.format(new Date(`${item.takenAt}T00:00:00Z`))}` : null,
-    `Published ${dateFormatter.format(new Date(item.publishedAt))}`,
+    item.takenAt ? t.takenAtLabel(formatDate(`${item.takenAt}T00:00:00Z`, locale, 'long')) : null,
+    t.publishedAtLabel(formatDate(item.publishedAt, locale, 'long')),
     `${item.media.width}×${item.media.height}`,
   ].filter(Boolean)
 
@@ -49,7 +47,7 @@ export default async function GalleryItemPage({ params }: GalleryItemPageProps) 
       <main className="space-y-8">
         <PageHeader
           title={item.title}
-          back={{ href: routes.gallery, label: 'Back to gallery' }}
+          back={{ href: routes.gallery, label: t.backToGallery }}
           description={item.caption ? <p>{item.caption}</p> : undefined}
           actions={<GalleryActions />}
         />

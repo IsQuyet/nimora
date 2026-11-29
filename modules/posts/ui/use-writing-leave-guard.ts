@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useI18n } from '@/lib/i18n'
 
 type PendingNavigation =
   | { kind: 'link'; href: string }
@@ -24,9 +25,9 @@ function getNavigationTarget(event: Event) {
     : null
 }
 
-const leaveDescription = 'Your changes have not been submitted to the server. A local recovery copy will remain on this browser if it has finished saving.'
-
 export function useWritingLeaveGuard(shouldWarn: boolean, navigate: (href: string) => void) {
+  const { t } = useI18n()
+  const leaveDescription = t.posts.leaveWarning
   const [pendingNavigation, setPendingNavigation] = useState<PendingNavigation | null>(null)
   const pendingRef = useRef<PendingNavigation | null>(null)
   const shouldWarnRef = useRef(shouldWarn)

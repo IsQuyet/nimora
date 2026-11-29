@@ -4,6 +4,7 @@ import { startTransition, useActionState, useId, useRef, useState, type FormEven
 import { unstable_rethrow } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Input, Label } from '@/components/primitives/field'
+import { useI18n } from '@/lib/i18n'
 import { MAX_MARKDOWN_UPLOAD_BYTES, type PostFileFormState } from '../files'
 import { routes } from '@/lib/routes'
 
@@ -13,6 +14,7 @@ type ImportFormProps = {
 }
 
 export function ImportForm({ newPostId, action }: ImportFormProps) {
+  const { t } = useI18n()
   const prefix = useId()
   const fileInput = useRef<HTMLInputElement>(null)
   const [sessionNewPostId] = useState(newPostId)
@@ -23,7 +25,7 @@ export function ImportForm({ newPostId, action }: ImportFormProps) {
       unstable_rethrow(error)
       return {
         status: 'error',
-        message: 'Could not confirm the import. Your file selection is preserved. Check your drafts before retrying.',
+        message: t.posts.importFallbackError,
       }
     }
   }, { status: 'idle' })
@@ -38,10 +40,10 @@ export function ImportForm({ newPostId, action }: ImportFormProps) {
   }
 
   return (
-    <form aria-label="Import Markdown" method="post" encType="multipart/form-data" onSubmit={handleSubmit} className="space-y-4">
+    <form aria-label={t.posts.importTitle} method="post" encType="multipart/form-data" onSubmit={handleSubmit} className="space-y-4">
       <fieldset disabled={pending} className="space-y-4">
         <div className="space-y-2">
-          <Label htmlFor={`${prefix}-file`}>Markdown file</Label>
+          <Label htmlFor={`${prefix}-file`}>{t.posts.importFileLabel}</Label>
           <Input
             ref={fileInput}
             id={`${prefix}-file`}
@@ -53,11 +55,11 @@ export function ImportForm({ newPostId, action }: ImportFormProps) {
             className="block text-sm"
           />
           <p id={`${prefix}-file-hint`} className="text-sm text-muted-foreground">
-            UTF-8 Markdown, up to {MAX_MARKDOWN_UPLOAD_BYTES / 1024 / 1024} MiB.
+            {t.posts.importFileHint(MAX_MARKDOWN_UPLOAD_BYTES / 1024 / 1024)}
           </p>
         </div>
         <Button type="submit" disabled={pending} aria-busy={pending}>
-          {pending ? 'Importing…' : 'Import draft'}
+          {pending ? t.posts.importing : t.posts.importDraftBtn}
         </Button>
       </fieldset>
       {state.status === 'error' && (
@@ -70,7 +72,7 @@ export function ImportForm({ newPostId, action }: ImportFormProps) {
               rel="noopener noreferrer"
               className="text-sm underline underline-offset-4"
             >
-              Sign in in a new tab
+              {t.posts.signInNewTab}
             </a>
           )}
           {state.reviewPostId && (
@@ -81,9 +83,9 @@ export function ImportForm({ newPostId, action }: ImportFormProps) {
                 rel="noopener noreferrer"
                 className="underline underline-offset-4"
               >
-                Check saved draft in a new tab
+                {t.posts.checkSavedDraftNewTab}
               </a>
-              <a href={routes.admin.import} className="underline underline-offset-4">Start new import</a>
+              <a href={routes.admin.import} className="underline underline-offset-4">{t.posts.startNewImport}</a>
             </div>
           )}
         </div>

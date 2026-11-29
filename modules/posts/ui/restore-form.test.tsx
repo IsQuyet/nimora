@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { I18nProvider } from '@/lib/i18n'
 import type { RestoreFormState } from '../history'
 import { RestoreForm } from './restore-form'
 
@@ -53,5 +54,15 @@ describe('恢复修订表单', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('The draft still changed.')
     expect(action).toHaveBeenCalledTimes(2)
     expect(action.mock.calls[1][0]).toEqual(signIn)
+  })
+
+  it('在 zh 语言上下文中渲染完整的中文提示与按钮文案', () => {
+    render(
+      <I18nProvider locale="zh" preference="zh">
+        <RestoreForm action={action} disabled />
+      </I18nProvider>,
+    )
+    expect(screen.getByRole('button', { name: '恢复为当前草稿' })).toBeDefined()
+    expect(screen.getByText('该修订内容与当前草稿一致。')).toBeDefined()
   })
 })

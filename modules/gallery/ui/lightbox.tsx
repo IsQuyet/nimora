@@ -5,6 +5,7 @@ import * as DialogPrimitive from '@radix-ui/react-dialog'
 import Link from 'next/link'
 import { ChevronLeftIcon, ChevronRightIcon, XIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import type { PublishedGalleryItem } from '../model'
 
@@ -15,11 +16,6 @@ type GalleryLightboxProps = {
   onSelectIndex: (index: number) => void
 }
 
-const dateFormatter = new Intl.DateTimeFormat('en', {
-  dateStyle: 'medium',
-  timeZone: 'UTC',
-})
-
 /** 公开画廊与首页共用的全尺寸灯箱视图，支持键盘左右翻页与独立详情页跳转。 */
 export function GalleryLightbox({
   items,
@@ -27,6 +23,7 @@ export function GalleryLightbox({
   onClose,
   onSelectIndex,
 }: GalleryLightboxProps) {
+  const { t, formatDate } = useI18n()
   const active = activeIndex !== null ? items[activeIndex] ?? null : null
   const hasMultiple = items.length > 1
 
@@ -76,7 +73,7 @@ export function GalleryLightbox({
                         type="button"
                         variant="ghost"
                         size="icon"
-                        aria-label="Previous photo"
+                        aria-label={t.gallery.previousPhoto}
                         onClick={() => onSelectIndex(activeIndex === 0 ? items.length - 1 : activeIndex - 1)}
                       >
                         <ChevronLeftIcon />
@@ -85,7 +82,7 @@ export function GalleryLightbox({
                         type="button"
                         variant="ghost"
                         size="icon"
-                        aria-label="Next photo"
+                        aria-label={t.gallery.nextPhoto}
                         onClick={() => onSelectIndex(activeIndex === items.length - 1 ? 0 : activeIndex + 1)}
                       >
                         <ChevronRightIcon />
@@ -93,7 +90,7 @@ export function GalleryLightbox({
                     </>
                   )}
                   <DialogPrimitive.Close asChild>
-                    <Button type="button" variant="ghost" size="icon" aria-label="Close lightbox">
+                    <Button type="button" variant="ghost" size="icon" aria-label={t.gallery.closeLightbox}>
                       <XIcon />
                     </Button>
                   </DialogPrimitive.Close>
@@ -122,14 +119,14 @@ export function GalleryLightbox({
                   <p className="text-xs text-muted-foreground">
                     {[
                       active.location || null,
-                      active.takenAt ? dateFormatter.format(new Date(`${active.takenAt}T00:00:00Z`)) : null,
+                      active.takenAt ? formatDate(`${active.takenAt}T00:00:00Z`) : null,
                       `${active.media.width}×${active.media.height}`,
                     ].filter(Boolean).join(' · ')}
                   </p>
                 </div>
                 <Button asChild variant="outline" size="sm">
                   <Link href={routes.galleryItem(active.id)} onClick={onClose}>
-                    Open detail page
+                    {t.gallery.openDetailPage}
                   </Link>
                 </Button>
               </div>

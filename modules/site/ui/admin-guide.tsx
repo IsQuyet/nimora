@@ -1,99 +1,105 @@
+'use client'
+
 import Link from 'next/link'
+import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import { AuthSecretGenerator, CallbackUrlBox, GitHubIdLookup } from '@/modules/auth/ui/admin-setup-tools'
 
 export function AdminGuide({ siteOrigin }: { siteOrigin: string }) {
+  const { t } = useI18n()
+
   return (
     <div className="space-y-8">
       <section className="space-y-3 rounded-2xl border p-5">
-        <h2 className="font-medium">1. First-run checklist</h2>
+        <h2 className="font-medium">{t.guide.section1Title}</h2>
         <ul className="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
           <li>
-            Update site title, bio, social links, projects, and work experience in{' '}
+            {t.guide.section1Item1Prefix}{' '}
             <Link href={routes.admin.settingsSite} className="text-foreground underline underline-offset-4">
-              Settings → Site
+              {t.guide.section1Item1Link}
             </Link>
             .
           </li>
           <li>
-            Arrange homepage section order and visibility in{' '}
+            {t.guide.section1Item2Prefix}{' '}
             <Link href={routes.admin.settingsHomepage} className="text-foreground underline underline-offset-4">
-              Settings → Homepage
+              {t.guide.section1Item2Link}
             </Link>
             .
           </li>
           <li>
-            Edit or delete the seeded sample entries in{' '}
+            {t.guide.section1Item3Prefix}{' '}
             <Link href={routes.admin.posts} className="text-foreground underline underline-offset-4">
-              Posts
+              {t.guide.section1Item3LinkPosts}
             </Link>{' '}
-            and{' '}
+            {t.guide.section1Item3And}{' '}
             <Link href={routes.admin.media} className="text-foreground underline underline-offset-4">
-              Media
+              {t.guide.section1Item3LinkMedia}
             </Link>
-            ; deleted seed items will not return on future restarts.
+            {t.guide.section1Item3Suffix}
           </li>
         </ul>
       </section>
 
       <section className="space-y-3 rounded-2xl border p-5">
-        <h2 className="font-medium">2. Object storage (S3 / Cloudflare R2)</h2>
+        <h2 className="font-medium">{t.guide.section2Title}</h2>
         <ul className="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
           <li>
-            Configure storage under{' '}
+            {t.guide.section2Item1Prefix}{' '}
             <Link href={routes.admin.settingsStorage} className="text-foreground underline underline-offset-4">
-              Settings → Storage
+              {t.guide.section2Item1Link}
             </Link>
-            . Credentials are encrypted with <code className="text-foreground">AUTH_SECRET</code> and stored in PostgreSQL.
+            {t.guide.section2Item1Mid} <code className="text-foreground">AUTH_SECRET</code> {t.guide.section2Item1Suffix}
           </li>
           <li>
-            For Cloudflare R2, use <code className="text-foreground">auto</code> as Region and{' '}
-            <code className="text-foreground">https://&lt;account-id&gt;.r2.cloudflarestorage.com</code> as Endpoint URL (without the bucket name).
+            {t.guide.section2Item2Prefix} <code className="text-foreground">auto</code> {t.guide.section2Item2Mid1}{' '}
+            <code className="text-foreground">https://&lt;account-id&gt;.r2.cloudflarestorage.com</code> {t.guide.section2Item2Mid2}
           </li>
           <li>
-            Uploaded images are validated and converted to WebP before storage; keep uploads under 4.5 MB on serverless deployments (10 MB on self-hosted).
+            {t.guide.section2Item3}
           </li>
         </ul>
       </section>
 
       <section className="space-y-3 rounded-2xl border p-5">
-        <h2 className="font-medium">3. AI writing assistant</h2>
+        <h2 className="font-medium">{t.guide.section3Title}</h2>
         <ul className="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
           <li>
-            Configure OpenAI, Anthropic, Google, or any custom third-party provider in{' '}
+            {t.guide.section3Item1Prefix}{' '}
             <Link href={routes.admin.settingsAgent} className="text-foreground underline underline-offset-4">
-              Settings → Agent
+              {t.guide.section3Item1Link}
             </Link>
             .
           </li>
           <li>
-            OpenAI-compatible and Anthropic endpoints expect <code className="text-foreground">https://.../v1</code>; Google Generative AI endpoints expect{' '}
+            {t.guide.section3Item2Prefix} <code className="text-foreground">https://.../v1</code>
+            {t.guide.section3Item2Mid}{' '}
             <code className="text-foreground">https://.../v1beta</code>.
           </li>
           <li>
-            Click Fetch to discover upstream models or add model IDs manually. Only enabled models appear in the header assistant drawer.
+            {t.guide.section3Item3}
           </li>
           <li>
-            Draft updates proposed by the assistant via <code className="text-foreground">save_post_draft</code> always pause for a side-by-side diff approval and never publish directly.
+            {t.guide.section3Item4Prefix} <code className="text-foreground">save_post_draft</code> {t.guide.section3Item4Suffix}
           </li>
         </ul>
       </section>
 
       <section className="space-y-5 rounded-2xl border p-5">
-        <h2 className="font-medium">4. Helper tools</h2>
+        <h2 className="font-medium">{t.guide.section4Title}</h2>
 
         <div className="space-y-2">
-          <p className="text-xs font-medium text-foreground">GitHub OAuth callback URL</p>
+          <p className="text-xs font-medium text-foreground">{t.guide.helperCallbackUrl}</p>
           <CallbackUrlBox fallbackOrigin={siteOrigin} />
         </div>
 
         <div className="space-y-2">
-          <p className="text-xs font-medium text-foreground">Find GitHub numeric user ID</p>
+          <p className="text-xs font-medium text-foreground">{t.guide.helperGithubId}</p>
           <GitHubIdLookup />
         </div>
 
         <div className="space-y-2">
-          <p className="text-xs font-medium text-foreground">Generate AUTH_SECRET</p>
+          <p className="text-xs font-medium text-foreground">{t.guide.helperAuthSecret}</p>
           <AuthSecretGenerator />
         </div>
       </section>

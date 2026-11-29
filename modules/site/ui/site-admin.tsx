@@ -16,7 +16,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Input, Label, Textarea } from '@/components/primitives/field'
-import { SITE_LOCALE_PREFERENCES, useI18n, type LocalePreference } from '@/lib/i18n'
+import { LOCALE_META, SITE_LOCALE_PREFERENCES, SUPPORTED_LOCALES, useI18n, type LocalePreference } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import {
   serializeSiteConfigBundle,
@@ -116,7 +116,7 @@ export function SiteAdmin({
       const result = await saveSiteConfigAction(config)
       if (result.status === 'success') {
         setConfig(result.config)
-        setFeedback({ status: 'success', message: 'Site settings saved.' })
+        setFeedback({ status: 'success', message: t.siteSettings.savedFeedback })
         router.refresh()
       } else {
         setFeedback({
@@ -126,7 +126,7 @@ export function SiteAdmin({
         })
       }
     } catch {
-      setFeedback({ status: 'error', message: 'Could not save site settings. Please try again.' })
+      setFeedback({ status: 'error', message: t.siteSettings.saveErrorFeedback })
     } finally {
       setSaving(false)
     }
@@ -145,7 +145,7 @@ export function SiteAdmin({
       link.remove()
       URL.revokeObjectURL(url)
     } catch {
-      setFeedback({ status: 'error', message: 'Fix invalid fields before exporting site.json.' })
+      setFeedback({ status: 'error', message: t.siteSettings.exportInvalidFeedback })
     }
   }
 
@@ -159,7 +159,7 @@ export function SiteAdmin({
       setPendingImportSource(source)
       setFeedback(null)
     } catch {
-      setFeedback({ status: 'error', message: 'Could not read or import site.json.' })
+      setFeedback({ status: 'error', message: t.siteSettings.importErrorFeedback })
     }
   }
 
@@ -173,7 +173,7 @@ export function SiteAdmin({
       const result = await importSiteConfigAction(source)
       if (result.status === 'success') {
         setConfig(result.config)
-        setFeedback({ status: 'success', message: 'Site configuration imported from JSON.' })
+        setFeedback({ status: 'success', message: t.siteSettings.importedFeedback })
         router.refresh()
       } else {
         setFeedback({
@@ -183,7 +183,7 @@ export function SiteAdmin({
         })
       }
     } catch {
-      setFeedback({ status: 'error', message: 'Could not read or import site.json.' })
+      setFeedback({ status: 'error', message: t.siteSettings.importErrorFeedback })
     } finally {
       setImporting(false)
     }
@@ -193,29 +193,29 @@ export function SiteAdmin({
     <div className="space-y-8">
       <section className="rounded-2xl border bg-card p-5 text-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-medium">Runtime & storage status</h2>
+          <h2 className="font-medium">{t.siteSettings.runtimeStatusHeading}</h2>
           <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs text-secondary-foreground">
             {environment.deployMode} ({environment.providerLabel})
           </span>
         </div>
         <dl className="mt-4 grid grid-cols-1 gap-3 text-muted-foreground sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <dt className="text-xs uppercase">Local disk</dt>
-            <dd className="text-foreground">{environment.hasPersistentDisk ? 'Persistent' : 'Ephemeral'}</dd>
+            <dt className="text-xs uppercase">{t.siteSettings.localDiskLabel}</dt>
+            <dd className="text-foreground">{environment.hasPersistentDisk ? t.siteSettings.localDiskPersistent : t.siteSettings.localDiskEphemeral}</dd>
           </div>
           <div>
-            <dt className="text-xs uppercase">Database</dt>
-            <dd className="text-foreground">{environment.databaseConfigured ? 'Connected' : 'Missing'}</dd>
+            <dt className="text-xs uppercase">{t.siteSettings.databaseLabel}</dt>
+            <dd className="text-foreground">{environment.databaseConfigured ? t.siteSettings.databaseConnected : t.siteSettings.databaseMissing}</dd>
           </div>
           <div>
-            <dt className="text-xs uppercase">Media storage</dt>
+            <dt className="text-xs uppercase">{t.siteSettings.mediaStorageLabel}</dt>
             <dd className="text-foreground">
-              {environment.mediaStorageConfigured ? 'Ready' : 'Not configured'}
+              {environment.mediaStorageConfigured ? t.siteSettings.mediaStorageReady : t.siteSettings.mediaStorageUnconfigured}
             </dd>
           </div>
           <div>
-            <dt className="text-xs uppercase">Admin OAuth</dt>
-            <dd className="text-foreground">{environment.authConfigured ? 'Configured' : 'Disabled'}</dd>
+            <dt className="text-xs uppercase">{t.siteSettings.adminOAuthLabel}</dt>
+            <dd className="text-foreground">{environment.authConfigured ? t.siteSettings.adminOAuthConfigured : t.siteSettings.adminOAuthDisabled}</dd>
           </div>
         </dl>
       </section>
@@ -224,7 +224,7 @@ export function SiteAdmin({
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" variant="outline" onClick={handleExportJson} disabled={saving || importing}>
             <DownloadIcon />
-            Export site.json
+            {t.siteSettings.exportJson}
           </Button>
           <input
             ref={fileInputRef}
@@ -232,7 +232,7 @@ export function SiteAdmin({
             accept="application/json,.json"
             onChange={handleImportJson}
             className="sr-only"
-            aria-label="Import site.json"
+            aria-label={t.siteSettings.importJson}
           />
           <Button
             type="button"
@@ -241,12 +241,12 @@ export function SiteAdmin({
             disabled={saving || importing}
           >
             <UploadIcon />
-            {importing ? 'Importing…' : 'Import site.json'}
+            {importing ? t.siteSettings.importingJson : t.siteSettings.importJson}
           </Button>
         </div>
 
         <Button type="button" onClick={handleSave} disabled={saving || importing}>
-          {saving ? 'Saving…' : 'Save site settings'}
+          {saving ? t.siteSettings.savingBtn : t.siteSettings.saveSettingsBtn}
         </Button>
       </div>
 
@@ -258,17 +258,17 @@ export function SiteAdmin({
           <span>{feedback.message}</span>
           {feedback.signInRequired && (
             <Button asChild size="sm" variant="outline">
-              <Link href={routes.admin.login}>Sign in</Link>
+              <Link href={routes.admin.login}>{t.authUi.signInTitle}</Link>
             </Button>
           )}
         </div>
       )}
 
       <section className="space-y-4 rounded-2xl border p-5">
-        <h2 className="font-medium">Site metadata</h2>
+        <h2 className="font-medium">{t.siteSettings.metadataHeading}</h2>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div className="space-y-2">
-            <Label htmlFor="site-name">Site name</Label>
+            <Label htmlFor="site-name">{t.siteSettings.siteNameLabel}</Label>
             <Input
               id="site-name"
               value={config.site.name}
@@ -281,7 +281,7 @@ export function SiteAdmin({
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="site-description">Site description</Label>
+            <Label htmlFor="site-description">{t.siteSettings.siteDescriptionLabel}</Label>
             <Input
               id="site-description"
               value={config.site.description}
@@ -311,8 +311,11 @@ export function SiteAdmin({
               className="flex h-10 w-full max-w-xs rounded-lg border border-input bg-background px-3 py-2 text-sm outline-offset-2 outline-ring focus-visible:outline-2"
             >
               <option value="auto">{t.nav.localeAuto}</option>
-              <option value="en">{t.nav.localeEn}</option>
-              <option value="zh">{t.nav.localeZh}</option>
+              {SUPPORTED_LOCALES.map(code => (
+                <option key={code} value={code}>
+                  {LOCALE_META[code].nativeLabel}
+                </option>
+              ))}
             </select>
             <p className="text-sm text-muted-foreground">{t.siteSettings.defaultLocaleHint}</p>
           </div>
@@ -320,10 +323,10 @@ export function SiteAdmin({
       </section>
 
       <section className="space-y-4 rounded-2xl border p-5">
-        <h2 className="font-medium">Profile & social links</h2>
+        <h2 className="font-medium">{t.siteSettings.profileHeading}</h2>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           <div className="space-y-2">
-            <Label htmlFor="profile-name">Display name</Label>
+            <Label htmlFor="profile-name">{t.siteSettings.displayNameLabel}</Label>
             <Input
               id="profile-name"
               value={config.profile.name}
@@ -336,7 +339,7 @@ export function SiteAdmin({
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="profile-role">Role</Label>
+            <Label htmlFor="profile-role">{t.siteSettings.roleLabel}</Label>
             <Input
               id="profile-role"
               value={config.profile.role}
@@ -349,7 +352,7 @@ export function SiteAdmin({
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="profile-email">Email</Label>
+            <Label htmlFor="profile-email">{t.siteSettings.emailLabel}</Label>
             <Input
               id="profile-email"
               type="email"
@@ -364,7 +367,7 @@ export function SiteAdmin({
           </div>
         </div>
         <div className="space-y-2">
-          <Label htmlFor="profile-description">Introduction</Label>
+          <Label htmlFor="profile-description">{t.siteSettings.introductionLabel}</Label>
           <Textarea
             id="profile-description"
             rows={3}
@@ -380,20 +383,20 @@ export function SiteAdmin({
 
         <div className="space-y-3 border-t pt-4">
           <div className="flex items-center justify-between gap-4">
-            <h3 className="text-sm font-medium">Social links</h3>
+            <h3 className="text-sm font-medium">{t.siteSettings.socialLinksHeading}</h3>
             <Button type="button" size="sm" variant="outline" onClick={addSocialLink}>
               <PlusIcon />
-              Add link
+              {t.siteSettings.addLinkBtn}
             </Button>
           </div>
           {config.profile.socialLinks.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No social links configured.</p>
+            <p className="text-sm text-muted-foreground">{t.siteSettings.noSocialLinks}</p>
           ) : (
             <ul className="space-y-2">
               {config.profile.socialLinks.map((social, index) => (
                 <li key={index} className="grid grid-cols-1 gap-2 rounded-xl border p-3 sm:grid-cols-[1fr_2fr_auto]">
                   <Input
-                    aria-label={`Social label ${index + 1}`}
+                    aria-label={t.siteSettings.socialLabelAria(index + 1)}
                     placeholder="GitHub"
                     value={social.label}
                     onChange={event =>
@@ -409,7 +412,7 @@ export function SiteAdmin({
                     }
                   />
                   <Input
-                    aria-label={`Social URL ${index + 1}`}
+                    aria-label={t.siteSettings.socialUrlAria(index + 1)}
                     placeholder="https://github.com/..."
                     value={social.link}
                     onChange={event =>
@@ -429,7 +432,7 @@ export function SiteAdmin({
                       type="button"
                       size="icon-sm"
                       variant="ghost"
-                      aria-label="Move social link up"
+                      aria-label={t.siteSettings.moveSocialUp}
                       disabled={index === 0}
                       onClick={() =>
                         updateConfig(current => ({
@@ -447,7 +450,7 @@ export function SiteAdmin({
                       type="button"
                       size="icon-sm"
                       variant="ghost"
-                      aria-label="Move social link down"
+                      aria-label={t.siteSettings.moveSocialDown}
                       disabled={index === config.profile.socialLinks.length - 1}
                       onClick={() =>
                         updateConfig(current => ({
@@ -465,7 +468,7 @@ export function SiteAdmin({
                       type="button"
                       size="icon-sm"
                       variant="ghost"
-                      aria-label="Remove social link"
+                      aria-label={t.siteSettings.removeSocialLink}
                       onClick={() =>
                         updateConfig(current => ({
                           ...current,
@@ -489,31 +492,31 @@ export function SiteAdmin({
       <section className="space-y-4 rounded-2xl border p-5">
         <div className="flex items-center justify-between gap-4">
           <div>
-            <h2 className="font-medium">Selected projects</h2>
+            <h2 className="font-medium">{t.siteSettings.projectsHeading}</h2>
             <p className="text-sm text-muted-foreground">
-              Manage project entries stored in the database. Order and section visibility can still be curated in Homepage.
+              {t.siteSettings.projectsDesc}
             </p>
           </div>
           <Button type="button" size="sm" variant="outline" onClick={addProject}>
             <PlusIcon />
-            Add project
+            {t.siteSettings.addProjectBtn}
           </Button>
         </div>
 
         {config.projects.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No projects configured.</p>
+          <p className="text-sm text-muted-foreground">{t.siteSettings.noProjects}</p>
         ) : (
           <ul className="space-y-4">
             {config.projects.map((project, index) => (
               <li key={index} className="space-y-3 rounded-xl border p-4">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-medium">Project #{index + 1}</span>
+                  <span className="text-sm font-medium">{t.siteSettings.projectNumber(index + 1)}</span>
                   <div className="flex items-center gap-1">
                     <Button
                       type="button"
                       size="icon-sm"
                       variant="ghost"
-                      aria-label="Move project up"
+                      aria-label={t.siteSettings.moveProjectUp}
                       disabled={index === 0}
                       onClick={() =>
                         updateConfig(current => ({
@@ -528,7 +531,7 @@ export function SiteAdmin({
                       type="button"
                       size="icon-sm"
                       variant="ghost"
-                      aria-label="Move project down"
+                      aria-label={t.siteSettings.moveProjectDown}
                       disabled={index === config.projects.length - 1}
                       onClick={() =>
                         updateConfig(current => ({
@@ -543,7 +546,7 @@ export function SiteAdmin({
                       type="button"
                       size="icon-sm"
                       variant="ghost"
-                      aria-label="Remove project"
+                      aria-label={t.siteSettings.removeProject}
                       onClick={() =>
                         updateConfig(current => ({
                           ...current,
@@ -557,7 +560,7 @@ export function SiteAdmin({
                 </div>
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                   <div className="space-y-1">
-                    <Label htmlFor={`project-id-${index}`}>ID</Label>
+                    <Label htmlFor={`project-id-${index}`}>{t.siteSettings.fieldId}</Label>
                     <Input
                       id={`project-id-${index}`}
                       value={project.id}
@@ -572,7 +575,7 @@ export function SiteAdmin({
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor={`project-name-${index}`}>Name</Label>
+                    <Label htmlFor={`project-name-${index}`}>{t.siteSettings.fieldName}</Label>
                     <Input
                       id={`project-name-${index}`}
                       value={project.name}
@@ -587,7 +590,7 @@ export function SiteAdmin({
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor={`project-link-${index}`}>Link</Label>
+                    <Label htmlFor={`project-link-${index}`}>{t.siteSettings.fieldLink}</Label>
                     <Input
                       id={`project-link-${index}`}
                       value={project.link}
@@ -602,7 +605,7 @@ export function SiteAdmin({
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor={`project-video-${index}`}>Preview video URL (optional)</Label>
+                    <Label htmlFor={`project-video-${index}`}>{t.siteSettings.fieldPreviewVideo}</Label>
                     <Input
                       id={`project-video-${index}`}
                       value={project.video}
@@ -618,7 +621,7 @@ export function SiteAdmin({
                   </div>
                 </div>
                 <div className="space-y-1">
-                  <Label htmlFor={`project-desc-${index}`}>Description</Label>
+                  <Label htmlFor={`project-desc-${index}`}>{t.siteSettings.fieldDescription}</Label>
                   <Input
                     id={`project-desc-${index}`}
                     value={project.description}
@@ -641,31 +644,31 @@ export function SiteAdmin({
       <section className="space-y-4 rounded-2xl border p-5">
         <div className="flex items-center justify-between gap-4">
           <div>
-            <h2 className="font-medium">Work experience</h2>
+            <h2 className="font-medium">{t.siteSettings.experienceHeading}</h2>
             <p className="text-sm text-muted-foreground">
-              Manage work experience entries stored in the database.
+              {t.siteSettings.experienceDesc}
             </p>
           </div>
           <Button type="button" size="sm" variant="outline" onClick={addExperience}>
             <PlusIcon />
-            Add experience
+            {t.siteSettings.addExperienceBtn}
           </Button>
         </div>
 
         {config.workExperience.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No work experience configured.</p>
+          <p className="text-sm text-muted-foreground">{t.siteSettings.noExperience}</p>
         ) : (
           <ul className="space-y-4">
             {config.workExperience.map((job, index) => (
               <li key={index} className="space-y-3 rounded-xl border p-4">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-medium">Experience #{index + 1}</span>
+                  <span className="text-sm font-medium">{t.siteSettings.experienceNumber(index + 1)}</span>
                   <div className="flex items-center gap-1">
                     <Button
                       type="button"
                       size="icon-sm"
                       variant="ghost"
-                      aria-label="Move experience up"
+                      aria-label={t.siteSettings.moveExperienceUp}
                       disabled={index === 0}
                       onClick={() =>
                         updateConfig(current => ({
@@ -680,7 +683,7 @@ export function SiteAdmin({
                       type="button"
                       size="icon-sm"
                       variant="ghost"
-                      aria-label="Move experience down"
+                      aria-label={t.siteSettings.moveExperienceDown}
                       disabled={index === config.workExperience.length - 1}
                       onClick={() =>
                         updateConfig(current => ({
@@ -695,7 +698,7 @@ export function SiteAdmin({
                       type="button"
                       size="icon-sm"
                       variant="ghost"
-                      aria-label="Remove experience"
+                      aria-label={t.siteSettings.removeExperience}
                       onClick={() =>
                         updateConfig(current => ({
                           ...current,
@@ -709,7 +712,7 @@ export function SiteAdmin({
                 </div>
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                   <div className="space-y-1">
-                    <Label htmlFor={`exp-id-${index}`}>ID</Label>
+                    <Label htmlFor={`exp-id-${index}`}>{t.siteSettings.fieldId}</Label>
                     <Input
                       id={`exp-id-${index}`}
                       value={job.id}
@@ -724,7 +727,7 @@ export function SiteAdmin({
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor={`exp-company-${index}`}>Company</Label>
+                    <Label htmlFor={`exp-company-${index}`}>{t.siteSettings.fieldCompany}</Label>
                     <Input
                       id={`exp-company-${index}`}
                       value={job.company}
@@ -739,7 +742,7 @@ export function SiteAdmin({
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor={`exp-title-${index}`}>Title</Label>
+                    <Label htmlFor={`exp-title-${index}`}>{t.siteSettings.fieldTitle}</Label>
                     <Input
                       id={`exp-title-${index}`}
                       value={job.title}
@@ -754,7 +757,7 @@ export function SiteAdmin({
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor={`exp-start-${index}`}>Start</Label>
+                    <Label htmlFor={`exp-start-${index}`}>{t.siteSettings.fieldStart}</Label>
                     <Input
                       id={`exp-start-${index}`}
                       value={job.start}
@@ -769,7 +772,7 @@ export function SiteAdmin({
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor={`exp-end-${index}`}>End</Label>
+                    <Label htmlFor={`exp-end-${index}`}>{t.siteSettings.fieldEnd}</Label>
                     <Input
                       id={`exp-end-${index}`}
                       value={job.end}
@@ -784,7 +787,7 @@ export function SiteAdmin({
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor={`exp-link-${index}`}>Link</Label>
+                    <Label htmlFor={`exp-link-${index}`}>{t.siteSettings.fieldLink}</Label>
                     <Input
                       id={`exp-link-${index}`}
                       value={job.link}

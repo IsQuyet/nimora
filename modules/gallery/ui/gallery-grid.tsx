@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { useI18n } from '@/lib/i18n'
+import { formatYearMonth, useI18n, type Locale } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import type { PublishedGalleryItem } from '../model'
 import { GalleryLightbox } from './lightbox'
@@ -12,19 +12,14 @@ type GalleryGridProps = {
   variant?: 'archive' | 'showcase'
 }
 
-function formatMeta(item: PublishedGalleryItem, locale: string) {
-  const formatter = new Intl.DateTimeFormat(locale === 'zh' ? 'zh-CN' : 'en', {
-    year: 'numeric',
-    month: 'short',
-    timeZone: 'UTC',
-  })
+function formatMeta(item: PublishedGalleryItem, locale: Locale) {
   const parts: string[] = []
   if (item.location) parts.push(item.location)
-  if (item.takenAt) {
-    parts.push(formatter.format(new Date(`${item.takenAt}T00:00:00Z`)))
-  } else {
-    parts.push(formatter.format(new Date(item.publishedAt)))
-  }
+  parts.push(
+    item.takenAt
+      ? formatYearMonth(`${item.takenAt}T00:00:00Z`, locale)
+      : formatYearMonth(item.publishedAt, locale),
+  )
   return parts.join(' · ')
 }
 
@@ -48,7 +43,7 @@ export function GalleryGrid({ items, variant = 'archive' }: GalleryGridProps) {
               <button
                 type="button"
                 onClick={() => setActiveIndex(index)}
-                aria-label={`Preview ${item.title}`}
+                aria-label={t.gallery.previewItem(item.title)}
                 className="block w-full cursor-zoom-in overflow-hidden rounded-xl border border-border/60 bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 <div className="aspect-[4/3] w-full overflow-hidden">
@@ -82,7 +77,7 @@ export function GalleryGrid({ items, variant = 'archive' }: GalleryGridProps) {
               <button
                 type="button"
                 onClick={() => setActiveIndex(index)}
-                aria-label={`Preview ${item.title}`}
+                aria-label={t.gallery.previewItem(item.title)}
                 className="block w-full cursor-zoom-in overflow-hidden rounded-xl border border-border/60 bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 style={{ aspectRatio: `${item.media.width} / ${item.media.height}` }}
               >

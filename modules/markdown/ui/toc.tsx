@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { ChevronDownIcon } from 'lucide-react'
+import { useI18n } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import type { MarkdownHeading } from '../headings'
 
@@ -94,6 +95,7 @@ function HeadingList({
 
 /** 文章目录：宽屏停靠在阅读辅栏随滚动高亮当前章节，窄屏折叠在正文上方。 */
 export function TableOfContents({ headings, variant }: TableOfContentsProps) {
+  const { t } = useI18n()
   const [activeId, setActiveId] = useState<string | null>(() => headings[0]?.id ?? null)
   const detailsRef = useRef<HTMLDetailsElement>(null)
 
@@ -133,10 +135,10 @@ export function TableOfContents({ headings, variant }: TableOfContentsProps) {
         className="group rounded-lg border border-border px-4 py-3"
       >
         <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-medium text-foreground outline-offset-4 outline-ring focus-visible:outline-2 [&::-webkit-details-marker]:hidden">
-          <span>On this page</span>
+          <span>{t.blog.tableOfContents}</span>
           <ChevronDownIcon className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
         </summary>
-        <nav aria-label="On this page" className="mt-3">
+        <nav aria-label={t.blog.tableOfContents} className="mt-3">
           <HeadingList
             headings={headings}
             activeId={activeId}
@@ -151,8 +153,8 @@ export function TableOfContents({ headings, variant }: TableOfContentsProps) {
   }
 
   return (
-    <nav aria-label="On this page">
-      <h2 className="mb-3 text-xs font-medium text-muted-foreground">On this page</h2>
+    <nav aria-label={t.blog.tableOfContents}>
+      <h2 className="mb-3 text-xs font-medium text-muted-foreground">{t.blog.tableOfContents}</h2>
       <HeadingList
         headings={headings}
         activeId={activeId}
