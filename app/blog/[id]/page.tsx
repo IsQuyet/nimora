@@ -59,9 +59,12 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
             </>
           }
         >
-          <time dateTime={post.publishedAt} className="mb-6 block text-sm text-muted-foreground">
-            {dateFormatter.format(new Date(post.publishedAt))}
-          </time>
+          <header className="mb-8 max-w-160 space-y-2">
+            <h1 className="text-2xl font-medium">{post.title}</h1>
+            <time dateTime={post.publishedAt} className="block text-sm text-muted-foreground">
+              {dateFormatter.format(new Date(post.publishedAt))}
+            </time>
+          </header>
           {headings.length > 0 && (
             <div className="mb-8 max-w-160 md:hidden">
               <TableOfContents headings={headings} variant="inline" />

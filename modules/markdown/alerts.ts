@@ -1,6 +1,7 @@
 import type { Blockquote, Paragraph, Root } from 'mdast'
 import type { Plugin } from 'unified'
 import { visit } from 'unist-util-visit'
+import { ALERT_ICON_SHAPES, lucideHastSvg } from './icons'
 
 /** 支持的提示块类型与标题，语法与 GitHub 的 `> [!NOTE]` 一致。 */
 export const ALERT_TITLES = {
@@ -32,7 +33,13 @@ function convertAlert(node: Blockquote) {
   const title: Paragraph = {
     type: 'paragraph',
     children: [{ type: 'text', value: ALERT_TITLES[type] }],
-    data: { hProperties: { className: ['markdown-alert-title'] } },
+    data: {
+      hProperties: { className: ['markdown-alert-title'] },
+      hChildren: [
+        lucideHastSvg(16, ALERT_ICON_SHAPES[type]),
+        { type: 'text', value: ALERT_TITLES[type] },
+      ],
+    },
   }
   node.children.unshift(title)
   node.data = {
