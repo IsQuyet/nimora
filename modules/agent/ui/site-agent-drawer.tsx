@@ -12,6 +12,7 @@ import {
   SheetTrigger,
 } from '@/components/ui/sheet'
 import { authClient } from '@/modules/auth/client'
+import { isAdminViewer, type ViewerSessionShape } from '@/modules/auth/model'
 import type { AgentModelOption, AgentProtocol } from '../model'
 import { AgentWorkspace } from './agent-workspace'
 
@@ -55,7 +56,7 @@ export function SiteAgentDrawer({
   const session = authClient.useSession()
   const [open, setOpen] = useState(false)
 
-  if (!session.data) return null
+  if (!isAdminViewer(session.data as ViewerSessionShape | null | undefined)) return null
 
   const routeContext = extractAgentPostContext(pathname)
 

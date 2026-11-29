@@ -306,19 +306,20 @@ describe('管理员认证与数据库会话', () => {
     expect(await app.getAdminSession()).not.toBeNull()
   })
 
-  it('其他 GitHub 账号即使姓名邮箱相同或提交管理员字段，也不能登记用户和会话', async () => {
+  it('其他 GitHub 账号可登记普通成员会话但绝不取得管理员身份，提交管理员字段也无效', async () => {
     githubId = '5678'
-    const authorization = await beginSignIn({ additionalData: { githubId: '1234' } })
+    const authorization = await beginSignIn({ additionalData: { githubId: '1234', isAdmin: true } })
     const response = await finishSignIn(authorization)
 
     expect(response.status).toBe(302)
-    const target = new URL(response.headers.get('location')!, environment.SITE_URL)
-    expect(target.pathname).toBe('/admin/login')
-    expect(target.searchParams.get('error')).toBe('account_not_allowed')
-    expect(await queryRows(database, sql`SELECT * FROM "user"`)).toEqual([])
-    expect(await queryRows(database, sql`SELECT * FROM account`)).toEqual([])
-    expect(await queryRows(database, sql`SELECT * FROM session`)).toEqual([])
+    expect(await queryRows(database, sql`SELECT id FROM "user"`)).toHaveLength(1)
+    expect(await queryRows(database, sql`SELECT id FROM session`)).toHaveLength(1)
+    const viewer = await app.getAuthSession()
+    expect(viewer).not.toBeNull()
+    expect(viewer?.isAdmin).toBe(false)
+    expect(viewer?.blocked).toBe(false)
     expect(await app.getAdminSession()).toBeNull()
+    await expect(app.requireAdminSession()).rejects.toThrow()
   })
 
   it('取消 GitHub 授权不会登记用户，也不冒充站点账号准入错误', async () => {
@@ -378,10 +379,9 @@ describe('管理员认证与数据库会话', () => {
 
     expect(await app.getAdminSession()).toBeNull()
     expect(await queryRows(database, sql`SELECT "accountId" FROM account`)).toEqual([{ accountId: '1234' }])
-    const response = await finishSignIn(await beginSignIn())
-    expect(new URL(response.headers.get('location')!, environment.SITE_URL).searchParams.get('error'))
-      .toBe('account_not_allowed')
-    expect(await queryRows(database, sql`SELECT * FROM session`)).toHaveLength(1)
+    await finishSignIn(await beginSignIn())
+    expect(await app.getAdminSession()).toBeNull()
+    expect((await app.getAuthSession())?.isAdmin).toBe(false)
   })
 
   it('撤销失败时明确报错并保留 Cookie，原会话可以重试撤销', async () => {

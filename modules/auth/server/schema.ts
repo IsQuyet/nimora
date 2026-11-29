@@ -45,3 +45,12 @@ export const verification = pgTable('verification', {
   createdAt: timestamp('createdAt', { withTimezone: true, mode: 'date' }).notNull(),
   updatedAt: timestamp('updatedAt', { withTimezone: true, mode: 'date' }).notNull(),
 }, table => [index('verification_identifier_idx').on(table.identifier)])
+
+export const userControls = pgTable('user_controls', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  status: text('status', { enum: ['active', 'blocked'] }).notNull().default('active'),
+  note: text('note').notNull().default(''),
+  updatedAt: text('updated_at').notNull(),
+})

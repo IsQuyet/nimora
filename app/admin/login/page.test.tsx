@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import LoginPage from './page'
 
-const mocks = vi.hoisted(() => ({ getAdminSession: vi.fn(), getAuthOptions: vi.fn() }))
+const mocks = vi.hoisted(() => ({ getAuthSession: vi.fn(), getAuthOptions: vi.fn() }))
 vi.mock('@/modules/auth/server/auth', () => mocks)
 vi.mock('next/navigation', async importOriginal => ({
   ...await importOriginal<typeof import('next/navigation')>(),
@@ -10,7 +10,7 @@ vi.mock('next/navigation', async importOriginal => ({
 }))
 
 beforeEach(() => {
-  mocks.getAdminSession.mockReset().mockResolvedValue(null)
+  mocks.getAuthSession.mockReset().mockResolvedValue(null)
   mocks.getAuthOptions.mockReset().mockReturnValue({})
 })
 
@@ -54,5 +54,20 @@ describe('管理员登录提示', () => {
     const generateButton = screen.getByRole('button', { name: 'Generate AUTH_SECRET' })
     fireEvent.click(generateButton)
     expect(screen.getByRole('button', { name: 'Regenerate AUTH_SECRET' })).toBeDefined()
+  })
+
+  it('已登录的非管理员账号展示受限说明与退出按钮，不再显示登录入口', async () => {
+    mocks.getAuthSession.mockResolvedValue({
+      session: { id: 's2' },
+      user: { id: 'u2', name: 'Guest' },
+      isAdmin: false,
+      blocked: false,
+    })
+    render(await LoginPage({ searchParams: Promise.resolve({}) }))
+
+    expect(screen.getByText(/Signed in as Guest/)).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeDefined()
+    expect(screen.getByRole('link', { name: 'Back to site' }).getAttribute('href')).toBe('/')
+    expect(screen.queryByRole('button', { name: 'Continue with GitHub' })).toBeNull()
   })
 })
