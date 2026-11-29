@@ -15,7 +15,7 @@ import { createAgentConversationStore } from '@/modules/agent/server/conversatio
 import { resolveConfiguredModelTarget } from '@/modules/agent/server/provider-store'
 import { withAdmin } from '@/modules/auth/server/admin'
 import { createConfiguredMediaStorage } from '@/modules/media/server/storage'
-import { hasAllowedAgentOrigin, jsonAgentError } from './guards'
+import { hasAllowedOrigin, jsonError } from '@/lib/server/request-guards'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
@@ -30,11 +30,11 @@ const agentChatRequestSchema = z.object({
 export async function POST(request: Request) {
   await connection()
   try {
-    if (!hasAllowedAgentOrigin(request)) {
-      return jsonAgentError('This agent request origin is not allowed.', 403)
+    if (!hasAllowedOrigin(request)) {
+      return jsonError('This agent request origin is not allowed.', 403)
     }
     if (!isDatabaseConfigured()) {
-      return jsonAgentError('Database (DATABASE_URL) is not configured.', 503)
+      return jsonError('Database (DATABASE_URL) is not configured.', 503)
     }
 
     const authorized = await withAdmin(async () => {
@@ -42,18 +42,18 @@ export async function POST(request: Request) {
       try {
         body = await request.json()
       } catch {
-        return jsonAgentError('Invalid JSON request body.', 400)
+        return jsonError('Invalid JSON request body.', 400)
       }
 
       const parsed = agentChatRequestSchema.safeParse(body)
       if (!parsed.success) {
-        return jsonAgentError('Messages array must contain at least one message.', 400)
+        return jsonError('Messages array must contain at least one message.', 400)
       }
 
       const database = await getSharedDatabase()
       const resolvedTarget = await resolveConfiguredModelTarget(database, parsed.data.model)
       if (!resolvedTarget) {
-        return jsonAgentError(
+        return jsonError(
           'No enabled AI provider or model is configured. Configure one in Settings → Agent.',
           503,
         )
@@ -114,12 +114,12 @@ export async function POST(request: Request) {
     })
 
     if (!authorized.authorized) {
-      return jsonAgentError('Sign in as admin to use the writing assistant.', 401)
+      return jsonError('Sign in as admin to use the writing assistant.', 401)
     }
     return authorized.value
   } catch (error) {
     unstable_rethrow(error)
     console.error('管理员 Agent 响应失败。', error)
-    return jsonAgentError('Could not complete the agent request.', 500)
+    return jsonError('Could not complete the agent request.', 500)
   }
 }

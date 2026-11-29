@@ -92,12 +92,6 @@ export function withAdminSiteMediaDatabase<T>(
   return withAdmin(() => withDatabase(async database => operation(database, await createConfiguredMediaStorage(database))))
 }
 
-export async function getSiteAdminMedia() {
-  const result = await withAdminSiteMediaDatabase((database, storage) => listSiteAdminMedia(database, storage))
-  if (!result.authorized) redirect(routes.admin.login)
-  return result.value
-}
-
 /** 单次鉴权与单数据库连接顺序加载 Media & Gallery 合并管理页所需全部数据，避免并发连接竞争 PGlite 事务。 */
 export async function getAdminMediaPageData() {
   const result = await withAdmin(() =>
@@ -105,10 +99,10 @@ export async function getAdminMediaPageData() {
       const storageSettings = await getMediaStorageSettingsView(database)
       const storage = await createConfiguredMediaStorage(database)
       const galleryItems = await createGalleryStore(database).listAll()
-      const assets = (await createMediaStore(database, storage).list()).filter(
-        asset => asset.state === 'ready',
-      )
       const mediaItems = await listSiteAdminMedia(database, storage)
+      const assets = mediaItems
+        .map(item => item.asset)
+        .filter(asset => asset.state === 'ready')
       return { galleryItems, assets, mediaItems, storageSettings }
     }),
   )

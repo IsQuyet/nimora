@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type ChangeEvent } from 'react'
+import { useMemo, useState, type ChangeEvent } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Trash2Icon, UploadIcon } from 'lucide-react'
@@ -39,8 +39,8 @@ const dateFormatter = new Intl.DateTimeFormat('en', {
 export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
   const router = useRouter()
   const [editingId, setEditingId] = useState<string | null>(null)
-  const [mediaOptions, setMediaOptions] = useState<MediaAsset[]>(assets)
-  const [mediaId, setMediaId] = useState<string>(assets[0]?.id ?? '')
+  const [uploadedAssets, setUploadedAssets] = useState<MediaAsset[]>([])
+  const [selectedMediaId, setSelectedMediaId] = useState<string>(assets[0]?.id ?? '')
   const [title, setTitle] = useState('')
   const [caption, setCaption] = useState('')
   const [location, setLocation] = useState('')
@@ -55,6 +55,15 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
     signInRequired?: boolean
   } | null>(null)
 
+  const mediaOptions = useMemo(() => {
+    const assetIds = new Set(assets.map(item => item.id))
+    return [...uploadedAssets.filter(item => !assetIds.has(item.id)), ...assets]
+  }, [assets, uploadedAssets])
+  const mediaId =
+    selectedMediaId && mediaOptions.some(item => item.id === selectedMediaId)
+      ? selectedMediaId
+      : (mediaOptions[0]?.id ?? '')
+  const setMediaId = setSelectedMediaId
   const selectedMedia = mediaOptions.find(asset => asset.id === mediaId) ?? null
 
   function resetForm() {
@@ -95,7 +104,7 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
         state: 'ready',
         createdAt: new Date().toISOString(),
       }
-      setMediaOptions(previous => [asset, ...previous.filter(entry => entry.id !== asset.id)])
+      setUploadedAssets(previous => [asset, ...previous.filter(entry => entry.id !== asset.id)])
       setMediaId(uploaded.id)
       if (!title.trim()) {
         const defaultTitle = uploaded.originalName.replace(/\.[^.]*$/, '').trim()

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PublishedGalleryItem } from '@/modules/gallery/model'
+import { DEFAULT_SEARCH_PAGE_LIMIT, searchQuerySchema } from './model'
 import { executeSiteSearch, parseSearchTerms, stripMarkdownForSearch } from './engine'
 
 const samplePosts = [
@@ -96,5 +97,12 @@ describe('站内搜索引擎与分词打分', () => {
     })
     expect(galleryResult.hits).toHaveLength(1)
     expect(galleryResult.hits[0]).toMatchObject({ kind: 'gallery', location: 'Kobe' })
+  })
+
+  it('非法或越界 limit 查询参数安全回退到默认分页大小，不抛出校验异常', () => {
+    expect(searchQuerySchema.parse({ q: 'nim', limit: 'invalid' }).limit).toBe(DEFAULT_SEARCH_PAGE_LIMIT)
+    expect(searchQuerySchema.parse({ q: 'nim', limit: 999 }).limit).toBe(DEFAULT_SEARCH_PAGE_LIMIT)
+    expect(searchQuerySchema.parse({ q: 'nim', limit: -5 }).limit).toBe(DEFAULT_SEARCH_PAGE_LIMIT)
+    expect(searchQuerySchema.parse({ q: 'nim', limit: 15 }).limit).toBe(15)
   })
 })

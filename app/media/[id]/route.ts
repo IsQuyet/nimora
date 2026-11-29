@@ -24,30 +24,42 @@ export async function GET(request: Request, { params }: MediaRouteContext) {
   const parsed = mediaIdSchema.safeParse(candidate)
   if (!parsed.success) return notFound()
 
-  const found = await withDatabase(async database => {
+  const requestEtag = request.headers.get('if-none-match')
+
+  const result = await withDatabase(async database => {
     const storage = await createConfiguredMediaStorage(database)
     const asset = await createMediaStore(database, storage).get(parsed.data)
-    if (!asset || asset.state !== 'ready') return null
+    if (!asset || asset.state !== 'ready') return { status: 'missing' as const }
+
     const publicAsset = await isSiteMediaPublished(database, asset.id)
-    const bytes = publicAsset || Boolean(await getAdminSession()) ? await storage.read(asset) : null
-    return { asset, publicAsset, bytes }
-  })
-  if (!found) return notFound()
-  const { asset, publicAsset, bytes } = found
+    if (!publicAsset && !(await getAdminSession())) {
+      return { status: 'missing' as const }
+    }
 
-  if (!publicAsset && !(await getAdminSession())) return notFound()
-  if (!bytes) return notFound()
+    const etag = `"${asset.sha256}"`
+    const cacheHeaders = {
+      'Cache-Control': publicAsset ? 'public, max-age=31536000, immutable' : 'private, no-store',
+      'Content-Type': asset.mediaType,
+      'Content-Disposition': 'inline',
+      'ETag': etag,
+      'X-Content-Type-Options': 'nosniff',
+      'Cross-Origin-Resource-Policy': 'same-origin',
+    }
+    if (requestEtag === etag) {
+      return { status: 'not_modified' as const, headers: cacheHeaders }
+    }
 
-  const etag = `"${asset.sha256}"`
-  const headers = new Headers({
-    'Cache-Control': publicAsset ? 'public, max-age=31536000, immutable' : 'private, no-store',
-    'Content-Length': String(bytes.byteLength),
-    'Content-Type': asset.mediaType,
-    'Content-Disposition': 'inline',
-    'ETag': etag,
-    'X-Content-Type-Options': 'nosniff',
-    'Cross-Origin-Resource-Policy': 'same-origin',
+    const bytes = await storage.read(asset)
+    if (!bytes) return { status: 'missing' as const }
+    return { status: 'ok' as const, headers: cacheHeaders, bytes }
   })
-  if (request.headers.get('if-none-match') === etag) return new Response(null, { status: 304, headers })
-  return new Response(bytes, { headers })
+
+  if (result.status === 'missing') return notFound()
+  if (result.status === 'not_modified') {
+    return new Response(null, { status: 304, headers: result.headers })
+  }
+
+  const headers = new Headers(result.headers)
+  headers.set('Content-Length', String(result.bytes.byteLength))
+  return new Response(result.bytes, { headers })
 }

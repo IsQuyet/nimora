@@ -17,7 +17,7 @@ export const searchQuerySchema = z.object({
     .transform(value => value.trim().slice(0, MAX_SEARCH_QUERY_LENGTH))
     .default(''),
   scope: searchScopeSchema.default('all'),
-  limit: z.coerce.number().int().min(1).max(MAX_SEARCH_LIMIT).default(DEFAULT_SEARCH_PAGE_LIMIT),
+  limit: z.coerce.number().int().min(1).max(MAX_SEARCH_LIMIT).catch(DEFAULT_SEARCH_PAGE_LIMIT),
 })
 
 export type SearchSnippetSegment = {

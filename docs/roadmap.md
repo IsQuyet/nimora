@@ -66,7 +66,11 @@
   - [x] 放弃访客网页端自带 Key（BYOK，规避浏览器 `localStorage` XSS 泄密与中转信任问题）；已基于 PostgreSQL 原子配额与 90s 单并发短锁实现站长可控的访客只读 AI 对话与免费额度（`/admin/settings/agent` 开关、模型 `publicEnabled` 白名单与用户封禁）。
   - [x] 延续站内工具只读隔离与 `save_post_draft` 基于 `post_revisions` 的 HMAC 人工审批边界。
 - [x] **原生纯文本评论与精选可见性治理（`modules/comments` + `/admin/comments`）**：
-  - [x] 三层身份（访客 / GitHub 普通登录用户 / 管理员），评论纯文本两级讨论（不做 Markdown 与附件），默认 `pending` 仅本人与管理员即时可见、管理员精选后对全站公开，配套防刷限流与用户封禁控制。
+  - [x] 三层身份（访客 / GitHub 普通登录用户 / 管理员），支持扁平两级讨论与 `@被回复人` 语义标记（`replyToUserId`），纯文本无附件，默认 `pending` 仅本人与管理员即时可见、管理员精选后公开，配套防刷限流与用户封禁控制。
+- [x] **全站 i18n、交互抛光与统一就地写作工作台**：
+  - [x] 服务端 Cookie + `Accept-Language` + 站点默认语言零闪烁双语解析（`lib/i18n/` 中英强类型词典 + 顶栏 `LocaleMenu`），覆盖全站页面、Server Action、API 限额报错、本地化日期与 AI 对话语言协同。
+  - [x] 模型列表刷新严格收口到后台 `/admin/settings/agent`，前后台对话模型选择器仅保留只读搜索与切换；移除未鉴权管理导航闪现及普通用户文章/画廊越权操作入口，升级字号阶梯与触控点击区域，危险操作统一使用 `<AlertDialog>` 二次确认。
+  - [x] 升级 CodeMirror 6 编辑器（格式工具栏、快捷键、行首 `/` 块菜单、KaTeX `$$...$$` / Mermaid / Alert / 表格实时排版、Split/Preview 切换与拖拽粘贴传图），并以同一 `PostEditor` 内核打通 `/blog/[id]` 按需就地编辑与 `/admin/posts/*` 完整工作台，实时同步未保存草稿上下文到 AI 抽屉。
 
 ### Phase 3：线上真实环境闭环验收
 - [x] 已绑定 Vercel 与 `IsQuyet/nimora`（生产分支 `main`），并完成多轮生产部署（均 Ready）。

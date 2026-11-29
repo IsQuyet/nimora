@@ -20,7 +20,7 @@ import {
 } from '@/modules/agent/server/quota-store'
 import { withAuthUser } from '@/modules/auth/server/user'
 import { createPostStore } from '@/modules/posts/server/store'
-import { hasAllowedAgentOrigin, jsonAgentError } from '../admin/agent/guards'
+import { hasAllowedOrigin, jsonError } from '@/lib/server/request-guards'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
@@ -44,11 +44,11 @@ function hasFileAttachmentPart(messages: unknown[]): boolean {
 export async function POST(request: Request) {
   await connection()
   try {
-    if (!hasAllowedAgentOrigin(request)) {
-      return jsonAgentError('This agent request origin is not allowed.', 403)
+    if (!hasAllowedOrigin(request)) {
+      return jsonError('This agent request origin is not allowed.', 403)
     }
     if (!isDatabaseConfigured()) {
-      return jsonAgentError('Database (DATABASE_URL) is not configured.', 503)
+      return jsonError('Database (DATABASE_URL) is not configured.', 503)
     }
 
     const authorized = await withAuthUser(async authSession => {
@@ -56,15 +56,15 @@ export async function POST(request: Request) {
       try {
         body = await request.json()
       } catch {
-        return jsonAgentError('Invalid JSON request body.', 400)
+        return jsonError('Invalid JSON request body.', 400)
       }
 
       const parsed = publicAgentChatRequestSchema.safeParse(body)
       if (!parsed.success) {
-        return jsonAgentError('Messages array must contain between 1 and 60 messages.', 400)
+        return jsonError('Messages array must contain between 1 and 60 messages.', 400)
       }
       if (hasFileAttachmentPart(parsed.data.messages)) {
-        return jsonAgentError('File attachments are not enabled in public chat.', 400)
+        return jsonError('File attachments are not enabled in public chat.', 400)
       }
 
       const database = await getSharedDatabase()
@@ -77,7 +77,7 @@ export async function POST(request: Request) {
       if (existingConversation) {
         const ownedByUser = await conversationStore.getConversation(conversationId, { userId })
         if (!ownedByUser) {
-          return jsonAgentError('You do not have access to this conversation.', 403)
+          return jsonError('You do not have access to this conversation.', 403)
         }
       }
 
@@ -85,7 +85,7 @@ export async function POST(request: Request) {
         publicOnly: true,
       })
       if (!resolvedTarget) {
-        return jsonAgentError('No public AI model is currently enabled.', 503)
+        return jsonError('No public AI model is currently enabled.', 503)
       }
 
       let contextPostId: string | null = null
@@ -205,14 +205,14 @@ export async function POST(request: Request) {
 
     if (!authorized.authorized) {
       return authorized.reason === 'blocked'
-        ? jsonAgentError('Your account has been restricted from using AI chat.', 403)
-        : jsonAgentError('Sign in with GitHub to use the site assistant.', 401)
+        ? jsonError('Your account has been restricted from using AI chat.', 403)
+        : jsonError('Sign in with GitHub to use the site assistant.', 401)
     }
 
     return authorized.value
   } catch (error) {
     unstable_rethrow(error)
     console.error('公开 Agent 响应失败。', error)
-    return jsonAgentError('Could not complete the agent request.', 500)
+    return jsonError('Could not complete the agent request.', 500)
   }
 }
