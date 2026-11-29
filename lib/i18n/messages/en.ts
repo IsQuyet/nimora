@@ -373,6 +373,47 @@ export const enMessages = {
     idleHint: 'Type keywords to search across published articles and gallery photos.',
     noResults: (q: string) => `No results matched “${q}”.`,
   },
+  editor: {
+    toolbarLabel: 'Markdown formatting',
+    modeLive: 'Live',
+    modeSplit: 'Split',
+    modePreview: 'Preview',
+    undo: 'Undo',
+    redo: 'Redo',
+    heading2: 'Heading 2',
+    heading3: 'Heading 3',
+    bold: 'Bold',
+    italic: 'Italic',
+    strikethrough: 'Strikethrough',
+    inlineCode: 'Inline code',
+    link: 'Link',
+    bulletList: 'Bullet list',
+    orderedList: 'Ordered list',
+    taskList: 'Task list',
+    quote: 'Quote',
+    calloutNote: 'Note callout',
+    codeBlock: 'Code block',
+    table: 'Table',
+    mathBlock: 'Math block',
+    mermaidBlock: 'Mermaid diagram',
+    divider: 'Divider',
+    slashMenuLabel: 'Insert Markdown block',
+    slashHint: 'Type / at line start for blocks · drop or paste images',
+    uploadingImage: 'Uploading pasted image…',
+    uploadImageFailed: 'Could not upload pasted or dropped image.',
+    unsupportedImageType: 'Unsupported image format.',
+    editInline: 'Edit inline',
+    exitInline: 'Exit inline editor',
+    loadingInlineEditor: 'Loading inline editor…',
+    openAdminWorkspace: 'Full admin workspace',
+    saveDraftBtn: 'Save draft',
+    publishBtn: 'Publish',
+    titleLabel: 'Title',
+    descriptionLabel: 'Description',
+    bodyLabel: 'Body',
+    titlePlaceholder: 'Untitled post',
+    descriptionPlaceholder: 'Optional short summary…',
+  },
 }
 
 export type Messages = {
@@ -639,4 +680,5 @@ export type Messages = {
     idleHint: string
     noResults: (q: string) => string
   }
+  editor: { [K in keyof typeof enMessages.editor]: string }
 }

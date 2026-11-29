@@ -1,5 +1,5 @@
 import { createRef } from 'react'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { EditorView } from '@codemirror/view'
 import { describe, expect, it, vi } from 'vitest'
 import { MarkdownEditor, type MarkdownEditorHandle } from './editor'
@@ -171,5 +171,54 @@ describe('Markdown 实时编辑器', () => {
     expect(view.dom.querySelector(`img[src="/media/${id}"]`)).toBeNull()
     expect(view.contentDOM.textContent).toContain(mediaSyntax)
     expect(view.state.doc.toString()).toBe(source)
+  })
+
+  it('支持格式工具栏、/ 块命令菜单、KaTeX 公式实时排版（忽略单个 $ 价格）以及粘贴图片回调', async () => {
+    const onChange = vi.fn()
+    const onImageFiles = vi.fn()
+    render(
+      <>
+        <label id="body-label">Body</label>
+        <MarkdownEditor
+          id="body"
+          labelId="body-label"
+          value={'hello'}
+          onChange={onChange}
+          onImageFiles={onImageFiles}
+        />
+      </>,
+    )
+
+    const view = editor()
+    act(() => view.dispatch({ selection: { anchor: 0, head: 5 } }))
+    fireEvent.click(screen.getByRole('button', { name: 'Bold' }))
+    expect(view.state.doc.toString()).toBe('**hello**')
+
+    act(() => view.dispatch({
+      changes: { from: 0, to: view.state.doc.length, insert: '/ta' },
+      selection: { anchor: 3 },
+    }))
+    await waitFor(() => {
+      expect(screen.getByRole('listbox', { name: 'Insert Markdown block' })).toBeDefined()
+    })
+    fireEvent.mouseDown(screen.getByRole('option', { name: /Task list/ }))
+    expect(view.state.doc.toString()).toBe('- [ ] ')
+
+    const mathAndPrice = 'Price $5 to $10 and inline $$E = mc^2$$.\n\n> [!NOTE]\n> Callout\n\nTail'
+    act(() => view.dispatch({
+      changes: { from: 0, to: view.state.doc.length, insert: mathAndPrice },
+      selection: { anchor: mathAndPrice.length },
+    }))
+    await waitFor(() => {
+      expect(view.dom.querySelector('.cm-md-math-inline .katex')).not.toBeNull()
+      expect(view.dom.querySelector('.cm-md-alert-badge-note')?.textContent).toBe('NOTE')
+    })
+    expect(view.contentDOM.textContent).toContain('Price $5 to $10')
+
+    const imgFile = new File(['png'], 'paste.png', { type: 'image/png' })
+    fireEvent.paste(view.contentDOM, {
+      clipboardData: { files: [imgFile] },
+    })
+    expect(onImageFiles).toHaveBeenCalledWith([imgFile])
   })
 })

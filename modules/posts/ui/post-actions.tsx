@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { LinkIcon, PencilIcon } from 'lucide-react'
+import { LinkIcon, PenLineIcon, PencilIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { TextMorph } from '@/components/motion/text-morph'
 import { useI18n } from '@/lib/i18n'
@@ -41,7 +41,13 @@ function CopyLink() {
 }
 
 /** 针对当前文章的操作。编辑入口只在已登录管理员的浏览器里出现。 */
-export function PostActions({ postId }: { postId: string }) {
+export function PostActions({
+  postId,
+  onEnterInlineEdit,
+}: {
+  postId: string
+  onEnterInlineEdit?: () => void
+}) {
   const { t } = useI18n()
   const session = authClient.useSession()
   const isAdmin = isAdminViewer(session.data as ViewerSessionShape | null | undefined)
@@ -49,6 +55,12 @@ export function PostActions({ postId }: { postId: string }) {
   return (
     <div className="flex flex-wrap gap-x-6 gap-y-3 md:flex-col md:items-start">
       <CopyLink />
+      {isAdmin && onEnterInlineEdit && (
+        <Button type="button" variant="quiet" size="text" onClick={onEnterInlineEdit}>
+          <PenLineIcon />
+          {t.editor.editInline}
+        </Button>
+      )}
       {isAdmin && (
         <Button asChild variant="quiet" size="text">
           <Link href={routes.admin.post(postId)}>
