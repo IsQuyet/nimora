@@ -142,14 +142,14 @@ export function SearchTrigger() {
           }}
           className="fixed inset-x-3 top-14 z-50 mx-auto flex max-h-[calc(100dvh-5rem)] max-w-2xl flex-col overflow-hidden rounded-2xl border bg-popover text-popover-foreground shadow-xl sm:inset-x-6 sm:top-20"
         >
-          <DialogPrimitive.Title className="sr-only">Search site</DialogPrimitive.Title>
+          <DialogPrimitive.Title className="sr-only">{t.searchPage.dialogTitle}</DialogPrimitive.Title>
 
           <div className="flex items-center gap-2 border-b px-4 py-3">
             <SearchIcon className="size-4 shrink-0 text-muted-foreground" />
             <input
               ref={inputRef}
-              aria-label="Search posts and photos"
-              placeholder="Search articles and gallery..."
+              aria-label={t.searchPage.dialogInputLabel}
+              placeholder={t.searchPage.dialogPlaceholder}
               value={query}
               onChange={event => setQuery(event.target.value)}
               onKeyDown={handleInputKeyDown}
@@ -160,7 +160,7 @@ export function SearchTrigger() {
                 type="button"
                 variant="ghost"
                 size="icon"
-                aria-label="Clear search"
+                aria-label={t.searchPage.clearSearch}
                 onClick={() => {
                   setQuery('')
                   inputRef.current?.focus()
@@ -217,13 +217,13 @@ export function SearchTrigger() {
 
           {trimmedQuery && (
             <div className="flex items-center justify-between border-t px-4 py-2.5 text-xs text-muted-foreground">
-              <span>Use ↑/↓ to select, Enter to open</span>
+              <span>{t.searchPage.keyboardHint}</span>
               <Link
                 href={routes.searchWith(query, scope)}
                 onClick={closeDialog}
                 className="font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground"
               >
-                Open search page ({activeResponse.total})
+                {t.searchPage.openSearchPage(activeResponse.total)}
               </Link>
             </div>
           )}

@@ -2,6 +2,7 @@
 
 import { useActionState } from 'react'
 import { Button } from '@/components/ui/button'
+import { useI18n } from '@/lib/i18n'
 import type { RestoreFormState } from '../history'
 import { routes } from '@/lib/routes'
 
@@ -11,19 +12,20 @@ type RestoreFormProps = {
 }
 
 export function RestoreForm({ action, disabled }: RestoreFormProps) {
+  const { t } = useI18n()
   const [state, formAction, pending] = useActionState(action, { status: 'idle' })
 
   return (
-    <form action={formAction} aria-label="Restore revision" className="space-y-3">
+    <form action={formAction} aria-label={t.posts.restoreFormLabel} className="space-y-3">
       <p className="text-sm text-muted-foreground">
-        Restore this snapshot into the draft without changing the published version.
+        {t.posts.restoreDesc}
       </p>
       <Button type="submit" disabled={disabled || pending} aria-busy={pending}>
-        {pending ? 'Restoring…' : 'Restore draft'}
+        {pending ? t.posts.restoring : t.posts.restoreDraftBtn}
       </Button>
       {disabled && (
         <p className="text-sm text-muted-foreground">
-          This revision matches the current draft.
+          {t.posts.matchesCurrentDraft}
         </p>
       )}
       {state.status === 'error' && (
@@ -38,7 +40,7 @@ export function RestoreForm({ action, disabled }: RestoreFormProps) {
                 rel="noopener noreferrer"
                 className="underline underline-offset-4"
               >
-                Sign in in a new tab
+                {t.posts.signInNewTab}
               </a>
             </>
           )}

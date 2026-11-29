@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation'
 import { Focus } from '@/components/layout/canvas'
 import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
-import { getMessages } from '@/lib/i18n'
+import { getMessages, type Messages } from '@/lib/i18n'
 import { getRequestLocale } from '@/lib/i18n/server'
 import { getAuthOptions, getAuthSession } from '@/modules/auth/server/auth'
 import { AdminOAuthSetupGuide } from '@/modules/auth/ui/admin-setup-tools'
@@ -14,7 +14,10 @@ import { isDatabaseConfigured } from '@/lib/server/platform'
 import { getSiteUrl } from '@/lib/server/site-config'
 import { routes } from '@/lib/routes'
 
-export const metadata: Metadata = { title: 'Sign in' }
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getRequestLocale()
+  return { title: getMessages(locale).authUi.signInTitle }
+}
 
 function resolveOriginSafely() {
   try {
@@ -28,11 +31,11 @@ type LoginPageProps = {
   searchParams: Promise<{ error?: string }>
 }
 
-function getSignInErrorMessage(error: string) {
-  if (error === 'account_not_allowed') return 'This GitHub account is not allowed to manage this site.'
-  if (error === 'internal_server_error') return 'Sign-in is unavailable. Please check the server logs.'
+function getSignInErrorMessage(error: string, t: Messages) {
+  if (error === 'account_not_allowed') return t.authUi.errNotAllowed
+  if (error === 'internal_server_error') return t.authUi.errServerUnavailable
 
-  return 'GitHub sign-in could not be completed. Please try signing in again.'
+  return t.authUi.errDefault
 }
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
@@ -81,8 +84,8 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
     <Focus>
       <main>
         <PageHeader
-          title="Sign in"
-          description={<p>Sign in with the GitHub account configured to manage this site.</p>}
+          title={t.authUi.signInTitle}
+          description={<p>{t.authUi.signInDesc}</p>}
         />
         <div className="space-y-6">
           {configured ? (
@@ -92,7 +95,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           )}
           {error && (
             <p role="alert" className="text-sm text-muted-foreground">
-              {getSignInErrorMessage(error)}
+              {getSignInErrorMessage(error, t)}
             </p>
           )}
         </div>

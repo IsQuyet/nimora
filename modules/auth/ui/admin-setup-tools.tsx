@@ -4,15 +4,9 @@ import { useState, useSyncExternalStore } from 'react'
 import { CheckIcon, CopyIcon, ExternalLinkIcon, KeyRoundIcon, Loader2Icon, SearchIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input, Label } from '@/components/primitives/field'
+import { useI18n } from '@/lib/i18n'
 
 const emptySubscribe = () => () => {}
-
-const REQUIRED_ENV_VARIABLES = [
-  { name: 'GITHUB_CLIENT_ID', kind: 'Plain / Config', source: 'Client ID from GitHub OAuth App (Step 1)' },
-  { name: 'GITHUB_CLIENT_SECRET', kind: 'Secret', source: 'Client secret generated in Step 1' },
-  { name: 'ADMIN_GITHUB_ID', kind: 'Plain / Config', source: 'Numeric user ID looked up in Step 2' },
-  { name: 'AUTH_SECRET', kind: 'Secret', source: 'Random 32-byte key generated in Step 3' },
-] as const
 
 function useBrowserOrigin(fallbackOrigin: string): string {
   return useSyncExternalStore(
@@ -26,7 +20,8 @@ function normalizeOrigin(origin: string): string {
   return origin.trim().replace(/\/+$/, '')
 }
 
-function CopyButton({ value, label = 'Copy' }: { value: string; label?: string }) {
+function CopyButton({ value, label }: { value: string; label?: string }) {
+  const { t } = useI18n()
   const [copied, setCopied] = useState(false)
 
   async function handleCopy() {
@@ -43,7 +38,7 @@ function CopyButton({ value, label = 'Copy' }: { value: string; label?: string }
   return (
     <Button type="button" variant="outline" size="sm" onClick={() => void handleCopy()} disabled={!value}>
       {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
-      {copied ? 'Copied' : label}
+      {copied ? t.authUi.copied : (label ?? t.authUi.copy)}
     </Button>
   )
 }
@@ -71,6 +66,7 @@ function generateBase64Secret(): string {
 }
 
 export function GitHubIdLookup() {
+  const { t } = useI18n()
   const [username, setUsername] = useState('')
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState<{ id: string; login: string } | null>(null)
@@ -90,21 +86,21 @@ export function GitHubIdLookup() {
         headers: { Accept: 'application/vnd.github+json' },
       })
       if (response.status === 404) {
-        setError(`GitHub user "${clean}" not found.`)
+        setError(t.authUi.githubUserNotFound(clean))
         return
       }
       if (!response.ok) {
-        setError(`GitHub API returned HTTP ${response.status}.`)
+        setError(t.authUi.githubApiError(response.status))
         return
       }
       const payload = (await response.json()) as { id?: number; login?: string }
       if (typeof payload.id !== 'number') {
-        setError('Could not read numeric user ID from GitHub response.')
+        setError(t.authUi.githubNumericIdError)
         return
       }
       setResult({ id: String(payload.id), login: payload.login || clean })
     } catch {
-      setError('Failed to reach api.github.com from this browser.')
+      setError(t.authUi.githubNetworkError)
     } finally {
       setLoading(false)
     }
@@ -114,7 +110,7 @@ export function GitHubIdLookup() {
     <div className="space-y-3">
       <form onSubmit={event => void handleLookup(event)} className="flex flex-wrap items-end gap-2">
         <div className="min-w-48 flex-1 space-y-1.5">
-          <Label htmlFor="github-id-lookup-username">GitHub username</Label>
+          <Label htmlFor="github-id-lookup-username">{t.authUi.githubUsernameLabel}</Label>
           <Input
             id="github-id-lookup-username"
             placeholder="octocat"
@@ -124,7 +120,7 @@ export function GitHubIdLookup() {
         </div>
         <Button type="submit" variant="outline" disabled={loading || !username.trim()}>
           {loading ? <Loader2Icon className="size-4 animate-spin" /> : <SearchIcon className="size-4" />}
-          Lookup ID
+          {t.authUi.lookupIdBtn}
         </Button>
       </form>
 
@@ -148,6 +144,7 @@ export function GitHubIdLookup() {
 }
 
 export function AuthSecretGenerator() {
+  const { t } = useI18n()
   const [secret, setSecret] = useState('')
 
   function handleGenerate() {
@@ -159,7 +156,7 @@ export function AuthSecretGenerator() {
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="outline" size="sm" onClick={handleGenerate}>
           <KeyRoundIcon className="size-3.5" />
-          {secret ? 'Regenerate AUTH_SECRET' : 'Generate AUTH_SECRET'}
+          {secret ? t.authUi.regenerateSecret : t.authUi.generateSecret}
         </Button>
         {secret && <CopyButton value={secret} />}
       </div>
@@ -180,57 +177,66 @@ export function CallbackUrlBox({ fallbackOrigin = '' }: { fallbackOrigin?: strin
 }
 
 export function AdminOAuthSetupGuide({ fallbackOrigin = '' }: { fallbackOrigin?: string }) {
+  const { t } = useI18n()
   const origin = normalizeOrigin(useBrowserOrigin(fallbackOrigin))
   const homepageUrl = origin || '/'
+  const requiredEnvVariables = [
+    { name: 'GITHUB_CLIENT_ID', kind: t.authUi.envKindPlain, source: t.authUi.envClientIdSource },
+    { name: 'GITHUB_CLIENT_SECRET', kind: t.authUi.envKindSecret, source: t.authUi.envClientSecretSource },
+    { name: 'ADMIN_GITHUB_ID', kind: t.authUi.envKindPlain, source: t.authUi.envAdminIdSource },
+    { name: 'AUTH_SECRET', kind: t.authUi.envKindSecret, source: t.authUi.envAuthSecretSource },
+  ] as const
 
   return (
     <div className="space-y-6 rounded-2xl border p-5 text-sm">
       <div className="space-y-1">
-        <h2 className="font-medium text-foreground">Set up GitHub admin sign-in</h2>
+        <h2 className="font-medium text-foreground">{t.authUi.oauthSetupTitle}</h2>
         <p className="text-sm text-muted-foreground">
-          Complete these four steps on this page to configure GitHub OAuth and enable <code>/admin</code> sign-in.
+          {t.authUi.oauthSetupDescPrefix} <code>/admin</code> {t.authUi.oauthSetupDescSuffix}
         </p>
       </div>
 
       <section className="space-y-3 border-t pt-4">
         <div className="space-y-1">
-          <p className="text-sm font-medium text-foreground">1. Create a GitHub OAuth App</p>
+          <p className="text-sm font-medium text-foreground">{t.authUi.step1Title}</p>
           <p className="text-sm text-muted-foreground">
-            Open{' '}
+            {t.authUi.step1OpenPrefix}{' '}
             <a
               href="https://github.com/settings/applications/new"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 font-medium text-foreground underline underline-offset-4"
             >
-              GitHub → New OAuth App
+              {t.authUi.step1LinkText}
               <ExternalLinkIcon className="size-3.5" />
             </a>
-            , enter any <strong className="font-medium text-foreground">Application name</strong> (such as{' '}
-            <code className="text-foreground">Nimora</code>), and paste the two URLs below:
+            {t.authUi.step1Mid} <strong className="font-medium text-foreground">{t.authUi.step1AppNameStrong}</strong> {t.authUi.step1SuchAs}{' '}
+            <code className="text-foreground">Nimora</code>
+            {t.authUi.step1Tail}
           </p>
         </div>
 
-        <CopyableCodeRow label="Homepage URL" value={homepageUrl} />
+        <CopyableCodeRow label={t.authUi.homepageUrlLabel} value={homepageUrl} />
         <CopyableCodeRow
-          label="Authorization callback URL"
+          label={t.authUi.callbackUrlLabel}
           value={origin ? `${origin}/api/auth/callback/github` : '/api/auth/callback/github'}
         />
 
         <p className="text-sm text-muted-foreground">
-          Click <strong className="font-medium text-foreground">Register application</strong>, copy the{' '}
-          <strong className="font-medium text-foreground">Client ID</strong>, then click{' '}
-          <strong className="font-medium text-foreground">Generate a new client secret</strong> and copy the secret
-          before leaving the page (GitHub only displays the full secret once).
+          {t.authUi.step1RegisterClick} <strong className="font-medium text-foreground">{t.authUi.step1RegisterStrong}</strong>
+          {t.authUi.step1RegisterCopy}{' '}
+          <strong className="font-medium text-foreground">{t.authUi.step1ClientIdStrong}</strong>
+          {t.authUi.step1ThenClick}{' '}
+          <strong className="font-medium text-foreground">{t.authUi.step1GenerateSecretStrong}</strong>{' '}
+          {t.authUi.step1Finish}
         </p>
       </section>
 
       <section className="space-y-2.5 border-t pt-4">
         <div className="space-y-1">
-          <p className="text-sm font-medium text-foreground">2. Find your numeric ADMIN_GITHUB_ID</p>
+          <p className="text-sm font-medium text-foreground">{t.authUi.step2Title}</p>
           <p className="text-sm text-muted-foreground">
-            Only this single GitHub account is allowed to manage this site. Look up your numeric user ID by username
-            below (do not use your username or Client ID).
+            {t.authUi.step2Desc}
           </p>
         </div>
         <GitHubIdLookup />
@@ -238,10 +244,9 @@ export function AdminOAuthSetupGuide({ fallbackOrigin = '' }: { fallbackOrigin?:
 
       <section className="space-y-2.5 border-t pt-4">
         <div className="space-y-1">
-          <p className="text-sm font-medium text-foreground">3. Generate AUTH_SECRET</p>
+          <p className="text-sm font-medium text-foreground">{t.authUi.step3Title}</p>
           <p className="text-sm text-muted-foreground">
-            Signs admin sessions and encrypts S3/R2 and AI provider keys saved in PostgreSQL. Generate once and keep it
-            unchanged across redeploys.
+            {t.authUi.step3Desc}
           </p>
         </div>
         <AuthSecretGenerator />
@@ -249,15 +254,15 @@ export function AdminOAuthSetupGuide({ fallbackOrigin = '' }: { fallbackOrigin?:
 
       <section className="space-y-3 border-t pt-4 text-sm text-muted-foreground">
         <div className="space-y-1">
-          <p className="font-medium text-foreground">4. Save these 4 environment variables and restart</p>
+          <p className="font-medium text-foreground">{t.authUi.step4Title}</p>
           <p>
-            Add the 4 variables below to your deployment environment variables or <code className="text-foreground">.env</code>{' '}
-            file, then redeploy or restart the app and refresh this page to sign in.
+            {t.authUi.step4DescPrefix} <code className="text-foreground">.env</code>{' '}
+            {t.authUi.step4DescSuffix}
           </p>
         </div>
 
         <ul className="space-y-2">
-          {REQUIRED_ENV_VARIABLES.map(variable => (
+          {requiredEnvVariables.map(variable => (
             <li
               key={variable.name}
               className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-muted/40 px-3.5 py-2.5"
@@ -271,15 +276,14 @@ export function AdminOAuthSetupGuide({ fallbackOrigin = '' }: { fallbackOrigin?:
                 </div>
                 <p className="text-xs">{variable.source}</p>
               </div>
-              <CopyButton value={variable.name} label="Copy name" />
+              <CopyButton value={variable.name} label={t.authUi.copyNameLabel} />
             </li>
           ))}
         </ul>
 
         <p>
-          Storage (S3 / Cloudflare R2) and AI provider keys are configured inside{' '}
-          <code className="text-foreground">/admin/settings</code> after signing in—no extra environment variables are
-          needed.
+          {t.authUi.step4FooterPrefix}{' '}
+          <code className="text-foreground">/admin/settings</code> {t.authUi.step4FooterSuffix}
         </p>
       </section>
     </div>

@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Input, Label, Textarea } from '@/components/primitives/field'
+import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import { mediaImageFormats, type MediaAsset } from '@/modules/media/model'
 import { uploadMediaFile } from '@/modules/media/upload-client'
@@ -31,13 +32,9 @@ type GalleryAdminProps = {
   assets: MediaAsset[]
 }
 
-const dateFormatter = new Intl.DateTimeFormat('en', {
-  dateStyle: 'medium',
-  timeZone: 'UTC',
-})
-
 export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
   const router = useRouter()
+  const { t, formatDate } = useI18n()
   const [editingId, setEditingId] = useState<string | null>(null)
   const [uploadedAssets, setUploadedAssets] = useState<MediaAsset[]>([])
   const [selectedMediaId, setSelectedMediaId] = useState<string>(assets[0]?.id ?? '')
@@ -110,12 +107,12 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
         const defaultTitle = uploaded.originalName.replace(/\.[^.]*$/, '').trim()
         if (defaultTitle) setTitle(defaultTitle)
       }
-      setFeedback({ status: 'success', message: `Uploaded "${uploaded.originalName}".` })
+      setFeedback({ status: 'success', message: t.mediaAdmin.galleryUploadedFeedback(uploaded.originalName) })
       router.refresh()
     } catch (error) {
       setFeedback({
         status: 'error',
-        message: error instanceof Error ? error.message : 'Could not upload the image.',
+        message: error instanceof Error ? error.message : t.mediaAdmin.galleryUploadError,
       })
     } finally {
       setUploading(false)
@@ -125,7 +122,7 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
   async function handleSave(status: GalleryStatus) {
     if (saving || uploading) return
     if (!mediaId) {
-      setFeedback({ status: 'error', message: 'Upload or select an image first.' })
+      setFeedback({ status: 'error', message: t.mediaAdmin.gallerySelectFirst })
       return
     }
     setSaving(true)
@@ -144,7 +141,7 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
         resetForm()
         setFeedback({
           status: 'success',
-          message: status === 'published' ? 'Gallery item published.' : 'Gallery draft saved.',
+          message: status === 'published' ? t.mediaAdmin.galleryPublished : t.mediaAdmin.galleryDraftSaved,
         })
         router.refresh()
       } else {
@@ -155,7 +152,7 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
         })
       }
     } catch {
-      setFeedback({ status: 'error', message: 'Could not save this gallery item. Please try again.' })
+      setFeedback({ status: 'error', message: t.mediaAdmin.gallerySaveError })
     } finally {
       setSaving(false)
     }
@@ -171,7 +168,7 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
       if (result.status === 'success') {
         setFeedback({
           status: 'success',
-          message: nextStatus === 'published' ? 'Gallery item published.' : 'Moved back to draft.',
+          message: nextStatus === 'published' ? t.mediaAdmin.galleryPublished : t.mediaAdmin.galleryMovedToDraft,
         })
         router.refresh()
       } else {
@@ -182,7 +179,7 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
         })
       }
     } catch {
-      setFeedback({ status: 'error', message: 'Could not update the publish status.' })
+      setFeedback({ status: 'error', message: t.mediaAdmin.galleryStatusError })
     } finally {
       setBusyItemId(null)
     }
@@ -198,7 +195,7 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
       const result = await deleteGalleryItemAction(target.id)
       if (result.status === 'success') {
         if (editingId === target.id) resetForm()
-        setFeedback({ status: 'success', message: 'Gallery item removed.' })
+        setFeedback({ status: 'success', message: t.mediaAdmin.galleryRemoved })
         router.refresh()
       } else {
         setFeedback({
@@ -208,7 +205,7 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
         })
       }
     } catch {
-      setFeedback({ status: 'error', message: 'Could not delete this gallery item.' })
+      setFeedback({ status: 'error', message: t.mediaAdmin.galleryDeleteError })
     } finally {
       setBusyItemId(null)
     }
@@ -220,15 +217,15 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 id="gallery-editor-heading" className="text-lg font-medium">
-              {editingId ? 'Edit photo' : 'Add photo'}
+              {editingId ? t.mediaAdmin.editPhoto : t.mediaAdmin.addPhoto}
             </h2>
             <p className="text-sm text-muted-foreground">
-              Upload a new image or reuse a ready asset from your media library.
+              {t.mediaAdmin.editorHint}
             </p>
           </div>
           {editingId && (
             <Button type="button" variant="outline" size="sm" onClick={resetForm}>
-              Cancel edit
+              {t.mediaAdmin.cancelEdit}
             </Button>
           )}
         </div>
@@ -246,7 +243,7 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
                   className="h-full w-full object-contain"
                 />
               ) : (
-                <span className="text-sm text-muted-foreground">No image selected</span>
+                <span className="text-sm text-muted-foreground">{t.mediaAdmin.noImageSelected}</span>
               )}
             </div>
 
@@ -254,9 +251,9 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
               <Button asChild variant="outline" disabled={uploading}>
                 <label className="cursor-pointer">
                   <UploadIcon />
-                  <span>{uploading ? 'Uploading…' : 'Upload new image'}</span>
+                  <span>{uploading ? t.mediaAdmin.uploading : t.mediaAdmin.uploadNewImage}</span>
                   <input
-                    aria-label="Upload new image"
+                    aria-label={t.mediaAdmin.uploadNewImage}
                     type="file"
                     accept={mediaImageFormats.map(format => format.mediaType).join(',')}
                     disabled={uploading}
@@ -268,14 +265,14 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="gallery-media-select">Existing media asset</Label>
+              <Label htmlFor="gallery-media-select">{t.mediaAdmin.existingMediaAsset}</Label>
               <select
                 id="gallery-media-select"
                 value={mediaId}
                 onChange={event => setMediaId(event.target.value)}
                 className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground outline-offset-2 outline-ring focus-visible:outline-2"
               >
-                {mediaOptions.length === 0 && <option value="">No uploaded media yet</option>}
+                {mediaOptions.length === 0 && <option value="">{t.mediaAdmin.noUploadedMediaOption}</option>}
                 {mediaOptions.map(asset => (
                   <option key={asset.id} value={asset.id}>
                     {asset.originalName} ({asset.width}×{asset.height})
@@ -287,39 +284,39 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
 
           <div className="space-y-4 md:col-span-7">
             <div className="space-y-1.5">
-              <Label htmlFor="gallery-title">Title</Label>
+              <Label htmlFor="gallery-title">{t.mediaAdmin.fieldTitle}</Label>
               <Input
                 id="gallery-title"
                 value={title}
                 onChange={event => setTitle(event.target.value)}
-                placeholder="Morning light over the harbor"
+                placeholder={t.mediaAdmin.titlePlaceholder}
               />
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="gallery-caption">Caption</Label>
+              <Label htmlFor="gallery-caption">{t.mediaAdmin.fieldCaption}</Label>
               <Textarea
                 id="gallery-caption"
                 rows={3}
                 value={caption}
                 onChange={event => setCaption(event.target.value)}
-                placeholder="Optional note about the frame, camera, or context."
+                placeholder={t.mediaAdmin.captionPlaceholder}
               />
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label htmlFor="gallery-location">Location</Label>
+                <Label htmlFor="gallery-location">{t.mediaAdmin.fieldLocation}</Label>
                 <Input
                   id="gallery-location"
                   value={location}
                   onChange={event => setLocation(event.target.value)}
-                  placeholder="Kyoto"
+                  placeholder={t.mediaAdmin.locationPlaceholder}
                 />
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="gallery-taken-at">Date taken</Label>
+                <Label htmlFor="gallery-taken-at">{t.mediaAdmin.fieldTakenAt}</Label>
                 <Input
                   id="gallery-taken-at"
                   type="date"
@@ -336,14 +333,14 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
                 disabled={saving || uploading}
                 onClick={() => { void handleSave('draft') }}
               >
-                {saving ? 'Saving…' : 'Save draft'}
+                {saving ? t.mediaAdmin.saving : t.mediaAdmin.saveDraftBtn}
               </Button>
               <Button
                 type="button"
                 disabled={saving || uploading}
                 onClick={() => { void handleSave('published') }}
               >
-                {saving ? 'Saving…' : 'Publish photo'}
+                {saving ? t.mediaAdmin.saving : t.mediaAdmin.publishPhotoBtn}
               </Button>
             </div>
           </div>
@@ -357,7 +354,7 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
             <p>{feedback.message}</p>
             {feedback.signInRequired && (
               <a href={routes.admin.login} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
-                Sign in in a new tab
+                {t.posts.signInNewTab}
               </a>
             )}
           </div>
@@ -366,11 +363,11 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
 
       <section aria-labelledby="gallery-list-heading" className="space-y-4">
         <h2 id="gallery-list-heading" className="text-lg font-medium">
-          All photos ({items.length})
+          {t.mediaAdmin.allPhotosHeading(items.length)}
         </h2>
 
         {items.length > 0 ? (
-          <ul aria-label="Gallery items" className="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3">
+          <ul aria-label={t.mediaAdmin.galleryItemsAria} className="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3">
             {items.map(item => {
               const isBusy = busyItemId === item.id
               return (
@@ -391,7 +388,7 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
                     <div className="flex items-baseline justify-between gap-2">
                       <h3 className="truncate font-medium">{item.title}</h3>
                       <span className="shrink-0 text-xs text-muted-foreground">
-                        {item.status === 'published' ? 'Published' : 'Draft'}
+                        {item.status === 'published' ? t.mediaAdmin.statusPublished : t.mediaAdmin.statusDraft}
                       </span>
                     </div>
                     {item.caption && (
@@ -400,7 +397,7 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
                     <p className="text-xs text-muted-foreground">
                       {[
                         item.location || null,
-                        item.takenAt ? dateFormatter.format(new Date(`${item.takenAt}T00:00:00Z`)) : null,
+                        item.takenAt ? formatDate(`${item.takenAt}T00:00:00Z`, 'medium') : null,
                         `${item.media.width}×${item.media.height}`,
                       ].filter(Boolean).join(' · ')}
                     </p>
@@ -409,7 +406,7 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
                   <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-sm">
                     <div className="flex flex-wrap items-center gap-2">
                       <Button type="button" variant="quiet" size="text" onClick={() => startEdit(item)}>
-                        Edit
+                        {t.mediaAdmin.actionEdit}
                       </Button>
                       <Button
                         type="button"
@@ -418,14 +415,14 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
                         disabled={isBusy}
                         onClick={() => { void handleToggleStatus(item) }}
                       >
-                        {item.status === 'published' ? 'Unpublish' : 'Publish'}
+                        {item.status === 'published' ? t.mediaAdmin.actionUnpublish : t.mediaAdmin.actionPublish}
                       </Button>
                       {item.status === 'published' && (
                         <Link
                           href={routes.galleryItem(item.id)}
                           className="text-xs underline underline-offset-4 transition-colors hover:text-muted-foreground"
                         >
-                          View
+                          {t.mediaAdmin.actionView}
                         </Link>
                       )}
                     </div>
@@ -437,7 +434,7 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
                       onClick={() => setPendingDelete(item)}
                     >
                       <Trash2Icon />
-                      Delete
+                      {t.common.delete}
                     </Button>
                   </div>
                 </li>
@@ -445,23 +442,21 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
             })}
           </ul>
         ) : (
-          <p className="text-muted-foreground">No gallery photos yet.</p>
+          <p className="text-muted-foreground">{t.mediaAdmin.noGalleryPhotosYet}</p>
         )}
       </section>
 
       <AlertDialog open={pendingDelete !== null} onOpenChange={open => { if (!open) setPendingDelete(null) }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete gallery item?</AlertDialogTitle>
+            <AlertDialogTitle>{t.mediaAdmin.deleteGalleryTitle}</AlertDialogTitle>
             <AlertDialogDescription>
-              {pendingDelete
-                ? `"${pendingDelete.title}" will be removed from the gallery. The underlying file remains in the media library.`
-                : ''}
+              {pendingDelete ? t.mediaAdmin.deleteGalleryDesc(pendingDelete.title) : ''}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => { void confirmDelete() }}>Delete</AlertDialogAction>
+            <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { void confirmDelete() }}>{t.common.delete}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

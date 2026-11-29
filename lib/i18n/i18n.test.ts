@@ -3,7 +3,13 @@ import {
   enMessages,
   formatDate,
   formatDateTime,
+  formatYearMonth,
+  getMessages,
+  LOCALE_META,
+  MESSAGES_BY_LOCALE,
   resolveEffectiveLocale,
+  resolveLocaleFromAcceptLanguage,
+  SUPPORTED_LOCALES,
   zhMessages,
 } from './index'
 
@@ -81,5 +87,18 @@ describe('i18n 词典一致性与区域解析', () => {
 
     expect(formatDate('2026-11-29T10:00:00.000Z', 'zh')).toContain('2026')
     expect(formatDateTime('2026-11-29T10:00:00.000Z', 'en')).toContain('2026')
+    expect(formatYearMonth('2026-11', 'zh')).toContain('2026')
+    expect(formatYearMonth('2026-11', 'en')).toContain('2026')
+    expect(resolveLocaleFromAcceptLanguage('zh-TW,zh;q=0.9,en;q=0.8')).toBe('zh')
+    expect(resolveLocaleFromAcceptLanguage('ja-JP,fr;q=0.8')).toBe('en')
+  })
+
+  it('LOCALE_META 与 MESSAGES_BY_LOCALE 完整覆盖所有 SUPPORTED_LOCALES', () => {
+    for (const locale of SUPPORTED_LOCALES) {
+      expect(LOCALE_META[locale].intlTag.length).toBeGreaterThan(0)
+      expect(LOCALE_META[locale].nativeLabel.length).toBeGreaterThan(0)
+      expect(LOCALE_META[locale].agentReplyRule.length).toBeGreaterThan(0)
+      expect(MESSAGES_BY_LOCALE[locale]).toBe(getMessages(locale))
+    }
   })
 })

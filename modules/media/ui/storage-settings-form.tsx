@@ -16,7 +16,7 @@ import {
 
 export function StorageSettingsForm({ initial }: { initial: MediaStorageSettingsView }) {
   const router = useRouter()
-  const { formatDateTime } = useI18n()
+  const { t, formatDateTime } = useI18n()
   const [settings, setSettings] = useState<MediaStorageSettingsView>(initial)
   const [mode, setMode] = useState<MediaStorageMode>(initial.mode)
   const [bucket, setBucket] = useState(initial.bucket)
@@ -79,8 +79,8 @@ export function StorageSettingsForm({ initial }: { initial: MediaStorageSettings
         status: 'success',
         message:
           result.settings.mode === 's3'
-            ? 'S3 / R2 storage settings saved.'
-            : 'Switched to local disk storage.',
+            ? t.mediaAdmin.storageSavedS3
+            : t.mediaAdmin.storageSavedLocal,
       })
       router.refresh()
     } finally {
@@ -94,24 +94,24 @@ export function StorageSettingsForm({ initial }: { initial: MediaStorageSettings
         <div className="flex items-center gap-2 font-medium text-foreground">
           <HardDriveIcon className="size-4" />
           <span>
-            Active backend:{' '}
+            {t.mediaAdmin.storageActiveBackend}{' '}
             {settings.activeMode === 's3'
               ? `S3 / R2 (${settings.bucket})`
               : settings.activeMode === 'local'
-                ? 'Local disk'
-                : 'Not configured'}
+                ? t.mediaAdmin.storageLocalDisk
+                : t.mediaAdmin.storageNotConfigured}
           </span>
         </div>
         {settings.updatedAt && (
           <span className="text-sm text-muted-foreground">
-            Updated {formatDateTime(settings.updatedAt)}
+            {t.mediaAdmin.storageUpdatedAt(formatDateTime(settings.updatedAt))}
           </span>
         )}
       </div>
 
       {!settings.encryptionReady && (
         <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">
-          AUTH_SECRET is not configured, so object storage credentials cannot be saved.
+          {t.mediaAdmin.storageEncryptionMissing}
         </p>
       )}
 
@@ -130,7 +130,7 @@ export function StorageSettingsForm({ initial }: { initial: MediaStorageSettings
           </span>
           {feedback.signInRequired && (
             <Button asChild size="sm" variant="outline">
-              <Link href={routes.admin.login}>Sign in</Link>
+              <Link href={routes.admin.login}>{t.authUi.signInTitle}</Link>
             </Button>
           )}
         </div>
@@ -138,7 +138,7 @@ export function StorageSettingsForm({ initial }: { initial: MediaStorageSettings
 
       <section className="space-y-5 rounded-2xl border p-5">
         <div className="space-y-2">
-          <Label>Storage backend</Label>
+          <Label>{t.mediaAdmin.storageBackendLabel}</Label>
           <div className="flex flex-wrap gap-2">
             {settings.hasPersistentDisk && (
               <Button
@@ -147,7 +147,7 @@ export function StorageSettingsForm({ initial }: { initial: MediaStorageSettings
                 size="sm"
                 onClick={() => setMode('local')}
               >
-                Local disk (.data/media)
+                {t.mediaAdmin.storageLocalDiskOption}
               </Button>
             )}
             <Button
@@ -156,12 +156,12 @@ export function StorageSettingsForm({ initial }: { initial: MediaStorageSettings
               size="sm"
               onClick={() => setMode('s3')}
             >
-              S3 / Cloudflare R2
+              {t.mediaAdmin.storageS3Option}
             </Button>
           </div>
           {!settings.hasPersistentDisk && (
             <p className="text-xs text-muted-foreground">
-              Serverless deployment requires S3-compatible object storage.
+              {t.mediaAdmin.storageServerlessHint}
             </p>
           )}
         </div>
@@ -169,17 +169,17 @@ export function StorageSettingsForm({ initial }: { initial: MediaStorageSettings
         {mode === 's3' && (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="storage-bucket">Bucket</Label>
+              <Label htmlFor="storage-bucket">{t.mediaAdmin.storageBucketLabel}</Label>
               <Input
                 id="storage-bucket"
-                placeholder="Bucket name"
+                placeholder={t.mediaAdmin.storageBucketPlaceholder}
                 value={bucket}
                 onChange={event => setBucket(event.target.value)}
               />
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="storage-region">Region</Label>
+              <Label htmlFor="storage-region">{t.mediaAdmin.storageRegionLabel}</Label>
               <Input
                 id="storage-region"
                 placeholder="auto"
@@ -189,7 +189,7 @@ export function StorageSettingsForm({ initial }: { initial: MediaStorageSettings
             </div>
 
             <div className="space-y-2 md:col-span-2">
-              <Label htmlFor="storage-endpoint">Endpoint URL</Label>
+              <Label htmlFor="storage-endpoint">{t.mediaAdmin.storageEndpointLabel}</Label>
               <Input
                 id="storage-endpoint"
                 placeholder="https://..."
@@ -199,29 +199,29 @@ export function StorageSettingsForm({ initial }: { initial: MediaStorageSettings
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="storage-access-key">Access Key ID</Label>
+              <Label htmlFor="storage-access-key">{t.mediaAdmin.storageAccessKeyLabel}</Label>
               <Input
                 id="storage-access-key"
-                placeholder="Access Key ID"
+                placeholder={t.mediaAdmin.storageAccessKeyLabel}
                 value={accessKeyId}
                 onChange={event => setAccessKeyId(event.target.value)}
               />
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="storage-secret-key">Secret Access Key</Label>
+              <Label htmlFor="storage-secret-key">{t.mediaAdmin.storageSecretKeyLabel}</Label>
               <Input
                 id="storage-secret-key"
                 type="password"
                 autoComplete="new-password"
-                placeholder={settings.hasSecretAccessKey ? settings.secretAccessKeyMask : 'Secret Access Key'}
+                placeholder={settings.hasSecretAccessKey ? settings.secretAccessKeyMask : t.mediaAdmin.storageSecretKeyLabel}
                 value={secretAccessKey}
                 onChange={event => setSecretAccessKey(event.target.value)}
               />
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="storage-prefix">Key prefix</Label>
+              <Label htmlFor="storage-prefix">{t.mediaAdmin.storageKeyPrefixLabel}</Label>
               <Input
                 id="storage-prefix"
                 placeholder="media"
@@ -238,7 +238,7 @@ export function StorageSettingsForm({ initial }: { initial: MediaStorageSettings
                   onChange={event => setForcePathStyle(event.target.checked)}
                   className="size-4 accent-primary"
                 />
-                <span>Force path-style addressing</span>
+                <span>{t.mediaAdmin.storageForcePathStyle}</span>
               </label>
             </div>
           </div>
@@ -252,7 +252,7 @@ export function StorageSettingsForm({ initial }: { initial: MediaStorageSettings
             onClick={() => void handleTest()}
           >
             {testing ? <Loader2Icon className="size-4 animate-spin" /> : <PlugZapIcon className="size-4" />}
-            {testing ? 'Testing…' : 'Test connection'}
+            {testing ? t.mediaAdmin.storageTesting : t.mediaAdmin.storageTestBtn}
           </Button>
           <Button
             type="button"
@@ -260,7 +260,7 @@ export function StorageSettingsForm({ initial }: { initial: MediaStorageSettings
             onClick={() => void handleSave()}
           >
             {saving ? <Loader2Icon className="size-4 animate-spin" /> : <SaveIcon className="size-4" />}
-            {saving ? 'Saving…' : 'Save'}
+            {saving ? t.mediaAdmin.saving : t.mediaAdmin.storageSaveBtn}
           </Button>
         </div>
       </section>

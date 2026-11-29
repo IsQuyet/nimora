@@ -11,55 +11,68 @@ import { samePostContent } from '@/modules/posts/model'
 import { restoreRevisionAction } from '@/modules/posts/server/actions/history'
 import { RestoreForm } from '@/modules/posts/ui/restore-form'
 import { REVISION_DETAILS_ANCHOR, routes } from '@/lib/routes'
+import { getMessages, LOCALE_META, type Locale } from '@/lib/i18n'
+import { getRequestLocale } from '@/lib/i18n/server'
 import { cn } from '@/lib/utils'
 
-export const metadata: Metadata = { title: 'Revision history' }
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getRequestLocale()
+  return { title: getMessages(locale).posts.revisionHistoryTitle }
+}
 
 type RevisionHistoryPageProps = {
   params: Promise<{ id: string }>
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }
 
-const sourceLabels = {
-  create: 'Created',
-  save: 'Saved',
-  publish: 'Published',
-  import: 'Imported',
-  restore: 'Restored',
-  migration: 'Migrated',
-} satisfies Record<PostRevisionSummary['source'], string>
+function getSourceLabels(locale: Locale): Record<PostRevisionSummary['source'], string> {
+  const t = getMessages(locale)
+  return {
+    create: t.posts.sourceCreate,
+    save: t.posts.sourceSave,
+    publish: t.posts.sourcePublish,
+    import: t.posts.sourceImport,
+    restore: t.posts.sourceRestore,
+    migration: t.posts.sourceMigration,
+  }
+}
 
-const dateFormatter = new Intl.DateTimeFormat('en', {
-  dateStyle: 'medium',
-  timeStyle: 'medium',
-  timeZone: 'UTC',
-})
+function formatUtcTimestamp(iso: string, locale: Locale) {
+  return new Intl.DateTimeFormat(LOCALE_META[locale].intlTag, {
+    dateStyle: 'medium',
+    timeStyle: 'medium',
+    timeZone: 'UTC',
+  }).format(new Date(iso))
+}
 
 const pageLinkClassName = 'underline underline-offset-4 transition-colors hover:text-muted-foreground'
 
 /** 一条修订的编号、时间、来源，以及它与草稿、发布版的关系。 */
-function RevisionFacts({ revision, history, className }: {
+function RevisionFacts({ revision, history, locale, className }: {
   revision: PostRevisionSummary
   history: PostRevisionHistory
+  locale: Locale
   className: string
 }) {
   const { draft, published, page } = history
+  const t = getMessages(locale)
+  const sourceLabels = getSourceLabels(locale)
 
   return (
     <div className={cn('flex flex-wrap text-xs text-muted-foreground', className)}>
-      <span>Revision {revision.id}</span>
+      <span>{t.posts.revisionNumber(revision.id)}</span>
       <time dateTime={revision.createdAt}>
-        {dateFormatter.format(new Date(revision.createdAt))} UTC
+        {formatUtcTimestamp(revision.createdAt, locale)} UTC
       </time>
       <span>{sourceLabels[revision.source]}</span>
-      {revision.id === draft.revisionId && <span className="text-foreground">Last saved revision</span>}
-      {revision.id === published?.revisionId && <span className="text-foreground">Currently published</span>}
+      {revision.id === draft.revisionId && <span className="text-foreground">{t.posts.lastSavedRevision}</span>}
+      {revision.id === published?.revisionId && <span className="text-foreground">{t.posts.currentlyPublishedRevision}</span>}
       {revision.restoredFromRevisionId !== null && (
         <Link
           href={routes.admin.postRevision(draft.id, { page, revisionId: revision.restoredFromRevisionId })}
           className="underline underline-offset-4 transition-colors hover:text-foreground"
         >
-          Restored from revision {revision.restoredFromRevisionId}
+          {t.posts.restoredFromRevision(revision.restoredFromRevisionId)}
         </Link>
       )}
     </div>
@@ -68,8 +81,10 @@ function RevisionFacts({ revision, history, className }: {
 
 export default async function RevisionHistoryPage({ params, searchParams }: RevisionHistoryPageProps) {
   const { id } = await params
-  const history = await getAdminRevisionHistory(id, await searchParams)
+  const [locale, history] = await Promise.all([getRequestLocale(), getAdminRevisionHistory(id, await searchParams)])
   if (!history) notFound()
+  const t = getMessages(locale)
+  const sourceLabels = getSourceLabels(locale)
   const { draft, published, selectedRevision, revisions, page, pageCount, revisionCount } = history
 
   return (
@@ -80,16 +95,12 @@ export default async function RevisionHistoryPage({ params, searchParams }: Revi
           side={
             <>
               <PageHeader
-                title="Revision history"
-                back={{ href: routes.admin.post(id), label: 'Back to editor' }}
-                description={
-                  <p>
-                    {revisionCount} {revisionCount === 1 ? 'revision' : 'revisions'}. Restoring changes only the draft.
-                  </p>
-                }
+                title={t.posts.revisionHistoryTitle}
+                back={{ href: routes.admin.post(id), label: t.posts.backToEditor }}
+                description={<p>{t.posts.revisionCountSummary(revisionCount)}</p>}
               />
               <div className="space-y-6 md:min-h-0 md:overflow-y-auto md:pr-1">
-                <ol aria-label="Revisions" className="border-l">
+                <ol aria-label={t.posts.revisionsListLabel} className="border-l">
                   {revisions.map(revision => {
                     const selected = selectedRevision.id === revision.id
 
@@ -108,21 +119,21 @@ export default async function RevisionHistoryPage({ params, searchParams }: Revi
                         >
                           {revision.title}
                         </Link>
-                        <RevisionFacts revision={revision} history={history} className="gap-x-3 gap-y-0.5" />
+                        <RevisionFacts revision={revision} history={history} locale={locale} className="gap-x-3 gap-y-0.5" />
                       </li>
                     )
                   })}
                 </ol>
-                <nav aria-label="Revision pages" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm">
+                <nav aria-label={t.posts.revisionPagesLabel} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm">
                   {page > 1 && (
                     <Link href={routes.admin.postHistoryPage(id, { page: page - 1, revisionId: selectedRevision.id })} className={pageLinkClassName}>
-                      Previous page
+                      {t.posts.previousPage}
                     </Link>
                   )}
-                  <span className="text-muted-foreground">Page {page} of {pageCount}</span>
+                  <span className="text-muted-foreground">{t.posts.pageOf(page, pageCount)}</span>
                   {page < pageCount && (
                     <Link href={routes.admin.postHistoryPage(id, { page: page + 1, revisionId: selectedRevision.id })} className={pageLinkClassName}>
-                      Next page
+                      {t.posts.nextPage}
                     </Link>
                   )}
                 </nav>
@@ -133,12 +144,12 @@ export default async function RevisionHistoryPage({ params, searchParams }: Revi
           {/* 两栏并排时详情与列表同起于画布顶边，选中后页面回到顶端。上下排列时详情在列表之后，选中后滚到详情。 */}
           <section
             id={REVISION_DETAILS_ANCHOR}
-            aria-label="Revision details"
+            aria-label={t.posts.revisionDetailsLabel}
             className="scroll-mt-(--anchor-top) space-y-8 border-t pt-10 md:scroll-mt-(--canvas-top) md:border-t-0 md:pt-0"
           >
             <header className="space-y-2">
               <h2 className="text-xl font-medium">{selectedRevision.title}</h2>
-              <RevisionFacts revision={selectedRevision} history={history} className="gap-x-4 gap-y-1" />
+              <RevisionFacts revision={selectedRevision} history={history} locale={locale} className="gap-x-4 gap-y-1" />
               {selectedRevision.description && (
                 <p className="text-muted-foreground">{selectedRevision.description}</p>
               )}
@@ -154,9 +165,9 @@ export default async function RevisionHistoryPage({ params, searchParams }: Revi
             <MarkdownComparison
               published={published}
               compared={{
-                label: 'Selected revision',
+                label: t.posts.selectedRevisionLabel,
                 revisionId: selectedRevision.id,
-                detail: `${sourceLabels[selectedRevision.source]} · ${dateFormatter.format(new Date(selectedRevision.createdAt))} UTC`,
+                detail: `${sourceLabels[selectedRevision.source]} · ${formatUtcTimestamp(selectedRevision.createdAt, locale)} UTC`,
                 title: selectedRevision.title,
                 description: selectedRevision.description,
                 body: selectedRevision.body,

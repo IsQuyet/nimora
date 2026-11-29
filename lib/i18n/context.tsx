@@ -10,6 +10,11 @@ import {
 import { enMessages, type Messages } from './messages/en'
 import { zhMessages } from './messages/zh'
 
+const CONTEXT_MESSAGES: Record<Locale, Messages> = {
+  en: enMessages,
+  zh: zhMessages,
+}
+
 type I18nContextValue = {
   locale: Locale
   preference: LocalePreference
@@ -38,7 +43,7 @@ export function I18nProvider({
   children: ReactNode
 }) {
   const value = useMemo<I18nContextValue>(() => {
-    const messages = locale === 'zh' ? zhMessages : enMessages
+    const messages = CONTEXT_MESSAGES[locale]
     return {
       locale,
       preference,

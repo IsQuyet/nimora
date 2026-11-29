@@ -3,19 +3,25 @@
 import { useState, type ReactNode } from 'react'
 import dynamic from 'next/dynamic'
 import { Panes } from '@/components/layout/panes'
+import { useI18n } from '@/lib/i18n'
 import type { MarkdownHeading } from '@/modules/markdown/headings'
 import { TableOfContents } from '@/modules/markdown/ui/toc'
 import { PostActions } from './post-actions'
+
+function InlineEditorLoadingFallback() {
+  const { t } = useI18n()
+  return (
+    <p role="status" className="py-12 text-sm text-muted-foreground">
+      {t.editor.loadingInlineEditor}
+    </p>
+  )
+}
 
 const LazyInlinePostLoader = dynamic(
   () => import('./inline-post-loader').then(module => module.InlinePostLoader),
   {
     ssr: false,
-    loading: () => (
-      <p role="status" className="py-12 text-sm text-muted-foreground">
-        Loading inline editor…
-      </p>
-    ),
+    loading: () => <InlineEditorLoadingFallback />,
   },
 )
 

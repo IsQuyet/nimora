@@ -83,6 +83,14 @@ export const enMessages = {
     allPhotos: 'All photos',
     manageGallery: 'Manage gallery',
     noPublishedWorks: 'No photos yet.',
+    backToGallery: 'Back to gallery',
+    openDetailPage: 'Open detail page',
+    previousPhoto: 'Previous photo',
+    nextPhoto: 'Next photo',
+    closeLightbox: 'Close lightbox',
+    previewItem: (title: string) => `Preview ${title}`,
+    takenAtLabel: (date: string) => `Taken ${date}`,
+    publishedAtLabel: (date: string) => `Published ${date}`,
   },
   comments: {
     heading: 'Comments',
@@ -263,12 +271,80 @@ export const enMessages = {
     attachmentPreviewAlt: 'Attachment preview',
   },
   siteSettings: {
+    pageTitle: 'Site settings',
+    homepagePageTitle: 'Homepage settings',
+    storagePageTitle: 'Storage settings',
+    agentPageTitle: 'Agent settings',
     defaultLocaleLabel: 'Default site language',
     defaultLocaleHint: 'Used when visitors have not explicitly chosen a language.',
     importConfirmTitle: 'Overwrite site configuration?',
     importConfirmDescription:
       'Importing site.json replaces your current site info, profile, projects, and work experience.',
     importConfirmAction: 'Import & overwrite',
+    savedFeedback: 'Site settings saved.',
+    saveErrorFeedback: 'Could not save site settings. Please try again.',
+    exportInvalidFeedback: 'Fix invalid fields before exporting site.json.',
+    importErrorFeedback: 'Could not read or import site.json.',
+    importedFeedback: 'Site configuration imported from JSON.',
+    runtimeStatusHeading: 'Runtime & storage status',
+    localDiskLabel: 'Local disk',
+    localDiskPersistent: 'Persistent',
+    localDiskEphemeral: 'Ephemeral',
+    databaseLabel: 'Database',
+    databaseConnected: 'Connected',
+    databaseMissing: 'Missing',
+    mediaStorageLabel: 'Media storage',
+    mediaStorageReady: 'Ready',
+    mediaStorageUnconfigured: 'Not configured',
+    adminOAuthLabel: 'Admin OAuth',
+    adminOAuthConfigured: 'Configured',
+    adminOAuthDisabled: 'Disabled',
+    exportJson: 'Export site.json',
+    importJson: 'Import site.json',
+    importingJson: 'Importing…',
+    saveSettingsBtn: 'Save site settings',
+    savingBtn: 'Saving…',
+    metadataHeading: 'Site metadata',
+    siteNameLabel: 'Site name',
+    siteDescriptionLabel: 'Site description',
+    profileHeading: 'Profile & social links',
+    displayNameLabel: 'Display name',
+    roleLabel: 'Role',
+    emailLabel: 'Email',
+    introductionLabel: 'Introduction',
+    socialLinksHeading: 'Social links',
+    addLinkBtn: 'Add link',
+    noSocialLinks: 'No social links configured.',
+    socialLabelAria: (n: number) => `Social label ${n}`,
+    socialUrlAria: (n: number) => `Social URL ${n}`,
+    moveSocialUp: 'Move social link up',
+    moveSocialDown: 'Move social link down',
+    removeSocialLink: 'Remove social link',
+    projectsHeading: 'Selected projects',
+    projectsDesc: 'Manage project entries stored in the database. Order and section visibility can still be curated in Homepage.',
+    addProjectBtn: 'Add project',
+    noProjects: 'No projects configured.',
+    projectNumber: (n: number) => `Project #${n}`,
+    moveProjectUp: 'Move project up',
+    moveProjectDown: 'Move project down',
+    removeProject: 'Remove project',
+    fieldId: 'ID',
+    fieldName: 'Name',
+    fieldLink: 'Link',
+    fieldPreviewVideo: 'Preview video URL (optional)',
+    fieldDescription: 'Description',
+    experienceHeading: 'Work experience',
+    experienceDesc: 'Manage work experience entries stored in the database.',
+    addExperienceBtn: 'Add experience',
+    noExperience: 'No work experience configured.',
+    experienceNumber: (n: number) => `Experience #${n}`,
+    moveExperienceUp: 'Move experience up',
+    moveExperienceDown: 'Move experience down',
+    removeExperience: 'Remove experience',
+    fieldCompany: 'Company',
+    fieldTitle: 'Title',
+    fieldStart: 'Start',
+    fieldEnd: 'End',
   },
   agentSettings: {
     officialProviders: 'Official providers',
@@ -357,6 +433,142 @@ export const enMessages = {
     statusModified: 'Unpublished changes',
     updatedAt: (date: string) => `Updated ${date}`,
     viewPublished: 'View published',
+    draftFormLabel: 'Draft',
+    savingStatusLabel: 'Saving status',
+    draftToolsLabel: 'Draft tools',
+    currentEditorText: 'Current editor text',
+    draftBaselineRevision: (rev: number) => `Draft baseline revision ${rev}`,
+    notSavedToServer: 'Not saved to the server',
+    loadPublishedError: 'Could not load the published version.',
+    statusIdle: 'Ready to write.',
+    statusCheckingPending: 'Checking the previous operation…',
+    statusCheckingServer: 'Checking server draft…',
+    statusUnsaved: 'Unsaved changes. Not saved to the server.',
+    statusPublishing: 'Publishing…',
+    statusSaving: 'Saving draft…',
+    statusSaved: 'No unsaved changes.',
+    statusUnconfirmed: 'The previous operation is not confirmed. Your input is preserved.',
+    statusErrorPending: 'Could not confirm the previous operation. Your input is preserved.',
+    statusErrorServer: 'Could not check the server draft. Your input is preserved.',
+    statusInvalid: 'This operation needs your attention.',
+    statusConflict: 'The server draft changed. Both copies are preserved.',
+    statusMissing: 'The server draft is no longer available. Your local copy is preserved.',
+    statusInterrupted: 'Navigation interrupted this operation.',
+    statusDisposed: 'Writing session closed.',
+    localSaved: 'Recovery copy saved on this browser.',
+    localSaving: 'Saving recovery copy on this browser…',
+    localFailed: 'Local recovery is unavailable. Keep this page open or explicitly save to the server.',
+    localIdle: 'No local changes yet.',
+    confirmedReceiptPublish: 'Previous publish confirmed.',
+    confirmedReceiptSave: 'Previous save confirmed.',
+    confirmedPublished: 'Post published.',
+    confirmedSaved: 'Draft saved.',
+    signInNewTab: 'Sign in in a new tab',
+    checkServerDraft: 'Check server draft',
+    retryLocalRecovery: 'Retry local recovery',
+    loadingPublishedVersion: 'Loading published version…',
+    refreshComparison: 'Refresh comparison',
+    compareWithPublished: 'Compare with published',
+    revisionHistory: 'Revision history',
+    downloadSavedDraft: 'Download saved draft',
+    closeComparison: 'Close comparison',
+    localRecoveryTitle: 'Local recovery copies',
+    localRecoveryDesc:
+      'These copies belong to separate writing sessions on this browser. Recovered text remains unsubmitted until you choose Save draft or Publish.',
+    untitledDraft: 'Untitled draft',
+    reviewLocalText: 'Review local text',
+    recoverThisCopy: 'Recover this copy',
+    deleteLocalCopy: 'Delete local copy',
+    continueWithoutRestoring: 'Continue without restoring',
+    conflictSectionLabel: 'Draft conflict',
+    conflictTitle: 'The server draft changed',
+    conflictDesc:
+      'Your text has not been replaced. Review the server copy or keep your local text as a separate unsaved draft.',
+    reviewServerText: 'Review server text',
+    useServerDraft: 'Use server draft',
+    keepLocalAsNewDraft: 'Keep local text as a new draft',
+    reviewServerDraftNewTab: 'Review server draft in a new tab',
+    unconfirmedLabel: 'Unconfirmed operation',
+    unconfirmedPublishTitle: 'Previous publish not confirmed',
+    unconfirmedSaveTitle: 'Previous save not confirmed',
+    unconfirmedDesc:
+      'Checking reads the result without submitting again. Retrying submits the same snapshot shown below, not your newer edits.',
+    reviewSubmittedText: 'Review previously submitted text',
+    checkPreviousOp: 'Check previous operation',
+    retryPreviousPublish: 'Retry previous publish',
+    retryPreviousSave: 'Retry previous save',
+    leaveWarning:
+      'Your changes have not been submitted to the server. A local recovery copy will remain on this browser if it has finished saving.',
+    leavePageTitle: 'Leave this page?',
+    leavePageTail: 'Leaving will not retry an unconfirmed save or publish.',
+    stayOnPage: 'Stay on page',
+    leavePageAction: 'Leave page',
+    leaveInlineTitle: 'Leave inline editor?',
+    leaveInlineTail: 'Unsubmitted changes remain stored locally on this browser until you save a draft.',
+    keepEditing: 'Keep editing',
+    comparisonSectionLabel: 'Rendered version comparison',
+    publishedComparisonTitle: 'Published comparison',
+    publishedRevisionSummary: (revId: number, pubId: number) =>
+      `Published revision ${revId} · Publication ${pubId}`,
+    notPublishedYet: 'This post has not been published yet.',
+    noContentDifferences: 'These versions have no content differences.',
+    publishedVersionLabel: 'Published version',
+    publicationLabel: (pubId: number) => `Publication ${pubId}`,
+    notSavedToRevision: 'Not saved to a revision',
+    revisionNumber: (revId: number) => `Revision ${revId}`,
+    panelTitleSuffix: (label: string) => `${label} title`,
+    panelSummarySuffix: (label: string) => `${label} summary`,
+    panelBodySuffix: (label: string) => `${label} body`,
+    fieldTitle: 'Title',
+    fieldSummary: 'Summary',
+    fieldBody: 'Body',
+    untitled: 'Untitled',
+    noSummary: 'No summary.',
+    noBody: 'Nothing in the body.',
+    editDraftTitle: 'Edit draft',
+    newDraftTitle: 'New draft',
+    newDraftDesc: 'Write in Markdown and save a draft.',
+    backToPosts: 'Back to posts',
+    restoreFormLabel: 'Restore revision',
+    restoreDesc: 'Restore this snapshot into the draft without changing the published version.',
+    restoring: 'Restoring…',
+    restoreDraftBtn: 'Restore draft',
+    matchesCurrentDraft: 'This revision matches the current draft.',
+    revisionHistoryTitle: 'Revision history',
+    backToEditor: 'Back to editor',
+    revisionCountSummary: (count: number) =>
+      `${count} ${count === 1 ? 'revision' : 'revisions'}. Restoring changes only the draft.`,
+    revisionsListLabel: 'Revisions',
+    revisionPagesLabel: 'Revision pages',
+    revisionDetailsLabel: 'Revision details',
+    lastSavedRevision: 'Last saved revision',
+    currentlyPublishedRevision: 'Currently published',
+    restoredFromRevision: (revId: number) => `Restored from revision ${revId}`,
+    previousPage: 'Previous page',
+    nextPage: 'Next page',
+    pageOf: (page: number, pageCount: number) => `Page ${page} of ${pageCount}`,
+    selectedRevisionLabel: 'Selected revision',
+    sourceCreate: 'Created',
+    sourceSave: 'Saved',
+    sourcePublish: 'Published',
+    sourceImport: 'Imported',
+    sourceRestore: 'Restored',
+    sourceMigration: 'Migrated',
+    importTitle: 'Import Markdown',
+    importRule1:
+      'YAML front matter must include title. Description is optional and defaults to an empty string. The id field is optional.',
+    importRule2:
+      'Only the id field selects an existing article, never the filename. Importing completely replaces its draft without publishing.',
+    importRule3:
+      'Without an id, this import attempt creates a new draft. Retrying the same file reuses it. The UTF-8 Markdown body is preserved exactly.',
+    importFileLabel: 'Markdown file',
+    importFileHint: (maxMb: number) => `UTF-8 Markdown, up to ${maxMb} MiB.`,
+    importing: 'Importing…',
+    importDraftBtn: 'Import draft',
+    importFallbackError:
+      'Could not confirm the import. Your file selection is preserved. Check your drafts before retrying.',
+    checkSavedDraftNewTab: 'Check saved draft in a new tab',
+    startNewImport: 'Start new import',
   },
   searchPage: {
     title: 'Search',
@@ -372,6 +584,24 @@ export const enMessages = {
     typeGallery: 'Gallery',
     idleHint: 'Type keywords to search across published articles and gallery photos.',
     noResults: (q: string) => `No results matched “${q}”.`,
+    dialogTitle: 'Search site',
+    dialogInputLabel: 'Search posts and photos',
+    dialogPlaceholder: 'Search articles and gallery...',
+    clearSearch: 'Clear search',
+    keyboardHint: 'Use ↑/↓ to select, Enter to open',
+    openSearchPage: (count: number) => `Open search page (${count})`,
+  },
+  databaseNotice: {
+    ariaLabel: 'Database configuration required',
+    title: 'Database is not configured',
+    adminDescription: 'This serverless deployment requires a PostgreSQL connection before signing in or managing content.',
+    publicDescription:
+      'This serverless deployment is missing DATABASE_URL, so posts, gallery items, and site data are unavailable until a database is connected.',
+    envPrefix: 'Set',
+    envSuffix: 'in your platform environment variables and trigger a redeploy to initialize tables and default sample content.',
+    selfHostedPrefix: 'For self-hosted deployments with persistent local storage, unset',
+    selfHostedMiddle: 'or run in',
+    selfHostedSuffix: 'mode.',
   },
   editor: {
     toolbarLabel: 'Markdown formatting',
@@ -414,6 +644,244 @@ export const enMessages = {
     titlePlaceholder: 'Untitled post',
     descriptionPlaceholder: 'Optional short summary…',
   },
+  mediaAdmin: {
+    pageTitle: 'Media & Gallery',
+    pageDesc:
+      'Upload images, curate public gallery entries, copy Markdown references, and clean up unreferenced media assets.',
+    storageMissingPrefix: 'Object storage is not configured for this serverless deployment.',
+    storageMissingLink: 'Configure S3 / R2 in Settings → Storage',
+    storageMissingSuffix: 'before uploading images.',
+    gallerySectionLabel: 'Gallery management',
+    galleryHeading: 'Gallery',
+    galleryDescPrefix: 'Photos published to the public',
+    galleryDescSuffix: 'stream and their captions.',
+    mediaSectionLabel: 'Media assets library',
+    mediaHeading: 'Media assets',
+    mediaDesc: 'Uploaded image pool and reference checks across posts and gallery items.',
+    copyMarkdown: 'Copy Markdown',
+    copiedMarkdown: 'Copied Markdown',
+    deleteErrorFallback: 'Could not delete the media file. Please try again.',
+    noMediaYet: 'No media uploaded yet.',
+    pendingUpload: 'Pending upload',
+    stateReady: 'Ready',
+    statePending: 'Pending',
+    uploadedAt: 'Uploaded',
+    referencesLabel: 'References',
+    referencesFor: (name: string) => `References for ${name}`,
+    statusDraft: 'Draft',
+    statusPublished: 'Published',
+    historyCount: (count: number) => `History (${count})`,
+    galleryRefPrefix: 'Gallery:',
+    notReferenced: 'Not referenced',
+    unavailableUntilReady: 'Unavailable until ready',
+    deleting: 'Deleting…',
+    deleteDialogTitle: 'Delete this image?',
+    deleteDialogDesc: (name: string) => `"${name}" will be permanently deleted from the server.`,
+    uploadInsertedChangedError:
+      'The image was uploaded, but the editor content changed. Choose where to insert it, then insert the uploaded image.',
+    uploadFailedRetry: 'Could not upload the image. Retry this file.',
+    chooseAnotherImage: 'Choose another image',
+    addImage: 'Add image',
+    chooseImageAria: 'Choose image',
+    uploading: 'Uploading…',
+    insertUploadedImage: 'Insert uploaded image',
+    retryUpload: 'Retry upload',
+    uploadAndInsert: 'Upload and insert',
+    uploadLimitHint: (maxMb: number, maxMp: number) =>
+      `JPEG, PNG, GIF, or WebP · up to ${maxMb} MiB and ${maxMp} megapixels. Uploading does not save or publish this post.`,
+    galleryUploadedFeedback: (name: string) => `Uploaded "${name}".`,
+    galleryUploadError: 'Could not upload the image.',
+    gallerySelectFirst: 'Upload or select an image first.',
+    galleryPublished: 'Gallery item published.',
+    galleryDraftSaved: 'Gallery draft saved.',
+    gallerySaveError: 'Could not save this gallery item. Please try again.',
+    galleryMovedToDraft: 'Moved back to draft.',
+    galleryStatusError: 'Could not update the publish status.',
+    galleryRemoved: 'Gallery item removed.',
+    galleryDeleteError: 'Could not delete this gallery item.',
+    editPhoto: 'Edit photo',
+    addPhoto: 'Add photo',
+    editorHint: 'Upload a new image or reuse a ready asset from your media library.',
+    cancelEdit: 'Cancel edit',
+    noImageSelected: 'No image selected',
+    uploadNewImage: 'Upload new image',
+    existingMediaAsset: 'Existing media asset',
+    noUploadedMediaOption: 'No uploaded media yet',
+    fieldTitle: 'Title',
+    titlePlaceholder: 'Morning light over the harbor',
+    fieldCaption: 'Caption',
+    captionPlaceholder: 'Optional note about the frame, camera, or context.',
+    fieldLocation: 'Location',
+    locationPlaceholder: 'Kyoto',
+    fieldTakenAt: 'Date taken',
+    saving: 'Saving…',
+    saveDraftBtn: 'Save draft',
+    publishPhotoBtn: 'Publish photo',
+    allPhotosHeading: (count: number) => `All photos (${count})`,
+    galleryItemsAria: 'Gallery items',
+    actionEdit: 'Edit',
+    actionUnpublish: 'Unpublish',
+    actionPublish: 'Publish',
+    actionView: 'View',
+    noGalleryPhotosYet: 'No gallery photos yet.',
+    deleteGalleryTitle: 'Delete gallery item?',
+    deleteGalleryDesc: (title: string) =>
+      `"${title}" will be removed from the gallery. The underlying file remains in the media library.`,
+    storageSavedS3: 'S3 / R2 storage settings saved.',
+    storageSavedLocal: 'Switched to local disk storage.',
+    storageActiveBackend: 'Active backend:',
+    storageLocalDisk: 'Local disk',
+    storageNotConfigured: 'Not configured',
+    storageUpdatedAt: (date: string) => `Updated ${date}`,
+    storageEncryptionMissing: 'AUTH_SECRET is not configured, so object storage credentials cannot be saved.',
+    storageBackendLabel: 'Storage backend',
+    storageLocalDiskOption: 'Local disk (.data/media)',
+    storageS3Option: 'S3 / Cloudflare R2',
+    storageServerlessHint: 'Serverless deployment requires S3-compatible object storage.',
+    storageBucketLabel: 'Bucket',
+    storageBucketPlaceholder: 'Bucket name',
+    storageRegionLabel: 'Region',
+    storageEndpointLabel: 'Endpoint URL',
+    storageAccessKeyLabel: 'Access Key ID',
+    storageSecretKeyLabel: 'Secret Access Key',
+    storageKeyPrefixLabel: 'Key prefix',
+    storageForcePathStyle: 'Force path-style addressing',
+    storageTesting: 'Testing…',
+    storageTestBtn: 'Test connection',
+    storageSaveBtn: 'Save',
+  },
+  homeAdmin: {
+    hintWriting: 'Shown beside your profile introduction at the top of the homepage.',
+    hintGallery: 'Shown as a 3-column showcase strip linking to /gallery and the lightbox.',
+    hintProjects: 'Shows project entries from your site catalog with individual visibility and order.',
+    hintExperience: 'Shows work experience entries from your site catalog with individual visibility and order.',
+    publishedPostSubtitle: 'Published post',
+    publishedPhotoSubtitle: 'Published photo',
+    savedFeedback: 'Homepage settings saved.',
+    saveErrorFeedback: 'Could not save homepage settings. Please try again.',
+    sectionNameWriting: 'Writing',
+    sectionNameGallery: 'Gallery',
+    sectionNameProjects: 'Projects',
+    sectionNameExperience: 'Experience',
+    showOnHomepage: 'Show on homepage',
+    moveSectionUp: (key: string) => `Move ${key} section up`,
+    moveSectionDown: (key: string) => `Move ${key} section down`,
+    headingLabel: 'Heading',
+    maxItemsLabel: 'Max items',
+    selectionModeLabel: 'Selection mode',
+    modeLatest: 'Latest published automatically',
+    modeManual: 'Manual curated list only',
+    curatedEntries: 'Curated entries',
+    entries: 'Entries',
+    latestModeNotice: (max: number) =>
+      `Currently showing latest ${max} published items; switch mode to “Manual curated list only” to use the picks below.`,
+    entriesListAria: (key: string) => `${key} homepage entries`,
+    unpublishedBadge: 'Unpublished',
+    showEntry: 'Show',
+    moveEntryUp: (label: string) => `Move ${label} up`,
+    moveEntryDown: (label: string) => `Move ${label} down`,
+    removeEntry: (label: string) => `Remove ${label}`,
+    noManualEntries: 'No manual entries added yet.',
+    noSiteEntries: 'No entries found in site data.',
+    chooseEntryAria: (key: string) => `Choose ${key} entry to add`,
+    noMorePublished: 'No more published items to add',
+    addEntryBtn: 'Add entry',
+    viewHomepage: 'View homepage',
+    savingBtn: 'Saving…',
+    saveHomepageBtn: 'Save homepage',
+  },
+  guide: {
+    pageTitle: 'Guide',
+    pageDesc: 'Configuration reference and setup helper tools.',
+    settingsBtn: 'Settings',
+    section1Title: '1. First-run checklist',
+    section1Item1Prefix: 'Update site title, bio, social links, projects, and work experience in',
+    section1Item1Link: 'Settings → Site',
+    section1Item2Prefix: 'Arrange homepage section order and visibility in',
+    section1Item2Link: 'Settings → Homepage',
+    section1Item3Prefix: 'Edit or delete the seeded sample entries in',
+    section1Item3LinkPosts: 'Posts',
+    section1Item3And: 'and',
+    section1Item3LinkMedia: 'Media',
+    section1Item3Suffix: '; deleted seed items will not return on future restarts.',
+    section2Title: '2. Object storage (S3 / Cloudflare R2)',
+    section2Item1Prefix: 'Configure storage under',
+    section2Item1Link: 'Settings → Storage',
+    section2Item1Mid: '. Credentials are encrypted with',
+    section2Item1Suffix: 'and stored in PostgreSQL.',
+    section2Item2Prefix: 'For Cloudflare R2, use',
+    section2Item2Mid1: 'as Region and',
+    section2Item2Mid2: 'as Endpoint URL (without the bucket name).',
+    section2Item3:
+      'Uploaded images are validated and converted to WebP before storage; keep uploads under 4.5 MB on serverless deployments (10 MB on self-hosted).',
+    section3Title: '3. AI writing assistant',
+    section3Item1Prefix: 'Configure OpenAI, Anthropic, Google, or any custom third-party provider in',
+    section3Item1Link: 'Settings → Agent',
+    section3Item2Prefix: 'OpenAI-compatible and Anthropic endpoints expect',
+    section3Item2Mid: '; Google Generative AI endpoints expect',
+    section3Item3:
+      'Click Fetch to discover upstream models or add model IDs manually. Only enabled models appear in the header assistant drawer.',
+    section3Item4Prefix: 'Draft updates proposed by the assistant via',
+    section3Item4Suffix: 'always pause for a side-by-side diff approval and never publish directly.',
+    section4Title: '4. Helper tools',
+    helperCallbackUrl: 'GitHub OAuth callback URL',
+    helperGithubId: 'Find GitHub numeric user ID',
+    helperAuthSecret: 'Generate AUTH_SECRET',
+  },
+  authUi: {
+    signInTitle: 'Sign in',
+    signInDesc: 'Sign in with the GitHub account configured to manage this site.',
+    errNotAllowed: 'This GitHub account is not allowed to manage this site.',
+    errServerUnavailable: 'Sign-in is unavailable. Please check the server logs.',
+    errDefault: 'GitHub sign-in could not be completed. Please try signing in again.',
+    copy: 'Copy',
+    copied: 'Copied',
+    githubUserNotFound: (clean: string) => `GitHub user "${clean}" not found.`,
+    githubApiError: (status: number) => `GitHub API returned HTTP ${status}.`,
+    githubNumericIdError: 'Could not read numeric user ID from GitHub response.',
+    githubNetworkError: 'Failed to reach api.github.com from this browser.',
+    githubUsernameLabel: 'GitHub username',
+    lookupIdBtn: 'Lookup ID',
+    regenerateSecret: 'Regenerate AUTH_SECRET',
+    generateSecret: 'Generate AUTH_SECRET',
+    oauthSetupTitle: 'Set up GitHub admin sign-in',
+    oauthSetupDescPrefix: 'Complete these four steps on this page to configure GitHub OAuth and enable',
+    oauthSetupDescSuffix: 'sign-in.',
+    step1Title: '1. Create a GitHub OAuth App',
+    step1OpenPrefix: 'Open',
+    step1LinkText: 'GitHub → New OAuth App',
+    step1Mid: ', enter any',
+    step1AppNameStrong: 'Application name',
+    step1SuchAs: '(such as',
+    step1Tail: '), and paste the two URLs below:',
+    homepageUrlLabel: 'Homepage URL',
+    callbackUrlLabel: 'Authorization callback URL',
+    step1RegisterClick: 'Click',
+    step1RegisterStrong: 'Register application',
+    step1RegisterCopy: ', copy the',
+    step1ClientIdStrong: 'Client ID',
+    step1ThenClick: ', then click',
+    step1GenerateSecretStrong: 'Generate a new client secret',
+    step1Finish: 'and copy the secret before leaving the page (GitHub only displays the full secret once).',
+    step2Title: '2. Find your numeric ADMIN_GITHUB_ID',
+    step2Desc:
+      'Only this single GitHub account is allowed to manage this site. Look up your numeric user ID by username below (do not use your username or Client ID).',
+    step3Title: '3. Generate AUTH_SECRET',
+    step3Desc:
+      'Signs admin sessions and encrypts S3/R2 and AI provider keys saved in PostgreSQL. Generate once and keep it unchanged across redeploys.',
+    step4Title: '4. Save these 4 environment variables and restart',
+    step4DescPrefix: 'Add the 4 variables below to your deployment environment variables or',
+    step4DescSuffix: 'file, then redeploy or restart the app and refresh this page to sign in.',
+    copyNameLabel: 'Copy name',
+    step4FooterPrefix: 'Storage (S3 / Cloudflare R2) and AI provider keys are configured inside',
+    step4FooterSuffix: 'after signing in—no extra environment variables are needed.',
+    envKindPlain: 'Plain / Config',
+    envKindSecret: 'Secret',
+    envClientIdSource: 'Client ID from GitHub OAuth App (Step 1)',
+    envClientSecretSource: 'Client secret generated in Step 1',
+    envAdminIdSource: 'Numeric user ID looked up in Step 2',
+    envAuthSecretSource: 'Random 32-byte key generated in Step 3',
+  },
 }
 
 export type Messages = {
@@ -421,7 +889,20 @@ export type Messages = {
   nav: { [K in keyof typeof enMessages.nav]: string }
   admin: { [K in keyof typeof enMessages.admin]: string }
   blog: { [K in keyof typeof enMessages.blog]: string }
-  gallery: { [K in keyof typeof enMessages.gallery]: string }
+  gallery: {
+    title: string
+    allPhotos: string
+    manageGallery: string
+    noPublishedWorks: string
+    backToGallery: string
+    openDetailPage: string
+    previousPhoto: string
+    nextPhoto: string
+    closeLightbox: string
+    previewItem: (title: string) => string
+    takenAtLabel: (date: string) => string
+    publishedAtLabel: (date: string) => string
+  }
   comments: {
     heading: string
     empty: string
@@ -577,7 +1058,81 @@ export type Messages = {
     attachedImageAlt: string
     attachmentPreviewAlt: string
   }
-  siteSettings: { [K in keyof typeof enMessages.siteSettings]: string }
+  siteSettings: {
+    pageTitle: string
+    homepagePageTitle: string
+    storagePageTitle: string
+    agentPageTitle: string
+    defaultLocaleLabel: string
+    defaultLocaleHint: string
+    importConfirmTitle: string
+    importConfirmDescription: string
+    importConfirmAction: string
+    savedFeedback: string
+    saveErrorFeedback: string
+    exportInvalidFeedback: string
+    importErrorFeedback: string
+    importedFeedback: string
+    runtimeStatusHeading: string
+    localDiskLabel: string
+    localDiskPersistent: string
+    localDiskEphemeral: string
+    databaseLabel: string
+    databaseConnected: string
+    databaseMissing: string
+    mediaStorageLabel: string
+    mediaStorageReady: string
+    mediaStorageUnconfigured: string
+    adminOAuthLabel: string
+    adminOAuthConfigured: string
+    adminOAuthDisabled: string
+    exportJson: string
+    importJson: string
+    importingJson: string
+    saveSettingsBtn: string
+    savingBtn: string
+    metadataHeading: string
+    siteNameLabel: string
+    siteDescriptionLabel: string
+    profileHeading: string
+    displayNameLabel: string
+    roleLabel: string
+    emailLabel: string
+    introductionLabel: string
+    socialLinksHeading: string
+    addLinkBtn: string
+    noSocialLinks: string
+    socialLabelAria: (n: number) => string
+    socialUrlAria: (n: number) => string
+    moveSocialUp: string
+    moveSocialDown: string
+    removeSocialLink: string
+    projectsHeading: string
+    projectsDesc: string
+    addProjectBtn: string
+    noProjects: string
+    projectNumber: (n: number) => string
+    moveProjectUp: string
+    moveProjectDown: string
+    removeProject: string
+    fieldId: string
+    fieldName: string
+    fieldLink: string
+    fieldPreviewVideo: string
+    fieldDescription: string
+    experienceHeading: string
+    experienceDesc: string
+    addExperienceBtn: string
+    noExperience: string
+    experienceNumber: (n: number) => string
+    moveExperienceUp: string
+    moveExperienceDown: string
+    removeExperience: string
+    fieldCompany: string
+    fieldTitle: string
+    fieldStart: string
+    fieldEnd: string
+  }
   agentSettings: {
     officialProviders: string
     thirdPartyProviders: string
@@ -664,6 +1219,132 @@ export type Messages = {
     statusModified: string
     updatedAt: (date: string) => string
     viewPublished: string
+    draftFormLabel: string
+    savingStatusLabel: string
+    draftToolsLabel: string
+    currentEditorText: string
+    draftBaselineRevision: (rev: number) => string
+    notSavedToServer: string
+    loadPublishedError: string
+    statusIdle: string
+    statusCheckingPending: string
+    statusCheckingServer: string
+    statusUnsaved: string
+    statusPublishing: string
+    statusSaving: string
+    statusSaved: string
+    statusUnconfirmed: string
+    statusErrorPending: string
+    statusErrorServer: string
+    statusInvalid: string
+    statusConflict: string
+    statusMissing: string
+    statusInterrupted: string
+    statusDisposed: string
+    localSaved: string
+    localSaving: string
+    localFailed: string
+    localIdle: string
+    confirmedReceiptPublish: string
+    confirmedReceiptSave: string
+    confirmedPublished: string
+    confirmedSaved: string
+    signInNewTab: string
+    checkServerDraft: string
+    retryLocalRecovery: string
+    loadingPublishedVersion: string
+    refreshComparison: string
+    compareWithPublished: string
+    revisionHistory: string
+    downloadSavedDraft: string
+    closeComparison: string
+    localRecoveryTitle: string
+    localRecoveryDesc: string
+    untitledDraft: string
+    reviewLocalText: string
+    recoverThisCopy: string
+    deleteLocalCopy: string
+    continueWithoutRestoring: string
+    conflictSectionLabel: string
+    conflictTitle: string
+    conflictDesc: string
+    reviewServerText: string
+    useServerDraft: string
+    keepLocalAsNewDraft: string
+    reviewServerDraftNewTab: string
+    unconfirmedLabel: string
+    unconfirmedPublishTitle: string
+    unconfirmedSaveTitle: string
+    unconfirmedDesc: string
+    reviewSubmittedText: string
+    checkPreviousOp: string
+    retryPreviousPublish: string
+    retryPreviousSave: string
+    leaveWarning: string
+    leavePageTitle: string
+    leavePageTail: string
+    stayOnPage: string
+    leavePageAction: string
+    leaveInlineTitle: string
+    leaveInlineTail: string
+    keepEditing: string
+    comparisonSectionLabel: string
+    publishedComparisonTitle: string
+    publishedRevisionSummary: (revId: number, pubId: number) => string
+    notPublishedYet: string
+    noContentDifferences: string
+    publishedVersionLabel: string
+    publicationLabel: (pubId: number) => string
+    notSavedToRevision: string
+    revisionNumber: (revId: number) => string
+    panelTitleSuffix: (label: string) => string
+    panelSummarySuffix: (label: string) => string
+    panelBodySuffix: (label: string) => string
+    fieldTitle: string
+    fieldSummary: string
+    fieldBody: string
+    untitled: string
+    noSummary: string
+    noBody: string
+    editDraftTitle: string
+    newDraftTitle: string
+    newDraftDesc: string
+    backToPosts: string
+    restoreFormLabel: string
+    restoreDesc: string
+    restoring: string
+    restoreDraftBtn: string
+    matchesCurrentDraft: string
+    revisionHistoryTitle: string
+    backToEditor: string
+    revisionCountSummary: (count: number) => string
+    revisionsListLabel: string
+    revisionPagesLabel: string
+    revisionDetailsLabel: string
+    lastSavedRevision: string
+    currentlyPublishedRevision: string
+    restoredFromRevision: (revId: number) => string
+    previousPage: string
+    nextPage: string
+    pageOf: (page: number, pageCount: number) => string
+    selectedRevisionLabel: string
+    sourceCreate: string
+    sourceSave: string
+    sourcePublish: string
+    sourceImport: string
+    sourceRestore: string
+    sourceMigration: string
+    importTitle: string
+    importRule1: string
+    importRule2: string
+    importRule3: string
+    importFileLabel: string
+    importFileHint: (maxMb: number) => string
+    importing: string
+    importDraftBtn: string
+    importFallbackError: string
+    checkSavedDraftNewTab: string
+    startNewImport: string
   }
   searchPage: {
     title: string
@@ -679,6 +1360,207 @@ export type Messages = {
     typeGallery: string
     idleHint: string
     noResults: (q: string) => string
+    dialogTitle: string
+    dialogInputLabel: string
+    dialogPlaceholder: string
+    clearSearch: string
+    keyboardHint: string
+    openSearchPage: (count: number) => string
   }
+  databaseNotice: { [K in keyof typeof enMessages.databaseNotice]: string }
   editor: { [K in keyof typeof enMessages.editor]: string }
+  mediaAdmin: {
+    pageTitle: string
+    pageDesc: string
+    storageMissingPrefix: string
+    storageMissingLink: string
+    storageMissingSuffix: string
+    gallerySectionLabel: string
+    galleryHeading: string
+    galleryDescPrefix: string
+    galleryDescSuffix: string
+    mediaSectionLabel: string
+    mediaHeading: string
+    mediaDesc: string
+    copyMarkdown: string
+    copiedMarkdown: string
+    deleteErrorFallback: string
+    noMediaYet: string
+    pendingUpload: string
+    stateReady: string
+    statePending: string
+    uploadedAt: string
+    referencesLabel: string
+    referencesFor: (name: string) => string
+    statusDraft: string
+    statusPublished: string
+    historyCount: (count: number) => string
+    galleryRefPrefix: string
+    notReferenced: string
+    unavailableUntilReady: string
+    deleting: string
+    deleteDialogTitle: string
+    deleteDialogDesc: (name: string) => string
+    uploadInsertedChangedError: string
+    uploadFailedRetry: string
+    chooseAnotherImage: string
+    addImage: string
+    chooseImageAria: string
+    uploading: string
+    insertUploadedImage: string
+    retryUpload: string
+    uploadAndInsert: string
+    uploadLimitHint: (maxMb: number, maxMp: number) => string
+    galleryUploadedFeedback: (name: string) => string
+    galleryUploadError: string
+    gallerySelectFirst: string
+    galleryPublished: string
+    galleryDraftSaved: string
+    gallerySaveError: string
+    galleryMovedToDraft: string
+    galleryStatusError: string
+    galleryRemoved: string
+    galleryDeleteError: string
+    editPhoto: string
+    addPhoto: string
+    editorHint: string
+    cancelEdit: string
+    noImageSelected: string
+    uploadNewImage: string
+    existingMediaAsset: string
+    noUploadedMediaOption: string
+    fieldTitle: string
+    titlePlaceholder: string
+    fieldCaption: string
+    captionPlaceholder: string
+    fieldLocation: string
+    locationPlaceholder: string
+    fieldTakenAt: string
+    saving: string
+    saveDraftBtn: string
+    publishPhotoBtn: string
+    allPhotosHeading: (count: number) => string
+    galleryItemsAria: string
+    actionEdit: string
+    actionUnpublish: string
+    actionPublish: string
+    actionView: string
+    noGalleryPhotosYet: string
+    deleteGalleryTitle: string
+    deleteGalleryDesc: (title: string) => string
+    storageSavedS3: string
+    storageSavedLocal: string
+    storageActiveBackend: string
+    storageLocalDisk: string
+    storageNotConfigured: string
+    storageUpdatedAt: (date: string) => string
+    storageEncryptionMissing: string
+    storageBackendLabel: string
+    storageLocalDiskOption: string
+    storageS3Option: string
+    storageServerlessHint: string
+    storageBucketLabel: string
+    storageBucketPlaceholder: string
+    storageRegionLabel: string
+    storageEndpointLabel: string
+    storageAccessKeyLabel: string
+    storageSecretKeyLabel: string
+    storageKeyPrefixLabel: string
+    storageForcePathStyle: string
+    storageTesting: string
+    storageTestBtn: string
+    storageSaveBtn: string
+  }
+  homeAdmin: {
+    hintWriting: string
+    hintGallery: string
+    hintProjects: string
+    hintExperience: string
+    publishedPostSubtitle: string
+    publishedPhotoSubtitle: string
+    savedFeedback: string
+    saveErrorFeedback: string
+    sectionNameWriting: string
+    sectionNameGallery: string
+    sectionNameProjects: string
+    sectionNameExperience: string
+    showOnHomepage: string
+    moveSectionUp: (key: string) => string
+    moveSectionDown: (key: string) => string
+    headingLabel: string
+    maxItemsLabel: string
+    selectionModeLabel: string
+    modeLatest: string
+    modeManual: string
+    curatedEntries: string
+    entries: string
+    latestModeNotice: (max: number) => string
+    entriesListAria: (key: string) => string
+    unpublishedBadge: string
+    showEntry: string
+    moveEntryUp: (label: string) => string
+    moveEntryDown: (label: string) => string
+    removeEntry: (label: string) => string
+    noManualEntries: string
+    noSiteEntries: string
+    chooseEntryAria: (key: string) => string
+    noMorePublished: string
+    addEntryBtn: string
+    viewHomepage: string
+    savingBtn: string
+    saveHomepageBtn: string
+  }
+  guide: { [K in keyof typeof enMessages.guide]: string }
+  authUi: {
+    signInTitle: string
+    signInDesc: string
+    errNotAllowed: string
+    errServerUnavailable: string
+    errDefault: string
+    copy: string
+    copied: string
+    githubUserNotFound: (clean: string) => string
+    githubApiError: (status: number) => string
+    githubNumericIdError: string
+    githubNetworkError: string
+    githubUsernameLabel: string
+    lookupIdBtn: string
+    regenerateSecret: string
+    generateSecret: string
+    oauthSetupTitle: string
+    oauthSetupDescPrefix: string
+    oauthSetupDescSuffix: string
+    step1Title: string
+    step1OpenPrefix: string
+    step1LinkText: string
+    step1Mid: string
+    step1AppNameStrong: string
+    step1SuchAs: string
+    step1Tail: string
+    homepageUrlLabel: string
+    callbackUrlLabel: string
+    step1RegisterClick: string
+    step1RegisterStrong: string
+    step1RegisterCopy: string
+    step1ClientIdStrong: string
+    step1ThenClick: string
+    step1GenerateSecretStrong: string
+    step1Finish: string
+    step2Title: string
+    step2Desc: string
+    step3Title: string
+    step3Desc: string
+    step4Title: string
+    step4DescPrefix: string
+    step4DescSuffix: string
+    copyNameLabel: string
+    step4FooterPrefix: string
+    step4FooterSuffix: string
+    envKindPlain: string
+    envKindSecret: string
+    envClientIdSource: string
+    envClientSecretSource: string
+    envAdminIdSource: string
+    envAuthSecretSource: string
+  }
 }

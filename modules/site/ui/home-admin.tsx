@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, Trash2Icon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input, Label } from '@/components/primitives/field'
+import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import {
   expectedKindForSection,
@@ -16,13 +17,6 @@ import {
   type HomeSourceMode,
 } from '../home-model'
 import { saveHomeConfigAction } from '../server/actions/home'
-
-const SECTION_HINTS: Record<HomeSectionKey, string> = {
-  writing: 'Shown beside your profile introduction at the top of the homepage.',
-  gallery: 'Shown as a 3-column showcase strip linking to /gallery and the lightbox.',
-  projects: 'Shows project entries from your site catalog with individual visibility and order.',
-  experience: 'Shows work experience entries from your site catalog with individual visibility and order.',
-}
 
 function moveEntry<T>(list: T[], index: number, direction: -1 | 1): T[] {
   const target = index + direction
@@ -35,6 +29,19 @@ function moveEntry<T>(list: T[], index: number, direction: -1 | 1): T[] {
 
 export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
   const router = useRouter()
+  const { t } = useI18n()
+  const sectionTitles: Record<HomeSectionKey, string> = {
+    writing: t.homeAdmin.sectionNameWriting,
+    gallery: t.homeAdmin.sectionNameGallery,
+    projects: t.homeAdmin.sectionNameProjects,
+    experience: t.homeAdmin.sectionNameExperience,
+  }
+  const sectionHints: Record<HomeSectionKey, string> = {
+    writing: t.homeAdmin.hintWriting,
+    gallery: t.homeAdmin.hintGallery,
+    projects: t.homeAdmin.hintProjects,
+    experience: t.homeAdmin.hintExperience,
+  }
   const [sections, setSections] = useState<AdminHomeSectionState[]>(initial.sections)
   const [selectedAddIds, setSelectedAddIds] = useState<Partial<Record<'writing' | 'gallery', string>>>({})
   const [saving, setSaving] = useState(false)
@@ -78,7 +85,7 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
       itemKind: expectedKindForSection(sectionKey),
       itemId: entry.id,
       label: entry.title,
-      subtitle: sectionKey === 'writing' ? 'Published post' : 'Published photo',
+      subtitle: sectionKey === 'writing' ? t.homeAdmin.publishedPostSubtitle : t.homeAdmin.publishedPhotoSubtitle,
       visible: true,
       available: true,
     }
@@ -110,7 +117,7 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
       }))
       const result = await saveHomeConfigAction({ sections: normalized })
       if (result.status === 'success') {
-        setFeedback({ status: 'success', message: 'Homepage settings saved.' })
+        setFeedback({ status: 'success', message: t.homeAdmin.savedFeedback })
         router.refresh()
       } else {
         setFeedback({
@@ -120,7 +127,7 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
         })
       }
     } catch {
-      setFeedback({ status: 'error', message: 'Could not save homepage settings. Please try again.' })
+      setFeedback({ status: 'error', message: t.homeAdmin.saveErrorFeedback })
     } finally {
       setSaving(false)
     }
@@ -147,8 +154,8 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-3">
-              <h2 id={`home-section-${section.sectionKey}`} className="text-lg font-medium capitalize">
-                {section.sectionKey}
+              <h2 id={`home-section-${section.sectionKey}`} className="text-lg font-medium">
+                {sectionTitles[section.sectionKey]}
               </h2>
               <label className="flex cursor-pointer items-center gap-2 text-sm text-muted-foreground">
                 <input
@@ -159,10 +166,10 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
                     visible: event.target.checked,
                   }))}
                 />
-                Show on homepage
+                {t.homeAdmin.showOnHomepage}
               </label>
             </div>
-            <p className="text-sm text-muted-foreground">{SECTION_HINTS[section.sectionKey]}</p>
+            <p className="text-sm text-muted-foreground">{sectionHints[section.sectionKey]}</p>
           </div>
 
           {typeof fullWidthIndex === 'number' && (
@@ -171,7 +178,7 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
                 type="button"
                 variant="outline"
                 size="icon"
-                aria-label={`Move ${section.sectionKey} section up`}
+                aria-label={t.homeAdmin.moveSectionUp(section.sectionKey)}
                 disabled={fullWidthIndex === 0}
                 onClick={() => moveFullWidthSection(fullWidthIndex, -1)}
               >
@@ -181,7 +188,7 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
                 type="button"
                 variant="outline"
                 size="icon"
-                aria-label={`Move ${section.sectionKey} section down`}
+                aria-label={t.homeAdmin.moveSectionDown(section.sectionKey)}
                 disabled={fullWidthIndex === fullWidthSections.length - 1}
                 onClick={() => moveFullWidthSection(fullWidthIndex, 1)}
               >
@@ -193,7 +200,7 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
           <div className="space-y-1.5 sm:col-span-6">
-            <Label htmlFor={`home-title-${section.sectionKey}`}>Heading</Label>
+            <Label htmlFor={`home-title-${section.sectionKey}`}>{t.homeAdmin.headingLabel}</Label>
             <Input
               id={`home-title-${section.sectionKey}`}
               value={section.title}
@@ -205,7 +212,7 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
           </div>
 
           <div className="space-y-1.5 sm:col-span-2">
-            <Label htmlFor={`home-max-${section.sectionKey}`}>Max items</Label>
+            <Label htmlFor={`home-max-${section.sectionKey}`}>{t.homeAdmin.maxItemsLabel}</Label>
             <Input
               id={`home-max-${section.sectionKey}`}
               type="number"
@@ -224,7 +231,7 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
 
           {isDynamic && (
             <div className="space-y-1.5 sm:col-span-4">
-              <Label htmlFor={`home-mode-${section.sectionKey}`}>Selection mode</Label>
+              <Label htmlFor={`home-mode-${section.sectionKey}`}>{t.homeAdmin.selectionModeLabel}</Label>
               <select
                 id={`home-mode-${section.sectionKey}`}
                 value={section.sourceMode}
@@ -234,8 +241,8 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
                 }))}
                 className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground outline-offset-2 outline-ring focus-visible:outline-2"
               >
-                <option value="latest">Latest published automatically</option>
-                <option value="manual">Manual curated list only</option>
+                <option value="latest">{t.homeAdmin.modeLatest}</option>
+                <option value="manual">{t.homeAdmin.modeManual}</option>
               </select>
             </div>
           )}
@@ -244,24 +251,24 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
         <div className="space-y-3 border-t pt-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm font-medium">
-              {isDynamic ? 'Curated entries' : 'Entries'} ({section.items.length})
+              {isDynamic ? t.homeAdmin.curatedEntries : t.homeAdmin.entries} ({section.items.length})
             </p>
             {isDynamic && section.sourceMode === 'latest' && (
               <p className="text-xs text-muted-foreground">
-                Currently showing latest {section.maxItems} published items; switch mode to “Manual curated list only” to use the picks below.
+                {t.homeAdmin.latestModeNotice(section.maxItems)}
               </p>
             )}
           </div>
 
           {section.items.length > 0 ? (
-            <ul aria-label={`${section.sectionKey} homepage entries`} className="divide-y divide-border rounded-lg border">
+            <ul aria-label={t.homeAdmin.entriesListAria(section.sectionKey)} className="divide-y divide-border rounded-lg border">
               {section.items.map((item, itemIndex) => (
                 <li key={item.itemId} className="flex flex-wrap items-center justify-between gap-3 px-3 py-2.5 text-sm">
                   <div className="min-w-0 flex-1 space-y-0.5">
                     <div className="flex items-center gap-2">
                       <span className="truncate font-medium">{item.label}</span>
                       {!item.available && (
-                        <span className="shrink-0 text-xs text-destructive">Unpublished</span>
+                        <span className="shrink-0 text-xs text-destructive">{t.homeAdmin.unpublishedBadge}</span>
                       )}
                     </div>
                     <p className="truncate text-xs text-muted-foreground">{item.subtitle}</p>
@@ -279,13 +286,13 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
                           )),
                         }))}
                       />
-                      Show
+                      {t.homeAdmin.showEntry}
                     </label>
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon"
-                      aria-label={`Move ${item.label} up`}
+                      aria-label={t.homeAdmin.moveEntryUp(item.label)}
                       disabled={itemIndex === 0}
                       onClick={() => updateSection(section.sectionKey, current => ({
                         ...current,
@@ -298,7 +305,7 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
                       type="button"
                       variant="ghost"
                       size="icon"
-                      aria-label={`Move ${item.label} down`}
+                      aria-label={t.homeAdmin.moveEntryDown(item.label)}
                       disabled={itemIndex === section.items.length - 1}
                       onClick={() => updateSection(section.sectionKey, current => ({
                         ...current,
@@ -312,7 +319,7 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
                         type="button"
                         variant="ghost"
                         size="icon"
-                        aria-label={`Remove ${item.label}`}
+                        aria-label={t.homeAdmin.removeEntry(item.label)}
                         onClick={() => updateSection(section.sectionKey, current => ({
                           ...current,
                           items: current.items.filter(entry => entry.itemId !== item.itemId),
@@ -327,14 +334,14 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
             </ul>
           ) : (
             <p className="text-sm text-muted-foreground">
-              {isDynamic ? 'No manual entries added yet.' : 'No entries found in site data.'}
+              {isDynamic ? t.homeAdmin.noManualEntries : t.homeAdmin.noSiteEntries}
             </p>
           )}
 
           {isDynamic && (
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <select
-                aria-label={`Choose ${section.sectionKey} entry to add`}
+                aria-label={t.homeAdmin.chooseEntryAria(section.sectionKey)}
                 value={currentAddId}
                 disabled={availablePool.length === 0}
                 onChange={event => setSelectedAddIds(previous => ({
@@ -344,7 +351,7 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
                 className="min-w-56 flex-1 rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground outline-offset-2 outline-ring focus-visible:outline-2 disabled:opacity-60"
               >
                 {availablePool.length === 0 ? (
-                  <option value="">No more published items to add</option>
+                  <option value="">{t.homeAdmin.noMorePublished}</option>
                 ) : (
                   availablePool.map(entry => (
                     <option key={entry.id} value={entry.id}>
@@ -360,7 +367,7 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
                 onClick={() => addDynamicItem(section.sectionKey as 'writing' | 'gallery')}
               >
                 <PlusIcon />
-                Add entry
+                {t.homeAdmin.addEntryBtn}
               </Button>
             </div>
           )}
@@ -386,7 +393,7 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
               <p>{feedback.message}</p>
               {feedback.signInRequired && (
                 <a href={routes.admin.login} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
-                  Sign in in a new tab
+                  {t.posts.signInNewTab}
                 </a>
               )}
             </div>
@@ -395,10 +402,10 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
 
         <div className="flex flex-wrap items-center gap-3">
           <Button asChild variant="outline">
-            <Link href={routes.home}>View homepage</Link>
+            <Link href={routes.home}>{t.homeAdmin.viewHomepage}</Link>
           </Button>
           <Button type="button" disabled={saving} onClick={() => { void handleSave() }}>
-            {saving ? 'Saving…' : 'Save homepage'}
+            {saving ? t.homeAdmin.savingBtn : t.homeAdmin.saveHomepageBtn}
           </Button>
         </div>
       </div>

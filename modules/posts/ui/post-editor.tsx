@@ -61,15 +61,16 @@ function EditorComparison({ published, content, baseline, action }: {
   baseline: DraftPost | null
   action: ReactNode
 }) {
+  const { t } = useI18n()
   const settled = useSettled(content, COMPARISON_SETTLE_MS)
   return (
     <MarkdownComparison
       published={published}
       action={action}
       compared={{
-        label: 'Current editor text',
+        label: t.posts.currentEditorText,
         revisionId: null,
-        detail: baseline ? `Draft baseline revision ${baseline.revisionId}` : 'Not saved to the server',
+        detail: baseline ? t.posts.draftBaselineRevision(baseline.revisionId) : t.posts.notSavedToServer,
         ...settled,
       }}
     />
@@ -214,7 +215,7 @@ export function PostEditor({
         setComparisonLoads(count => count + 1)
       }
     } catch {
-      setComparisonFeedback({ status: 'error', message: 'Could not load the published version.' })
+      setComparisonFeedback({ status: 'error', message: t.posts.loadPublishedError })
     } finally {
       setComparisonBusy(false)
     }
@@ -232,23 +233,23 @@ export function PostEditor({
   const confirmedCurrent = lastConfirmed && samePostContent(content, lastConfirmed.content)
   const errorMessage = feedback && (feedback.status === 'error' || feedback.status === 'invalid') ? feedback.message : null
   const serverLabel = {
-    idle: 'Ready to write.',
-    checking: pending ? 'Checking the previous operation…' : 'Checking server draft…',
-    unsaved: 'Unsaved changes. Not saved to the server.',
-    saving: pending?.intent === 'publish' ? 'Publishing…' : 'Saving draft…',
-    saved: 'No unsaved changes.',
-    unconfirmed: 'The previous operation is not confirmed. Your input is preserved.',
-    error: pending ? 'Could not confirm the previous operation. Your input is preserved.' : 'Could not check the server draft. Your input is preserved.',
-    invalid: 'This operation needs your attention.',
-    conflict: 'The server draft changed. Both copies are preserved.',
-    missing: 'The server draft is no longer available. Your local copy is preserved.',
-    interrupted: 'Navigation interrupted this operation.',
-    disposed: 'Writing session closed.',
+    idle: t.posts.statusIdle,
+    checking: pending ? t.posts.statusCheckingPending : t.posts.statusCheckingServer,
+    unsaved: t.posts.statusUnsaved,
+    saving: pending?.intent === 'publish' ? t.posts.statusPublishing : t.posts.statusSaving,
+    saved: t.posts.statusSaved,
+    unconfirmed: t.posts.statusUnconfirmed,
+    error: pending ? t.posts.statusErrorPending : t.posts.statusErrorServer,
+    invalid: t.posts.statusInvalid,
+    conflict: t.posts.statusConflict,
+    missing: t.posts.statusMissing,
+    interrupted: t.posts.statusInterrupted,
+    disposed: t.posts.statusDisposed,
   }[snapshot.serverStatus]
 
   return (
     <>
-      <form aria-label="Draft" method="post" onSubmit={handleSubmit}>
+      <form aria-label={t.posts.draftFormLabel} method="post" onSubmit={handleSubmit}>
         <Panes
           split={isInline ? 'reading' : 'workspace'}
           side={
@@ -263,17 +264,17 @@ export function PostEditor({
                 <Button type="submit" variant="default" name="intent" value="publish" disabled={blocked} aria-busy={snapshot.manualBusy}>{t.editor.publishBtn}</Button>
               </div>
               <div className="space-y-3">
-                <div aria-label="Saving status" aria-live="polite" className="space-y-1 text-sm text-muted-foreground">
-                  <p>{snapshot.localStatus === 'saved' ? 'Recovery copy saved on this browser.' : snapshot.localStatus === 'saving' ? 'Saving recovery copy on this browser…' : snapshot.localStatus === 'failed' ? 'Local recovery is unavailable. Keep this page open or explicitly save to the server.' : 'No local changes yet.'}</p>
+                <div aria-label={t.posts.savingStatusLabel} aria-live="polite" className="space-y-1 text-sm text-muted-foreground">
+                  <p>{snapshot.localStatus === 'saved' ? t.posts.localSaved : snapshot.localStatus === 'saving' ? t.posts.localSaving : snapshot.localStatus === 'failed' ? t.posts.localFailed : t.posts.localIdle}</p>
                   <p>{serverLabel}</p>
                   {confirmedCurrent && <p role="status">{lastConfirmed.via === 'receipt'
-                    ? lastConfirmed.intent === 'publish' ? 'Previous publish confirmed.' : 'Previous save confirmed.'
-                    : lastConfirmed.intent === 'publish' ? 'Post published.' : 'Draft saved.'}</p>}
+                    ? lastConfirmed.intent === 'publish' ? t.posts.confirmedReceiptPublish : t.posts.confirmedReceiptSave
+                    : lastConfirmed.intent === 'publish' ? t.posts.confirmedPublished : t.posts.confirmedSaved}</p>}
                 </div>
                 {(errorMessage || snapshot.localError) && <p role="alert" className="text-sm text-destructive">{errorMessage}{errorMessage && snapshot.localError ? ' ' : ''}{snapshot.localError}</p>}
-                {snapshot.signInRequired && <a href={routes.admin.login} target="_blank" rel="noopener noreferrer" className="block w-fit text-sm underline underline-offset-4">Sign in in a new tab</a>}
-                {snapshot.serverStatus === 'error' && !pending && <Button type="button" {...LINK_BUTTON} className="flex" onClick={() => { void session.checkServer() }}>Check server draft</Button>}
-                {snapshot.localStatus === 'failed' && <Button type="button" {...LINK_BUTTON} className="flex" onClick={() => { void session.retryLocal() }}>Retry local recovery</Button>}
+                {snapshot.signInRequired && <a href={routes.admin.login} target="_blank" rel="noopener noreferrer" className="block w-fit text-sm underline underline-offset-4">{t.posts.signInNewTab}</a>}
+                {snapshot.serverStatus === 'error' && !pending && <Button type="button" {...LINK_BUTTON} className="flex" onClick={() => { void session.checkServer() }}>{t.posts.checkServerDraft}</Button>}
+                {snapshot.localStatus === 'failed' && <Button type="button" {...LINK_BUTTON} className="flex" onClick={() => { void session.retryLocal() }}>{t.posts.retryLocalRecovery}</Button>}
               </div>
               <div className="flex flex-wrap gap-x-6 gap-y-3 border-t pt-6 md:flex-col md:items-start">
                 {isInline ? (
@@ -295,21 +296,21 @@ export function PostEditor({
                   <>
                     <Button type="button" {...QUIET_BUTTON} disabled={comparisonBusy} onClick={() => { void refreshComparison() }}>
                       <Columns2Icon />
-                      {comparisonBusy ? 'Loading published version…' : comparisonOpen ? 'Refresh comparison' : 'Compare with published'}
+                      {comparisonBusy ? t.posts.loadingPublishedVersion : comparisonOpen ? t.posts.refreshComparison : t.posts.compareWithPublished}
                     </Button>
                     {comparisonFeedback?.status === 'error' && (
                       <div role="alert" className="w-full space-y-2 text-sm text-destructive">
                         <p>{comparisonFeedback.message}</p>
-                        {comparisonFeedback.signInRequired && <a href={routes.admin.login} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">Sign in in a new tab</a>}
+                        {comparisonFeedback.signInRequired && <a href={routes.admin.login} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">{t.posts.signInNewTab}</a>}
                       </div>
                     )}
                     {remote && (
-                      <nav aria-label="Draft tools" className="flex flex-wrap gap-x-6 gap-y-3 md:flex-col md:items-start">
+                      <nav aria-label={t.posts.draftToolsLabel} className="flex flex-wrap gap-x-6 gap-y-3 md:flex-col md:items-start">
                         <Button asChild {...QUIET_BUTTON}>
-                          <a href={routes.admin.postHistory(snapshot.postId)}><HistoryIcon />Revision history</a>
+                          <a href={routes.admin.postHistory(snapshot.postId)}><HistoryIcon />{t.posts.revisionHistory}</a>
                         </Button>
                         <Button asChild {...QUIET_BUTTON}>
-                          <a href={routes.admin.postExport(snapshot.postId)} download><DownloadIcon />Download saved draft</a>
+                          <a href={routes.admin.postExport(snapshot.postId)} download><DownloadIcon />{t.posts.downloadSavedDraft}</a>
                         </Button>
                       </nav>
                     )}
@@ -329,73 +330,73 @@ export function PostEditor({
                 published={comparison}
                 content={content}
                 baseline={remote}
-                action={<Button type="button" {...LINK_BUTTON} onClick={() => setComparisonOpen(false)}>Close comparison</Button>}
+                action={<Button type="button" {...LINK_BUTTON} onClick={() => setComparisonOpen(false)}>{t.posts.closeComparison}</Button>}
               />
             </div>
           )}
         >
           <div className="max-w-160 space-y-6">
             {snapshot.recoveryRequired && (
-              <section aria-label="Local recovery copies" className="space-y-4 rounded-lg border border-border p-4">
-                <h2 className="font-medium">Local recovery copies</h2>
-                <p className="text-sm text-muted-foreground">These copies belong to separate writing sessions on this browser. Recovered text remains unsubmitted until you choose Save draft or Publish.</p>
+              <section aria-label={t.posts.localRecoveryTitle} className="space-y-4 rounded-lg border border-border p-4">
+                <h2 className="font-medium">{t.posts.localRecoveryTitle}</h2>
+                <p className="text-sm text-muted-foreground">{t.posts.localRecoveryDesc}</p>
                 <ul className="space-y-4">
                   {candidates.map(copy => (
                     <li key={copy.sessionId} className="space-y-2 border-t border-border pt-3">
-                      <p>{copy.content.title || 'Untitled draft'}</p>
+                      <p>{copy.content.title || t.posts.untitledDraft}</p>
                       <p className="text-xs break-all text-muted-foreground">{copy.postId} · <time dateTime={copy.updatedAt}>{copy.updatedAt}</time></p>
                       <details>
-                        <summary className="cursor-pointer text-sm">Review local text</summary>
+                        <summary className="cursor-pointer text-sm">{t.posts.reviewLocalText}</summary>
                         <pre className="max-h-48 overflow-auto whitespace-pre-wrap text-xs">{copy.content.body}</pre>
                       </details>
                       <div className="flex flex-wrap gap-2">
-                        <Button type="button" onClick={() => { void session.recover(copy) }}>Recover this copy</Button>
+                        <Button type="button" onClick={() => { void session.recover(copy) }}>{t.posts.recoverThisCopy}</Button>
                         <Button
                           type="button"
                           {...LINK_BUTTON}
                           onClick={() => setPendingDeleteCopySessionId(copy.sessionId)}
                         >
-                          Delete local copy
+                          {t.posts.deleteLocalCopy}
                         </Button>
                       </div>
                     </li>
                   ))}
                 </ul>
-                <Button type="button" onClick={() => { void session.skipRecovery() }}>Continue without restoring</Button>
+                <Button type="button" onClick={() => { void session.skipRecovery() }}>{t.posts.continueWithoutRestoring}</Button>
               </section>
             )}
 
             {(snapshot.serverStatus === 'conflict' || snapshot.serverStatus === 'missing') && (
-              <section aria-label="Draft conflict" className="space-y-3 rounded-lg border border-border p-4">
-                <h2 className="font-medium">The server draft changed</h2>
-                <p className="text-sm">Your text has not been replaced. Review the server copy or keep your local text as a separate unsaved draft.</p>
+              <section aria-label={t.posts.conflictSectionLabel} className="space-y-3 rounded-lg border border-border p-4">
+                <h2 className="font-medium">{t.posts.conflictTitle}</h2>
+                <p className="text-sm">{t.posts.conflictDesc}</p>
                 {snapshot.conflict?.current && (
                   <details>
-                    <summary className="cursor-pointer text-sm">Review server text</summary>
+                    <summary className="cursor-pointer text-sm">{t.posts.reviewServerText}</summary>
                     <p className="mt-2">{snapshot.conflict.current.title}</p>
                     <pre className="max-h-64 overflow-auto whitespace-pre-wrap text-xs">{snapshot.conflict.current.body}</pre>
                   </details>
                 )}
                 <div className="flex flex-wrap gap-2">
-                  {snapshot.conflict?.current && <Button type="button" onClick={() => { void session.useServer() }}>Use server draft</Button>}
-                  <Button type="button" onClick={() => { void session.forkLocal() }}>Keep local text as a new draft</Button>
-                  <a href={routes.admin.post(snapshot.postId)} target="_blank" rel="noopener noreferrer" className="px-3 py-1.5 text-sm underline underline-offset-4">Review server draft in a new tab</a>
+                  {snapshot.conflict?.current && <Button type="button" onClick={() => { void session.useServer() }}>{t.posts.useServerDraft}</Button>}
+                  <Button type="button" onClick={() => { void session.forkLocal() }}>{t.posts.keepLocalAsNewDraft}</Button>
+                  <a href={routes.admin.post(snapshot.postId)} target="_blank" rel="noopener noreferrer" className="px-3 py-1.5 text-sm underline underline-offset-4">{t.posts.reviewServerDraftNewTab}</a>
                 </div>
               </section>
             )}
 
             {pending && !snapshot.manualBusy && (
-              <section aria-label="Unconfirmed operation" className="space-y-3 rounded-lg border border-border p-4">
-                <h2 className="font-medium">Previous {pending.intent === 'publish' ? 'publish' : 'save'} not confirmed</h2>
-                <p className="text-sm">Checking reads the result without submitting again. Retrying submits the same snapshot shown below, not your newer edits.</p>
+              <section aria-label={t.posts.unconfirmedLabel} className="space-y-3 rounded-lg border border-border p-4">
+                <h2 className="font-medium">{pending.intent === 'publish' ? t.posts.unconfirmedPublishTitle : t.posts.unconfirmedSaveTitle}</h2>
+                <p className="text-sm">{t.posts.unconfirmedDesc}</p>
                 <details>
-                  <summary className="cursor-pointer text-sm">Review previously submitted text</summary>
+                  <summary className="cursor-pointer text-sm">{t.posts.reviewSubmittedText}</summary>
                   <p className="mt-2">{pending.content.title}</p>
                   <pre className="max-h-64 overflow-auto whitespace-pre-wrap text-xs">{pending.content.body}</pre>
                 </details>
                 <div className="flex flex-wrap gap-2">
-                  <Button type="button" onClick={() => { void session.checkServer() }}>Check previous operation</Button>
-                  <Button type="button" disabled={decisionBlocked} onClick={() => { void session.retryPending() }}>Retry previous {pending.intent === 'publish' ? 'publish' : 'save'}</Button>
+                  <Button type="button" onClick={() => { void session.checkServer() }}>{t.posts.checkPreviousOp}</Button>
+                  <Button type="button" disabled={decisionBlocked} onClick={() => { void session.retryPending() }}>{pending.intent === 'publish' ? t.posts.retryPreviousPublish : t.posts.retryPreviousSave}</Button>
                 </div>
               </section>
             )}
@@ -481,17 +482,17 @@ export function PostEditor({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Leave this page?</AlertDialogTitle>
+            <AlertDialogTitle>{t.posts.leavePageTitle}</AlertDialogTitle>
             <AlertDialogDescription>
-              {leaveDescription} Leaving will not retry an unconfirmed save or publish.
+              {leaveDescription} {t.posts.leavePageTail}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>
-              Stay on page
+              {t.posts.stayOnPage}
             </AlertDialogCancel>
             <AlertDialogAction onClick={confirmNavigation}>
-              Leave page
+              {t.posts.leavePageAction}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -526,13 +527,13 @@ export function PostEditor({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Leave inline editor?</AlertDialogTitle>
+            <AlertDialogTitle>{t.posts.leaveInlineTitle}</AlertDialogTitle>
             <AlertDialogDescription>
-              {leaveDescription} Unsubmitted changes remain stored locally on this browser until you save a draft.
+              {leaveDescription} {t.posts.leaveInlineTail}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep editing</AlertDialogCancel>
+            <AlertDialogCancel>{t.posts.keepEditing}</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
                 setExitConfirmOpen(false)

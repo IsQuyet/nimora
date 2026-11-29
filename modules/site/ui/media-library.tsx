@@ -16,15 +16,11 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { TextMorph } from '@/components/motion/text-morph'
+import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import { formatMarkdownImage } from '@/modules/media/model'
 import type { DeleteMediaFeedback, SiteMediaItem } from '../media'
 import { deleteMediaAssetAction } from '../server/actions/media'
-
-const dateFormatter = new Intl.DateTimeFormat('en', {
-  dateStyle: 'medium',
-  timeZone: 'UTC',
-})
 
 function formatBytes(bytes: number) {
   if (bytes < 1024) return `${bytes} B`
@@ -34,6 +30,7 @@ function formatBytes(bytes: number) {
 }
 
 function CopyMarkdownButton({ id, originalName }: { id: string; originalName: string }) {
+  const { t } = useI18n()
   const [copied, setCopied] = useState(false)
 
   useEffect(() => {
@@ -57,13 +54,14 @@ function CopyMarkdownButton({ id, originalName }: { id: string; originalName: st
       }}
     >
       <CopyIcon />
-      <TextMorph>{copied ? 'Copied Markdown' : 'Copy Markdown'}</TextMorph>
+      <TextMorph>{copied ? t.mediaAdmin.copiedMarkdown : t.mediaAdmin.copyMarkdown}</TextMorph>
     </Button>
   )
 }
 
 export function MediaLibrary({ items }: { items: SiteMediaItem[] }) {
   const router = useRouter()
+  const { t, formatDate } = useI18n()
   const [pendingDelete, setPendingDelete] = useState<SiteMediaItem | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<{
@@ -87,7 +85,7 @@ export function MediaLibrary({ items }: { items: SiteMediaItem[] }) {
     } catch {
       setFeedback({
         id: target.asset.id,
-        result: { status: 'error', message: 'Could not delete the media file. Please try again.' },
+        result: { status: 'error', message: t.mediaAdmin.deleteErrorFallback },
       })
     } finally {
       setDeletingId(null)
@@ -95,12 +93,12 @@ export function MediaLibrary({ items }: { items: SiteMediaItem[] }) {
   }
 
   if (items.length === 0) {
-    return <p className="text-muted-foreground">No media uploaded yet.</p>
+    return <p className="text-muted-foreground">{t.mediaAdmin.noMediaYet}</p>
   }
 
   return (
     <>
-      <ul aria-label="Media assets" className="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3">
+      <ul aria-label={t.mediaAdmin.mediaHeading} className="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3">
         {items.map(item => {
           const { asset, postReferences, galleryReferences } = item
           const hasReferences = postReferences.length > 0 || galleryReferences.length > 0
@@ -122,24 +120,24 @@ export function MediaLibrary({ items }: { items: SiteMediaItem[] }) {
                     className="h-full w-full object-contain"
                   />
                 ) : (
-                  <span className="text-xs text-muted-foreground">Pending upload</span>
+                  <span className="text-xs text-muted-foreground">{t.mediaAdmin.pendingUpload}</span>
                 )}
               </div>
 
               <div className="min-w-0 space-y-1">
                 <h2 className="truncate font-medium" title={asset.originalName}>{asset.originalName}</h2>
                 <p className="text-xs text-muted-foreground">
-                  {asset.width}×{asset.height} · {formatBytes(asset.byteSize)} · {asset.state === 'ready' ? 'Ready' : 'Pending'}
+                  {asset.width}×{asset.height} · {formatBytes(asset.byteSize)} · {asset.state === 'ready' ? t.mediaAdmin.stateReady : t.mediaAdmin.statePending}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  Uploaded <time dateTime={asset.createdAt}>{dateFormatter.format(new Date(asset.createdAt))}</time>
+                  {t.mediaAdmin.uploadedAt} <time dateTime={asset.createdAt}>{formatDate(asset.createdAt, 'medium')}</time>
                 </p>
               </div>
 
               <div className="space-y-1.5 border-t pt-3 text-sm">
-                <p className="text-xs font-medium text-muted-foreground">References</p>
+                <p className="text-xs font-medium text-muted-foreground">{t.mediaAdmin.referencesLabel}</p>
                 {hasReferences ? (
-                  <ul aria-label={`References for ${asset.originalName}`} className="space-y-1.5">
+                  <ul aria-label={t.mediaAdmin.referencesFor(asset.originalName)} className="space-y-1.5">
                     {postReferences.map(ref => (
                       <li key={`post:${ref.postId}`} className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
                         <Link
@@ -149,16 +147,16 @@ export function MediaLibrary({ items }: { items: SiteMediaItem[] }) {
                           {ref.title}
                         </Link>
                         <span className="flex shrink-0 items-center gap-2 text-muted-foreground">
-                          {ref.inDraft && <span>Draft</span>}
+                          {ref.inDraft && <span>{t.mediaAdmin.statusDraft}</span>}
                           {ref.inPublished ? (
                             <Link
                               href={routes.post(ref.postId)}
                               className="text-foreground underline underline-offset-4 transition-colors hover:text-muted-foreground"
                             >
-                              Published
+                              {t.mediaAdmin.statusPublished}
                             </Link>
                           ) : ref.publicationCount > 0 ? (
-                            <span>History ({ref.publicationCount})</span>
+                            <span>{t.mediaAdmin.historyCount(ref.publicationCount)}</span>
                           ) : null}
                         </span>
                       </li>
@@ -169,7 +167,7 @@ export function MediaLibrary({ items }: { items: SiteMediaItem[] }) {
                           href={routes.admin.media}
                           className="min-w-0 truncate underline underline-offset-4 transition-colors hover:text-muted-foreground"
                         >
-                          Gallery: {ref.title}
+                          {t.mediaAdmin.galleryRefPrefix} {ref.title}
                         </Link>
                         <span className="flex shrink-0 items-center gap-2 text-muted-foreground">
                           {ref.status === 'published' ? (
@@ -177,17 +175,17 @@ export function MediaLibrary({ items }: { items: SiteMediaItem[] }) {
                               href={routes.galleryItem(ref.galleryId)}
                               className="text-foreground underline underline-offset-4 transition-colors hover:text-muted-foreground"
                             >
-                              Published
+                              {t.mediaAdmin.statusPublished}
                             </Link>
                           ) : (
-                            <span>Draft</span>
+                            <span>{t.mediaAdmin.statusDraft}</span>
                           )}
                         </span>
                       </li>
                     ))}
                   </ul>
                 ) : (
-                  <p className="text-xs text-muted-foreground">Not referenced</p>
+                  <p className="text-xs text-muted-foreground">{t.mediaAdmin.notReferenced}</p>
                 )}
               </div>
 
@@ -195,7 +193,7 @@ export function MediaLibrary({ items }: { items: SiteMediaItem[] }) {
                 {asset.state === 'ready' ? (
                   <CopyMarkdownButton id={asset.id} originalName={asset.originalName} />
                 ) : (
-                  <span className="text-xs text-muted-foreground">Unavailable until ready</span>
+                  <span className="text-xs text-muted-foreground">{t.mediaAdmin.unavailableUntilReady}</span>
                 )}
                 {!hasReferences && (
                   <Button
@@ -207,7 +205,7 @@ export function MediaLibrary({ items }: { items: SiteMediaItem[] }) {
                     onClick={() => setPendingDelete(item)}
                   >
                     <Trash2Icon />
-                    {isDeleting ? 'Deleting…' : 'Delete'}
+                    {isDeleting ? t.mediaAdmin.deleting : t.common.delete}
                   </Button>
                 )}
               </div>
@@ -217,7 +215,7 @@ export function MediaLibrary({ items }: { items: SiteMediaItem[] }) {
                   <p>{itemFeedback.message}</p>
                   {itemFeedback.signInRequired && (
                     <a href={routes.admin.login} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
-                      Sign in in a new tab
+                      {t.posts.signInNewTab}
                     </a>
                   )}
                 </div>
@@ -230,14 +228,14 @@ export function MediaLibrary({ items }: { items: SiteMediaItem[] }) {
       <AlertDialog open={pendingDelete !== null} onOpenChange={open => { if (!open) setPendingDelete(null) }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete this image?</AlertDialogTitle>
+            <AlertDialogTitle>{t.mediaAdmin.deleteDialogTitle}</AlertDialogTitle>
             <AlertDialogDescription>
-              {pendingDelete ? `"${pendingDelete.asset.originalName}" will be permanently deleted from the server.` : ''}
+              {pendingDelete ? t.mediaAdmin.deleteDialogDesc(pendingDelete.asset.originalName) : ''}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => { void confirmDelete() }}>Delete</AlertDialogAction>
+            <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { void confirmDelete() }}>{t.common.delete}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

@@ -3,12 +3,17 @@ import Link from 'next/link'
 import { Canvas } from '@/components/layout/canvas'
 import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
+import { getMessages } from '@/lib/i18n'
+import { getRequestLocale } from '@/lib/i18n/server'
 import { routes } from '@/lib/routes'
 import { getSiteUrl } from '@/lib/server/site-config'
 import { requireAdminSession } from '@/modules/auth/server/auth'
 import { AdminGuide } from '@/modules/site/ui/admin-guide'
 
-export const metadata: Metadata = { title: 'Guide' }
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getRequestLocale()
+  return { title: getMessages(locale).guide.pageTitle }
+}
 
 function resolveOriginSafely() {
   try {
@@ -19,18 +24,19 @@ function resolveOriginSafely() {
 }
 
 export default async function AdminGuidePage() {
-  await requireAdminSession()
+  const [, locale] = await Promise.all([requireAdminSession(), getRequestLocale()])
+  const t = getMessages(locale)
   const siteOrigin = resolveOriginSafely()
 
   return (
     <Canvas>
       <main className="space-y-8">
         <PageHeader
-          title="Guide"
-          description={<p>Configuration reference and setup helper tools.</p>}
+          title={t.guide.pageTitle}
+          description={<p>{t.guide.pageDesc}</p>}
           actions={
             <Button asChild variant="outline">
-              <Link href={routes.admin.settingsSite}>Settings</Link>
+              <Link href={routes.admin.settingsSite}>{t.guide.settingsBtn}</Link>
             </Button>
           }
         />

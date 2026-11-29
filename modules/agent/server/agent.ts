@@ -2,7 +2,7 @@ import 'server-only'
 import { createHmac } from 'node:crypto'
 import { isStepCount, pruneMessages, ToolLoopAgent, type LanguageModel } from 'ai'
 import { redirect } from 'next/navigation'
-import type { Locale } from '@/lib/i18n'
+import { LOCALE_META, type Locale } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import { getSharedDatabase, type AppDatabase } from '@/lib/server/database'
 import { isDatabaseConfigured } from '@/lib/server/platform'
@@ -54,9 +54,7 @@ function buildAdminWritingInstructions(contextPostId?: string | null, locale: Lo
     '2. 当作者需要推荐或插入配图时，必须先调用 list_media_assets 或 list_published_gallery，并直接使用工具返回的 Markdown 图片语法（如 ![alt](/media/<id>)）。',
     '3. 你可以使用 save_post_draft 工具创建新草稿或更新现有草稿（绝不会直接公开发布）；更新已有草稿前必须先调用 read_post_draft 拿到当前 revisionId，并在 save_post_draft 中一并传入。',
     '4. 每次调用 save_post_draft 都会触发人工审批；如果作者拒绝了保存请求，请尊重决定并不要在未得到新指示前重复提交同一修改。',
-    locale === 'en'
-      ? '5. Keep replies concise, structured, and respond in English by default unless the author writes in another language.'
-      : '5. 回答尽量结构化、克制精炼，默认使用中文（保留专业英文术语）。',
+    `5. ${LOCALE_META[locale].agentReplyRule}`,
   ]
   if (contextPostId) {
     lines.push(
@@ -72,9 +70,7 @@ function buildPublicSiteInstructions(contextPostId?: string | null, locale: Loca
     '工作守则：',
     '1. 仅可依据已公开发布的文章、已发布画廊作品与公开站点资料作答，所有站内事实必须通过工具实时查询，严禁凭空编造。',
     '2. 你没有任何读取未发布草稿、未公开媒体或写入站内数据的权限；如读者询问未公开信息，请如实说明仅支持查阅已发布内容。',
-    locale === 'en'
-      ? '3. Keep answers clear, accurate, and respond in English by default unless the visitor writes in another language.'
-      : '3. 回答尽量结构化、清晰准确，默认使用中文（保留专业英文术语）。',
+    `3. ${LOCALE_META[locale].agentReplyRule}`,
   ]
   if (contextPostId) {
     lines.push(

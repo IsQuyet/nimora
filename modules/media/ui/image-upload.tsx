@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Button } from '@/components/ui/button'
+import { useI18n } from '@/lib/i18n'
 import type { MarkdownImageInsertion } from '@/modules/markdown/ui/editor'
 import { formatMarkdownImage, mediaImageFormats, MAX_MEDIA_UPLOAD_BYTES, MAX_MEDIA_IMAGE_PIXELS } from '../model'
 import { uploadMediaFile } from '../upload-client'
@@ -11,6 +12,7 @@ type MarkdownImageUploadProps = {
 }
 
 export function MarkdownImageUpload({ prepareInsertion }: MarkdownImageUploadProps) {
+  const { t } = useI18n()
   const [file, setFile] = useState<File | null>(null)
   const [uploadId, setUploadId] = useState<string | null>(null)
   const [uploadedMarkdown, setUploadedMarkdown] = useState<string | null>(null)
@@ -60,10 +62,10 @@ export function MarkdownImageUpload({ prepareInsertion }: MarkdownImageUploadPro
         finishInsertion()
       } else {
         setUploadedMarkdown(markdown)
-        setError('The image was uploaded, but the editor content changed. Choose where to insert it, then insert the uploaded image.')
+        setError(t.mediaAdmin.uploadInsertedChangedError)
       }
     } catch (cause) {
-      if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Could not upload the image. Retry this file.')
+      if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : t.mediaAdmin.uploadFailedRetry)
     } finally {
       if (!controller.signal.aborted) setBusy(false)
     }
@@ -80,9 +82,9 @@ export function MarkdownImageUpload({ prepareInsertion }: MarkdownImageUploadPro
     <div className="flex min-w-0 flex-wrap items-center gap-2">
       <Button asChild>
         <label className="cursor-pointer">
-          <span>{file ? 'Choose another image' : 'Add image'}</span>
+          <span>{file ? t.mediaAdmin.chooseAnotherImage : t.mediaAdmin.addImage}</span>
           <input
-            aria-label="Choose image"
+            aria-label={t.mediaAdmin.chooseImageAria}
             className="sr-only"
             type="file"
             accept={mediaImageFormats.map(format => format.mediaType).join(',')}
@@ -98,13 +100,13 @@ export function MarkdownImageUpload({ prepareInsertion }: MarkdownImageUploadPro
             if (uploadedMarkdown) insertUploaded()
             else void upload()
           }}>
-            {busy ? 'Uploading…' : uploadedMarkdown ? 'Insert uploaded image' : error ? 'Retry upload' : 'Upload and insert'}
+            {busy ? t.mediaAdmin.uploading : uploadedMarkdown ? t.mediaAdmin.insertUploadedImage : error ? t.mediaAdmin.retryUpload : t.mediaAdmin.uploadAndInsert}
           </Button>
         </>
       )}
       {error && <p role="alert" className="w-full text-sm text-destructive">{error}</p>}
       <p className="w-full text-xs text-muted-foreground">
-        JPEG, PNG, GIF, or WebP · up to {MAX_MEDIA_UPLOAD_BYTES / 1024 / 1024} MiB and {MAX_MEDIA_IMAGE_PIXELS / 1_000_000} megapixels. Uploading does not save or publish this post.
+        {t.mediaAdmin.uploadLimitHint(MAX_MEDIA_UPLOAD_BYTES / 1024 / 1024, MAX_MEDIA_IMAGE_PIXELS / 1_000_000)}
       </p>
     </div>
   )
