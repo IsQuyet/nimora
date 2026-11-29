@@ -3,6 +3,7 @@ import { createAgentUIStreamResponse, createIdGenerator } from 'ai'
 import { connection } from 'next/server'
 import { unstable_rethrow } from 'next/navigation'
 import { z } from 'zod'
+import { getRequestLocale } from '@/lib/i18n/server'
 import { getSharedDatabase } from '@/lib/server/database'
 import { isDatabaseConfigured } from '@/lib/server/platform'
 import type { AdminAgentUIMessage } from '@/modules/agent/model'
@@ -65,12 +66,14 @@ export async function POST(request: Request) {
       const modelName = resolvedTarget.modelId
 
       let runMetrics: AgentRunMetrics | null = null
+      const locale = await getRequestLocale()
       const agent = createAdminWritingAgent({
         database,
         storage,
         model: resolvedTarget.languageModel,
         providerOptions: resolvedTarget.providerOptions,
         contextPostId,
+        locale,
         onRunCompleted(metrics) {
           runMetrics = metrics
         },

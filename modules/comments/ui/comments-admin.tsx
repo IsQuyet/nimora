@@ -4,7 +4,18 @@ import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { CheckIcon, EyeOffIcon, RotateCcwIcon, ShieldBanIcon, ShieldCheckIcon, Trash2Icon } from 'lucide-react'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
+import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import { setUserControlStatusAction } from '@/modules/auth/server/actions/users'
 import type { AdminCommentItem, CommentStatus } from '../model'
@@ -15,19 +26,16 @@ import {
 
 type FilterTab = 'all' | CommentStatus
 
-const dateFormatter = new Intl.DateTimeFormat('en', {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-  timeZone: 'UTC',
-})
-
 export function CommentsAdmin({ initialItems }: { initialItems: AdminCommentItem[] }) {
   const router = useRouter()
+  const { t, formatDateTime } = useI18n()
   const [items, setItems] = useState<AdminCommentItem[]>(initialItems)
   const [filter, setFilter] = useState<FilterTab>(() =>
     initialItems.some(item => item.status === 'pending') ? 'pending' : 'all',
   )
   const [busyKey, setBusyKey] = useState<string | null>(null)
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null)
+  const [pendingBlockItem, setPendingBlockItem] = useState<AdminCommentItem | null>(null)
   const [feedback, setFeedback] = useState<{ status: 'success' | 'error'; message: string } | null>(null)
 
   const counts = useMemo(() => {
@@ -62,12 +70,17 @@ export function CommentsAdmin({ initialItems }: { initialItems: AdminCommentItem
         setFeedback({ status: 'success', message: result.message })
       }
       router.refresh()
+    } catch {
+      setFeedback({ status: 'error', message: t.common.tryAgain })
     } finally {
       setBusyKey(null)
     }
   }
 
-  async function handleDelete(id: string) {
+  async function handleConfirmDelete() {
+    if (!pendingDeleteId) return
+    const id = pendingDeleteId
+    setPendingDeleteId(null)
     setBusyKey(id)
     setFeedback(null)
     try {
@@ -81,12 +94,14 @@ export function CommentsAdmin({ initialItems }: { initialItems: AdminCommentItem
         setFeedback({ status: 'success', message: result.message })
       }
       router.refresh()
+    } catch {
+      setFeedback({ status: 'error', message: t.common.tryAgain })
     } finally {
       setBusyKey(null)
     }
   }
 
-  async function handleToggleUserBlock(item: AdminCommentItem) {
+  async function executeToggleUserBlock(item: AdminCommentItem) {
     setBusyKey(`user-${item.author.id}`)
     setFeedback(null)
     try {
@@ -108,19 +123,24 @@ export function CommentsAdmin({ initialItems }: { initialItems: AdminCommentItem
       )
       setFeedback({
         status: 'success',
-        message: nextStatus === 'blocked' ? `已限制用户 ${item.author.name}。` : `已解除用户 ${item.author.name} 限制。`,
+        message:
+          nextStatus === 'blocked'
+            ? t.commentsAdmin.blockedFeedback(item.author.name)
+            : t.commentsAdmin.unblockedFeedback(item.author.name),
       })
       router.refresh()
+    } catch {
+      setFeedback({ status: 'error', message: t.common.tryAgain })
     } finally {
       setBusyKey(null)
     }
   }
 
   const tabs: Array<{ key: FilterTab; label: string }> = [
-    { key: 'pending', label: `Pending (${counts.pending})` },
-    { key: 'published', label: `Published (${counts.published})` },
-    { key: 'hidden', label: `Hidden (${counts.hidden})` },
-    { key: 'all', label: `All (${counts.all})` },
+    { key: 'pending', label: t.commentsAdmin.filterPending(counts.pending) },
+    { key: 'published', label: t.commentsAdmin.filterPublished(counts.published) },
+    { key: 'hidden', label: t.commentsAdmin.filterHidden(counts.hidden) },
+    { key: 'all', label: t.commentsAdmin.filterAll(counts.all) },
   ]
 
   return (
@@ -157,38 +177,43 @@ export function CommentsAdmin({ initialItems }: { initialItems: AdminCommentItem
           {filteredItems.map(item => (
             <li key={item.id} className="space-y-3 p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-2 text-xs">
+                <div className="flex flex-wrap items-center gap-2 text-sm">
                   <span className="font-medium text-foreground">{item.author.name}</span>
                   {item.author.isAdmin && (
-                    <span className="rounded bg-primary px-1.5 py-0.5 text-[10px] font-medium text-primary-foreground">
-                      Author
+                    <span className="rounded bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">
+                      {t.comments.authorBadge}
                     </span>
                   )}
                   {item.authorStatus === 'blocked' && (
-                    <span className="rounded border border-destructive/40 bg-destructive/5 px-1.5 py-0.5 text-[10px] font-medium text-destructive">
-                      Blocked
+                    <span className="rounded border border-destructive/40 bg-destructive/5 px-2 py-0.5 text-xs font-medium text-destructive">
+                      {t.common.blockedLabel}
                     </span>
                   )}
-                  <span className="rounded bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
+                  <span className="rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground">
                     {item.status}
                   </span>
                   {item.parentId && (
-                    <span className="text-muted-foreground">Reply</span>
+                    <span className="text-xs text-muted-foreground">{t.commentsAdmin.replyBadge}</span>
                   )}
-                  <time dateTime={item.createdAt} className="text-muted-foreground">
-                    {dateFormatter.format(new Date(item.createdAt))}
+                  <time dateTime={item.createdAt} className="text-xs text-muted-foreground sm:text-sm">
+                    {formatDateTime(item.createdAt)}
                   </time>
                 </div>
 
                 <Link
                   href={routes.post(item.postId)}
-                  className="text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
+                  className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
                 >
                   {item.postTitle || `/blog/${item.postId.slice(0, 8)}`}
                 </Link>
               </div>
 
-              <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">
+              <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed text-foreground">
+                {item.replyToAuthor && (
+                  <span className="mr-1.5 font-medium text-muted-foreground">
+                    {t.comments.replyingToBadge(item.replyToAuthor.name)}
+                  </span>
+                )}
                 {item.body}
               </p>
 
@@ -202,7 +227,7 @@ export function CommentsAdmin({ initialItems }: { initialItems: AdminCommentItem
                     onClick={() => void handleModerate(item.id, 'published')}
                   >
                     <CheckIcon className="size-3.5" />
-                    Publish
+                    {t.commentsAdmin.publishButton}
                   </Button>
                 )}
                 {item.status !== 'pending' && (
@@ -214,7 +239,7 @@ export function CommentsAdmin({ initialItems }: { initialItems: AdminCommentItem
                     onClick={() => void handleModerate(item.id, 'pending')}
                   >
                     <RotateCcwIcon className="size-3.5" />
-                    Set pending
+                    {t.commentsAdmin.setPendingButton}
                   </Button>
                 )}
                 {item.status !== 'hidden' && (
@@ -226,7 +251,7 @@ export function CommentsAdmin({ initialItems }: { initialItems: AdminCommentItem
                     onClick={() => void handleModerate(item.id, 'hidden')}
                   >
                     <EyeOffIcon className="size-3.5" />
-                    Hide
+                    {t.commentsAdmin.hideButton}
                   </Button>
                 )}
                 <Button
@@ -234,10 +259,10 @@ export function CommentsAdmin({ initialItems }: { initialItems: AdminCommentItem
                   size="sm"
                   variant="ghost"
                   disabled={busyKey === item.id}
-                  onClick={() => void handleDelete(item.id)}
+                  onClick={() => setPendingDeleteId(item.id)}
                 >
                   <Trash2Icon className="size-3.5" />
-                  Delete
+                  {t.common.delete}
                 </Button>
                 {!item.author.isAdmin && (
                   <Button
@@ -245,17 +270,23 @@ export function CommentsAdmin({ initialItems }: { initialItems: AdminCommentItem
                     size="sm"
                     variant="ghost"
                     disabled={busyKey === `user-${item.author.id}`}
-                    onClick={() => void handleToggleUserBlock(item)}
+                    onClick={() => {
+                      if (item.authorStatus === 'blocked') {
+                        void executeToggleUserBlock(item)
+                      } else {
+                        setPendingBlockItem(item)
+                      }
+                    }}
                   >
                     {item.authorStatus === 'blocked' ? (
                       <>
                         <ShieldCheckIcon className="size-3.5" />
-                        Unblock user
+                        {t.commentsAdmin.unblockUserButton}
                       </>
                     ) : (
                       <>
                         <ShieldBanIcon className="size-3.5" />
-                        Block user
+                        {t.commentsAdmin.blockUserButton}
                       </>
                     )}
                   </Button>
@@ -266,9 +297,58 @@ export function CommentsAdmin({ initialItems }: { initialItems: AdminCommentItem
         </ul>
       ) : (
         <p className="rounded-xl border bg-muted/30 px-4 py-6 text-center text-sm text-muted-foreground">
-          No comments in this filter.
+          {t.commentsAdmin.empty}
         </p>
       )}
+
+      <AlertDialog
+        open={Boolean(pendingDeleteId)}
+        onOpenChange={open => {
+          if (!open) setPendingDeleteId(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t.comments.deleteConfirmTitle}</AlertDialogTitle>
+            <AlertDialogDescription>{t.comments.deleteConfirmDescription}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void handleConfirmDelete()}>
+              {t.common.delete}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={Boolean(pendingBlockItem)}
+        onOpenChange={open => {
+          if (!open) setPendingBlockItem(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {pendingBlockItem ? t.commentsAdmin.blockConfirmTitle(pendingBlockItem.author.name) : ''}
+            </AlertDialogTitle>
+            <AlertDialogDescription>{t.commentsAdmin.blockConfirmDescription}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (!pendingBlockItem) return
+                const target = pendingBlockItem
+                setPendingBlockItem(null)
+                void executeToggleUserBlock(target)
+              }}
+            >
+              {t.commentsAdmin.blockUserButton}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

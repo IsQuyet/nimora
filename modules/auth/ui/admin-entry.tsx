@@ -22,6 +22,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import { authClient } from '../client'
 import { isAdminViewer, isBlockedViewer, type ViewerSessionShape } from '../model'
@@ -35,13 +36,14 @@ export function AdminEntry() {
   const router = useRouter()
   const pathname = usePathname()
   const session = authClient.useSession()
+  const { t } = useI18n()
   const [failed, setFailed] = useState(false)
 
   const viewer = session.data as ViewerSessionShape | null | undefined
   if (!viewer) {
     return (
       <Button asChild variant="ghost" size="icon">
-        <Link href={routes.admin.home} aria-label="Admin">
+        <Link href={routes.admin.home} aria-label={t.nav.admin}>
           <UserRoundIcon />
         </Link>
       </Button>
@@ -65,15 +67,15 @@ export function AdminEntry() {
     return (
       <DropdownMenu onOpenChange={() => setFailed(false)}>
         <DropdownMenuTrigger asChild>
-          <Button variant="secondary" size="icon" aria-label="Account menu">
+          <Button variant="secondary" size="icon" aria-label={t.admin.accountMenu}>
             <UserRoundIcon />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent className="min-w-48">
+        <DropdownMenuContent className="min-w-52">
           <DropdownMenuLabel className="flex flex-col gap-0.5">
             <span className="truncate">{viewer.user?.name || 'Member'}</span>
             <span className="text-xs font-normal text-muted-foreground">
-              {blocked ? 'Account restricted' : 'Signed in with GitHub'}
+              {blocked ? t.admin.accountRestricted : t.admin.signedInWithGithub}
             </span>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
@@ -84,11 +86,11 @@ export function AdminEntry() {
             }}
           >
             <LogOutIcon />
-            Sign out
+            {t.common.signOut}
           </DropdownMenuItem>
           {failed && (
-            <p role="alert" className="max-w-52 px-2.5 py-1.5 text-xs text-destructive">
-              Could not complete sign-out. Please try again.
+            <p role="alert" className="max-w-56 px-2.5 py-1.5 text-sm text-destructive">
+              {t.admin.signOutFailed}
             </p>
           )}
         </DropdownMenuContent>
@@ -99,48 +101,47 @@ export function AdminEntry() {
   return (
     <DropdownMenu onOpenChange={() => setFailed(false)}>
       <DropdownMenuTrigger asChild>
-        <Button variant="secondary" size="icon" aria-label="Admin menu">
+        <Button variant="secondary" size="icon" aria-label={t.admin.adminMenu}>
           <UserRoundIcon />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="min-w-48">
-        <DropdownMenuLabel>Workspace</DropdownMenuLabel>
+      <DropdownMenuContent className="min-w-52">
+        <DropdownMenuLabel>{t.admin.overview}</DropdownMenuLabel>
         <DropdownMenuItem asChild>
           <Link href={routes.admin.home}>
             <LayoutDashboardIcon />
-            Overview
+            {t.admin.overview}
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link href={routes.admin.posts}>
             <FilesIcon />
-            Posts
+            {t.admin.posts}
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link href={routes.admin.newPost}>
             <FilePlusIcon />
-            New draft
+            {t.admin.newDraft}
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link href={routes.admin.import}>
             <FileUpIcon />
-            Import Markdown
+            {t.admin.importMarkdown}
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuLabel>Assets &amp; settings</DropdownMenuLabel>
         <DropdownMenuItem asChild>
           <Link href={routes.admin.media}>
             <ImageIcon />
-            Media
+            {t.admin.media}
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link href={routes.admin.settingsSite}>
             <Settings2Icon />
-            Settings
+            {t.admin.settings}
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
@@ -151,11 +152,11 @@ export function AdminEntry() {
           }}
         >
           <LogOutIcon />
-          Sign out
+          {t.common.signOut}
         </DropdownMenuItem>
         {failed && (
-          <p role="alert" className="max-w-52 px-2.5 py-1.5 text-xs text-destructive">
-            Could not complete sign-out. Please try again.
+          <p role="alert" className="max-w-56 px-2.5 py-1.5 text-sm text-destructive">
+            {t.admin.signOutFailed}
           </p>
         )}
       </DropdownMenuContent>

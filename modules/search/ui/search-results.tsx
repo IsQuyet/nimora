@@ -1,12 +1,8 @@
 import Link from 'next/link'
+import { formatDate, getMessages, type Locale } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import { cn } from '@/lib/utils'
 import type { SearchHit, SearchResponse, SearchSnippetSegment } from '../model'
-
-const dateFormatter = new Intl.DateTimeFormat('en', {
-  dateStyle: 'medium',
-  timeZone: 'UTC',
-})
 
 export function HighlightedText({ segments }: { segments: SearchSnippetSegment[] }) {
   return (
@@ -28,11 +24,15 @@ function HitCard({
   hit,
   active,
   onNavigate,
+  locale,
 }: {
   hit: SearchHit
   active: boolean
   onNavigate?: () => void
+  locale: Locale
 }) {
+  const t = getMessages(locale)
+
   if (hit.kind === 'gallery') {
     return (
       <Link
@@ -60,7 +60,7 @@ function HitCard({
             <h3 className="truncate font-medium">
               <HighlightedText segments={hit.titleSegments} />
             </h3>
-            <span className="shrink-0 text-xs text-muted-foreground">Gallery</span>
+            <span className="shrink-0 text-xs text-muted-foreground">{t.searchPage.typeGallery}</span>
           </div>
           {hit.detailSegments.length > 0 && (
             <p className="line-clamp-2 text-sm text-muted-foreground">
@@ -87,8 +87,8 @@ function HitCard({
           <HighlightedText segments={hit.titleSegments} />
         </h3>
         <div className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
-          <span>Post</span>
-          <time dateTime={hit.publishedAt}>{dateFormatter.format(new Date(hit.publishedAt))}</time>
+          <span>{t.searchPage.typePost}</span>
+          <time dateTime={hit.publishedAt}>{formatDate(hit.publishedAt, locale)}</time>
         </div>
       </div>
       {hit.excerptSegments.length > 0 && (
@@ -105,22 +105,25 @@ type SearchResultsProps = {
   activeIndex?: number
   onNavigate?: () => void
   emptyIdleText?: string
+  locale?: Locale
 }
 
 export function SearchResults({
   response,
   activeIndex = -1,
   onNavigate,
-  emptyIdleText = 'Type keywords to search across published articles and gallery photos.',
+  emptyIdleText,
+  locale = 'en',
 }: SearchResultsProps) {
+  const t = getMessages(locale)
   if (!response.query) {
-    return <p className="text-sm text-muted-foreground">{emptyIdleText}</p>
+    return <p className="text-sm text-muted-foreground">{emptyIdleText ?? t.searchPage.idleHint}</p>
   }
 
   if (response.hits.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
-        No results matched &ldquo;{response.query}&rdquo;.
+        {t.searchPage.noResults(response.query)}
       </p>
     )
   }
@@ -129,7 +132,7 @@ export function SearchResults({
     <ul aria-label="Search results" className="divide-y divide-border">
       {response.hits.map((hit, index) => (
         <li key={`${hit.kind}:${hit.id}`} className="py-1 first:pt-0 last:pb-0">
-          <HitCard hit={hit} active={index === activeIndex} onNavigate={onNavigate} />
+          <HitCard hit={hit} active={index === activeIndex} onNavigate={onNavigate} locale={locale} />
         </li>
       ))}
     </ul>

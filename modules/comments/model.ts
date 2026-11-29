@@ -46,6 +46,7 @@ export type CommentEntry = {
   id: string
   postId: string
   parentId: string | null
+  replyToAuthor?: { id: string; name: string } | null
   body: string
   status: CommentStatus
   createdAt: string

@@ -187,15 +187,15 @@ export function AdminOAuthSetupGuide({ fallbackOrigin = '' }: { fallbackOrigin?:
     <div className="space-y-6 rounded-2xl border p-5 text-sm">
       <div className="space-y-1">
         <h2 className="font-medium text-foreground">Set up GitHub admin sign-in</h2>
-        <p className="text-xs text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           Complete these four steps on this page to configure GitHub OAuth and enable <code>/admin</code> sign-in.
         </p>
       </div>
 
       <section className="space-y-3 border-t pt-4">
         <div className="space-y-1">
-          <p className="text-xs font-medium text-foreground">1. Create a GitHub OAuth App</p>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-sm font-medium text-foreground">1. Create a GitHub OAuth App</p>
+          <p className="text-sm text-muted-foreground">
             Open{' '}
             <a
               href="https://github.com/settings/applications/new"
@@ -204,7 +204,7 @@ export function AdminOAuthSetupGuide({ fallbackOrigin = '' }: { fallbackOrigin?:
               className="inline-flex items-center gap-1 font-medium text-foreground underline underline-offset-4"
             >
               GitHub → New OAuth App
-              <ExternalLinkIcon className="size-3" />
+              <ExternalLinkIcon className="size-3.5" />
             </a>
             , enter any <strong className="font-medium text-foreground">Application name</strong> (such as{' '}
             <code className="text-foreground">Nimora</code>), and paste the two URLs below:
@@ -217,7 +217,7 @@ export function AdminOAuthSetupGuide({ fallbackOrigin = '' }: { fallbackOrigin?:
           value={origin ? `${origin}/api/auth/callback/github` : '/api/auth/callback/github'}
         />
 
-        <p className="text-xs text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           Click <strong className="font-medium text-foreground">Register application</strong>, copy the{' '}
           <strong className="font-medium text-foreground">Client ID</strong>, then click{' '}
           <strong className="font-medium text-foreground">Generate a new client secret</strong> and copy the secret
@@ -227,8 +227,8 @@ export function AdminOAuthSetupGuide({ fallbackOrigin = '' }: { fallbackOrigin?:
 
       <section className="space-y-2.5 border-t pt-4">
         <div className="space-y-1">
-          <p className="text-xs font-medium text-foreground">2. Find your numeric ADMIN_GITHUB_ID</p>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-sm font-medium text-foreground">2. Find your numeric ADMIN_GITHUB_ID</p>
+          <p className="text-sm text-muted-foreground">
             Only this single GitHub account is allowed to manage this site. Look up your numeric user ID by username
             below (do not use your username or Client ID).
           </p>
@@ -238,8 +238,8 @@ export function AdminOAuthSetupGuide({ fallbackOrigin = '' }: { fallbackOrigin?:
 
       <section className="space-y-2.5 border-t pt-4">
         <div className="space-y-1">
-          <p className="text-xs font-medium text-foreground">3. Generate AUTH_SECRET</p>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-sm font-medium text-foreground">3. Generate AUTH_SECRET</p>
+          <p className="text-sm text-muted-foreground">
             Signs admin sessions and encrypts S3/R2 and AI provider keys saved in PostgreSQL. Generate once and keep it
             unchanged across redeploys.
           </p>
@@ -247,7 +247,7 @@ export function AdminOAuthSetupGuide({ fallbackOrigin = '' }: { fallbackOrigin?:
         <AuthSecretGenerator />
       </section>
 
-      <section className="space-y-3 border-t pt-4 text-xs text-muted-foreground">
+      <section className="space-y-3 border-t pt-4 text-sm text-muted-foreground">
         <div className="space-y-1">
           <p className="font-medium text-foreground">4. Save these 4 environment variables and restart</p>
           <p>
@@ -260,16 +260,16 @@ export function AdminOAuthSetupGuide({ fallbackOrigin = '' }: { fallbackOrigin?:
           {REQUIRED_ENV_VARIABLES.map(variable => (
             <li
               key={variable.name}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-muted/40 px-3.5 py-2"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-muted/40 px-3.5 py-2.5"
             >
               <div className="space-y-0.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <code className="font-medium text-foreground">{variable.name}</code>
-                  <span className="rounded bg-background px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                  <span className="rounded bg-background px-1.5 py-0.5 text-xs text-muted-foreground">
                     {variable.kind}
                   </span>
                 </div>
-                <p>{variable.source}</p>
+                <p className="text-xs">{variable.source}</p>
               </div>
               <CopyButton value={variable.name} label="Copy name" />
             </li>

@@ -5,6 +5,7 @@ import { SearchTrigger } from '@/modules/search/ui/search-command'
 import { routes } from '@/lib/routes'
 import { DEFAULT_PROFILE } from '../data'
 import { NavigationDrawer, PinnedNavigation } from './site-navigation'
+import { LocaleMenu } from './locale-menu'
 import { ThemeMenu } from './theme-menu'
 
 export function Header({
@@ -25,6 +26,7 @@ export function Header({
         <div className="ml-auto flex items-center gap-1">
           <SearchTrigger />
           {agentSlot}
+          <LocaleMenu />
           <ThemeMenu />
           <AdminEntry />
         </div>

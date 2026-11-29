@@ -4,8 +4,19 @@ import { useRef, useState, type ChangeEvent } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ArrowDownIcon, ArrowUpIcon, DownloadIcon, PlusIcon, Trash2Icon, UploadIcon } from 'lucide-react'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Input, Label, Textarea } from '@/components/primitives/field'
+import { SITE_LOCALE_PREFERENCES, useI18n, type LocalePreference } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import {
   serializeSiteConfigBundle,
@@ -40,10 +51,12 @@ export function SiteAdmin({
   environment: SiteEnvironmentStatus
 }) {
   const router = useRouter()
+  const { t } = useI18n()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [config, setConfig] = useState<SiteConfig>(initial)
   const [saving, setSaving] = useState(false)
   const [importing, setImporting] = useState(false)
+  const [pendingImportSource, setPendingImportSource] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<{
     status: 'success' | 'error'
     message: string
@@ -141,10 +154,22 @@ export function SiteAdmin({
     event.target.value = ''
     if (!file || importing || saving) return
 
+    try {
+      const source = await file.text()
+      setPendingImportSource(source)
+      setFeedback(null)
+    } catch {
+      setFeedback({ status: 'error', message: 'Could not read or import site.json.' })
+    }
+  }
+
+  async function confirmImportJson() {
+    if (!pendingImportSource || importing || saving) return
+    const source = pendingImportSource
+    setPendingImportSource(null)
     setImporting(true)
     setFeedback(null)
     try {
-      const source = await file.text()
       const result = await importSiteConfigAction(source)
       if (result.status === 'success') {
         setConfig(result.config)
@@ -267,6 +292,29 @@ export function SiteAdmin({
                 }))
               }
             />
+          </div>
+          <div className="space-y-2 md:col-span-2">
+            <Label htmlFor="site-default-locale">{t.siteSettings.defaultLocaleLabel}</Label>
+            <select
+              id="site-default-locale"
+              value={config.site.defaultLocale ?? 'auto'}
+              onChange={event => {
+                const value = event.target.value as LocalePreference
+                updateConfig(current => ({
+                  ...current,
+                  site: {
+                    ...current.site,
+                    defaultLocale: SITE_LOCALE_PREFERENCES.includes(value) ? value : 'auto',
+                  },
+                }))
+              }}
+              className="flex h-10 w-full max-w-xs rounded-lg border border-input bg-background px-3 py-2 text-sm outline-offset-2 outline-ring focus-visible:outline-2"
+            >
+              <option value="auto">{t.nav.localeAuto}</option>
+              <option value="en">{t.nav.localeEn}</option>
+              <option value="zh">{t.nav.localeZh}</option>
+            </select>
+            <p className="text-sm text-muted-foreground">{t.siteSettings.defaultLocaleHint}</p>
           </div>
         </div>
       </section>
@@ -756,6 +804,24 @@ export function SiteAdmin({
           </ul>
         )}
       </section>
+
+      <AlertDialog
+        open={Boolean(pendingImportSource)}
+        onOpenChange={open => { if (!open) setPendingImportSource(null) }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t.siteSettings.importConfirmTitle}</AlertDialogTitle>
+            <AlertDialogDescription>{t.siteSettings.importConfirmDescription}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void confirmImportJson()}>
+              {t.siteSettings.importConfirmAction}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

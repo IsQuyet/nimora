@@ -14,6 +14,7 @@ import {
   ModelSelectorTrigger,
 } from '@/components/ai-elements/model-selector'
 import { PromptInputButton } from '@/components/ai-elements/prompt-input'
+import { useI18n } from '@/lib/i18n'
 import type { AgentModelOption } from '../model'
 
 /**
@@ -35,6 +36,7 @@ export function AgentModelPicker({
   disabled?: boolean
   onSelectModel: (model: string) => void
 }) {
+  const { t } = useI18n()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
 
@@ -64,9 +66,9 @@ export function AgentModelPicker({
 
   if (!configured) {
     return (
-      <span className="inline-flex items-center gap-1 px-2 text-xs text-muted-foreground">
+      <span className="inline-flex items-center gap-1.5 px-2 text-sm text-muted-foreground">
         <SparklesIcon className="size-3.5" />
-        <span>Unconfigured</span>
+        <span>{t.agent.unconfiguredModel}</span>
       </span>
     )
   }
@@ -86,29 +88,29 @@ export function AgentModelPicker({
     >
       <ModelSelectorTrigger asChild>
         <PromptInputButton
-          aria-label="Select model"
+          aria-label={t.agent.selectModel}
           disabled={disabled}
           size="sm"
-          tooltip="Switch model"
-          className="max-w-44 gap-1 text-xs"
+          tooltip={t.agent.selectModel}
+          className="max-w-44 gap-1.5 text-sm"
         >
           <SparklesIcon className="size-3.5 shrink-0" />
-          <span className="truncate font-mono">{activeLabel}</span>
-          <ChevronDownIcon className="size-3 shrink-0 opacity-70" />
+          <span className="truncate font-mono text-xs sm:text-sm">{activeLabel}</span>
+          <ChevronDownIcon className="size-3.5 shrink-0 opacity-70" />
         </PromptInputButton>
       </ModelSelectorTrigger>
-      <ModelSelectorContent title="Select model">
+      <ModelSelectorContent title={t.agent.selectModel}>
         <div className="pr-10">
           <ModelSelectorInput
-            aria-label="Search models"
-            placeholder="Filter enabled models…"
+            aria-label={t.agent.searchModelsPlaceholder}
+            placeholder={t.agent.searchModelsPlaceholder}
             value={query}
             onValueChange={setQuery}
           />
         </div>
         <ModelSelectorList>
-          <ModelSelectorEmpty>No enabled models found.</ModelSelectorEmpty>
-          <ModelSelectorGroup heading="Enabled models">
+          <ModelSelectorEmpty>{t.agent.noModelsFound}</ModelSelectorEmpty>
+          <ModelSelectorGroup heading={t.agent.enabledModelsHeading}>
             {options.map(option => {
               const active = option.modelId === selectedModel || option.id === selectedModel
               return (
@@ -118,20 +120,20 @@ export function AgentModelPicker({
                   onSelect={() => handleChoose(option.id)}
                 >
                   <div className="min-w-0 flex-1">
-                    <ModelSelectorName className="truncate font-mono text-xs">
+                    <ModelSelectorName className="truncate font-mono text-sm">
                       {option.label}
                     </ModelSelectorName>
-                    <p className="truncate text-[10px] text-muted-foreground">
+                    <p className="truncate text-xs text-muted-foreground">
                       {option.providerName}
-                      {option.isReasoning ? ' · reasoning' : ''}
+                      {option.isReasoning ? ` · ${t.agent.reasoningTag}` : ''}
                     </p>
                   </div>
                   {(option.isDefault || option.modelId === defaultModel) && (
-                    <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
-                      default
+                    <span className="rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+                      {t.common.defaultLabel}
                     </span>
                   )}
-                  {active && <CheckIcon className="size-3.5 shrink-0" />}
+                  {active && <CheckIcon className="size-4 shrink-0" />}
                 </ModelSelectorItem>
               )
             })}

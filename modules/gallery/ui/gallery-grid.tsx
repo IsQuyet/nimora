@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import type { PublishedGalleryItem } from '../model'
 import { GalleryLightbox } from './lightbox'
@@ -11,19 +12,18 @@ type GalleryGridProps = {
   variant?: 'archive' | 'showcase'
 }
 
-const dateFormatter = new Intl.DateTimeFormat('en', {
-  year: 'numeric',
-  month: 'short',
-  timeZone: 'UTC',
-})
-
-function formatMeta(item: PublishedGalleryItem) {
+function formatMeta(item: PublishedGalleryItem, locale: string) {
+  const formatter = new Intl.DateTimeFormat(locale === 'zh' ? 'zh-CN' : 'en', {
+    year: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  })
   const parts: string[] = []
   if (item.location) parts.push(item.location)
   if (item.takenAt) {
-    parts.push(dateFormatter.format(new Date(`${item.takenAt}T00:00:00Z`)))
+    parts.push(formatter.format(new Date(`${item.takenAt}T00:00:00Z`)))
   } else {
-    parts.push(dateFormatter.format(new Date(item.publishedAt)))
+    parts.push(formatter.format(new Date(item.publishedAt)))
   }
   return parts.join(' · ')
 }
@@ -32,10 +32,11 @@ function formatMeta(item: PublishedGalleryItem) {
  * 画廊展示网格：`archive` 在 `/gallery` 按原始宽高比排布；`showcase` 在首页用 3 列 4:3 精选窗。
  */
 export function GalleryGrid({ items, variant = 'archive' }: GalleryGridProps) {
+  const { locale, t } = useI18n()
   const [activeIndex, setActiveIndex] = useState<number | null>(null)
 
   if (items.length === 0) {
-    return <p className="text-muted-foreground">No photos yet.</p>
+    return <p className="text-muted-foreground">{t.gallery.noPublishedWorks}</p>
   }
 
   return (
@@ -69,7 +70,7 @@ export function GalleryGrid({ items, variant = 'archive' }: GalleryGridProps) {
                 >
                   {item.title}
                 </Link>
-                <span className="shrink-0 text-xs text-muted-foreground">{formatMeta(item)}</span>
+                <span className="shrink-0 text-xs text-muted-foreground">{formatMeta(item, locale)}</span>
               </div>
             </li>
           ))}
@@ -103,7 +104,7 @@ export function GalleryGrid({ items, variant = 'archive' }: GalleryGridProps) {
                   >
                     {item.title}
                   </Link>
-                  <span className="shrink-0 text-xs text-muted-foreground">{formatMeta(item)}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground">{formatMeta(item, locale)}</span>
                 </div>
                 {item.caption && (
                   <p className="line-clamp-2 text-sm text-muted-foreground">{item.caption}</p>

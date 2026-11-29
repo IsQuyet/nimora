@@ -4,6 +4,8 @@ import { redirect } from 'next/navigation'
 import { Canvas } from '@/components/layout/canvas'
 import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
+import { getMessages } from '@/lib/i18n'
+import { getRequestLocale } from '@/lib/i18n/server'
 import { routes } from '@/lib/routes'
 import { withDatabase } from '@/lib/server/database'
 import { withAdmin } from '@/modules/auth/server/admin'
@@ -13,20 +15,24 @@ import { CommentsAdmin } from '@/modules/comments/ui/comments-admin'
 export const metadata: Metadata = { title: 'Comments' }
 
 export default async function AdminCommentsPage() {
-  const result = await withAdmin(() =>
-    withDatabase(database => createCommentStore(database).listForAdmin()),
-  )
+  const [result, locale] = await Promise.all([
+    withAdmin(() =>
+      withDatabase(database => createCommentStore(database).listForAdmin()),
+    ),
+    getRequestLocale(),
+  ])
   if (!result.authorized) redirect(routes.admin.login)
+  const t = getMessages(locale).commentsAdmin
 
   return (
     <Canvas>
       <main className="space-y-6">
         <PageHeader
-          title="Comments"
-          description={<p>Review pending visitor comments, feature them publicly, hide spam, or manage user access.</p>}
+          title={t.title}
+          description={<p>{t.description}</p>}
           actions={
             <Button asChild variant="outline">
-              <Link href={routes.admin.posts}>Back to Posts</Link>
+              <Link href={routes.admin.posts}>{t.backToPosts}</Link>
             </Button>
           }
         />

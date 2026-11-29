@@ -10,27 +10,29 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-
-const THEMES = [
-  { id: 'light', label: 'Light', icon: SunIcon },
-  { id: 'dark', label: 'Dark', icon: MoonIcon },
-  { id: 'system', label: 'System', icon: MonitorIcon },
-]
+import { useI18n } from '@/lib/i18n'
 
 export function ThemeMenu() {
   const { theme, setTheme } = useTheme()
+  const { t } = useI18n()
+
+  const themes = [
+    { id: 'light', label: t.nav.themeLight, icon: SunIcon },
+    { id: 'dark', label: t.nav.themeDark, icon: MoonIcon },
+    { id: 'system', label: t.nav.themeSystem, icon: MonitorIcon },
+  ]
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label="Theme">
+        <Button variant="ghost" size="icon" aria-label={t.nav.theme}>
           <SunIcon className="dark:hidden" />
           <MoonIcon className="hidden dark:block" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent>
         <DropdownMenuRadioGroup value={theme} onValueChange={setTheme}>
-          {THEMES.map(({ id, label, icon: Icon }) => (
+          {themes.map(({ id, label, icon: Icon }) => (
             <DropdownMenuRadioItem key={id} value={id}>
               <Icon />
               {label}

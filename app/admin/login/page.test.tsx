@@ -25,7 +25,7 @@ describe('管理员登录提示', () => {
     render(await LoginPage({ searchParams: Promise.resolve({ error }) }))
 
     expect(screen.getByRole('alert').textContent).toBe(message)
-    expect(screen.getByRole('button', { name: 'Continue with GitHub' })).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Sign in with GitHub' })).toBeDefined()
     expect(screen.queryByText(error, { exact: true })).toBeNull()
   })
 
@@ -33,7 +33,7 @@ describe('管理员登录提示', () => {
     render(await LoginPage({ searchParams: Promise.resolve({}) }))
 
     expect(screen.queryByRole('alert')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Continue with GitHub' })).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Sign in with GitHub' })).toBeDefined()
   })
 
   it('未配置 OAuth 环境变量时展示完整 OAuth 指引与辅助工具', async () => {
@@ -65,9 +65,9 @@ describe('管理员登录提示', () => {
     })
     render(await LoginPage({ searchParams: Promise.resolve({}) }))
 
-    expect(screen.getByText(/Signed in as Guest/)).toBeDefined()
+    expect(screen.getByText(/Guest · Your GitHub account is signed in/)).toBeDefined()
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeDefined()
-    expect(screen.getByRole('link', { name: 'Back to site' }).getAttribute('href')).toBe('/')
-    expect(screen.queryByRole('button', { name: 'Continue with GitHub' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Back to homepage' }).getAttribute('href')).toBe('/')
+    expect(screen.queryByRole('button', { name: 'Sign in with GitHub' })).toBeNull()
   })
 })

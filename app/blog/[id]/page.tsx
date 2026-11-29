@@ -11,16 +11,13 @@ import { MarkdownProse } from '@/modules/markdown/ui/prose'
 import { TableOfContents } from '@/modules/markdown/ui/toc'
 import { getBlogPost } from '@/modules/posts/server/public'
 import { PostActions } from '@/modules/posts/ui/post-actions'
+import { formatDate } from '@/lib/i18n'
+import { getRequestLocale } from '@/lib/i18n/server'
 import { routes } from '@/lib/routes'
 
 type BlogPostPageProps = {
   params: Promise<{ id: string }>
 }
-
-const dateFormatter = new Intl.DateTimeFormat('en', {
-  dateStyle: 'long',
-  timeZone: 'UTC',
-})
 
 export async function generateMetadata({
   params,
@@ -40,9 +37,10 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
   const { id } = await params
   const post = await getBlogPost(id)
   if (!post) notFound()
-  const [headings, initialComments] = await Promise.all([
+  const [headings, initialComments, locale] = await Promise.all([
     Promise.resolve(extractMarkdownHeadings(post.body)),
     getPublishedCommentsForPost(post.id),
+    getRequestLocale(),
   ])
 
   return (
@@ -67,7 +65,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
           <header className="mb-8 max-w-160 space-y-2">
             <h1 className="text-2xl font-medium">{post.title}</h1>
             <time dateTime={post.publishedAt} className="block text-sm text-muted-foreground">
-              {dateFormatter.format(new Date(post.publishedAt))}
+              {formatDate(post.publishedAt, locale, 'long')}
             </time>
           </header>
           {headings.length > 0 && (

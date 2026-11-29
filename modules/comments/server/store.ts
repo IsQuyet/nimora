@@ -37,12 +37,28 @@ async function resolveAdminAuthorSet(database: Pick<AppDatabase, 'select'>, user
   return new Set(rows.filter(row => row.accountId === adminGithubId).map(row => row.userId))
 }
 
+async function resolveUserNamesById(
+  database: Pick<AppDatabase, 'select'>,
+  userIds: Array<string | null | undefined>,
+): Promise<Map<string, string>> {
+  const uniqueIds = Array.from(new Set(userIds.filter((id): id is string => Boolean(id))))
+  if (uniqueIds.length === 0) return new Map()
+
+  const rows = await database
+    .select({ id: user.id, name: user.name })
+    .from(user)
+    .where(inArray(user.id, uniqueIds))
+
+  return new Map(rows.map(row => [row.id, row.name]))
+}
+
 function mapCommentRow(
   row: {
     id: string
     postId: string
     userId: string
     parentId: string | null
+    replyToUserId?: string | null
     body: string
     status: CommentStatus
     createdAt: string
@@ -51,12 +67,16 @@ function mapCommentRow(
     authorImage: string | null
   },
   adminUserIds: ReadonlySet<string>,
+  replyTargetNames: ReadonlyMap<string, string>,
   viewerUserId?: string | null,
 ): CommentEntry {
   return {
     id: row.id,
     postId: row.postId,
     parentId: row.parentId,
+    replyToAuthor: row.replyToUserId
+      ? { id: row.replyToUserId, name: replyTargetNames.get(row.replyToUserId) ?? 'User' }
+      : null,
     body: row.body,
     status: row.status,
     createdAt: row.createdAt,
@@ -76,11 +96,12 @@ export type CreateCommentResult =
   | { status: 'blocked'; message: string }
   | { status: 'not_found'; message: string }
   | { status: 'rate_limited'; retryAfterSeconds: number; message: string }
-  | { status: 'invalid'; message: string }
+  | { status: 'invalid'; reason?: 'parent_not_found' | 'parent_unavailable'; message: string }
 
 export type UpdateCommentResult =
   | { status: 'updated'; comment: CommentEntry }
-  | { status: 'blocked' | 'forbidden' | 'not_found'; message: string }
+  | { status: 'blocked' | 'not_found'; message: string }
+  | { status: 'forbidden'; reason?: 'not_owner' | 'hidden'; message: string }
 
 export type DeleteCommentResult =
   | { status: 'deleted'; postId: string }
@@ -101,6 +122,7 @@ export function createCommentStore(database: AppDatabase) {
         postId: postComments.postId,
         userId: postComments.userId,
         parentId: postComments.parentId,
+        replyToUserId: postComments.replyToUserId,
         body: postComments.body,
         status: postComments.status,
         createdAt: postComments.createdAt,
@@ -113,10 +135,10 @@ export function createCommentStore(database: AppDatabase) {
       .where(eq(postComments.postId, postId))
       .orderBy(asc(postComments.createdAt), asc(postComments.id))
 
-    const adminUserIds = await resolveAdminAuthorSet(
-      database,
-      rows.map(row => row.userId),
-    )
+    const [adminUserIds, replyTargetNames] = await Promise.all([
+      resolveAdminAuthorSet(database, rows.map(row => row.userId)),
+      resolveUserNamesById(database, rows.map(row => row.replyToUserId)),
+    ])
 
     const isAdmin = Boolean(viewer.isAdmin)
     const viewerUserId = viewer.userId ?? null
@@ -135,7 +157,7 @@ export function createCommentStore(database: AppDatabase) {
       if (!isRowVisible(row)) continue
       if (!row.parentId) {
         threadMap.set(row.id, {
-          ...mapCommentRow(row, adminUserIds, viewerUserId),
+          ...mapCommentRow(row, adminUserIds, replyTargetNames, viewerUserId),
           replies: [],
         })
       } else {
@@ -148,14 +170,13 @@ export function createCommentStore(database: AppDatabase) {
       const parentThread = threadMap.get(reply.parentId)
       if (!parentThread) continue
 
-      // 非管理员禁止看到“未公开父评论下属于别人的评论”或“孤儿回复”
       const parentVisibleForReply =
         isAdmin ||
         parentThread.status === 'published' ||
         (Boolean(viewerUserId) && parentThread.isOwn && reply.userId === viewerUserId)
       if (!parentVisibleForReply) continue
 
-      parentThread.replies.push(mapCommentRow(reply, adminUserIds, viewerUserId))
+      parentThread.replies.push(mapCommentRow(reply, adminUserIds, replyTargetNames, viewerUserId))
     }
 
     return Array.from(threadMap.values())
@@ -186,7 +207,7 @@ export function createCommentStore(database: AppDatabase) {
         .where(eq(userControls.userId, input.userId))
         .limit(1)
       if (control?.status === 'blocked') {
-        return { status: 'blocked', message: '你的账号已被限制发表评论。' }
+        return { status: 'blocked', message: 'Your account has been restricted from commenting.' }
       }
 
       const [publishedPost] = await tx
@@ -195,7 +216,7 @@ export function createCommentStore(database: AppDatabase) {
         .where(eq(postPublished.postId, parsed.postId))
         .limit(1)
       if (!publishedPost) {
-        return { status: 'not_found', message: '该文章不存在或尚未公开发布。' }
+        return { status: 'not_found', message: 'This post does not exist or is not published.' }
       }
 
       if (!isAdmin) {
@@ -214,31 +235,68 @@ export function createCommentStore(database: AppDatabase) {
             return {
               status: 'rate_limited',
               retryAfterSeconds,
-              message: `发表评论过于频繁，请在 ${retryAfterSeconds} 秒后再试。`,
+              message: `You are commenting too quickly. Please wait ${retryAfterSeconds}s.`,
             }
           }
         }
       }
 
+      let actualParentId: string | null = null
+      let replyToUserId: string | null = null
+      let replyToAuthor: { id: string; name: string } | null = null
+
       if (parsed.parentId) {
-        const [parent] = await tx
+        const [target] = await tx
           .select()
           .from(postComments)
           .where(and(eq(postComments.id, parsed.parentId), eq(postComments.postId, parsed.postId)))
           .limit(1)
 
-        if (!parent) {
-          return { status: 'invalid', message: '所回复的父评论不存在。' }
+        if (!target) {
+          return {
+            status: 'invalid',
+            reason: 'parent_not_found',
+            message: 'The comment you are replying to no longer exists.',
+          }
         }
-        if (parent.parentId !== null) {
-          return { status: 'invalid', message: '仅支持两级讨论（主评论与子回复）。' }
-        }
-        const canReply =
+
+        const canReplyToTarget =
           isAdmin ||
-          parent.status === 'published' ||
-          (parent.status === 'pending' && parent.userId === input.userId)
-        if (!canReply) {
-          return { status: 'invalid', message: '无法回复该评论。' }
+          target.status === 'published' ||
+          (target.status === 'pending' && target.userId === input.userId)
+        if (!canReplyToTarget) {
+          return {
+            status: 'invalid',
+            reason: 'parent_unavailable',
+            message: 'You cannot reply to this comment.',
+          }
+        }
+
+        if (target.parentId !== null) {
+          // 扁平楼中楼：回复二级评论时自动归并至其所属一级主评论下，同时保留被回复人信息
+          const [rootParent] = await tx
+            .select()
+            .from(postComments)
+            .where(and(eq(postComments.id, target.parentId), eq(postComments.postId, parsed.postId)))
+            .limit(1)
+          const canReplyToRoot =
+            rootParent &&
+            (isAdmin ||
+              rootParent.status === 'published' ||
+              (rootParent.status === 'pending' && rootParent.userId === input.userId))
+          if (!rootParent || !canReplyToRoot) {
+            return {
+              status: 'invalid',
+              reason: 'parent_unavailable',
+              message: 'You cannot reply to this comment.',
+            }
+          }
+          actualParentId = rootParent.id
+          replyToUserId = target.userId
+          const names = await resolveUserNamesById(tx as unknown as AppDatabase, [replyToUserId])
+          replyToAuthor = { id: replyToUserId, name: names.get(replyToUserId) ?? 'User' }
+        } else {
+          actualParentId = target.id
         }
       }
 
@@ -250,7 +308,8 @@ export function createCommentStore(database: AppDatabase) {
           id,
           postId: parsed.postId,
           userId: input.userId,
-          parentId: parsed.parentId ?? null,
+          parentId: actualParentId,
+          replyToUserId,
           body: parsed.body,
           status,
           createdAt: nowIso,
@@ -270,6 +329,7 @@ export function createCommentStore(database: AppDatabase) {
           id: inserted.id,
           postId: inserted.postId,
           parentId: inserted.parentId,
+          replyToAuthor,
           body: inserted.body,
           status: inserted.status,
           createdAt: inserted.createdAt,
@@ -304,7 +364,7 @@ export function createCommentStore(database: AppDatabase) {
         .where(eq(userControls.userId, input.userId))
         .limit(1)
       if (control?.status === 'blocked') {
-        return { status: 'blocked', message: '你的账号已被限制修改评论。' }
+        return { status: 'blocked', message: 'Your account has been restricted from commenting.' }
       }
 
       const [existing] = await tx
@@ -313,13 +373,21 @@ export function createCommentStore(database: AppDatabase) {
         .where(eq(postComments.id, parsed.id))
         .limit(1)
       if (!existing) {
-        return { status: 'not_found', message: '评论不存在或已被删除。' }
+        return { status: 'not_found', message: 'Comment not found or already removed.' }
       }
       if (existing.userId !== input.userId) {
-        return { status: 'forbidden', message: '只能编辑自己发表的评论。' }
+        return {
+          status: 'forbidden',
+          reason: 'not_owner',
+          message: 'You can only edit your own comments.',
+        }
       }
       if (existing.status === 'hidden' && !isAdmin) {
-        return { status: 'forbidden', message: '该评论已被管理员隐藏，无法编辑。' }
+        return {
+          status: 'forbidden',
+          reason: 'hidden',
+          message: 'Hidden comments cannot be edited.',
+        }
       }
 
       // 普通用户编辑已经公开精选的评论后自动回到待精选（pending），防止通过二次修改植入恶意内容
@@ -334,11 +402,14 @@ export function createCommentStore(database: AppDatabase) {
         .where(eq(postComments.id, parsed.id))
         .returning()
 
-      const [authorRow] = await tx
-        .select({ name: user.name, image: user.image })
-        .from(user)
-        .where(eq(user.id, input.userId))
-        .limit(1)
+      const [[authorRow], replyNames] = await Promise.all([
+        tx
+          .select({ name: user.name, image: user.image })
+          .from(user)
+          .where(eq(user.id, input.userId))
+          .limit(1),
+        resolveUserNamesById(tx as unknown as AppDatabase, [updated.replyToUserId]),
+      ])
 
       return {
         status: 'updated',
@@ -346,6 +417,9 @@ export function createCommentStore(database: AppDatabase) {
           id: updated.id,
           postId: updated.postId,
           parentId: updated.parentId,
+          replyToAuthor: updated.replyToUserId
+            ? { id: updated.replyToUserId, name: replyNames.get(updated.replyToUserId) ?? 'User' }
+            : null,
           body: updated.body,
           status: updated.status,
           createdAt: updated.createdAt,
@@ -374,10 +448,10 @@ export function createCommentStore(database: AppDatabase) {
       .limit(1)
 
     if (!existing) {
-      return { status: 'not_found', message: '评论不存在或已被删除。' }
+      return { status: 'not_found', message: 'Comment not found or already removed.' }
     }
     if (!input.isAdmin && existing.userId !== input.actorUserId) {
-      return { status: 'forbidden', message: '无权删除他人的评论。' }
+      return { status: 'forbidden', message: 'You do not have permission to delete this comment.' }
     }
 
     await database.delete(postComments).where(eq(postComments.id, input.id))
@@ -401,7 +475,7 @@ export function createCommentStore(database: AppDatabase) {
       .returning({ id: postComments.id, postId: postComments.postId, status: postComments.status })
 
     if (!updated) {
-      return { status: 'not_found', message: '评论不存在或已被删除。' }
+      return { status: 'not_found', message: 'Comment not found or already removed.' }
     }
     return { status: 'updated', postId: updated.postId, statusValue: updated.status }
   }
@@ -414,6 +488,7 @@ export function createCommentStore(database: AppDatabase) {
         postId: postComments.postId,
         userId: postComments.userId,
         parentId: postComments.parentId,
+        replyToUserId: postComments.replyToUserId,
         body: postComments.body,
         status: postComments.status,
         createdAt: postComments.createdAt,
@@ -439,13 +514,13 @@ export function createCommentStore(database: AppDatabase) {
       .orderBy(desc(postComments.createdAt), desc(postComments.id))
       .limit(limit)
 
-    const adminUserIds = await resolveAdminAuthorSet(
-      database,
-      rows.map(row => row.userId),
-    )
+    const [adminUserIds, replyTargetNames] = await Promise.all([
+      resolveAdminAuthorSet(database, rows.map(row => row.userId)),
+      resolveUserNamesById(database, rows.map(row => row.replyToUserId)),
+    ])
 
     return rows.map(row => ({
-      ...mapCommentRow(row, adminUserIds),
+      ...mapCommentRow(row, adminUserIds, replyTargetNames),
       postTitle: row.postTitle ?? null,
       authorStatus: (row.controlStatus as UserControlStatus | null) ?? 'active',
     }))

@@ -29,6 +29,7 @@ import { Panes } from '@/components/layout/panes'
 import { Button } from '@/components/ui/button'
 import { Input, Label, Textarea } from '@/components/primitives/field'
 import { routes } from '@/lib/routes'
+import { useI18n } from '@/lib/i18n'
 
 export type PostEditorProps = {
   postId: string
@@ -65,6 +66,7 @@ function EditorComparison({ published, content, baseline, action }: {
 }
 
 export function PostEditor({ postId, initial, transport: connection = transport }: PostEditorProps) {
+  const { t } = useI18n()
   const prefix = useId()
   const router = useRouter()
   const markdownEditorRef = useRef<MarkdownEditorHandle>(null)
@@ -74,6 +76,7 @@ export function PostEditor({ postId, initial, transport: connection = transport 
   const [comparisonLoads, setComparisonLoads] = useState(0)
   const [comparisonBusy, setComparisonBusy] = useState(false)
   const [comparisonFeedback, setComparisonFeedback] = useState<ReturnType<typeof publishedPostReadSchema.parse> | null>(null)
+  const [pendingDeleteCopySessionId, setPendingDeleteCopySessionId] = useState<string | null>(null)
   const { session, snapshot } = useWritingSession({ postId, initial, transport: connection })
   const { content, remote, candidates, feedback, lastConfirmed, pending } = snapshot
   // 被拦下的链接可以指向任何地址，这里按原地址继续导航。
@@ -229,9 +232,13 @@ export function PostEditor({ postId, initial, transport: connection = transport 
                       </details>
                       <div className="flex flex-wrap gap-2">
                         <Button type="button" onClick={() => { void session.recover(copy) }}>Recover this copy</Button>
-                        <Button type="button" {...LINK_BUTTON} onClick={() => {
-                          if (window.confirm('Delete this local recovery copy? This does not delete the server draft.')) void session.discardRecovery(copy.sessionId)
-                        }}>Delete local copy</Button>
+                        <Button
+                          type="button"
+                          {...LINK_BUTTON}
+                          onClick={() => setPendingDeleteCopySessionId(copy.sessionId)}
+                        >
+                          Delete local copy
+                        </Button>
                       </div>
                     </li>
                   ))}
@@ -320,6 +327,30 @@ export function PostEditor({ postId, initial, transport: connection = transport 
             </AlertDialogCancel>
             <AlertDialogAction onClick={confirmNavigation}>
               Leave page
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog
+        open={Boolean(pendingDeleteCopySessionId)}
+        onOpenChange={open => { if (!open) setPendingDeleteCopySessionId(null) }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t.posts.deleteLocalCopyTitle}</AlertDialogTitle>
+            <AlertDialogDescription>{t.posts.deleteLocalCopyDesc}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (!pendingDeleteCopySessionId) return
+                const targetId = pendingDeleteCopySessionId
+                setPendingDeleteCopySessionId(null)
+                void session.discardRecovery(targetId)
+              }}
+            >
+              {t.common.delete}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

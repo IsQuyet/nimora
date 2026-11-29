@@ -3,6 +3,8 @@ import Link from 'next/link'
 import { Canvas } from '@/components/layout/canvas'
 import { PageHeader } from '@/components/layout/page-header'
 import { getBlogPosts } from '@/modules/posts/server/public'
+import { getMessages, formatDate } from '@/lib/i18n'
+import { getRequestLocale } from '@/lib/i18n/server'
 import { isDatabaseConfigured } from '@/lib/server/platform'
 import { DatabaseNotConfiguredNotice } from '@/modules/site/ui/database-notice'
 import { routes } from '@/lib/routes'
@@ -12,17 +14,14 @@ export const metadata: Metadata = {
   alternates: { canonical: routes.blog },
 }
 
-const dateFormatter = new Intl.DateTimeFormat('en', {
-  dateStyle: 'medium',
-  timeZone: 'UTC',
-})
-
 export default async function BlogIndexPage() {
+  const locale = await getRequestLocale()
+  const t = getMessages(locale)
   if (!isDatabaseConfigured()) {
     return (
       <Canvas>
         <main>
-          <PageHeader title="Blog" />
+          <PageHeader title={t.nav.writing} />
           <DatabaseNotConfiguredNotice />
         </main>
       </Canvas>
@@ -34,13 +33,13 @@ export default async function BlogIndexPage() {
   return (
     <Canvas>
       <main>
-        <PageHeader title="Blog" />
+        <PageHeader title={t.nav.writing} />
         {posts.length > 0 ? (
           <ul aria-label="Posts" className="divide-y divide-border border-y">
             {posts.map(post => (
               <li key={post.id} className="canvas-grid gap-y-1 py-5">
                 <time dateTime={post.publishedAt} className="col-span-full text-sm text-muted-foreground md:col-span-2 md:pt-0.5">
-                  {dateFormatter.format(new Date(post.publishedAt))}
+                  {formatDate(post.publishedAt, locale)}
                 </time>
                 <div className="col-span-full space-y-1 md:col-span-8">
                   <h2 className="font-medium">
@@ -54,7 +53,7 @@ export default async function BlogIndexPage() {
             ))}
           </ul>
         ) : (
-          <p className="text-muted-foreground">No posts yet.</p>
+          <p className="text-muted-foreground">{t.blog.noPublishedPosts}</p>
         )}
       </main>
     </Canvas>

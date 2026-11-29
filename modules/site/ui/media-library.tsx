@@ -48,8 +48,12 @@ function CopyMarkdownButton({ id, originalName }: { id: string; originalName: st
       variant="quiet"
       size="text"
       onClick={async () => {
-        await navigator.clipboard.writeText(formatMarkdownImage(id, originalName))
-        setCopied(true)
+        try {
+          await navigator.clipboard.writeText(formatMarkdownImage(id, originalName))
+          setCopied(true)
+        } catch {
+          // 剪贴板权限受限时静默降级
+        }
       }}
     >
       <CopyIcon />

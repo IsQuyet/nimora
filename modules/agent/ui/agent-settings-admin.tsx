@@ -14,8 +14,19 @@ import {
   StarIcon,
   Trash2Icon,
 } from 'lucide-react'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Input, Label } from '@/components/primitives/field'
+import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import type { ManagedUserSummary } from '@/modules/auth/model'
 import { setUserControlStatusAction } from '@/modules/auth/server/actions/users'
@@ -146,26 +157,27 @@ function DiscoveredModelList({
   onToggle: (modelId: string) => void
   onImport: () => void
 }) {
+  const { t } = useI18n()
   if (models.length === 0) return null
 
   return (
     <div className="space-y-3 rounded-xl border bg-muted/20 p-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs font-medium text-foreground">{models.length} models</span>
+        <span className="text-sm font-medium text-foreground">{t.agentSettings.discoveredModelsCount(models.length)}</span>
         <Button
           type="button"
           size="sm"
           disabled={importing || disabledImport || selected.size === 0}
           onClick={onImport}
         >
-          {importing ? 'Importing…' : `Import (${selected.size})`}
+          {importing ? t.agentSettings.importingModels : t.agentSettings.importSelectedCount(selected.size)}
         </Button>
       </div>
       <div className="grid max-h-48 grid-cols-1 gap-1.5 overflow-y-auto sm:grid-cols-2">
         {models.map(modelId => (
           <label
             key={modelId}
-            className="flex cursor-pointer items-center gap-2 rounded-lg border bg-background px-2.5 py-1.5 text-xs"
+            className="flex cursor-pointer items-center gap-2 rounded-lg border bg-background px-2.5 py-2 text-xs"
           >
             <input
               type="checkbox"
@@ -197,6 +209,7 @@ export function AgentSettingsAdmin({
   initialUsers?: ManagedUserSummary[]
 }) {
   const router = useRouter()
+  const { t, formatDateTime } = useI18n()
   const [data, setData] = useState<AgentSettingsData>(initial)
   const [users, setUsers] = useState<ManagedUserSummary[]>(initialUsers)
   const [quotaDraft, setQuotaDraft] = useState<AgentQuotaPolicyInput>(() =>
@@ -220,11 +233,18 @@ export function AgentSettingsAdmin({
   const [customSelected, setCustomSelected] = useState<Set<string>>(() => new Set())
 
   const [busyKey, setBusyKey] = useState<string | null>(null)
+  const [pendingDeleteProvider, setPendingDeleteProvider] = useState<AgentProviderPublic | null>(null)
+  const [pendingDeleteModel, setPendingDeleteModel] = useState<AgentModelConfig | null>(null)
+  const [pendingBlockUser, setPendingBlockUser] = useState<ManagedUserSummary | null>(null)
   const [manualProviderId, setManualProviderId] = useState<string>(() => initial.providers[0]?.id ?? '')
   const [manualModelId, setManualModelId] = useState('')
   const [manualLabel, setManualLabel] = useState('')
   const [manualReasoning, setManualReasoning] = useState(false)
   const [feedback, setFeedback] = useState<FeedbackState | null>(null)
+
+  function reportUnexpectedError() {
+    setFeedback({ status: 'error', message: t.agentSettings.unexpectedActionError })
+  }
 
   const { officialMatches, thirdPartyProviders } = useMemo(() => {
     const matchedIds = new Set<string>()
@@ -303,7 +323,7 @@ export function AgentSettingsAdmin({
       enabledOverride: undefined,
     }))
     setManualProviderId(prev => prev || result.provider.id)
-    syncSettings(result.settings, `Saved ${slot.name}.`)
+    syncSettings(result.settings, t.agentSettings.savedNamedFeedback(slot.name))
     return result.provider
   }
 
@@ -312,6 +332,8 @@ export function AgentSettingsAdmin({
     setFeedback(null)
     try {
       await saveOfficialProvider(slot)
+    } catch {
+      reportUnexpectedError()
     } finally {
       setBusyKey(null)
     }
@@ -339,6 +361,8 @@ export function AgentSettingsAdmin({
         selectedModels: new Set(),
       }))
       setFeedback({ status: 'success', message: result.message })
+    } catch {
+      reportUnexpectedError()
     } finally {
       setBusyKey(null)
     }
@@ -367,6 +391,8 @@ export function AgentSettingsAdmin({
       }
       updateOfficialDraft(slot.key, current => ({ ...current, selectedModels: new Set() }))
       syncSettings(result.settings, result.message)
+    } catch {
+      reportUnexpectedError()
     } finally {
       setBusyKey(null)
     }
@@ -398,8 +424,11 @@ export function AgentSettingsAdmin({
         }
       }
       syncSettings(result.settings, result.message)
+    } catch {
+      reportUnexpectedError()
     } finally {
       setBusyKey(null)
+      setPendingDeleteProvider(null)
     }
   }
 
@@ -443,7 +472,7 @@ export function AgentSettingsAdmin({
       hasExistingKey: true,
       apiKeyMask: result.provider.apiKeyMask,
     }))
-    syncSettings(result.settings, `Saved ${result.provider.name}.`)
+    syncSettings(result.settings, t.agentSettings.savedNamedFeedback(result.provider.name))
     return result.provider
   }
 
@@ -452,6 +481,8 @@ export function AgentSettingsAdmin({
     setFeedback(null)
     try {
       await saveCustomProvider()
+    } catch {
+      reportUnexpectedError()
     } finally {
       setBusyKey(null)
     }
@@ -474,6 +505,8 @@ export function AgentSettingsAdmin({
       setCustomDiscovered(result.models)
       setCustomSelected(new Set())
       setFeedback({ status: 'success', message: result.message })
+    } catch {
+      reportUnexpectedError()
     } finally {
       setBusyKey(null)
     }
@@ -500,6 +533,8 @@ export function AgentSettingsAdmin({
       }
       setCustomSelected(new Set())
       syncSettings(result.settings, result.message)
+    } catch {
+      reportUnexpectedError()
     } finally {
       setBusyKey(null)
     }
@@ -527,7 +562,9 @@ export function AgentSettingsAdmin({
       setManualModelId('')
       setManualLabel('')
       setManualReasoning(false)
-      syncSettings(result.settings, `Added ${result.model.modelId}.`)
+      syncSettings(result.settings, t.agentSettings.addedModelFeedback(result.model.modelId))
+    } catch {
+      reportUnexpectedError()
     } finally {
       setBusyKey(null)
     }
@@ -553,6 +590,8 @@ export function AgentSettingsAdmin({
         return
       }
       syncSettings(result.settings)
+    } catch {
+      reportUnexpectedError()
     } finally {
       setBusyKey(null)
     }
@@ -568,6 +607,8 @@ export function AgentSettingsAdmin({
         return
       }
       syncSettings(result.settings, result.message)
+    } catch {
+      reportUnexpectedError()
     } finally {
       setBusyKey(null)
     }
@@ -589,11 +630,17 @@ export function AgentSettingsAdmin({
       setUsers(current => current.map(item => (item.id === result.user.id ? result.user : item)))
       setFeedback({
         status: 'success',
-        message: nextStatus === 'blocked' ? `Blocked ${target.name}.` : `Unblocked ${target.name}.`,
+        message:
+          nextStatus === 'blocked'
+            ? t.agentSettings.blockedUserFeedback(target.name)
+            : t.agentSettings.unblockedUserFeedback(target.name),
       })
       router.refresh()
+    } catch {
+      reportUnexpectedError()
     } finally {
       setBusyKey(null)
+      setPendingBlockUser(null)
     }
   }
 
@@ -607,6 +654,8 @@ export function AgentSettingsAdmin({
         return
       }
       syncSettings(result.settings, result.message)
+    } catch {
+      reportUnexpectedError()
     } finally {
       setBusyKey(null)
     }
@@ -622,8 +671,11 @@ export function AgentSettingsAdmin({
         return
       }
       syncSettings(result.settings, result.message)
+    } catch {
+      reportUnexpectedError()
     } finally {
       setBusyKey(null)
+      setPendingDeleteModel(null)
     }
   }
 
@@ -633,7 +685,7 @@ export function AgentSettingsAdmin({
     <div className="space-y-8">
       {!data.encryptionReady && (
         <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">
-          AUTH_SECRET is not configured, so provider API keys cannot be saved.
+          {t.agentSettings.encryptionMissing}
         </p>
       )}
 
@@ -652,7 +704,7 @@ export function AgentSettingsAdmin({
           </span>
           {feedback.signInRequired && (
             <Button asChild size="sm" variant="outline">
-              <Link href={routes.admin.login}>Sign in</Link>
+              <Link href={routes.admin.login}>{t.common.signInWithGithub}</Link>
             </Button>
           )}
         </div>
@@ -660,7 +712,7 @@ export function AgentSettingsAdmin({
 
       {/* 三个官方入口 */}
       <section className="space-y-4">
-        <h2 className="font-medium">Official providers</h2>
+        <h2 className="font-medium">{t.agentSettings.officialProviders}</h2>
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           {OFFICIAL_SLOTS.map(slot => {
             const existing = officialMatches[slot.key]
@@ -679,7 +731,7 @@ export function AgentSettingsAdmin({
                     <span className="font-medium">{slot.name}</span>
                     {existing && (
                       <span className="rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-                        {existing.enabled ? 'Configured' : 'Disabled'}
+                        {existing.enabled ? t.agentSettings.configuredBadge : t.agentSettings.disabledBadge}
                       </span>
                     )}
                   </div>
@@ -690,13 +742,13 @@ export function AgentSettingsAdmin({
                     aria-label={`Get ${slot.name} API key`}
                     className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
                   >
-                    <span>API keys</span>
+                    <span>{t.agentSettings.apiKeysLink}</span>
                     <ExternalLinkIcon className="size-3" />
                   </a>
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor={`official-key-${slot.key}`}>API Key</Label>
+                  <Label htmlFor={`official-key-${slot.key}`}>{t.agentSettings.apiKeyLabel}</Label>
                   <Input
                     id={`official-key-${slot.key}`}
                     type="password"
@@ -710,7 +762,7 @@ export function AgentSettingsAdmin({
                 </div>
 
                 {existing && (
-                  <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+                  <label className="flex cursor-pointer items-center gap-2 text-sm text-muted-foreground">
                     <input
                       type="checkbox"
                       checked={enabled}
@@ -720,9 +772,9 @@ export function AgentSettingsAdmin({
                           enabledOverride: event.target.checked,
                         }))
                       }
-                      className="size-3.5 accent-primary"
+                      className="size-4 accent-primary"
                     />
-                    <span>Enabled</span>
+                    <span>{t.agentSettings.enabledLabel}</span>
                   </label>
                 )}
 
@@ -735,7 +787,7 @@ export function AgentSettingsAdmin({
                     onClick={() => void handleFetchOfficial(slot)}
                   >
                     {fetching ? <Loader2Icon className="size-3.5 animate-spin" /> : <PlugZapIcon className="size-3.5" />}
-                    Fetch
+                    {t.agentSettings.fetchModels}
                   </Button>
                   <Button
                     type="button"
@@ -744,18 +796,18 @@ export function AgentSettingsAdmin({
                     onClick={() => void handleSaveOfficial(slot)}
                   >
                     {saving ? <Loader2Icon className="size-3.5 animate-spin" /> : <SaveIcon className="size-3.5" />}
-                    Save
+                    {t.agentSettings.saveProviderBtn}
                   </Button>
                   {existing && (
                     <Button
                       type="button"
                       variant="ghost"
-                      size="sm"
+                      size="icon-sm"
                       aria-label={`Remove ${slot.name}`}
                       disabled={busyKey === `delete-provider-${existing.id}`}
-                      onClick={() => void handleDeleteProvider(existing)}
+                      onClick={() => setPendingDeleteProvider(existing)}
                     >
-                      <Trash2Icon className="size-3.5" />
+                      <Trash2Icon className="size-4" />
                     </Button>
                   )}
                 </div>
@@ -784,7 +836,7 @@ export function AgentSettingsAdmin({
       {/* 任意多个第三方供应商 */}
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-medium">Third-party providers</h2>
+          <h2 className="font-medium">{t.agentSettings.thirdPartyProviders}</h2>
           <Button
             type="button"
             variant="outline"
@@ -797,7 +849,7 @@ export function AgentSettingsAdmin({
             }}
           >
             <PlusIcon />
-            Add provider
+            {t.agentSettings.addProvider}
           </Button>
         </div>
 
@@ -813,12 +865,12 @@ export function AgentSettingsAdmin({
                     </code>
                     {!provider.enabled && (
                       <span className="rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
-                        Disabled
+                        {t.agentSettings.disabledBadge}
                       </span>
                     )}
                   </div>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {provider.baseUrl || 'Default endpoint'} · {provider.apiKeyMask}
+                  <p className="truncate text-sm text-muted-foreground">
+                    {provider.baseUrl || t.agentSettings.defaultEndpoint} · {provider.apiKeyMask}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -829,17 +881,17 @@ export function AgentSettingsAdmin({
                     onClick={() => startEditCustomProvider(provider)}
                   >
                     <PencilIcon className="size-3.5" />
-                    Edit
+                    {t.common.edit}
                   </Button>
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
                     disabled={busyKey === `delete-provider-${provider.id}`}
-                    onClick={() => void handleDeleteProvider(provider)}
+                    onClick={() => setPendingDeleteProvider(provider)}
                   >
                     <Trash2Icon className="size-3.5" />
-                    Remove
+                    {t.agentSettings.removeBtn}
                   </Button>
                 </div>
               </li>
@@ -851,7 +903,9 @@ export function AgentSettingsAdmin({
           <div className="space-y-4 rounded-2xl border p-5">
             <div className="flex items-center justify-between gap-3">
               <h3 className="font-medium">
-                {customDraft.id ? `Edit ${customDraft.name}` : 'Add third-party provider'}
+                {customDraft.id
+                  ? t.agentSettings.editProviderTitle(customDraft.name)
+                  : t.agentSettings.addThirdPartyProvider}
               </h3>
               <Button
                 type="button"
@@ -859,23 +913,23 @@ export function AgentSettingsAdmin({
                 size="sm"
                 onClick={() => setShowCustomForm(false)}
               >
-                Close
+                {t.agentSettings.close}
               </Button>
             </div>
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="provider-name">Provider name</Label>
+                <Label htmlFor="provider-name">{t.agentSettings.providerName}</Label>
                 <Input
                   id="provider-name"
-                  placeholder="Custom provider"
+                  placeholder={t.agentSettings.providerName}
                   value={customDraft.name}
                   onChange={event => setCustomDraft(current => ({ ...current, name: event.target.value }))}
                 />
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="provider-protocol">Protocol</Label>
+                <Label htmlFor="provider-protocol">{t.agentSettings.protocol}</Label>
                 <select
                   id="provider-protocol"
                   value={customDraft.protocol}
@@ -896,7 +950,7 @@ export function AgentSettingsAdmin({
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="provider-base-url">Base URL</Label>
+                <Label htmlFor="provider-base-url">{t.agentSettings.baseUrl}</Label>
                 <Input
                   id="provider-base-url"
                   placeholder={PROTOCOL_URL_PLACEHOLDERS[customDraft.protocol]}
@@ -906,7 +960,7 @@ export function AgentSettingsAdmin({
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="provider-api-key">API Key</Label>
+                <Label htmlFor="provider-api-key">{t.agentSettings.apiKeyLabel}</Label>
                 <Input
                   id="provider-api-key"
                   type="password"
@@ -930,7 +984,7 @@ export function AgentSettingsAdmin({
                   onChange={event => setCustomDraft(current => ({ ...current, enabled: event.target.checked }))}
                   className="size-4 accent-primary"
                 />
-                <span>Enabled</span>
+                <span>{t.agentSettings.enabledLabel}</span>
               </label>
 
               {customDraft.protocol === 'openai-responses' && (
@@ -943,7 +997,7 @@ export function AgentSettingsAdmin({
                     }
                     className="size-4 accent-primary"
                   />
-                  <span>Stateless responses</span>
+                  <span>{t.agentSettings.statelessStoreLabel}</span>
                 </label>
               )}
             </div>
@@ -960,7 +1014,7 @@ export function AgentSettingsAdmin({
                 ) : (
                   <PlugZapIcon className="size-4" />
                 )}
-                Fetch models
+                {t.agentSettings.testConnection}
               </Button>
               <Button
                 type="button"
@@ -978,7 +1032,7 @@ export function AgentSettingsAdmin({
                 ) : (
                   <SaveIcon className="size-4" />
                 )}
-                Save provider
+                {t.agentSettings.saveProviderFull}
               </Button>
             </div>
 
@@ -1003,12 +1057,12 @@ export function AgentSettingsAdmin({
 
       {/* 模型列表 */}
       <section className="space-y-4">
-        <h2 className="font-medium">Models</h2>
+        <h2 className="font-medium">{t.agentSettings.models}</h2>
 
         {data.providers.length > 0 && (
           <div className="grid grid-cols-1 gap-3 rounded-2xl border p-4 md:grid-cols-12 md:items-end">
             <div className="space-y-1.5 md:col-span-3">
-              <Label htmlFor="manual-model-provider">Provider</Label>
+              <Label htmlFor="manual-model-provider">{t.agentSettings.providerLabel}</Label>
               <select
                 id="manual-model-provider"
                 value={manualProviderId}
@@ -1023,7 +1077,7 @@ export function AgentSettingsAdmin({
               </select>
             </div>
             <div className="space-y-1.5 md:col-span-4">
-              <Label htmlFor="manual-model-id">Model ID</Label>
+              <Label htmlFor="manual-model-id">{t.agentSettings.modelIdLabel}</Label>
               <Input
                 id="manual-model-id"
                 placeholder="gpt-4.1-mini"
@@ -1032,24 +1086,24 @@ export function AgentSettingsAdmin({
               />
             </div>
             <div className="space-y-1.5 md:col-span-3">
-              <Label htmlFor="manual-model-label">Display label</Label>
+              <Label htmlFor="manual-model-label">{t.agentSettings.displayLabel}</Label>
               <Input
                 id="manual-model-label"
-                placeholder="Optional"
+                placeholder={t.agentSettings.optionalPlaceholder}
                 value={manualLabel}
                 onChange={event => setManualLabel(event.target.value)}
               />
             </div>
             <div className="flex items-center justify-between gap-2 md:col-span-2">
               {manualProvider?.protocol === 'openai-responses' && (
-                <label className="flex cursor-pointer items-center gap-1.5 text-xs">
+                <label className="flex cursor-pointer items-center gap-1.5 text-sm">
                   <input
                     type="checkbox"
                     checked={manualReasoning}
                     onChange={event => setManualReasoning(event.target.checked)}
-                    className="size-3.5 accent-primary"
+                    className="size-4 accent-primary"
                   />
-                  <span>Reasoning</span>
+                  <span>{t.agentSettings.reasoningLabel}</span>
                 </label>
               )}
               <Button
@@ -1060,7 +1114,7 @@ export function AgentSettingsAdmin({
                 onClick={() => void handleAddManualModel()}
               >
                 <PlusIcon className="size-3.5" />
-                Add
+                {t.agentSettings.addBtn}
               </Button>
             </div>
           </div>
@@ -1079,15 +1133,15 @@ export function AgentSettingsAdmin({
                       </code>
                     )}
                     {model.isDefault && (
-                      <span className="rounded bg-primary px-1.5 py-0.5 text-[10px] font-medium text-primary-foreground">
-                        Default
+                      <span className="rounded bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">
+                        {t.agentSettings.defaultBadge}
                       </span>
                     )}
                   </div>
                   <p className="text-xs text-muted-foreground">{model.providerName}</p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-4 text-xs">
+                <div className="flex flex-wrap items-center gap-4 text-sm">
                   {model.protocol === 'openai-responses' && (
                     <label className="flex cursor-pointer items-center gap-1.5">
                       <input
@@ -1095,9 +1149,9 @@ export function AgentSettingsAdmin({
                         checked={model.isReasoning}
                         disabled={busyKey === model.id}
                         onChange={() => void toggleModelFlag(model, 'isReasoning')}
-                        className="size-3.5 accent-primary"
+                        className="size-4 accent-primary"
                       />
-                      <span>Reasoning</span>
+                      <span>{t.agentSettings.reasoningLabel}</span>
                     </label>
                   )}
                   <label className="flex cursor-pointer items-center gap-1.5">
@@ -1106,9 +1160,9 @@ export function AgentSettingsAdmin({
                       checked={model.enabled}
                       disabled={busyKey === model.id}
                       onChange={() => void toggleModelFlag(model, 'enabled')}
-                      className="size-3.5 accent-primary"
+                      className="size-4 accent-primary"
                     />
-                    <span>Enabled</span>
+                    <span>{t.agentSettings.enabledLabel}</span>
                   </label>
                   <label className="flex cursor-pointer items-center gap-1.5">
                     <input
@@ -1116,9 +1170,9 @@ export function AgentSettingsAdmin({
                       checked={model.publicEnabled}
                       disabled={busyKey === model.id}
                       onChange={() => void toggleModelFlag(model, 'publicEnabled')}
-                      className="size-3.5 accent-primary"
+                      className="size-4 accent-primary"
                     />
-                    <span>Public</span>
+                    <span>{t.agentSettings.publicAccessLabel}</span>
                   </label>
                   {!model.isDefault && (
                     <Button
@@ -1129,7 +1183,7 @@ export function AgentSettingsAdmin({
                       onClick={() => void handleSetDefault(model)}
                     >
                       <StarIcon className="size-3.5" />
-                      Set default
+                      {t.agentSettings.setDefault}
                     </Button>
                   )}
                   <Button
@@ -1137,10 +1191,10 @@ export function AgentSettingsAdmin({
                     variant="ghost"
                     size="sm"
                     disabled={busyKey === model.id}
-                    onClick={() => void handleDeleteModel(model)}
+                    onClick={() => setPendingDeleteModel(model)}
                   >
                     <Trash2Icon className="size-3.5" />
-                    Remove
+                    {t.agentSettings.removeBtn}
                   </Button>
                 </div>
               </li>
@@ -1148,7 +1202,7 @@ export function AgentSettingsAdmin({
           </ul>
         ) : (
           <p className="rounded-xl border bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
-            No models configured yet.
+            {t.agentSettings.noModelsYet}
           </p>
         )}
       </section>
@@ -1156,9 +1210,9 @@ export function AgentSettingsAdmin({
       {/* 访客 AI 与配额策略 */}
       <section className="space-y-4">
         <div className="space-y-1">
-          <h2 className="font-medium">Visitor AI &amp; Quota</h2>
-          <p className="text-xs text-muted-foreground">
-            Control whether signed-in GitHub visitors can chat with read-only public models and configure daily PostgreSQL quotas.
+          <h2 className="font-medium">{t.agentSettings.visitorQuotaTitle}</h2>
+          <p className="text-sm text-muted-foreground">
+            {t.agentSettings.visitorQuotaDesc}
           </p>
         </div>
 
@@ -1172,12 +1226,12 @@ export function AgentSettingsAdmin({
               }
               className="size-4 accent-primary"
             />
-            <span>Enable public read-only AI assistant for signed-in visitors</span>
+            <span>{t.agentSettings.visitorQuotaEnable}</span>
           </label>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div className="space-y-1.5">
-              <Label htmlFor="quota-daily-requests">Daily requests / user</Label>
+              <Label htmlFor="quota-daily-requests">{t.agentSettings.dailyRequests}</Label>
               <Input
                 id="quota-daily-requests"
                 type="number"
@@ -1193,7 +1247,7 @@ export function AgentSettingsAdmin({
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="quota-daily-tokens">Daily tokens / user</Label>
+              <Label htmlFor="quota-daily-tokens">{t.agentSettings.dailyTokens}</Label>
               <Input
                 id="quota-daily-tokens"
                 type="number"
@@ -1210,7 +1264,7 @@ export function AgentSettingsAdmin({
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="quota-max-steps">Max tool steps / run</Label>
+              <Label htmlFor="quota-max-steps">{t.agentSettings.maxSteps}</Label>
               <Input
                 id="quota-max-steps"
                 type="number"
@@ -1226,7 +1280,7 @@ export function AgentSettingsAdmin({
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="quota-cooldown">Cooldown (seconds)</Label>
+              <Label htmlFor="quota-cooldown">{t.agentSettings.cooldownSeconds}</Label>
               <Input
                 id="quota-cooldown"
                 type="number"
@@ -1251,7 +1305,7 @@ export function AgentSettingsAdmin({
               onClick={() => void handleSaveQuotaPolicy()}
             >
               <SaveIcon className="size-3.5" />
-              Save quota policy
+              {t.agentSettings.saveQuotaPolicy}
             </Button>
           </div>
         </div>
@@ -1259,7 +1313,7 @@ export function AgentSettingsAdmin({
 
       {/* 已登录用户权限控制 */}
       <section className="space-y-3">
-        <h2 className="font-medium">Signed-in users</h2>
+        <h2 className="font-medium">{t.agentSettings.signedInUsers}</h2>
         {users.length > 0 ? (
           <ul className="divide-y rounded-2xl border">
             {users.map(item => (
@@ -1268,17 +1322,17 @@ export function AgentSettingsAdmin({
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-medium">{item.name}</span>
                     {item.isAdmin && (
-                      <span className="rounded bg-primary px-1.5 py-0.5 text-[10px] font-medium text-primary-foreground">
-                        Admin
+                      <span className="rounded bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">
+                        {t.agentSettings.adminBadge}
                       </span>
                     )}
                     {item.status === 'blocked' && (
-                      <span className="rounded border border-destructive/40 bg-destructive/5 px-1.5 py-0.5 text-[10px] font-medium text-destructive">
-                        Blocked
+                      <span className="rounded border border-destructive/40 bg-destructive/5 px-2 py-0.5 text-xs font-medium text-destructive">
+                        {t.agentSettings.blockedBadge}
                       </span>
                     )}
                   </div>
-                  <p className="truncate text-xs text-muted-foreground">
+                  <p className="truncate text-sm text-muted-foreground">
                     {item.githubAccountId ? `GitHub #${item.githubAccountId}` : item.id}
                   </p>
                 </div>
@@ -1289,9 +1343,13 @@ export function AgentSettingsAdmin({
                     size="sm"
                     variant={item.status === 'blocked' ? 'outline' : 'ghost'}
                     disabled={busyKey === `user-${item.id}`}
-                    onClick={() => void handleToggleUserBlock(item)}
+                    onClick={() =>
+                      item.status === 'blocked'
+                        ? void handleToggleUserBlock(item)
+                        : setPendingBlockUser(item)
+                    }
                   >
-                    {item.status === 'blocked' ? 'Unblock' : 'Block'}
+                    {item.status === 'blocked' ? t.agentSettings.unblockUserBtn : t.agentSettings.blockUserBtn}
                   </Button>
                 )}
               </li>
@@ -1299,37 +1357,37 @@ export function AgentSettingsAdmin({
           </ul>
         ) : (
           <p className="rounded-xl border bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
-            No signed-in users yet.
+            {t.agentSettings.noSignedInUsers}
           </p>
         )}
       </section>
 
       {/* 运行记录 */}
       <section className="space-y-3">
-        <h2 className="font-medium">Recent runs</h2>
+        <h2 className="font-medium">{t.agentSettings.recentRuns}</h2>
         {data.recentRuns.length > 0 ? (
           <div className="overflow-x-auto rounded-2xl border">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b bg-muted/30 text-muted-foreground">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b bg-muted/30 text-xs text-muted-foreground">
                 <tr>
-                  <th className="px-4 py-2.5 font-medium">Model</th>
-                  <th className="px-4 py-2.5 font-medium">Steps</th>
-                  <th className="px-4 py-2.5 font-medium">Tokens (in / out)</th>
-                  <th className="px-4 py-2.5 font-medium">Stopped by</th>
-                  <th className="px-4 py-2.5 font-medium">Time</th>
+                  <th className="px-4 py-2.5 font-medium">{t.agentSettings.runsModel}</th>
+                  <th className="px-4 py-2.5 font-medium">{t.agentSettings.runsSteps}</th>
+                  <th className="px-4 py-2.5 font-medium">{t.agentSettings.runsTokens}</th>
+                  <th className="px-4 py-2.5 font-medium">{t.agentSettings.runsStoppedBy}</th>
+                  <th className="px-4 py-2.5 font-medium">{t.agentSettings.runsTime}</th>
                 </tr>
               </thead>
               <tbody className="divide-y">
                 {data.recentRuns.map(run => (
                   <tr key={run.id}>
-                    <td className="px-4 py-2.5 font-mono">{run.model}</td>
+                    <td className="px-4 py-2.5 font-mono text-xs sm:text-sm">{run.model}</td>
                     <td className="px-4 py-2.5">{run.stepCount}</td>
                     <td className="px-4 py-2.5">
                       {run.inputTokens} / {run.outputTokens}
                     </td>
                     <td className="px-4 py-2.5">{run.stoppedBy}</td>
                     <td className="px-4 py-2.5 text-muted-foreground">
-                      {new Date(run.createdAt).toLocaleString()}
+                      {formatDateTime(run.createdAt)}
                     </td>
                   </tr>
                 ))}
@@ -1338,10 +1396,100 @@ export function AgentSettingsAdmin({
           </div>
         ) : (
           <p className="rounded-xl border bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
-            No runs yet.
+            {t.agentSettings.noRunsYet}
           </p>
         )}
       </section>
+
+      <AlertDialog
+        open={pendingDeleteProvider !== null}
+        onOpenChange={open => {
+          if (!open) setPendingDeleteProvider(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {pendingDeleteProvider ? t.agentSettings.deleteProviderTitle(pendingDeleteProvider.name) : ''}
+            </AlertDialogTitle>
+            <AlertDialogDescription>{t.agentSettings.deleteProviderDesc}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={pendingDeleteProvider === null || busyKey !== null}
+              onClick={() => {
+                if (pendingDeleteProvider) {
+                  void handleDeleteProvider(pendingDeleteProvider)
+                }
+              }}
+            >
+              {t.agentSettings.removeBtn}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={pendingDeleteModel !== null}
+        onOpenChange={open => {
+          if (!open) setPendingDeleteModel(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {pendingDeleteModel ? t.agentSettings.deleteModelTitle(pendingDeleteModel.label) : ''}
+            </AlertDialogTitle>
+            <AlertDialogDescription>{t.agentSettings.deleteModelDesc}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={pendingDeleteModel === null || busyKey !== null}
+              onClick={() => {
+                if (pendingDeleteModel) {
+                  void handleDeleteModel(pendingDeleteModel)
+                }
+              }}
+            >
+              {t.agentSettings.removeBtn}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={pendingBlockUser !== null}
+        onOpenChange={open => {
+          if (!open) setPendingBlockUser(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {pendingBlockUser ? t.agentSettings.blockUserTitle(pendingBlockUser.name) : ''}
+            </AlertDialogTitle>
+            <AlertDialogDescription>{t.agentSettings.blockUserDesc}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={pendingBlockUser === null || busyKey !== null}
+              onClick={() => {
+                if (pendingBlockUser) {
+                  void handleToggleUserBlock(pendingBlockUser)
+                }
+              }}
+            >
+              {t.agentSettings.blockUserBtn}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

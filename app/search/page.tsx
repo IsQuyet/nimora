@@ -4,6 +4,8 @@ import { Canvas } from '@/components/layout/canvas'
 import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/primitives/field'
+import { getMessages } from '@/lib/i18n'
+import { getRequestLocale } from '@/lib/i18n/server'
 import { routes } from '@/lib/routes'
 import { isDatabaseConfigured } from '@/lib/server/platform'
 import { cn } from '@/lib/utils'
@@ -21,32 +23,35 @@ type SearchPageProps = {
   searchParams: Promise<{ q?: string | string[]; type?: string | string[] }>
 }
 
-const SCOPE_LABELS: Record<SearchScope, string> = {
-  all: 'All',
-  posts: 'Posts',
-  gallery: 'Gallery',
-}
-
 function firstParam(value: string | string[] | undefined): string {
   return Array.isArray(value) ? (value[0] ?? '') : (value ?? '')
 }
 
 export async function generateMetadata({ searchParams }: SearchPageProps): Promise<Metadata> {
-  const params = await searchParams
+  const [locale, params] = await Promise.all([getRequestLocale(), searchParams])
+  const t = getMessages(locale)
   const q = firstParam(params.q).trim()
   return {
-    title: q ? `Search: ${q}` : 'Search',
+    title: q ? `${t.searchPage.title}: ${q}` : t.searchPage.title,
     alternates: { canonical: routes.search },
     robots: q ? { index: false, follow: true } : undefined,
   }
 }
 
 export default async function SearchPage({ searchParams }: SearchPageProps) {
+  const locale = await getRequestLocale()
+  const t = getMessages(locale)
+  const scopeLabels: Record<SearchScope, string> = {
+    all: t.searchPage.scopeAll,
+    posts: t.searchPage.scopePosts,
+    gallery: t.searchPage.scopeGallery,
+  }
+
   if (!isDatabaseConfigured()) {
     return (
       <Canvas>
         <main className="space-y-8">
-          <PageHeader title="Search" />
+          <PageHeader title={t.searchPage.title} />
           <DatabaseNotConfiguredNotice />
         </main>
       </Canvas>
@@ -70,8 +75,8 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
     <Canvas>
       <main className="space-y-8">
         <PageHeader
-          title="Search"
-          description={<p>Search across published blog posts and gallery photos.</p>}
+          title={t.searchPage.title}
+          description={<p>{t.searchPage.description}</p>}
         />
 
         <form method="GET" action={routes.search} className="flex flex-wrap items-center gap-3">
@@ -79,14 +84,14 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
           <Input
             name="q"
             defaultValue={parsed.q}
-            aria-label="Search query"
-            placeholder="Search articles, locations, captions..."
+            aria-label={t.searchPage.queryLabel}
+            placeholder={t.searchPage.placeholder}
             className="min-w-56 flex-1"
           />
-          <Button type="submit">Search</Button>
+          <Button type="submit">{t.searchPage.submit}</Button>
         </form>
 
-        <nav aria-label="Filter results" className="flex flex-wrap items-center gap-2 border-b pb-3 text-sm">
+        <nav aria-label={t.searchPage.filterLabel} className="flex flex-wrap items-center gap-2 border-b pb-3 text-sm">
           {SEARCH_SCOPES.map(candidate => {
             const active = response.scope === candidate
             const countLabel = response.query ? ` (${response.counts[candidate]})` : ''
@@ -102,14 +107,14 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
                     : 'text-muted-foreground hover:text-foreground',
                 )}
               >
-                {SCOPE_LABELS[candidate]}
+                {scopeLabels[candidate]}
                 {countLabel}
               </Link>
             )
           })}
         </nav>
 
-        <SearchResults response={response} />
+        <SearchResults response={response} locale={locale} />
       </main>
     </Canvas>
   )

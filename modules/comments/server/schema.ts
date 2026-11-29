@@ -12,6 +12,7 @@ export const postComments = pgTable('post_comments', {
     .notNull()
     .references(() => user.id, { onDelete: 'cascade' }),
   parentId: text('parent_id').references((): AnyPgColumn => postComments.id, { onDelete: 'cascade' }),
+  replyToUserId: text('reply_to_user_id').references(() => user.id, { onDelete: 'set null' }),
   body: text('body').notNull(),
   status: text('status', { enum: COMMENT_STATUSES }).$type<CommentStatus>().notNull(),
   createdAt: text('created_at').notNull(),

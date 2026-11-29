@@ -7,6 +7,7 @@ import { CheckCircle2Icon, HardDriveIcon, Loader2Icon, PlugZapIcon, SaveIcon } f
 import { Button } from '@/components/ui/button'
 import { Input, Label } from '@/components/primitives/field'
 import { routes } from '@/lib/routes'
+import { useI18n } from '@/lib/i18n'
 import type { MediaStorageMode, MediaStorageSettingsView } from '../model'
 import {
   saveMediaStorageSettingsAction,
@@ -15,6 +16,7 @@ import {
 
 export function StorageSettingsForm({ initial }: { initial: MediaStorageSettingsView }) {
   const router = useRouter()
+  const { formatDateTime } = useI18n()
   const [settings, setSettings] = useState<MediaStorageSettingsView>(initial)
   const [mode, setMode] = useState<MediaStorageMode>(initial.mode)
   const [bucket, setBucket] = useState(initial.bucket)
@@ -101,8 +103,8 @@ export function StorageSettingsForm({ initial }: { initial: MediaStorageSettings
           </span>
         </div>
         {settings.updatedAt && (
-          <span className="text-xs text-muted-foreground">
-            Updated {new Date(settings.updatedAt).toLocaleString()}
+          <span className="text-sm text-muted-foreground">
+            Updated {formatDateTime(settings.updatedAt)}
           </span>
         )}
       </div>
