@@ -42,11 +42,11 @@ export async function createCommentAction(input: {
         return { status: 'error' as const, message: outcome.message }
       }
 
-      const threads = await store.listVisibleForPost(input.postId, {
+      const threads = await store.listVisibleForPost(outcome.comment.postId, {
         userId: authSession.user.id,
         isAdmin: authSession.isAdmin,
       })
-      revalidateCommentPaths(input.postId)
+      revalidateCommentPaths(outcome.comment.postId)
 
       return {
         status: 'success' as const,
@@ -86,11 +86,11 @@ export async function updateOwnCommentAction(input: {
         return { status: 'error' as const, message: outcome.message }
       }
 
-      const threads = await store.listVisibleForPost(input.postId, {
+      const threads = await store.listVisibleForPost(outcome.comment.postId, {
         userId: authSession.user.id,
         isAdmin: authSession.isAdmin,
       })
-      revalidateCommentPaths(input.postId)
+      revalidateCommentPaths(outcome.comment.postId)
 
       return {
         status: 'success' as const,

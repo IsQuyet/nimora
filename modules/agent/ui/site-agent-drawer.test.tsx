@@ -124,12 +124,15 @@ describe('SiteAgentDrawer 全站页头抽屉入口', () => {
     )
 
     fireEvent.click(screen.getByRole('button', { name: 'Agent assistant' }))
-    await waitFor(() => {
-      expect(screen.getByText(/18\/20 reqs/)).toBeDefined()
-    })
+    await waitFor(
+      () => {
+        expect(screen.getByText(/18\/20 reqs/)).toBeDefined()
+      },
+      { timeout: 5000 },
+    )
   })
 
-  it('在任意站内页面对管理员显示顶栏按钮，并能自动识别编辑页或文章页 UUID 上下文', () => {
+  it('在任意站内页面对管理员显示顶栏按钮，并能自动识别编辑页或文章页 UUID 上下文', async () => {
     const postId = '11111111-1111-4111-8111-111111111111'
     expect(extractAgentPostContext(`/admin/posts/${postId}`)).toEqual({ postId, mode: 'editing' })
     expect(extractAgentPostContext(`/blog/${postId}`)).toEqual({ postId, mode: 'reading' })
@@ -141,6 +144,11 @@ describe('SiteAgentDrawer 全站页头抽屉入口', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Agent assistant' }))
 
     expect(screen.getByRole('heading', { name: 'Agent assistant' })).toBeDefined()
-    expect(screen.getAllByRole('button', { name: new RegExp(postId) }).length).toBeGreaterThanOrEqual(2)
+    await waitFor(
+      () => {
+        expect(screen.getAllByRole('button', { name: new RegExp(postId) }).length).toBeGreaterThanOrEqual(2)
+      },
+      { timeout: 5000 },
+    )
   })
 })

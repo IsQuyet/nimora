@@ -1,7 +1,7 @@
 import 'server-only'
 import { randomUUID } from 'node:crypto'
 import type { LanguageModel } from 'ai'
-import { asc, desc, eq } from 'drizzle-orm'
+import { and, asc, desc, eq } from 'drizzle-orm'
 import type { AppDatabase } from '@/lib/server/database'
 import {
   decryptStoredSecret,
@@ -382,8 +382,7 @@ export async function saveAgentModel(
     const [row] = await transaction
       .select({ id: agentModels.id })
       .from(agentModels)
-      .where(eq(agentModels.providerId, parsed.providerId))
-      .orderBy(desc(agentModels.createdAt))
+      .where(and(eq(agentModels.providerId, parsed.providerId), eq(agentModels.modelId, parsed.modelId)))
       .limit(1)
     return row?.id ?? id
   })

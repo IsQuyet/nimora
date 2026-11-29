@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { connection } from 'next/server'
 import { getSharedDatabase } from '@/lib/server/database'
 import { isDatabaseConfigured } from '@/lib/server/platform'
+import { DEFAULT_AGENT_PROTOCOL } from '@/modules/agent/model'
 import { listEnabledModelOptions } from '@/modules/agent/server/provider-store'
 import { withAdmin } from '@/modules/auth/server/admin'
 import { jsonAgentError } from '../guards'
@@ -20,10 +21,11 @@ export async function GET() {
   const authorized = await withAdmin(async () => {
     const database = await getSharedDatabase()
     const options = await listEnabledModelOptions(database)
-    const defaultModel = options.find(item => item.isDefault)?.modelId ?? options[0]?.modelId ?? ''
+    const defaultOption = options.find(item => item.isDefault) ?? options[0] ?? null
     return {
       configured: options.length > 0,
-      defaultModel,
+      protocol: defaultOption?.protocol ?? DEFAULT_AGENT_PROTOCOL,
+      defaultModel: defaultOption?.modelId ?? '',
       models: options,
     }
   })

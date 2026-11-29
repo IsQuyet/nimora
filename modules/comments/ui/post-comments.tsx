@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { usePathname } from 'next/navigation'
 import { CheckIcon, EyeOffIcon, MessageSquareIcon, PencilIcon, ReplyIcon, Trash2Icon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -250,9 +250,15 @@ export function PostComments({
   const [editBody, setEditBody] = useState('')
   const [busy, setBusy] = useState(false)
   const [feedback, setFeedback] = useState<{ status: 'success' | 'error'; message: string } | null>(null)
+  const hasHydratedViewerRef = useRef(false)
 
   useEffect(() => {
-    if (!viewerUserId) return
+    if (!viewerUserId && !hasHydratedViewerRef.current) return
+    if (viewerUserId) {
+      hasHydratedViewerRef.current = true
+    } else {
+      hasHydratedViewerRef.current = false
+    }
     let cancelled = false
     async function syncViewerThreads() {
       try {

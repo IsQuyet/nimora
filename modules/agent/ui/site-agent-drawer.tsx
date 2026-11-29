@@ -1,6 +1,7 @@
 'use client'
 
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import dynamic from 'next/dynamic'
 import { usePathname, useRouter } from 'next/navigation'
 import { BotIcon, ShieldBanIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -16,7 +17,16 @@ import { authClient } from '@/modules/auth/client'
 import { isAdminViewer, isBlockedViewer, type ViewerSessionShape } from '@/modules/auth/model'
 import { AuthButton } from '@/modules/auth/ui/auth-button'
 import type { AgentModelOption, AgentProtocol, AgentQuotaStatus } from '../model'
-import { AgentWorkspace } from './agent-workspace'
+
+const LazyAgentWorkspace = dynamic(
+  () => import('./agent-workspace').then(module => module.AgentWorkspace),
+  {
+    ssr: false,
+    loading: () => (
+      <p className="py-6 text-sm text-muted-foreground">Loading assistant…</p>
+    ),
+  },
+)
 
 const UUID_PATH_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -38,23 +48,24 @@ export function extractAgentPostContext(pathname: string): { postId: string; mod
 
 /**
  * 挂载在全站页头右侧的 Agent 抽屉入口。
- * 管理员始终可见完整写作助手；开启公开 AI 对话后，已登录访客可见只读助手（含配额统计），未登录访客可直接在抽屉内登录 GitHub。
+ * 对所有未打开抽屉的页面不加载重型对话框与高亮依赖，也不向公开 HTML 泄露管理员模型清单；
+ * 管理员打开后按需拉取私有模型清单，访客按开启状态展示引导或只读对话与剩余配额。
  */
 export function SiteAgentDrawer({
   configured,
   databaseConfigured,
   protocol,
-  model,
+  model = '',
   models = [],
   publicChatEnabled = false,
   publicConfigured = false,
   publicModel = '',
   publicModels = [],
 }: {
-  configured: boolean
+  configured?: boolean
   databaseConfigured: boolean
   protocol?: AgentProtocol
-  model: string
+  model?: string
   models?: AgentModelOption[]
   publicChatEnabled?: boolean
   publicConfigured?: boolean
@@ -66,6 +77,12 @@ export function SiteAgentDrawer({
   const session = authClient.useSession()
   const [open, setOpen] = useState(false)
   const [quotaStatus, setQuotaStatus] = useState<AgentQuotaStatus | null>(null)
+  const [fetchedAdmin, setFetchedAdmin] = useState<{
+    configured: boolean
+    protocol?: AgentProtocol
+    defaultModel: string
+    models: AgentModelOption[]
+  } | null>(null)
   const [fetchedPublic, setFetchedPublic] = useState<{
     configured: boolean
     defaultModel: string
@@ -76,6 +93,30 @@ export function SiteAgentDrawer({
   const isAdmin = isAdminViewer(sessionData)
   const isSignedIn = Boolean(sessionData?.user)
   const isBlocked = isBlockedViewer(sessionData) || Boolean(quotaStatus?.blocked)
+
+  const refreshAdminModels = useCallback(async () => {
+    if (!databaseConfigured || !isAdmin) return
+    try {
+      const response = await fetch(routes.admin.agentModelsApi, { cache: 'no-store' })
+      if (!response.ok) return
+      const payload = (await response.json()) as {
+        configured?: boolean
+        protocol?: AgentProtocol
+        defaultModel?: string
+        models?: AgentModelOption[]
+      }
+      if (typeof payload.configured === 'boolean' && Array.isArray(payload.models)) {
+        setFetchedAdmin({
+          configured: payload.configured,
+          protocol: payload.protocol,
+          defaultModel: payload.defaultModel ?? '',
+          models: payload.models,
+        })
+      }
+    } catch {
+      // 静默忽略后台模型同步失败
+    }
+  }, [databaseConfigured, isAdmin])
 
   const refreshQuota = useCallback(async () => {
     if (!databaseConfigured || !isSignedIn || isAdmin) return
@@ -122,16 +163,37 @@ export function SiteAgentDrawer({
     }
   }, [databaseConfigured, isAdmin, isSignedIn, publicChatEnabled])
 
+  useEffect(() => {
+    if (!isAdmin) return
+    const handleSettingsUpdated = () => {
+      void refreshAdminModels()
+    }
+    window.addEventListener('nimora:agent-settings-updated', handleSettingsUpdated)
+    return () => window.removeEventListener('nimora:agent-settings-updated', handleSettingsUpdated)
+  }, [isAdmin, refreshAdminModels])
+
   if (!isAdmin && !publicChatEnabled) return null
 
   function handleOpenChange(nextOpen: boolean) {
     setOpen(nextOpen)
-    if (nextOpen && isSignedIn && !isAdmin) {
+    if (!nextOpen) return
+    if (isAdmin) {
+      if (configured === undefined || fetchedAdmin !== null) {
+        void refreshAdminModels()
+      }
+      return
+    }
+    if (isSignedIn) {
       void refreshQuota()
     }
   }
 
   const routeContext = extractAgentPostContext(pathname)
+  const resolvedAdminConfigured = fetchedAdmin?.configured ?? configured ?? false
+  const resolvedAdminProtocol = fetchedAdmin?.protocol ?? protocol
+  const resolvedAdminModel = fetchedAdmin?.defaultModel ?? model
+  const resolvedAdminModels = fetchedAdmin?.models ?? models
+
   const resolvedPublicConfigured = fetchedPublic?.configured ?? publicConfigured
   const resolvedPublicModel = fetchedPublic?.defaultModel ?? publicModel
   const resolvedPublicModels = fetchedPublic?.models ?? publicModels
@@ -158,15 +220,15 @@ export function SiteAgentDrawer({
         </SheetDescription>
 
         {isAdmin ? (
-          <AgentWorkspace
+          <LazyAgentWorkspace
             key={`admin:${routeContext?.postId ?? 'site'}`}
             mode="admin"
             variant="drawer"
-            configured={configured}
+            configured={resolvedAdminConfigured}
             databaseConfigured={databaseConfigured}
-            protocol={protocol}
-            model={model}
-            models={models}
+            protocol={resolvedAdminProtocol}
+            model={resolvedAdminModel}
+            models={resolvedAdminModels}
             contextPost={routeContext ? { id: routeContext.postId } : undefined}
             onDraftSaved={handleDraftSaved}
           />
@@ -199,7 +261,7 @@ export function SiteAgentDrawer({
             </p>
           </div>
         ) : (
-          <AgentWorkspace
+          <LazyAgentWorkspace
             key={`public:${routeContext?.mode === 'reading' ? routeContext.postId : 'site'}`}
             mode="public"
             variant="drawer"

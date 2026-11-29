@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { TextMorph } from '@/components/motion/text-morph'
 import { routes } from '@/lib/routes'
 import { authClient } from '@/modules/auth/client'
+import { isAdminViewer, type ViewerSessionShape } from '@/modules/auth/model'
 
 function CopyLink() {
   const [copied, setCopied] = useState(false)
@@ -36,11 +37,12 @@ function CopyLink() {
 /** 单张画廊作品的分享与后台跳转操作。 */
 export function GalleryActions() {
   const session = authClient.useSession()
+  const isAdmin = isAdminViewer(session.data as ViewerSessionShape | null | undefined)
 
   return (
     <div className="flex flex-wrap items-center gap-4">
       <CopyLink />
-      {session.data && (
+      {isAdmin && (
         <Button asChild variant="quiet" size="text">
           <Link href={routes.admin.media}>
             <PencilIcon />

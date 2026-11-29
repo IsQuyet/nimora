@@ -6,6 +6,7 @@ import { LinkIcon, PencilIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { TextMorph } from '@/components/motion/text-morph'
 import { authClient } from '@/modules/auth/client'
+import { isAdminViewer, type ViewerSessionShape } from '@/modules/auth/model'
 import { routes } from '@/lib/routes'
 
 function CopyLink() {
@@ -36,11 +37,12 @@ function CopyLink() {
 /** 针对当前文章的操作。编辑入口只在已登录管理员的浏览器里出现。 */
 export function PostActions({ postId }: { postId: string }) {
   const session = authClient.useSession()
+  const isAdmin = isAdminViewer(session.data as ViewerSessionShape | null | undefined)
 
   return (
     <div className="flex flex-wrap gap-x-6 gap-y-3 md:flex-col md:items-start">
       <CopyLink />
-      {session.data && (
+      {isAdmin && (
         <Button asChild variant="quiet" size="text">
           <Link href={routes.admin.post(postId)}>
             <PencilIcon />
