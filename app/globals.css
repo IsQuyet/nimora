@@ -245,6 +245,39 @@ html::-webkit-scrollbar {
   outline-offset: 2px;
 }
 
+/* 提示块（> [!NOTE] 等）只使用语义变量，类型以左侧色条和标题文字区分。 */
+.markdown-alert {
+  --alert-accent: var(--muted-foreground);
+  margin: 1.25rem 0;
+  border-left: 3px solid var(--alert-accent);
+  border-radius: 0.375rem;
+  background: color-mix(in oklab, var(--alert-accent) 7%, var(--background));
+  padding: 0.75rem 1rem;
+}
+
+.markdown-alert-important {
+  --alert-accent: var(--foreground);
+}
+
+.markdown-alert-warning,
+.markdown-alert-caution {
+  --alert-accent: var(--destructive);
+}
+
+.markdown-alert > :first-child {
+  margin-top: 0;
+}
+
+.markdown-alert > :last-child {
+  margin-bottom: 0;
+}
+
+.markdown-alert > .markdown-alert-title {
+  margin-bottom: 0.25rem;
+  color: var(--alert-accent);
+  font-weight: 500;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .markdown-heading-anchor {
     opacity: 0;
