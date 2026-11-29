@@ -14,13 +14,15 @@ import {
   DEFAULT_AGENT_PROTOCOL,
   type AgentModelOption,
   type AgentProtocol,
+  type AgentQuotaPolicy,
 } from '../model'
 import {
   getAgentSettingsData,
   listEnabledModelOptions,
   type OpenAIProviderStepOptions,
 } from './provider-store'
-import { createAdminAgentTools } from './tools'
+import { DEFAULT_AGENT_QUOTA_POLICY, getAgentQuotaPolicy } from './quota-store'
+import { createAdminAgentTools, createPublicAgentTools } from './tools'
 
 export type AgentRunMetrics = {
   stepCount: number
@@ -35,6 +37,10 @@ export type AgentRuntimeStatus = {
   protocol: AgentProtocol
   model: string
   models: AgentModelOption[]
+  publicConfigured: boolean
+  publicModel: string
+  publicModels: AgentModelOption[]
+  quotaPolicy: AgentQuotaPolicy
 }
 
 function buildAdminWritingInstructions(contextPostId?: string | null): string {
@@ -55,6 +61,22 @@ function buildAdminWritingInstructions(contextPostId?: string | null): string {
   return lines.join('\n')
 }
 
+function buildPublicSiteInstructions(contextPostId?: string | null): string {
+  const lines = [
+    '你是 Nimora 个人网站（博客、画廊与项目展示平台）的公开站点助手，为已登录的网站读者提供只读问答与导览服务。',
+    '工作守则：',
+    '1. 仅可依据已公开发布的文章、已发布画廊作品与公开站点资料作答，所有站内事实必须通过工具实时查询，严禁凭空编造。',
+    '2. 你没有任何读取未发布草稿、未公开媒体或写入站内数据的权限；如读者询问未公开信息，请如实说明仅支持查阅已发布内容。',
+    '3. 回答尽量结构化、清晰准确，默认使用中文（保留专业英文术语）。',
+  ]
+  if (contextPostId) {
+    lines.push(
+      `当前阅读上下文：访客正在阅读文章页面（postId=${contextPostId}）。如访客询问“这篇文章/当前内容”，请优先调用 read_published_post 读取该已发布文章。`,
+    )
+  }
+  return lines.join('\n')
+}
+
 export function resolveToolApprovalSecret(environment: NodeJS.ProcessEnv = process.env): string | undefined {
   const dedicated = environment.TOOL_APPROVAL_SECRET?.trim()
   if (dedicated) return dedicated
@@ -64,6 +86,7 @@ export function resolveToolApprovalSecret(environment: NodeJS.ProcessEnv = proce
 }
 
 export async function getAgentRuntimeStatus(): Promise<AgentRuntimeStatus> {
+  const defaultPolicy: AgentQuotaPolicy = { ...DEFAULT_AGENT_QUOTA_POLICY, updatedAt: '' }
   const databaseConfigured = isDatabaseConfigured()
   if (!databaseConfigured) {
     return {
@@ -72,19 +95,32 @@ export async function getAgentRuntimeStatus(): Promise<AgentRuntimeStatus> {
       protocol: DEFAULT_AGENT_PROTOCOL,
       model: '',
       models: [],
+      publicConfigured: false,
+      publicModel: '',
+      publicModels: [],
+      quotaPolicy: defaultPolicy,
     }
   }
 
   try {
     const database = await getSharedDatabase()
-    const models = await listEnabledModelOptions(database)
+    const [models, quotaPolicy] = await Promise.all([
+      listEnabledModelOptions(database),
+      getAgentQuotaPolicy(database),
+    ])
     const defaultOption = models.find(item => item.isDefault) ?? models[0] ?? null
+    const publicModels = models.filter(item => item.publicEnabled)
+    const defaultPublicOption = publicModels.find(item => item.isDefault) ?? publicModels[0] ?? null
     return {
       configured: models.length > 0,
       databaseConfigured: true,
       protocol: defaultOption?.protocol ?? DEFAULT_AGENT_PROTOCOL,
       model: defaultOption?.modelId ?? '',
       models,
+      publicConfigured: quotaPolicy.publicChatEnabled && publicModels.length > 0,
+      publicModel: defaultPublicOption?.modelId ?? '',
+      publicModels,
+      quotaPolicy,
     }
   } catch {
     return {
@@ -93,6 +129,10 @@ export async function getAgentRuntimeStatus(): Promise<AgentRuntimeStatus> {
       protocol: DEFAULT_AGENT_PROTOCOL,
       model: '',
       models: [],
+      publicConfigured: false,
+      publicModel: '',
+      publicModels: [],
+      quotaPolicy: defaultPolicy,
     }
   }
 }
@@ -104,6 +144,53 @@ export async function getAdminAgentSettingsPageData() {
   })
   if (!result.authorized) redirect(routes.admin.login)
   return result.value
+}
+
+function createSharedStepHandlers(onRunCompleted?: (metrics: AgentRunMetrics) => Promise<void> | void) {
+  return {
+    prepareStep: async ({ messages }: Parameters<NonNullable<ConstructorParameters<typeof ToolLoopAgent>[0]['prepareStep']>>[0]) => {
+      if (messages.length <= AGENT_PRUNE_AFTER_MESSAGES) return {}
+      return {
+        messages: pruneMessages({
+          messages,
+          reasoning: 'before-last-message',
+          toolCalls: 'before-last-2-messages',
+          emptyMessages: 'remove',
+        }),
+      }
+    },
+    onToolExecutionEnd({ toolCall, toolExecutionMs, toolOutput }: {
+      toolCall: { toolName: string }
+      toolExecutionMs: number
+      toolOutput: { type: string }
+    }) {
+      console.info(
+        `[agent:tool] ${toolCall.toolName} (${toolExecutionMs}ms) -> ${toolOutput.type}`,
+      )
+    },
+    onStepEnd({ stepNumber, finishReason, usage }: {
+      stepNumber: number
+      finishReason: string
+      usage: { inputTokens?: number; outputTokens?: number }
+    }) {
+      console.info(
+        `[agent:step] #${stepNumber} finish=${finishReason} input=${usage.inputTokens ?? 0} output=${usage.outputTokens ?? 0}`,
+      )
+    },
+    async onEnd({ steps, usage, stoppedBy }: {
+      steps: unknown[]
+      usage: { inputTokens?: number; outputTokens?: number }
+      stoppedBy?: string
+    }) {
+      if (!onRunCompleted) return
+      await onRunCompleted({
+        stepCount: steps.length,
+        inputTokens: usage.inputTokens ?? 0,
+        outputTokens: usage.outputTokens ?? 0,
+        stoppedBy: stoppedBy ?? 'model',
+      })
+    },
+  }
 }
 
 /** 创建管理员写作助手 Agent（带防死循环熔断、上下文裁剪、写草稿人工审批及供应商级协议选项）。 */
@@ -139,35 +226,32 @@ export function createAdminWritingAgent({
     },
     experimental_toolApprovalSecret: approvalSecret,
     stopWhen: isStepCount(AGENT_MAX_STEPS_GUARD),
-    prepareStep: async ({ messages }) => {
-      if (messages.length <= AGENT_PRUNE_AFTER_MESSAGES) return {}
-      return {
-        messages: pruneMessages({
-          messages,
-          reasoning: 'before-last-message',
-          toolCalls: 'before-last-2-messages',
-          emptyMessages: 'remove',
-        }),
-      }
-    },
-    onToolExecutionEnd({ toolCall, toolExecutionMs, toolOutput }) {
-      console.info(
-        `[agent:tool] ${toolCall.toolName} (${toolExecutionMs}ms) -> ${toolOutput.type}`,
-      )
-    },
-    onStepEnd({ stepNumber, finishReason, usage }) {
-      console.info(
-        `[agent:step] #${stepNumber} finish=${finishReason} input=${usage.inputTokens ?? 0} output=${usage.outputTokens ?? 0}`,
-      )
-    },
-    async onEnd({ steps, usage, stoppedBy }) {
-      if (!onRunCompleted) return
-      await onRunCompleted({
-        stepCount: steps.length,
-        inputTokens: usage.inputTokens ?? 0,
-        outputTokens: usage.outputTokens ?? 0,
-        stoppedBy: stoppedBy ?? 'model',
-      })
-    },
+    ...createSharedStepHandlers(onRunCompleted),
+  })
+}
+
+/** 创建公开站点只读助手 Agent（仅能读取已发布文章/画廊/站点资料，无草稿与写入工具）。 */
+export function createPublicSiteAgent({
+  database,
+  model,
+  providerOptions,
+  maxSteps = 8,
+  contextPostId = null,
+  onRunCompleted,
+}: {
+  database: AppDatabase
+  model: LanguageModel
+  providerOptions?: OpenAIProviderStepOptions
+  maxSteps?: number
+  contextPostId?: string | null
+  onRunCompleted?: (metrics: AgentRunMetrics) => Promise<void> | void
+}) {
+  return new ToolLoopAgent({
+    model,
+    instructions: buildPublicSiteInstructions(contextPostId),
+    tools: createPublicAgentTools({ database }),
+    ...(providerOptions ? { providerOptions } : {}),
+    stopWhen: isStepCount(Math.min(Math.max(Math.trunc(maxSteps), 1), AGENT_MAX_STEPS_GUARD)),
+    ...createSharedStepHandlers(onRunCompleted),
   })
 }

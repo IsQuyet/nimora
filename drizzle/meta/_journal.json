@@ -36,6 +36,20 @@
       "when": 1795948444320,
       "tag": "0004_outstanding_carlie_cooper",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795948744971,
+      "tag": "0005_light_loa",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795949370747,
+      "tag": "0006_previous_talon",
+      "breakpoints": true
     }
   ]
 }

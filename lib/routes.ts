@@ -34,6 +34,10 @@ export const routes = {
   search: route('/search'),
   searchWith: searchParamsQuery,
   searchApi: route('/api/search'),
+  agentApi: route('/api/agent'),
+  agentQuotaApi: route('/api/agent/quota'),
+  agentConversationsApi: route('/api/agent/conversations'),
+  agentConversationApi: (id: string) => route(`/api/agent/conversations/${id}`),
   media: (id: string) => route(`${MEDIA_PATH_PREFIX}${id}`),
   admin: {
     home: route('/admin'),

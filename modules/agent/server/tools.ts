@@ -18,6 +18,8 @@ import {
   type AdminPostSummaryOutput,
   type MediaAssetsToolOutput,
   type PublishedGalleryToolOutput,
+  type PublishedPostOutput,
+  type PublishedPostSummaryOutput,
   type SavePostDraftToolOutput,
   type SearchSiteToolOutput,
 } from '../model'
@@ -42,14 +44,7 @@ function truncateBody(body: string): { text: string; truncated: boolean; origina
   }
 }
 
-/** 构造管理员只读工具集，直接复用各领域模块的 PostgreSQL Store。 */
-export function createAdminAgentTools({
-  database,
-  storage,
-}: {
-  database: AppDatabase
-  storage: MediaStorage
-}) {
+function createSharedSiteReadTools(database: AppDatabase) {
   return {
     search_site: tool({
       description: '在已公开的文章与画廊中执行站内关键词检索，用于查找已有公开内容。',
@@ -80,6 +75,91 @@ export function createAdminAgentTools({
         }
       },
     }),
+
+    list_published_gallery: tool({
+      description: '列出已公开发布的画廊作品（含标题、说明、拍摄地点与关联媒体 ID）。',
+      inputSchema: agentToolInputSchemas.list_published_gallery,
+      execute: async (): Promise<PublishedGalleryToolOutput> => {
+        const items = await createGalleryStore(database).listPublished()
+        return {
+          items: items.map(item => ({
+            id: item.id,
+            mediaId: item.mediaId,
+            title: item.title,
+            caption: item.caption,
+            location: item.location,
+            takenAt: item.takenAt,
+          })),
+        }
+      },
+    }),
+
+    get_site_config: tool({
+      description: '读取站点配置、作者资料、代表项目清单与工作经历。',
+      inputSchema: agentToolInputSchemas.get_site_config,
+      execute: async () => createSiteStore(database).getConfig(),
+    }),
+  }
+}
+
+/**
+ * 构造公开访客只读工具集，严格限制为已发布文章、画廊、站内搜索与站点资料，绝不读取草稿或未公开媒体。
+ */
+export function createPublicAgentTools({ database }: { database: AppDatabase }) {
+  return {
+    ...createSharedSiteReadTools(database),
+
+    list_published_posts: tool({
+      description: '列出全站所有已公开发布的文章标题、简介与发布时间。',
+      inputSchema: agentToolInputSchemas.list_published_posts,
+      execute: async (): Promise<PublishedPostSummaryOutput> => {
+        const posts = await createPostStore(database).listPublishedPosts()
+        return {
+          posts: posts.map(post => ({
+            id: post.id,
+            title: post.title,
+            description: post.description,
+            publishedAt: post.publishedAt,
+          })),
+        }
+      },
+    }),
+
+    read_published_post: tool({
+      description: '读取指定已发布文章的公开正文（不包含任何未发布草稿或待发布修改）。',
+      inputSchema: agentToolInputSchemas.read_published_post,
+      execute: async ({ postId }): Promise<PublishedPostOutput> => {
+        const post = await createPostStore(database).getPublishedPost(postId)
+        if (!post) {
+          return { found: false, message: '未找到该已发布文章。' }
+        }
+        const bounded = truncateBody(post.body)
+        return {
+          found: true,
+          id: post.id,
+          title: post.title,
+          description: post.description,
+          body: bounded.text,
+          truncated: bounded.truncated,
+          originalChars: bounded.originalChars,
+          publishedAt: post.publishedAt,
+        }
+      },
+    }),
+  }
+}
+
+/** 构造管理员读写工具集，直接复用各领域模块的 PostgreSQL Store。 */
+export function createAdminAgentTools({
+  database,
+  storage,
+}: {
+  database: AppDatabase
+  storage: MediaStorage
+}) {
+  const sharedReadTools = createSharedSiteReadTools(database)
+  return {
+    search_site: sharedReadTools.search_site,
 
     list_all_posts: tool({
       description: '列出全站所有文章（包含 draft 草稿、modified 未发布修改、published 已发布）。',
@@ -120,23 +200,7 @@ export function createAdminAgentTools({
       },
     }),
 
-    list_published_gallery: tool({
-      description: '列出已公开发布的画廊作品（含标题、说明、拍摄地点与关联媒体 ID）。',
-      inputSchema: agentToolInputSchemas.list_published_gallery,
-      execute: async (): Promise<PublishedGalleryToolOutput> => {
-        const items = await createGalleryStore(database).listPublished()
-        return {
-          items: items.map(item => ({
-            id: item.id,
-            mediaId: item.mediaId,
-            title: item.title,
-            caption: item.caption,
-            location: item.location,
-            takenAt: item.takenAt,
-          })),
-        }
-      },
-    }),
+    list_published_gallery: sharedReadTools.list_published_gallery,
 
     list_media_assets: tool({
       description: '列出媒体库中所有已就绪图片及其可直接插入 Markdown 的引用语法（![name](/media/id)）。',
@@ -157,11 +221,7 @@ export function createAdminAgentTools({
       },
     }),
 
-    get_site_config: tool({
-      description: '读取站点配置、作者资料、代表项目清单与工作经历。',
-      inputSchema: agentToolInputSchemas.get_site_config,
-      execute: async () => createSiteStore(database).getConfig(),
-    }),
+    get_site_config: sharedReadTools.get_site_config,
 
     save_post_draft: tool({
       description:

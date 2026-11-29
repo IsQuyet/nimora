@@ -17,11 +17,14 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input, Label } from '@/components/primitives/field'
 import { routes } from '@/lib/routes'
+import type { ManagedUserSummary } from '@/modules/auth/model'
+import { setUserControlStatusAction } from '@/modules/auth/server/actions/users'
 import {
   AGENT_PROTOCOLS,
   type AgentModelConfig,
   type AgentProtocol,
   type AgentProviderPublic,
+  type AgentQuotaPolicyInput,
   type AgentSettingsData,
 } from '../model'
 import {
@@ -30,6 +33,7 @@ import {
   importAgentModelsAction,
   saveAgentModelAction,
   saveAgentProviderAction,
+  saveAgentQuotaPolicyAction,
   setDefaultAgentModelAction,
   testAgentProviderAction,
 } from '../server/actions/settings'
@@ -177,9 +181,35 @@ function DiscoveredModelList({
   )
 }
 
-export function AgentSettingsAdmin({ initial }: { initial: AgentSettingsData }) {
+const DEFAULT_QUOTA_FORM: AgentQuotaPolicyInput = {
+  publicChatEnabled: false,
+  dailyRequestLimit: 20,
+  dailyTokenLimit: 50000,
+  maxStepsPerRun: 8,
+  cooldownSeconds: 5,
+}
+
+export function AgentSettingsAdmin({
+  initial,
+  initialUsers = [],
+}: {
+  initial: AgentSettingsData
+  initialUsers?: ManagedUserSummary[]
+}) {
   const router = useRouter()
   const [data, setData] = useState<AgentSettingsData>(initial)
+  const [users, setUsers] = useState<ManagedUserSummary[]>(initialUsers)
+  const [quotaDraft, setQuotaDraft] = useState<AgentQuotaPolicyInput>(() =>
+    initial.quotaPolicy
+      ? {
+          publicChatEnabled: initial.quotaPolicy.publicChatEnabled,
+          dailyRequestLimit: initial.quotaPolicy.dailyRequestLimit,
+          dailyTokenLimit: initial.quotaPolicy.dailyTokenLimit,
+          maxStepsPerRun: initial.quotaPolicy.maxStepsPerRun,
+          cooldownSeconds: initial.quotaPolicy.cooldownSeconds,
+        }
+      : DEFAULT_QUOTA_FORM,
+  )
 
   const [officialDrafts, setOfficialDrafts] = useState<Record<OfficialSlotKey, OfficialDraft>>(
     () => emptyOfficialDrafts(),
@@ -216,6 +246,15 @@ export function AgentSettingsAdmin({ initial }: { initial: AgentSettingsData }) 
 
   function syncSettings(next: AgentSettingsData, message?: string) {
     setData(next)
+    if (next.quotaPolicy) {
+      setQuotaDraft({
+        publicChatEnabled: next.quotaPolicy.publicChatEnabled,
+        dailyRequestLimit: next.quotaPolicy.dailyRequestLimit,
+        dailyTokenLimit: next.quotaPolicy.dailyTokenLimit,
+        maxStepsPerRun: next.quotaPolicy.maxStepsPerRun,
+        cooldownSeconds: next.quotaPolicy.cooldownSeconds,
+      })
+    }
     if (!next.providers.some(item => item.id === manualProviderId)) {
       setManualProviderId(next.providers[0]?.id ?? '')
     }
@@ -477,6 +516,7 @@ export function AgentSettingsAdmin({ initial }: { initial: AgentSettingsData }) 
         isReasoning: manualReasoning,
         isDefault: data.models.length === 0,
         enabled: true,
+        publicEnabled: false,
         sortOrder: data.models.length,
       })
       if (result.status === 'error') {
@@ -492,7 +532,7 @@ export function AgentSettingsAdmin({ initial }: { initial: AgentSettingsData }) 
     }
   }
 
-  async function toggleModelFlag(model: AgentModelConfig, field: 'isReasoning' | 'enabled') {
+  async function toggleModelFlag(model: AgentModelConfig, field: 'isReasoning' | 'enabled' | 'publicEnabled') {
     setBusyKey(model.id)
     setFeedback(null)
     try {
@@ -504,6 +544,7 @@ export function AgentSettingsAdmin({ initial }: { initial: AgentSettingsData }) 
         isReasoning: field === 'isReasoning' ? !model.isReasoning : model.isReasoning,
         isDefault: model.isDefault,
         enabled: field === 'enabled' ? !model.enabled : model.enabled,
+        publicEnabled: field === 'publicEnabled' ? !model.publicEnabled : model.publicEnabled,
         sortOrder: model.sortOrder,
       })
       if (result.status === 'error') {
@@ -511,6 +552,45 @@ export function AgentSettingsAdmin({ initial }: { initial: AgentSettingsData }) 
         return
       }
       syncSettings(result.settings)
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  async function handleSaveQuotaPolicy() {
+    setBusyKey('quota-save')
+    setFeedback(null)
+    try {
+      const result = await saveAgentQuotaPolicyAction(quotaDraft)
+      if (result.status === 'error') {
+        setFeedback({ status: 'error', message: result.message, signInRequired: result.signInRequired })
+        return
+      }
+      syncSettings(result.settings, result.message)
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  async function handleToggleUserBlock(target: ManagedUserSummary) {
+    setBusyKey(`user-${target.id}`)
+    setFeedback(null)
+    try {
+      const nextStatus = target.status === 'blocked' ? 'active' : 'blocked'
+      const result = await setUserControlStatusAction({
+        userId: target.id,
+        status: nextStatus,
+      })
+      if (result.status === 'error') {
+        setFeedback({ status: 'error', message: result.message, signInRequired: result.signInRequired })
+        return
+      }
+      setUsers(current => current.map(item => (item.id === result.user.id ? result.user : item)))
+      setFeedback({
+        status: 'success',
+        message: nextStatus === 'blocked' ? `Blocked ${target.name}.` : `Unblocked ${target.name}.`,
+      })
+      router.refresh()
     } finally {
       setBusyKey(null)
     }
@@ -1029,6 +1109,16 @@ export function AgentSettingsAdmin({ initial }: { initial: AgentSettingsData }) 
                     />
                     <span>Enabled</span>
                   </label>
+                  <label className="flex cursor-pointer items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={model.publicEnabled}
+                      disabled={busyKey === model.id}
+                      onChange={() => void toggleModelFlag(model, 'publicEnabled')}
+                      className="size-3.5 accent-primary"
+                    />
+                    <span>Public</span>
+                  </label>
                   {!model.isDefault && (
                     <Button
                       type="button"
@@ -1058,6 +1148,157 @@ export function AgentSettingsAdmin({ initial }: { initial: AgentSettingsData }) 
         ) : (
           <p className="rounded-xl border bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
             No models configured yet.
+          </p>
+        )}
+      </section>
+
+      {/* 访客 AI 与配额策略 */}
+      <section className="space-y-4">
+        <div className="space-y-1">
+          <h2 className="font-medium">Visitor AI &amp; Quota</h2>
+          <p className="text-xs text-muted-foreground">
+            Control whether signed-in GitHub visitors can chat with read-only public models and configure daily PostgreSQL quotas.
+          </p>
+        </div>
+
+        <div className="space-y-4 rounded-2xl border p-5">
+          <label className="flex cursor-pointer items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={quotaDraft.publicChatEnabled}
+              onChange={event =>
+                setQuotaDraft(current => ({ ...current, publicChatEnabled: event.target.checked }))
+              }
+              className="size-4 accent-primary"
+            />
+            <span>Enable public read-only AI assistant for signed-in visitors</span>
+          </label>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="quota-daily-requests">Daily requests / user</Label>
+              <Input
+                id="quota-daily-requests"
+                type="number"
+                min={1}
+                max={1000}
+                value={quotaDraft.dailyRequestLimit}
+                onChange={event =>
+                  setQuotaDraft(current => ({
+                    ...current,
+                    dailyRequestLimit: Math.max(1, Number(event.target.value) || 1),
+                  }))
+                }
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="quota-daily-tokens">Daily tokens / user</Label>
+              <Input
+                id="quota-daily-tokens"
+                type="number"
+                min={1000}
+                max={5000000}
+                step={1000}
+                value={quotaDraft.dailyTokenLimit}
+                onChange={event =>
+                  setQuotaDraft(current => ({
+                    ...current,
+                    dailyTokenLimit: Math.max(1000, Number(event.target.value) || 1000),
+                  }))
+                }
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="quota-max-steps">Max tool steps / run</Label>
+              <Input
+                id="quota-max-steps"
+                type="number"
+                min={1}
+                max={40}
+                value={quotaDraft.maxStepsPerRun}
+                onChange={event =>
+                  setQuotaDraft(current => ({
+                    ...current,
+                    maxStepsPerRun: Math.max(1, Number(event.target.value) || 1),
+                  }))
+                }
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="quota-cooldown">Cooldown (seconds)</Label>
+              <Input
+                id="quota-cooldown"
+                type="number"
+                min={0}
+                max={300}
+                value={quotaDraft.cooldownSeconds}
+                onChange={event =>
+                  setQuotaDraft(current => ({
+                    ...current,
+                    cooldownSeconds: Math.max(0, Number(event.target.value) || 0),
+                  }))
+                }
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center justify-end">
+            <Button
+              type="button"
+              size="sm"
+              disabled={busyKey === 'quota-save'}
+              onClick={() => void handleSaveQuotaPolicy()}
+            >
+              <SaveIcon className="size-3.5" />
+              Save quota policy
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      {/* 已登录用户权限控制 */}
+      <section className="space-y-3">
+        <h2 className="font-medium">Signed-in users</h2>
+        {users.length > 0 ? (
+          <ul className="divide-y rounded-2xl border">
+            {users.map(item => (
+              <li key={item.id} className="flex flex-wrap items-center justify-between gap-4 px-5 py-3.5 text-sm">
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium">{item.name}</span>
+                    {item.isAdmin && (
+                      <span className="rounded bg-primary px-1.5 py-0.5 text-[10px] font-medium text-primary-foreground">
+                        Admin
+                      </span>
+                    )}
+                    {item.status === 'blocked' && (
+                      <span className="rounded border border-destructive/40 bg-destructive/5 px-1.5 py-0.5 text-[10px] font-medium text-destructive">
+                        Blocked
+                      </span>
+                    )}
+                  </div>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {item.githubAccountId ? `GitHub #${item.githubAccountId}` : item.id}
+                  </p>
+                </div>
+
+                {!item.isAdmin && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={item.status === 'blocked' ? 'outline' : 'ghost'}
+                    disabled={busyKey === `user-${item.id}`}
+                    onClick={() => void handleToggleUserBlock(item)}
+                  >
+                    {item.status === 'blocked' ? 'Unblock' : 'Block'}
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="rounded-xl border bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
+            No signed-in users yet.
           </p>
         )}
       </section>

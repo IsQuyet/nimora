@@ -33,14 +33,24 @@ export const ADMIN_AGENT_SUGGESTIONS = [
   '先查媒体库配图，帮我拟一篇关于 Nimora Agent Harness 的草稿并提交保存审批',
 ] as const
 
+export const PUBLIC_AGENT_SUGGESTIONS = [
+  '这个网站有哪些已发布的博客文章？帮我按主题梳理一下',
+  '介绍一下作者的背景、主要项目经历和技术栈',
+  '最近画廊里有哪些公开发布的作品？',
+] as const
+
 export const agentToolInputSchemas = {
   search_site: z.strictObject({
     q: z.string().trim().min(1).max(120).describe('检索关键词'),
     scope: z.enum(['all', 'posts', 'gallery']).describe('搜索范围'),
   }),
   list_all_posts: z.strictObject({}),
+  list_published_posts: z.strictObject({}),
   read_post_draft: z.strictObject({
     postId: z.string().uuid().describe('文章 UUID'),
+  }),
+  read_published_post: z.strictObject({
+    postId: z.string().uuid().describe('已发布文章 UUID'),
   }),
   list_published_gallery: z.strictObject({}),
   list_media_assets: z.strictObject({}),
@@ -94,6 +104,31 @@ export type AdminPostSummaryOutput = {
     updatedAt: string
   }>
 }
+
+export type PublishedPostSummaryOutput = {
+  posts: Array<{
+    id: string
+    title: string
+    description: string
+    publishedAt: string
+  }>
+}
+
+export type PublishedPostOutput =
+  | {
+      found: true
+      id: string
+      title: string
+      description: string
+      body: string
+      truncated: boolean
+      originalChars: number
+      publishedAt: string
+    }
+  | {
+      found: false
+      message: string
+    }
 
 export type AdminDraftOutput =
   | {
@@ -188,12 +223,31 @@ export type AdminAgentUITools = {
 }
 
 export type AdminAgentToolName = keyof AdminAgentUITools
+export type PublicAgentUITools = {
+  search_site: AdminAgentUITools['search_site']
+  list_published_posts: {
+    input: z.infer<typeof agentToolInputSchemas.list_published_posts>
+    output: PublishedPostSummaryOutput
+  }
+  read_published_post: {
+    input: z.infer<typeof agentToolInputSchemas.read_published_post>
+    output: PublishedPostOutput
+  }
+  list_published_gallery: AdminAgentUITools['list_published_gallery']
+  get_site_config: AdminAgentUITools['get_site_config']
+}
+export type PublicAgentToolName = keyof PublicAgentUITools
+export type AgentAnyToolName = AdminAgentToolName | PublicAgentToolName
 export type AdminAgentUIMessage = UIMessage<unknown, never, AdminAgentUITools>
+export type PublicAgentUIMessage = UIMessage<unknown, never, PublicAgentUITools>
+export type SharedAgentUIMessage = UIMessage<unknown, never, AdminAgentUITools & PublicAgentUITools>
 
-export const AGENT_TOOL_LABELS: Record<AdminAgentToolName, string> = {
+export const AGENT_TOOL_LABELS: Record<AgentAnyToolName, string> = {
   search_site: 'Search published site',
   list_all_posts: 'List all posts & drafts',
+  list_published_posts: 'List published posts',
   read_post_draft: 'Read draft post',
+  read_published_post: 'Read published post',
   list_published_gallery: 'List published gallery',
   list_media_assets: 'List media assets',
   get_site_config: 'Read site config',
@@ -276,6 +330,7 @@ export const agentModelInputSchema = z.object({
   isReasoning: z.boolean().default(false),
   isDefault: z.boolean().default(false),
   enabled: z.boolean().default(true),
+  publicEnabled: z.boolean().default(false),
   sortOrder: z.number().int().min(0).default(0),
 }).strict()
 
@@ -304,6 +359,7 @@ export type AgentModelConfig = {
   isReasoning: boolean
   isDefault: boolean
   enabled: boolean
+  publicEnabled: boolean
   sortOrder: number
   createdAt: string
 }
@@ -318,6 +374,35 @@ export type AgentModelOption = {
   label: string
   isReasoning: boolean
   isDefault: boolean
+  publicEnabled?: boolean
+}
+
+export const agentQuotaPolicyInputSchema = z.object({
+  publicChatEnabled: z.boolean(),
+  dailyRequestLimit: z.number().int().min(1).max(1000),
+  dailyTokenLimit: z.number().int().min(1000).max(5000000),
+  maxStepsPerRun: z.number().int().min(1).max(AGENT_MAX_STEPS_GUARD),
+  cooldownSeconds: z.number().int().min(0).max(300),
+}).strict()
+
+export type AgentQuotaPolicyInput = z.infer<typeof agentQuotaPolicyInputSchema>
+
+export type AgentQuotaPolicy = AgentQuotaPolicyInput & {
+  updatedAt: string
+}
+
+export type AgentQuotaStatus = {
+  enabled: boolean
+  blocked: boolean
+  dailyRequestLimit: number
+  dailyTokenLimit: number
+  usedRequests: number
+  usedTokens: number
+  remainingRequests: number
+  remainingTokens: number
+  cooldownSeconds: number
+  maxStepsPerRun: number
+  resetsAt: string
 }
 
 export type AgentSettingsData = {
@@ -325,4 +410,5 @@ export type AgentSettingsData = {
   providers: AgentProviderPublic[]
   models: AgentModelConfig[]
   recentRuns: Array<AgentRunSummary & { conversationId: string }>
+  quotaPolicy?: AgentQuotaPolicy
 }

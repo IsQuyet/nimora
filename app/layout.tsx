@@ -74,6 +74,10 @@ export default async function RootLayout({
                   protocol={agentRuntime.protocol}
                   model={agentRuntime.model}
                   models={agentRuntime.models}
+                  publicChatEnabled={agentRuntime.quotaPolicy.publicChatEnabled}
+                  publicConfigured={agentRuntime.publicConfigured}
+                  publicModel={agentRuntime.publicModel}
+                  publicModels={agentRuntime.publicModels}
                 />
               }
             />

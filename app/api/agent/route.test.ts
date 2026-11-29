@@ -1,0 +1,364 @@
+// @vitest-environment node
+import { randomUUID } from 'node:crypto'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { simulateReadableStream } from 'ai'
+import { MockLanguageModelV4 } from 'ai/test'
+import { closeDatabaseConnections, openDatabase, type AppDatabase } from '@/lib/server/database'
+import {
+  saveAgentModel,
+  saveAgentProvider,
+} from '@/modules/agent/server/provider-store'
+import { saveAgentQuotaPolicy } from '@/modules/agent/server/quota-store'
+import { createPublicAgentTools } from '@/modules/agent/server/tools'
+import { getAuthSession } from '@/modules/auth/server/auth'
+import { user } from '@/modules/auth/server/schema'
+import { createPostStore } from '@/modules/posts/server/store'
+import { createWritingStore } from '@/modules/posts/server/writing-store'
+import { createTestAdminSession } from '@/test/admin-session'
+import { startSharedTestDatabase, type SharedTestDatabase } from '@/test/pglite-db'
+import * as providerModule from '@/modules/agent/server/provider'
+import { GET as listConversations } from './conversations/route'
+import { GET as getConversation, DELETE as deleteConversation } from './conversations/[id]/route'
+import { GET as getQuota } from './quota/route'
+import { POST } from './route'
+
+vi.mock('next/server', async importOriginal => ({
+  ...(await importOriginal<typeof import('next/server')>()),
+  connection: vi.fn(async () => {}),
+}))
+vi.mock('@/modules/auth/server/auth', () => ({ getAuthSession: vi.fn() }))
+
+let shared: SharedTestDatabase
+let filename: string
+const origin = 'http://localhost:3000'
+const masterSecret = 'public-agent-route-test-secret'
+
+beforeAll(async () => {
+  shared = await startSharedTestDatabase()
+  filename = shared.url
+})
+
+beforeEach(async () => {
+  await shared.reset()
+  vi.stubEnv('DATABASE_URL', filename)
+  vi.stubEnv('SITE_URL', origin)
+  vi.stubEnv('AUTH_SECRET', masterSecret)
+})
+
+afterEach(async () => {
+  await closeDatabaseConnections()
+  vi.restoreAllMocks()
+  vi.unstubAllEnvs()
+})
+
+afterAll(async () => {
+  await shared?.close()
+})
+
+function makeMemberSession(userId: string, blocked = false) {
+  return {
+    ...createTestAdminSession(),
+    user: {
+      ...createTestAdminSession().user,
+      id: userId,
+      name: `Member ${userId}`,
+      email: `${userId}@example.com`,
+    },
+    isAdmin: false,
+    blocked,
+  }
+}
+
+async function seedMember(db: AppDatabase, userId: string) {
+  const now = new Date('2026-11-29T10:00:00.000Z')
+  await db.insert(user).values({
+    id: userId,
+    name: `Member ${userId}`,
+    email: `${userId}@example.com`,
+    emailVerified: true,
+    image: null,
+    createdAt: now,
+    updatedAt: now,
+  })
+}
+
+async function seedModels(db: AppDatabase, options: { withPublicModel?: boolean } = {}) {
+  const provider = await saveAgentProvider(
+    db,
+    {
+      name: 'Test OpenAI',
+      protocol: 'openai-responses',
+      baseUrl: '',
+      apiKey: 'sk-test-placeholder',
+      enabled: true,
+      statelessStore: true,
+    },
+    { masterSecret },
+  )
+  const adminModel = await saveAgentModel(db, {
+    providerId: provider.id,
+    modelId: 'gpt-4.1-admin-only',
+    label: 'Admin Only',
+    isReasoning: false,
+    isDefault: true,
+    enabled: true,
+    publicEnabled: false,
+    sortOrder: 0,
+  })
+  let publicModel = null
+  if (options.withPublicModel) {
+    publicModel = await saveAgentModel(db, {
+      providerId: provider.id,
+      modelId: 'gpt-4.1-mini-public',
+      label: 'Public Mini',
+      isReasoning: false,
+      isDefault: false,
+      enabled: true,
+      publicEnabled: true,
+      sortOrder: 1,
+    })
+  }
+  return { provider, adminModel, publicModel }
+}
+
+function makePostRequest(body: unknown, headers: Record<string, string> = {}) {
+  return new Request(`${origin}/api/agent`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      origin,
+      ...headers,
+    },
+    body: JSON.stringify(body),
+  })
+}
+
+const samplePayload = {
+  messages: [
+    {
+      id: 'msg-1',
+      role: 'user',
+      parts: [{ type: 'text', text: '介绍一下已经发布的文章' }],
+    },
+  ],
+}
+
+describe('公开只读 Agent 接口、Quota 与用户会话隔离', () => {
+  it('校验来源、登录态、封禁状态、附件拦截与公开开关/公开模型白名单', async () => {
+    const db = await openDatabase(filename)
+    try {
+      await seedMember(db, 'member-a')
+      await seedModels(db, { withPublicModel: false })
+    } finally {
+      await db.close()
+    }
+
+    vi.mocked(getAuthSession).mockResolvedValue(makeMemberSession('member-a'))
+
+    const badOrigin = new Request(`${origin}/api/agent`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: 'https://evil.example' },
+      body: JSON.stringify(samplePayload),
+    })
+    expect((await POST(badOrigin)).status).toBe(403)
+
+    vi.mocked(getAuthSession).mockResolvedValueOnce(null)
+    expect((await POST(makePostRequest(samplePayload))).status).toBe(401)
+
+    vi.mocked(getAuthSession).mockResolvedValueOnce(makeMemberSession('member-a', true))
+    expect((await POST(makePostRequest(samplePayload))).status).toBe(403)
+
+    const withAttachment = await POST(
+      makePostRequest({
+        messages: [
+          {
+            id: 'msg-file',
+            role: 'user',
+            parts: [{ type: 'file', mediaType: 'image/png', url: 'data:image/png;base64,AA==' }],
+          },
+        ],
+      }),
+    )
+    expect(withAttachment.status).toBe(400)
+
+    // 只有管理员私有模型（publicEnabled=false）时，访客端拒绝使用且不消耗次数
+    const noPublicModel = await POST(makePostRequest(samplePayload))
+    expect(noPublicModel.status).toBe(503)
+
+    const db2 = await openDatabase(filename)
+    try {
+      await seedModels(db2, { withPublicModel: true })
+    } finally {
+      await db2.close()
+    }
+
+    // 有公开模型但站点尚未开启 publicChatEnabled 时同样拒绝
+    const chatDisabled = await POST(makePostRequest(samplePayload))
+    expect(chatDisabled.status).toBe(503)
+  })
+
+  it('公开工具集严禁包含草稿读写与媒体管理，仅返回已发布文章', async () => {
+    const db = await openDatabase(filename)
+    try {
+      const draftId = randomUUID()
+      const publishedId = randomUUID()
+      const writer = createWritingStore(db)
+      const posts = createPostStore(db)
+
+      await writer.write({
+        postId: draftId,
+        operationId: randomUUID(),
+        expectedRevisionId: null,
+        intent: 'save',
+        content: { title: 'Secret Unpublished Draft', description: 'Private', body: 'Top secret notes' },
+      })
+
+      const pubWrite = await writer.write({
+        postId: publishedId,
+        operationId: randomUUID(),
+        expectedRevisionId: null,
+        intent: 'publish',
+        content: { title: 'Public Guide', description: 'Open', body: 'Welcome to Nimora' },
+      })
+      expect(pubWrite.status).toBe('success')
+
+      const tools = createPublicAgentTools({ database: db })
+      expect(Object.keys(tools).sort()).toEqual([
+        'get_site_config',
+        'list_published_gallery',
+        'list_published_posts',
+        'read_published_post',
+        'search_site',
+      ])
+
+      const listed = (await tools.list_published_posts.execute!(
+        {},
+        { toolCallId: 'tc-1', messages: [], context: {} as never },
+      )) as { posts: Array<{ id: string }> }
+      expect(listed.posts.map(p => p.id)).toEqual([publishedId])
+
+      const draftLookup = await tools.read_published_post.execute!(
+        { postId: draftId },
+        { toolCallId: 'tc-2', messages: [], context: {} as never },
+      )
+      expect(draftLookup).toEqual({ found: false, message: '未找到该已发布文章。' })
+
+      const pubLookup = await tools.read_published_post.execute!(
+        { postId: publishedId },
+        { toolCallId: 'tc-3', messages: [], context: {} as never },
+      )
+      expect(pubLookup).toMatchObject({ found: true, title: 'Public Guide', body: 'Welcome to Nimora' })
+      expect(await posts.listPublishedPosts()).toHaveLength(1)
+    } finally {
+      await db.close()
+    }
+  })
+
+  it('执行公开对话流式响应、按 userId 结算配额与隔离会话，且无法越权访问他人会话', async () => {
+    const db = await openDatabase(filename)
+    try {
+      await seedMember(db, 'member-a')
+      await seedMember(db, 'member-b')
+      await seedModels(db, { withPublicModel: true })
+      await saveAgentQuotaPolicy(db, {
+        publicChatEnabled: true,
+        dailyRequestLimit: 5,
+        dailyTokenLimit: 10000,
+        maxStepsPerRun: 4,
+        cooldownSeconds: 0,
+      })
+    } finally {
+      await db.close()
+    }
+
+    const mockModel = new MockLanguageModelV4({
+      doStream: async () => ({
+        stream: simulateReadableStream({
+          chunks: [
+            { type: 'stream-start', warnings: [] },
+            { type: 'text-start', id: 'txt-1' },
+            { type: 'text-delta', id: 'txt-1', delta: '这是站内已发布文章的摘要。' },
+            { type: 'text-end', id: 'txt-1' },
+            {
+              type: 'finish',
+              finishReason: { unified: 'stop', raw: 'stop' },
+              usage: {
+                inputTokens: { total: 40, noCache: 40, cacheRead: 0, cacheWrite: 0 },
+                outputTokens: { total: 15, text: 15, reasoning: 0 },
+              },
+            },
+          ],
+        }),
+      }),
+    })
+
+    const createModelSpy = vi
+      .spyOn(providerModule, 'createProtocolLanguageModel')
+      .mockReturnValue(mockModel)
+
+    vi.mocked(getAuthSession).mockResolvedValue(makeMemberSession('member-a'))
+
+    const conversationId = randomUUID()
+    // 尝试显式传入仅管理员可用的模型时，解析会忽略管理员模型并落回公开白名单模型
+    const response = await POST(
+      makePostRequest({
+        conversationId,
+        model: 'gpt-4.1-admin-only',
+        messages: samplePayload.messages,
+      }),
+    )
+
+    expect(response.status).toBe(200)
+    expect(createModelSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ modelId: 'gpt-4.1-mini-public' }),
+    )
+    const bodyText = await response.text()
+    expect(bodyText).toContain('这是站内已发布文章的摘要')
+
+    // 配额已记录消费 1 次与 55 tokens
+    const quotaResponse = await getQuota()
+    expect(quotaResponse.status).toBe(200)
+    const quotaJson = (await quotaResponse.json()) as {
+      quota: { usedRequests: number; usedTokens: number; remainingRequests: number }
+      models: Array<{ modelId: string }>
+    }
+    expect(quotaJson.quota.usedRequests).toBe(1)
+    expect(quotaJson.quota.usedTokens).toBe(55)
+    expect(quotaJson.quota.remainingRequests).toBe(4)
+    expect(quotaJson.models.map(m => m.modelId)).toEqual(['gpt-4.1-mini-public'])
+
+    // member-a 可以看到自己的会话
+    const listARes = await listConversations(new Request(`${origin}/api/agent/conversations`))
+    const listA = (await listARes.json()) as { conversations: Array<{ id: string }> }
+    expect(listA.conversations.map(c => c.id)).toEqual([conversationId])
+
+    // 切换到 member-b：看不见 member-a 的会话，且无法 GET / DELETE / 复用该 conversationId
+    vi.mocked(getAuthSession).mockResolvedValue(makeMemberSession('member-b'))
+
+    const listBRes = await listConversations(new Request(`${origin}/api/agent/conversations`))
+    const listB = (await listBRes.json()) as { conversations: Array<{ id: string }> }
+    expect(listB.conversations).toHaveLength(0)
+
+    const stealGet = await getConversation(new Request(`${origin}/api/agent/conversations/${conversationId}`), {
+      params: Promise.resolve({ id: conversationId }),
+    })
+    expect(stealGet.status).toBe(404)
+
+    const stealDel = await deleteConversation(
+      new Request(`${origin}/api/agent/conversations/${conversationId}`, {
+        method: 'DELETE',
+        headers: { origin },
+      }),
+      { params: Promise.resolve({ id: conversationId }) },
+    )
+    expect(stealDel.status).toBe(404)
+
+    const hijackPost = await POST(
+      makePostRequest({
+        conversationId,
+        messages: samplePayload.messages,
+      }),
+    )
+    expect(hijackPost.status).toBe(403)
+  })
+})
