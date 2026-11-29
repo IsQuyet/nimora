@@ -34,6 +34,10 @@ export function readBlogMarkdownDirectory(
       title: parsed.data.title,
       description: parsed.data.description,
       body: parsed.data.body,
+      category: parsed.data.category,
+      tags: parsed.data.tags,
+      coverImage: parsed.data.coverImage,
+      customPublishedAt: parsed.data.customPublishedAt,
     })
   }
 

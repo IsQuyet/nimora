@@ -57,11 +57,20 @@ class EditorBoundary extends Component<{ children: ReactNode; onError?: (error: 
 
 const id = '264efa5a-5f48-4f4d-bbc3-56021a5f6342'
 const time = '2026-11-15T12:00:00.000Z'
-const content = { title: 'A draft', description: 'Description.', body: '# First body' }
+const content = {
+  title: 'A draft',
+  description: 'Description.',
+  body: '# First body',
+  category: '',
+  tags: [] as string[],
+  coverImage: '',
+  customPublishedAt: null,
+}
 const initial: DraftPost = { id, ...content, revisionId: 1, createdAt: time, updatedAt: time }
 const published = {
   id, revisionId: 1, publicationId: 1, title: 'Published title', description: 'Published summary',
-  body: '# Published body', createdAt: time, publishedAt: time,
+  body: '# Published body', category: '', tags: [] as string[], coverImage: '', customPublishedAt: null,
+  createdAt: time, publishedAt: time,
 }
 let server: DraftPost | null
 let revision: number

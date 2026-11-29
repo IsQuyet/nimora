@@ -1,0 +1,491 @@
+'use client'
+
+import { InputRule, mergeAttributes, Node, type MarkdownLexerConfiguration, type MarkdownRendererHelpers } from '@tiptap/core'
+import Image from '@tiptap/extension-image'
+import { TaskList } from '@tiptap/extension-list'
+import { BlockMath, InlineMath } from '@tiptap/extension-mathematics'
+import { Plugin, PluginKey } from '@tiptap/pm/state'
+import { Decoration, DecorationSet } from '@tiptap/pm/view'
+import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react'
+import { AlertTriangleIcon, InfoIcon, LightbulbIcon, MessageSquareWarningIcon, OctagonAlertIcon } from 'lucide-react'
+import { ALERT_TITLES } from '../alerts'
+
+export type AlertKind = keyof typeof ALERT_TITLES
+
+const ALERT_KINDS = ['note', 'tip', 'important', 'warning', 'caution'] as const
+
+const ALERT_ICONS: Record<AlertKind, typeof InfoIcon> = {
+  note: InfoIcon,
+  tip: LightbulbIcon,
+  important: MessageSquareWarningIcon,
+  warning: AlertTriangleIcon,
+  caution: OctagonAlertIcon,
+}
+
+function GithubAlertNodeView({ node, updateAttributes, editor }: NodeViewProps) {
+  const rawType = String(node.attrs.alertType ?? 'note').toLowerCase()
+  const alertType: AlertKind = (ALERT_KINDS as readonly string[]).includes(rawType) ? (rawType as AlertKind) : 'note'
+  const Icon = ALERT_ICONS[alertType]
+
+  return (
+    <NodeViewWrapper
+      role="note"
+      className={`markdown-alert markdown-alert-${alertType}`}
+    >
+      <div contentEditable={false} className="markdown-alert-title select-none">
+        <Icon className="size-4 shrink-0" />
+        {editor.isEditable ? (
+          <select
+            aria-label="Alert type"
+            value={alertType}
+            onChange={event => updateAttributes({ alertType: event.target.value })}
+            className="cursor-pointer bg-transparent font-medium text-inherit outline-none"
+          >
+            {ALERT_KINDS.map(kind => (
+              <option key={kind} value={kind} className="bg-background text-foreground">
+                {ALERT_TITLES[kind]}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <span>{ALERT_TITLES[alertType]}</span>
+        )}
+      </div>
+      <NodeViewContent className="[&>p:first-child]:mt-0 [&>p:last-child]:mb-0" />
+    </NodeViewWrapper>
+  )
+}
+
+/**
+ * GitHub 风格提示卡片（`> [!NOTE]` 等），直接对齐 `prose.css` 中的 `.markdown-alert` 样式，
+ * 并保持 Markdown 源码双向精确转换。
+ */
+export const GithubAlert = Node.create({
+  name: 'githubAlert',
+  group: 'block',
+  content: 'block+',
+  defining: true,
+  priority: 110,
+
+  addAttributes() {
+    return {
+      alertType: {
+        default: 'note',
+        parseHTML: element => element.getAttribute('data-alert-type') ?? 'note',
+        renderHTML: attributes => ({ 'data-alert-type': attributes.alertType }),
+      },
+    }
+  },
+
+  parseHTML() {
+    return [{ tag: 'div[data-alert-type]' }]
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    return ['div', mergeAttributes(HTMLAttributes, { role: 'note' }), 0]
+  },
+
+  addNodeView() {
+    return ReactNodeViewRenderer(GithubAlertNodeView)
+  },
+
+  addInputRules() {
+    return [
+      new InputRule({
+        find: /^>\[!(note|tip|important|warning|caution)\]\s$/i,
+        handler: ({ state, range, match }) => {
+          const alertType = match[1].toLowerCase()
+          const $from = state.doc.resolve(range.from)
+          const paragraphStart = $from.before()
+          const paragraphEnd = $from.after()
+          const alertNode = this.type.create({ alertType }, state.schema.nodes.paragraph.create())
+          state.tr.replaceWith(paragraphStart, paragraphEnd, alertNode)
+        },
+      }),
+    ]
+  },
+
+  markdownTokenName: 'githubAlert',
+
+  markdownTokenizer: {
+    name: 'githubAlert',
+    level: 'block',
+    start(src: string) {
+      return src.search(/(?:^|\n)>[ \t]*\[!(?:note|tip|important|warning|caution)\][ \t]*(?:\r?\n|$)/i)
+    },
+    tokenize(src: string, _tokens, lexer: MarkdownLexerConfiguration) {
+      const headerMatch = /^>[ \t]*\[!(note|tip|important|warning|caution)\][ \t]*(?:\r?\n|$)/i.exec(src)
+      if (!headerMatch) return undefined
+
+      const rest = src.slice(headerMatch[0].length)
+      const bodyLines: string[] = []
+      let consumed = headerMatch[0].length
+      const lines = rest.split(/(\r?\n)/)
+      for (let i = 0; i < lines.length; i += 2) {
+        const line = lines[i] ?? ''
+        const newline = lines[i + 1] ?? ''
+        if (i === lines.length - 1 && line === '' && newline === '') break
+        if (/^>/.test(line)) {
+          bodyLines.push(line.replace(/^>[ \t]?/, ''))
+          consumed += line.length + newline.length
+        } else {
+          break
+        }
+      }
+
+      const innerMarkdown = bodyLines.join('\n').trim() || ''
+      const tokens = innerMarkdown ? lexer.blockTokens(innerMarkdown) : []
+      return {
+        type: 'githubAlert',
+        raw: src.slice(0, consumed),
+        alertType: headerMatch[1].toLowerCase(),
+        tokens,
+      }
+    },
+  },
+
+  parseMarkdown(token, helpers) {
+    const content = token.tokens && token.tokens.length > 0
+      ? helpers.parseChildren(token.tokens)
+      : [{ type: 'paragraph' }]
+    return {
+      type: this.name,
+      attrs: { alertType: token.alertType ?? 'note' },
+      content,
+    }
+  },
+
+  renderMarkdown(node, helpers: MarkdownRendererHelpers) {
+    const kind = String(node.attrs?.alertType ?? 'note').toUpperCase()
+    const body = helpers.renderChildren(node.content ?? [], '\n\n').trim()
+    const quoted = body
+      ? body.split('\n').map(line => (line === '' ? '>' : `> ${line}`)).join('\n')
+      : '>'
+    return `> [!${kind}]\n${quoted}`
+  },
+})
+
+/**
+ * 与全站 `remarkMath({ singleDollarTextMath: false })` 对齐：
+ * 行内公式只识别与输出双美元符号 `$$...$$`，避免正文中的 `$5`、`$PATH` 被误吞为公式。
+ */
+export const DoubleDollarInlineMath = InlineMath.extend({
+  renderMarkdown(node) {
+    return `$$${node.attrs?.latex || ''}$$`
+  },
+  markdownTokenizer: {
+    name: 'inlineMath',
+    level: 'inline',
+    start: (src: string) => src.indexOf('$$'),
+    tokenize(src: string) {
+      const match = /^\$\$([^$\r\n]+?)\$\$(?!\$)/.exec(src)
+      if (!match) return undefined
+      const latex = match[1].trim()
+      if (!latex) return undefined
+      return {
+        type: 'inlineMath',
+        raw: match[0],
+        latex,
+      }
+    },
+  },
+})
+
+/**
+ * 块级公式扩展：支持标准多行 `$$\n...\n$$` 与首尾空白换行解析。
+ */
+export const DoubleDollarBlockMath = BlockMath.extend({
+  markdownTokenizer: {
+    name: 'blockMath',
+    level: 'block',
+    start: (src: string) => src.search(/(?:^|\n)\$\$/),
+    tokenize(src: string) {
+      const match = /^\$\$[ \t]*\r?\n([\s\S]+?)\r?\n\$\$[ \t]*(?:\r?\n|$)/.exec(src)
+        ?? /^\$\$([^$\r\n]+)\$\$[ \t]*(?:\r?\n|$)/.exec(src)
+      if (!match) return undefined
+      return {
+        type: 'blockMath',
+        raw: match[0],
+        latex: match[1].trim(),
+      }
+    },
+  },
+})
+
+/**
+ * 行内注脚引用 `[^id]`。
+ */
+export const FootnoteRef = Node.create({
+  name: 'footnoteRef',
+  inline: true,
+  group: 'inline',
+  atom: true,
+
+  addAttributes() {
+    return {
+      identifier: {
+        default: '1',
+        parseHTML: element => element.getAttribute('data-identifier') ?? '1',
+        renderHTML: attributes => ({
+          'data-footnote-ref': '',
+          'data-identifier': attributes.identifier,
+        }),
+      },
+    }
+  },
+
+  parseHTML() {
+    return [{ tag: 'sup[data-footnote-ref]' }]
+  },
+
+  renderHTML({ node, HTMLAttributes }) {
+    return [
+      'sup',
+      mergeAttributes(HTMLAttributes, {
+        class: 'mx-0.5 inline-flex items-center rounded bg-muted px-1 py-0.2 text-xs font-mono text-foreground',
+      }),
+      `[${String(node.attrs.identifier ?? '1')}]`,
+    ]
+  },
+
+  markdownTokenName: 'footnoteRef',
+
+  markdownTokenizer: {
+    name: 'footnoteRef',
+    level: 'inline',
+    start(src: string) {
+      return src.indexOf('[^')
+    },
+    tokenize(src: string) {
+      const match = /^\[\^([a-zA-Z0-9_-]+)\](?!:)/.exec(src)
+      if (!match) return undefined
+      return {
+        type: 'footnoteRef',
+        raw: match[0],
+        identifier: match[1],
+      }
+    },
+  },
+
+  parseMarkdown(token) {
+    return {
+      type: this.name,
+      attrs: { identifier: String(token.identifier ?? '1') },
+    }
+  },
+
+  renderMarkdown(node) {
+    return `[^${String(node.attrs?.identifier ?? '1')}]`
+  },
+})
+
+function FootnoteDefinitionNodeView({ node, updateAttributes, editor }: NodeViewProps) {
+  const identifier = String(node.attrs.identifier ?? '1')
+
+  return (
+    <NodeViewWrapper
+      data-footnote-definition=""
+      className="my-3 flex items-baseline gap-2.5 rounded-lg border border-border/80 bg-muted/25 px-3 py-2 text-sm text-muted-foreground"
+    >
+      <span contentEditable={false} className="inline-flex shrink-0 items-center font-mono text-xs text-foreground">
+        [^
+        {editor.isEditable ? (
+          <input
+            type="text"
+            aria-label="Footnote identifier"
+            value={identifier}
+            onChange={event => updateAttributes({ identifier: event.target.value.replace(/[^a-zA-Z0-9_-]/g, '') || '1' })}
+            className="w-8 bg-transparent text-center font-mono text-xs text-foreground outline-none focus-visible:underline"
+          />
+        ) : (
+          identifier
+        )}
+        ]:
+      </span>
+      <NodeViewContent className="min-w-0 flex-1 text-foreground [&>p]:my-0" />
+    </NodeViewWrapper>
+  )
+}
+
+/**
+ * 文末注脚定义块 `[^id]: 说明正文`。
+ */
+export const FootnoteDefinition = Node.create({
+  name: 'footnoteDefinition',
+  group: 'block',
+  content: 'block+',
+  defining: true,
+
+  addAttributes() {
+    return {
+      identifier: {
+        default: '1',
+        parseHTML: element => element.getAttribute('data-identifier') ?? '1',
+        renderHTML: attributes => ({
+          'data-footnote-definition': '',
+          'data-identifier': attributes.identifier,
+        }),
+      },
+    }
+  },
+
+  parseHTML() {
+    return [{ tag: 'div[data-footnote-definition]' }]
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    return ['div', mergeAttributes(HTMLAttributes), 0]
+  },
+
+  addNodeView() {
+    return ReactNodeViewRenderer(FootnoteDefinitionNodeView)
+  },
+
+  markdownTokenName: 'footnoteDefinition',
+
+  markdownTokenizer: {
+    name: 'footnoteDefinition',
+    level: 'block',
+    start(src: string) {
+      return src.search(/(?:^|\n)\[\^[a-zA-Z0-9_-]+\]:/)
+    },
+    tokenize(src: string, _tokens, lexer: MarkdownLexerConfiguration) {
+      const match = /^\[\^([a-zA-Z0-9_-]+)\]:[ \t]*([^\r\n]*(?:\r?\n(?:(?: {2,}|\t)[^\r\n]*|(?=[ \t]*\r?\n(?: {2,}|\t))))*)/.exec(src)
+      if (!match) return undefined
+      const identifier = match[1]
+      const body = match[2]
+        .split(/\r?\n/)
+        .map((line, index) => (index === 0 ? line : line.replace(/^(?: {2,4}|\t)/, '')))
+        .join('\n')
+        .trim()
+      const tokens = body ? lexer.blockTokens(body) : []
+      return {
+        type: 'footnoteDefinition',
+        raw: match[0],
+        identifier,
+        tokens,
+      }
+    },
+  },
+
+  parseMarkdown(token, helpers) {
+    const content = token.tokens && token.tokens.length > 0
+      ? helpers.parseChildren(token.tokens)
+      : [{ type: 'paragraph' }]
+    return {
+      type: this.name,
+      attrs: { identifier: String(token.identifier ?? '1') },
+      content,
+    }
+  },
+
+  renderMarkdown(node, helpers: MarkdownRendererHelpers) {
+    const id = String(node.attrs?.identifier ?? '1')
+    const rendered = helpers.renderChildren(node.content ?? [], '\n\n').trim()
+    if (!rendered) return `[^${id}]:`
+    const lines = rendered.split('\n')
+    return [`[^${id}]: ${lines[0]}`, ...lines.slice(1).map(line => (line ? `  ${line}` : ''))].join('\n')
+  },
+})
+
+export const imageAnchorPluginKey = new PluginKey<Map<string, number>>('imageAnchorTracking')
+
+function isAllowedImageSrc(src: unknown): src is string {
+  if (typeof src !== 'string') return false
+  const trimmed = src.trim()
+  return /^\/media\/[a-zA-Z0-9_-]+$/i.test(trimmed) || /^https?:\/\//i.test(trimmed)
+}
+
+/**
+ * 带 ProseMirror 异步位置锚点的图片扩展：支持先准备插入位，上传期间用户自由打字，完成后自动插入移动后的真实光标位置。
+ * 同时限制仅允许本站 `/media/*` 与 `http(s)` 图片地址，拦截相对路径与 `javascript:` 等不安全协议。
+ */
+export const AnchoredImage = Image.extend({
+  parseMarkdown(token, helpers) {
+    if (!isAllowedImageSrc(token.href)) {
+      return helpers.createTextNode(token.raw ?? '')
+    }
+    return {
+      type: this.name,
+      attrs: {
+        src: token.href,
+        alt: token.text ?? '',
+        title: token.title ?? null,
+      },
+    }
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    if (!isAllowedImageSrc(HTMLAttributes.src)) {
+      return ['span', { class: 'text-xs font-mono text-muted-foreground' }, String(HTMLAttributes.alt ?? '')]
+    }
+    return ['img', mergeAttributes(this.options.HTMLAttributes, HTMLAttributes)]
+  },
+
+  addProseMirrorPlugins() {
+    const parentPlugins = this.parent?.() ?? []
+    const anchorPlugin = new Plugin<Map<string, number>>({
+      key: imageAnchorPluginKey,
+      state: {
+        init: () => new Map(),
+        apply: (tr, prev) => {
+          const action = tr.getMeta(imageAnchorPluginKey) as
+            | { type: 'set'; key: string; pos: number }
+            | { type: 'delete'; key: string }
+            | { type: 'clear' }
+            | undefined
+          if (action?.type === 'clear') return new Map()
+          const next = new Map<string, number>()
+          for (const [key, pos] of prev) {
+            next.set(key, tr.mapping.map(pos))
+          }
+          if (action?.type === 'set') next.set(action.key, action.pos)
+          if (action?.type === 'delete') next.delete(action.key)
+          return next
+        },
+      },
+      props: {
+        decorations(state) {
+          const map = imageAnchorPluginKey.getState(state)
+          if (!map || map.size === 0) return DecorationSet.empty
+          const decos: Decoration[] = []
+          for (const pos of map.values()) {
+            decos.push(Decoration.widget(pos, () => {
+              const marker = document.createElement('span')
+              marker.className = 'inline-block h-3 w-0.5 animate-pulse bg-foreground/60 align-middle'
+              marker.setAttribute('aria-hidden', 'true')
+              return marker
+            }))
+          }
+          return DecorationSet.create(state.doc, decos)
+        },
+      },
+    })
+    return [...parentPlugins, anchorPlugin]
+  },
+}).configure({
+  inline: true,
+  allowBase64: false,
+  HTMLAttributes: {
+    class: 'my-4 max-h-96 max-w-full rounded-lg border border-border bg-muted object-contain',
+  },
+})
+
+const upstreamTaskListTokenizer = TaskList.config.markdownTokenizer
+
+/**
+ * 修复 `@tiptap/extension-list` 中 TaskList tokenizer `start()` 缺少多行起点匹配的问题：
+ * 原生实现仅检查文本开头，导致正文第二段之后的 `- [ ]` 任务列表无法被识别为 `taskList`。
+ */
+export const GfmTaskList = TaskList.extend({
+  markdownTokenizer: upstreamTaskListTokenizer
+    ? {
+        ...upstreamTaskListTokenizer,
+        start(src: string) {
+          const match = /(?:^|\n)([ \t]*[-+*]\s+\[[ xX]\]\s+)/.exec(src)
+          if (!match) return -1
+          return match.index + (match[0].startsWith('\n') ? 1 : 0)
+        },
+      }
+    : undefined,
+})

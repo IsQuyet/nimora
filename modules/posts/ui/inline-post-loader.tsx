@@ -1,84 +1,35 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { Button } from '@/components/ui/button'
-import { useI18n } from '@/lib/i18n'
-import type { DraftPost } from '../model'
-import { readDraftAction } from '../server/actions/writing'
+import type { DraftPost, PostContent } from '../model'
 import { PostEditor } from './post-editor'
 import { WritingSessionsProvider } from './writing-sessions'
 
-type InlinePostLoaderProps = {
+export type InlinePostLoaderProps = {
   postId: string
+  initialDraft: DraftPost | null
   publishedAt: string
+  publishedContent: PostContent
   onExitInline: () => void
 }
 
-function InlineDraftBootstrap({ postId, publishedAt, onExitInline }: InlinePostLoaderProps) {
-  const { t } = useI18n()
-  const [state, setState] = useState<
-    | { status: 'loading' }
-    | { status: 'error'; message: string }
-    | { status: 'ready'; draft: DraftPost | null }
-  >({ status: 'loading' })
-
-  useEffect(() => {
-    let cancelled = false
-    void (async () => {
-      try {
-        const result = await readDraftAction(postId)
-        if (cancelled) return
-        if (result.status === 'success') {
-          setState({ status: 'ready', draft: result.value })
-          return
-        }
-        setState({ status: 'error', message: result.message })
-      } catch {
-        if (!cancelled) {
-          setState({ status: 'error', message: t.common.tryAgain })
-        }
-      }
-    })()
-    return () => {
-      cancelled = true
-    }
-  }, [postId, t.common.tryAgain])
-
-  if (state.status === 'loading') {
-    return (
-      <p role="status" className="py-12 text-sm text-muted-foreground">
-        {t.editor.loadingInlineEditor}
-      </p>
-    )
-  }
-
-  if (state.status === 'error') {
-    return (
-      <div role="alert" className="max-w-160 space-y-4 rounded-xl border border-destructive/40 bg-destructive/5 p-5 text-sm">
-        <p className="text-destructive">{state.message}</p>
-        <Button type="button" variant="outline" size="sm" onClick={onExitInline}>
-          {t.editor.exitInline}
-        </Button>
-      </div>
-    )
-  }
-
-  return (
-    <PostEditor
-      key={`inline:${postId}`}
-      postId={postId}
-      initial={state.draft}
-      surface="inline"
-      publishedAt={publishedAt}
-      onExitInline={onExitInline}
-    />
-  )
-}
-
-export function InlinePostLoader(props: InlinePostLoaderProps) {
+export function InlinePostLoader({
+  postId,
+  initialDraft,
+  publishedAt,
+  publishedContent,
+  onExitInline,
+}: InlinePostLoaderProps) {
   return (
     <WritingSessionsProvider>
-      <InlineDraftBootstrap {...props} />
+      <PostEditor
+        key={`inline:${postId}`}
+        postId={postId}
+        initial={initialDraft}
+        surface="inline"
+        publishedAt={publishedAt}
+        publishedContent={publishedContent}
+        onExitInline={onExitInline}
+      />
     </WritingSessionsProvider>
   )
 }

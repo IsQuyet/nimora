@@ -12,14 +12,15 @@ import { createPostStore } from './store'
 import { createWritingStore } from './writing-store'
 import { postDrafts, postPublications, postPublished, postRevisions, posts, postWriteReceipts } from './schema'
 import type { DraftPost } from '../model'
-import { operationIdentitySchema, writingCommandSchema, type WritingCommand, type WritingResult, type WritingStore } from '../writing'
+import { operationIdentitySchema, writingCommandSchema, type WritingCommandInput, type WritingResult, type WritingStore } from '../writing'
 
 let pglite: PGlite
 let pgServer: PGLiteSocketServer
 let databaseUrl: string
 let database: ManagedDatabase
 let writer: WritingStore
-const content = { title: 'Title', description: '', body: '原文\r\n' }
+const emptyMeta = { category: '', tags: [] as string[], coverImage: '', customPublishedAt: null }
+const content = { title: 'Title', description: '', body: '原文\r\n', ...emptyMeta }
 
 async function freePort() {
   const listener = createServer()
@@ -31,7 +32,7 @@ async function freePort() {
   return address.port
 }
 
-function command(current: DraftPost | null, input: Partial<WritingCommand> = {}): WritingCommand {
+function command(current: DraftPost | null, input: Partial<WritingCommandInput> = {}): WritingCommandInput {
   return {
     postId: current?.id ?? randomUUID(), operationId: randomUUID(),
     expectedRevisionId: current?.revisionId ?? null, intent: 'save', content, ...input,
@@ -82,7 +83,7 @@ describe('明确草稿写入与修订基线', () => {
     }])
     expect(await store.getPublishedPost(first.id)).toBeNull()
     expect(await store.listPosts()).toEqual([{
-      id: first.id, title: content.title, description: content.description, updatedAt: first.updatedAt, status: 'draft',
+      id: first.id, title: content.title, description: content.description, category: '', tags: [], coverImage: '', updatedAt: first.updatedAt, status: 'draft',
     }])
     const workingCopies = (await database.execute(
       sql`SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename = 'post_working_copies'`,

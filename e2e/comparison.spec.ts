@@ -20,7 +20,9 @@ test('编辑器将未保存内容与当前发布快照并列预览，不写入�
 
   await page.getByLabel('Title', { exact: true }).fill('Current title')
   await page.getByLabel('Description', { exact: true }).fill('Current summary')
+  await page.getByRole('button', { name: 'Source', exact: true }).click()
   await page.getByLabel('Body', { exact: true }).fill('# Current body\n\n| Name | Value |\n| --- | --- |\n| New | 2 |')
+  await page.getByRole('button', { name: 'Visual', exact: true }).click()
   await expect(page.getByText('Unsaved changes. Not saved to the server.', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Compare with published', exact: true }).click()
 

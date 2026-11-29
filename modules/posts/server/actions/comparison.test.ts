@@ -11,6 +11,7 @@ vi.mock('../admin', () => ({ withAdminPostStore: vi.fn() }))
 
 const published: PublishedPost = {
   id: randomUUID(), title: 'Published title', description: 'Published summary', body: '# Published body',
+  category: '', tags: [], coverImage: '', customPublishedAt: null,
   revisionId: 4, publicationId: 3,
   createdAt: '2026-11-15T01:00:00.000Z', publishedAt: '2026-11-15T02:00:00.000Z',
 }

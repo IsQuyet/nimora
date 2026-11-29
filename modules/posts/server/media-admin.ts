@@ -39,7 +39,13 @@ function addPostReference(
 const draftMediaFilter = or(
   like(postRevisions.body, `%${MEDIA_PATH_PREFIX}%`),
   like(postRevisions.body, '%&#%'),
+  like(postRevisions.coverImage, `%${MEDIA_PATH_PREFIX}%`),
 )
+
+function extractDraftMediaIds(body: string, coverImage: string) {
+  const combined = coverImage.trim() ? `${body}\n\n![](${coverImage.trim()})` : body
+  return extractMediaReferences(combined)
+}
 
 export async function listPostMediaReferences(database: Pick<AppDatabase, 'select'>) {
   const [draftTitles, currentPubRows, draftsWithMedia, publicationRefs] = await Promise.all([
@@ -54,6 +60,7 @@ export async function listPostMediaReferences(database: Pick<AppDatabase, 'selec
       postId: postDrafts.postId,
       title: postRevisions.title,
       body: postRevisions.body,
+      coverImage: postRevisions.coverImage,
     }).from(postDrafts)
       .innerJoin(postRevisions, eq(postRevisions.id, postDrafts.revisionId))
       .where(draftMediaFilter),
@@ -72,7 +79,7 @@ export async function listPostMediaReferences(database: Pick<AppDatabase, 'selec
   const byMedia = new Map<string, Map<string, AdminMediaReference>>()
 
   for (const draft of draftsWithMedia) {
-    const refs = extractMediaReferences(draft.body)
+    const refs = extractDraftMediaIds(draft.body, draft.coverImage)
     if (refs.status !== 'success') continue
     for (const mediaId of refs.ids) {
       addPostReference(byMedia, mediaId, draft.postId, draft.title).inDraft = true
@@ -98,12 +105,12 @@ export async function findPostMediaBlocker(database: Pick<AppDatabase, 'select'>
     return 'This image is referenced by published posts and cannot be deleted.'
   }
 
-  const drafts = await database.select({ body: postRevisions.body })
+  const drafts = await database.select({ body: postRevisions.body, coverImage: postRevisions.coverImage })
     .from(postDrafts)
     .innerJoin(postRevisions, eq(postRevisions.id, postDrafts.revisionId))
     .where(draftMediaFilter)
   const inDraft = drafts.some(draft => {
-    const refs = extractMediaReferences(draft.body)
+    const refs = extractDraftMediaIds(draft.body, draft.coverImage)
     return refs.status === 'success' && refs.ids.includes(id)
   })
   if (inDraft) {

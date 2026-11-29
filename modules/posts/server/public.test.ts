@@ -71,6 +71,9 @@ describe('公开文章数据来源', () => {
         id: draft.id,
         title: first.title,
         description: first.description,
+        category: '',
+        tags: [],
+        coverImage: '',
         publishedAt: published.publishedAt,
       },
     ])
@@ -87,6 +90,9 @@ describe('公开文章数据来源', () => {
         id: draft.id,
         title: second.title,
         description: second.description,
+        category: '',
+        tags: [],
+        coverImage: '',
         publishedAt: republished.publishedAt,
       },
     ])

@@ -247,13 +247,22 @@ export function createAdminAgentTools({
         const isCreating = postId === null
         const targetPostId = postId ?? deterministicUuid(`nimora:agent-post:${toolCallId}`)
         const operationId = deterministicUuid(`nimora:agent-op:${toolCallId}`)
+        const existingDraft = postId ? await createPostStore(database).getDraft(targetPostId) : null
 
         const result = await createWritingStore(database).write({
           postId: targetPostId,
           operationId,
           expectedRevisionId,
           intent: 'save',
-          content: { title, description, body },
+          content: {
+            title,
+            description,
+            body,
+            category: existingDraft?.category ?? '',
+            tags: existingDraft?.tags ?? [],
+            coverImage: existingDraft?.coverImage ?? '',
+            customPublishedAt: existingDraft?.customPublishedAt ?? null,
+          },
         })
 
         if (result.status === 'conflict') {

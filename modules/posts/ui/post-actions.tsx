@@ -40,14 +40,38 @@ function CopyLink() {
   )
 }
 
-/** 针对当前文章的操作。编辑入口只在已登录管理员的浏览器里出现。 */
-export function PostActions({
-  postId,
-  onEnterInlineEdit,
+/**
+ * 文章头部显眼位置的管理员就地编辑入口：普通访客完全不可见。
+ */
+export function InlineEditHeaderButton({
+  loading,
+  onClick,
 }: {
-  postId: string
-  onEnterInlineEdit?: () => void
+  loading?: boolean
+  onClick: () => void
 }) {
+  const { t } = useI18n()
+  const session = authClient.useSession()
+  const isAdmin = isAdminViewer(session.data as ViewerSessionShape | null | undefined)
+  if (!isAdmin) return null
+
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      disabled={loading}
+      aria-busy={loading}
+      onClick={onClick}
+    >
+      <PenLineIcon className="size-3.5" />
+      <span>{loading ? t.editor.loadingInlineEditor : t.editor.editInline}</span>
+    </Button>
+  )
+}
+
+/** 针对当前文章的侧栏操作。编辑入口只在已登录管理员的浏览器里出现。 */
+export function PostActions({ postId }: { postId: string }) {
   const { t } = useI18n()
   const session = authClient.useSession()
   const isAdmin = isAdminViewer(session.data as ViewerSessionShape | null | undefined)
@@ -55,12 +79,6 @@ export function PostActions({
   return (
     <div className="flex flex-wrap gap-x-6 gap-y-3 md:flex-col md:items-start">
       <CopyLink />
-      {isAdmin && onEnterInlineEdit && (
-        <Button type="button" variant="quiet" size="text" onClick={onEnterInlineEdit}>
-          <PenLineIcon />
-          {t.editor.editInline}
-        </Button>
-      )}
       {isAdmin && (
         <Button asChild variant="quiet" size="text">
           <Link href={routes.admin.post(postId)}>

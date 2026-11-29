@@ -44,12 +44,30 @@ export type WritingSessionOptions = {
   handleControlFlow?: (error: unknown) => boolean
 }
 
-const emptyContent = (): PostContent => ({ title: '', description: '', body: '' })
+const emptyContent = (): PostContent => ({
+  title: '',
+  description: '',
+  body: '',
+  category: '',
+  tags: [],
+  coverImage: '',
+  customPublishedAt: null,
+})
 const nonempty = (content: PostContent) => !samePostContent(content, emptyContent())
 const messageOf = (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback
 
 function contentOf(content: PostContent): PostContent {
-  return Object.freeze(postFieldsSchema.strict().parse({ title: content.title, description: content.description, body: content.body }))
+  const parsed = postFieldsSchema.strict().parse({
+    title: content.title,
+    description: content.description,
+    body: content.body,
+    category: content.category,
+    tags: [...content.tags],
+    coverImage: content.coverImage,
+    customPublishedAt: content.customPublishedAt,
+  })
+  Object.freeze(parsed.tags)
+  return Object.freeze(parsed)
 }
 
 function freezeRemote(draft: DraftPost): DraftPost {

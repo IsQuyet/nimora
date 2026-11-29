@@ -14,6 +14,10 @@ const published: PublishedPost = {
   title: 'Published title',
   description: 'Published summary',
   body: '# Published body',
+  category: '',
+  tags: [],
+  coverImage: '',
+  customPublishedAt: null,
   createdAt: '2026-11-15T01:00:00.000Z',
   publishedAt: '2026-11-15T02:00:00.000Z',
 }

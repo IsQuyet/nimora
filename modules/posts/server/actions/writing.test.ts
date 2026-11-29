@@ -10,7 +10,7 @@ import { inspectDraftOperationAction, readDraftAction, writeDraftAction } from '
 
 vi.mock('../admin', () => ({ withAdminWritingStore: vi.fn() }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
-const content = { title: 'Title', description: '', body: 'Body' }
+const content = { title: 'Title', description: '', body: 'Body', category: '', tags: [], coverImage: '', customPublishedAt: null }
 const draft: DraftPost = {
   id: randomUUID(), revisionId: 1,
   ...content, createdAt: '2026-11-15T12:00:00.000Z', updatedAt: '2026-11-15T12:00:00.000Z',

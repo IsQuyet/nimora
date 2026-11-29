@@ -1,6 +1,6 @@
-import { eq, inArray } from 'drizzle-orm'
+import { eq, inArray, sql } from 'drizzle-orm'
 import type { AppDatabase } from '@/lib/server/database'
-import { samePostContent, type DraftPost, type PostContent, type PostRevision, type PublishedPost } from '../model'
+import { samePostContent, type DraftPost, type PostContentInput, type PostRevision, type PublishedPost } from '../model'
 import { extractMediaReferences } from '@/modules/media/server/references'
 import { mediaAssets } from '@/modules/media/server/schema'
 import { postPublicationMedia, postDrafts, postPublications, postPublished, postRevisions, posts } from './schema'
@@ -8,8 +8,16 @@ import { postPublicationMedia, postDrafts, postPublications, postPublished, post
 export type PostDatabase = Pick<AppDatabase, 'select' | 'insert' | 'update'>
 type PostTransaction = Parameters<Parameters<AppDatabase['transaction']>[0]>[0]
 
-export function contentOf(content: PostContent): PostContent {
-  return { title: content.title, description: content.description, body: content.body }
+export function contentOf(content: PostContentInput) {
+  return {
+    title: content.title,
+    description: content.description,
+    body: content.body,
+    category: content.category ?? '',
+    tags: [...(content.tags ?? [])],
+    coverImage: content.coverImage ?? '',
+    customPublishedAt: content.customPublishedAt ?? null,
+  }
 }
 
 export async function getDraft(database: PostDatabase, id: string): Promise<DraftPost | null> {
@@ -21,6 +29,10 @@ export async function getDraft(database: PostDatabase, id: string): Promise<Draf
     title: postRevisions.title,
     description: postRevisions.description,
     body: postRevisions.body,
+    category: postRevisions.category,
+    tags: postRevisions.tags,
+    coverImage: postRevisions.coverImage,
+    customPublishedAt: postRevisions.customPublishedAt,
   }).from(posts).innerJoin(postDrafts, eq(postDrafts.postId, posts.id))
     .innerJoin(postRevisions, eq(postRevisions.id, postDrafts.revisionId))
     .where(eq(posts.id, id)).limit(1)
@@ -33,10 +45,14 @@ export async function getPublishedPost(database: PostDatabase, id: string): Prom
     revisionId: postRevisions.id,
     publicationId: postPublications.id,
     createdAt: posts.createdAt,
-    publishedAt: postPublications.publishedAt,
+    publishedAt: sql<string>`coalesce(${postRevisions.customPublishedAt}, ${postPublications.publishedAt})`,
     title: postRevisions.title,
     description: postRevisions.description,
     body: postRevisions.body,
+    category: postRevisions.category,
+    tags: postRevisions.tags,
+    coverImage: postRevisions.coverImage,
+    customPublishedAt: postRevisions.customPublishedAt,
   }).from(posts).innerJoin(postPublished, eq(postPublished.postId, posts.id))
     .innerJoin(postPublications, eq(postPublications.id, postPublished.publicationId))
     .innerJoin(postRevisions, eq(postRevisions.id, postPublications.revisionId))
@@ -47,7 +63,7 @@ export async function getPublishedPost(database: PostDatabase, id: string): Prom
 export async function insertRevision(
   database: PostDatabase,
   postId: string,
-  content: PostContent,
+  content: PostContentInput,
   source: PostRevision['source'],
   restoredFromRevisionId: number | null = null,
 ): Promise<PostRevision> {
@@ -57,7 +73,7 @@ export async function insertRevision(
   return revision
 }
 
-export async function insertDraft(database: PostDatabase, id: string, content: PostContent, source: PostRevision['source']): Promise<DraftPost> {
+export async function insertDraft(database: PostDatabase, id: string, content: PostContentInput, source: PostRevision['source']): Promise<DraftPost> {
   const createdAt = new Date().toISOString()
   await database.insert(posts).values({ id, createdAt })
   const revision = await insertRevision(database, id, content, source)
@@ -68,20 +84,22 @@ export async function insertDraft(database: PostDatabase, id: string, content: P
 export async function updateDraft(
   database: PostDatabase,
   draft: DraftPost,
-  content: PostContent,
+  content: PostContentInput,
   source: PostRevision['source'],
   restoredFromRevisionId: number | null = null,
 ): Promise<DraftPost> {
-  if (samePostContent(draft, content)) return draft
-  const revision = await insertRevision(database, draft.id, content, source, restoredFromRevisionId)
+  const normalized = contentOf(content)
+  if (samePostContent(draft, normalized)) return draft
+  const revision = await insertRevision(database, draft.id, normalized, source, restoredFromRevisionId)
   await database.update(postDrafts).set({ revisionId: revision.id }).where(eq(postDrafts.postId, draft.id))
-  return { ...draft, ...contentOf(content), revisionId: revision.id, updatedAt: revision.createdAt }
+  return { ...draft, ...normalized, revisionId: revision.id, updatedAt: revision.createdAt }
 }
 
 export class InvalidPublicationMediaError extends Error {}
 
-async function publicationMediaIds(database: PostDatabase, body: string) {
-  const references = extractMediaReferences(body)
+async function publicationMediaIds(database: PostDatabase, body: string, coverImage = '') {
+  const combinedSource = coverImage.trim() ? `${body}\n\n![](${coverImage.trim()})` : body
+  const references = extractMediaReferences(combinedSource)
   if (references.status === 'invalid') throw new InvalidPublicationMediaError(references.message)
   for (let offset = 0; offset < references.ids.length; offset += 500) {
     const batch = references.ids.slice(offset, offset + 500)
@@ -101,7 +119,7 @@ export async function isMediaPublished(database: PostDatabase, mediaId: string) 
 }
 
 export async function writePublication(database: PostTransaction, draft: DraftPost): Promise<PublishedPost> {
-  const mediaIds = await publicationMediaIds(database, draft.body)
+  const mediaIds = await publicationMediaIds(database, draft.body, draft.coverImage)
   const current = await getPublishedPost(database, draft.id)
   let published: PublishedPost
   if (current?.revisionId === draft.revisionId) {
@@ -114,7 +132,7 @@ export async function writePublication(database: PostTransaction, draft: DraftPo
       .onConflictDoUpdate({ target: postPublished.postId, set: { publicationId: publication.id } })
     published = {
       id: draft.id, revisionId: draft.revisionId, publicationId: publication.id,
-      createdAt: draft.createdAt, publishedAt: publication.publishedAt, ...contentOf(draft),
+      createdAt: draft.createdAt, publishedAt: draft.customPublishedAt ?? publication.publishedAt, ...contentOf(draft),
     }
   }
   if (mediaIds.length > 0) {

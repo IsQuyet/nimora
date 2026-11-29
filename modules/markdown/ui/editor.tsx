@@ -1,5 +1,8 @@
 'use client'
 
+import 'katex/dist/katex.min.css'
+import './prose.css'
+
 import {
   forwardRef,
   useCallback,
@@ -10,63 +13,57 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import dynamic from 'next/dynamic'
-import { history, historyKeymap, defaultKeymap } from '@codemirror/commands'
-import { commonmarkLanguage, markdown } from '@codemirror/lang-markdown'
-import { Annotation, EditorState } from '@codemirror/state'
-import { EditorView, keymap } from '@codemirror/view'
-import { GFM } from '@lezer/markdown'
+import { Markdown } from '@tiptap/markdown'
+import { TableKit } from '@tiptap/extension-table'
+import { TaskItem } from '@tiptap/extension-list'
+import { Placeholder } from '@tiptap/extensions'
+import { EditorContent, useEditor } from '@tiptap/react'
+import { BubbleMenu } from '@tiptap/react/menus'
+import StarterKit from '@tiptap/starter-kit'
 import {
   BoldIcon,
   Code2Icon,
   CodeIcon,
-  Columns2Icon,
-  EyeIcon,
-  GitBranchIcon,
   Heading2Icon,
   Heading3Icon,
   ItalicIcon,
   Link2Icon,
-  ListChecksIcon,
-  ListIcon,
-  ListOrderedIcon,
-  MessageSquareQuoteIcon,
-  MinusIcon,
+  Link2OffIcon,
   PenLineIcon,
-  QuoteIcon,
-  Redo2Icon,
+  PlusIcon,
   SigmaIcon,
   StrikethroughIcon,
-  TableIcon,
-  Undo2Icon,
+  Trash2Icon,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { useI18n } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
+import { SourceMarkdownEditor, type SourceMarkdownEditorHandle } from './editor-source'
 import {
-  buildSlashCommands,
-  getActiveSlashMatch,
-  insertBlockTemplate,
-  insertLinkTemplate,
-  markdownFormattingKeymap,
-  setLineHeading,
-  toggleInlineWrap,
-  toggleLinePrefix,
-  triggerRedo,
-  triggerUndo,
-} from './editor-commands'
-import { editorTheme, livePreviewExtensions } from './editor-live-preview'
-import { MarkdownProse } from './prose'
+  AnchoredImage,
+  DoubleDollarBlockMath,
+  DoubleDollarInlineMath,
+  FootnoteDefinition,
+  FootnoteRef,
+  GfmTaskList,
+  GithubAlert,
+  imageAnchorPluginKey,
+} from './tiptap-extensions'
+import { TiptapShikiCodeBlock } from './tiptap-shiki-code-block'
+import {
+  buildTiptapSlashCommands,
+  getTiptapSlashMatch,
+  type TiptapSlashCommandItem,
+} from './tiptap-slash-menu'
 
-const LazyMarkdownPreview = dynamic(
-  () => import('./preview').then(module => module.MarkdownPreview),
-  {
-    ssr: false,
-    loading: () => <p role="status" className="text-sm text-muted-foreground">Rendering preview…</p>,
-  },
-)
+type EditorViewMode = 'visual' | 'source'
 
-type EditorViewMode = 'live' | 'split' | 'preview'
+type MathEditTarget = {
+  kind: 'inlineMath' | 'blockMath'
+  pos: number
+  latex: string
+}
 
 type MarkdownEditorProps = {
   id: string
@@ -89,8 +86,6 @@ export type MarkdownEditorHandle = {
   focus: () => void
 }
 
-const externalDocumentChange = Annotation.define<boolean>()
-
 function extractImageFiles(dataTransfer: DataTransfer | null | undefined): File[] {
   if (!dataTransfer) return []
   const files: File[] = []
@@ -100,20 +95,37 @@ function extractImageFiles(dataTransfer: DataTransfer | null | undefined): File[
   return files
 }
 
+function parseMarkdownImageToken(markdown: string): { src: string; alt: string } | null {
+  const match = /^!\[([^\]]*)\]\(([^)\s]+)\)$/.exec(markdown.trim())
+  if (!match) return null
+  return { alt: match[1] ?? '', src: match[2] }
+}
+
+/**
+ * 基于 Tiptap + `@tiptap/markdown` 的所见即所得 Markdown 编辑器（支持双栏切换纯源码）。
+ * 与全站 `MarkdownProse` 共用同一套 `.prose`、Shiki 与 KaTeX 渲染体系，实现“所见即所得”且库内仍保留纯净 UTF-8 Markdown。
+ */
 export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorProps>(function MarkdownEditor(
   { id, labelId, value, onChange, variant = 'card', onImageFiles, toolbarSlot, statusSlot },
   ref,
 ) {
   const { t } = useI18n()
   const containerRef = useRef<HTMLDivElement>(null)
-  const parentRef = useRef<HTMLDivElement>(null)
-  const viewRef = useRef<EditorView | null>(null)
-  const initialValueRef = useRef(value)
+  const sourceEditorRef = useRef<SourceMarkdownEditorHandle>(null)
   const onChangeRef = useRef(onChange)
   const onImageFilesRef = useRef(onImageFiles)
-  const insertionPoints = useRef(new Set<{ position: number }>())
+  const lastEmittedMarkdownRef = useRef(value)
+  const anchorCounterRef = useRef(0)
+  const isUnmountedRef = useRef(false)
 
-  const [viewMode, setViewMode] = useState<EditorViewMode>('live')
+  useEffect(() => {
+    isUnmountedRef.current = false
+    return () => {
+      isUnmountedRef.current = true
+    }
+  }, [])
+
+  const [viewMode, setViewMode] = useState<EditorViewMode>('visual')
   const [slashState, setSlashState] = useState<{
     from: number
     to: number
@@ -122,6 +134,11 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     left: number
   } | null>(null)
   const [slashIndex, setSlashIndex] = useState(0)
+  const [manualInsertOpen, setManualInsertOpen] = useState(false)
+  const [linkInputOpen, setLinkInputOpen] = useState(false)
+  const [linkHref, setLinkHref] = useState('')
+  const [mathTarget, setMathTarget] = useState<MathEditTarget | null>(null)
+  const [inTable, setInTable] = useState(false)
 
   const slashStateRef = useRef(slashState)
   const slashIndexRef = useRef(slashIndex)
@@ -142,17 +159,21 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     onImageFilesRef.current = onImageFiles
   }, [onImageFiles])
 
-  const allSlashCommands = useMemo(() => buildSlashCommands(t), [t])
+  const allSlashCommands = useMemo(() => buildTiptapSlashCommands(t), [t])
   const filteredSlashCommands = useMemo(() => {
+    if (manualInsertOpen && !slashState) return allSlashCommands
     if (!slashState) return []
     const q = slashState.query
     if (!q) return allSlashCommands
-    return allSlashCommands.filter(item =>
-      item.id.includes(q) || item.label.toLowerCase().includes(q) || item.keywords.toLowerCase().includes(q),
+    return allSlashCommands.filter(
+      item =>
+        item.id.includes(q)
+        || item.label.toLowerCase().includes(q)
+        || item.keywords.toLowerCase().includes(q),
     )
-  }, [allSlashCommands, slashState])
+  }, [allSlashCommands, manualInsertOpen, slashState])
 
-  const filteredSlashRef = useRef(filteredSlashCommands)
+  const filteredSlashRef = useRef<TiptapSlashCommandItem[]>(filteredSlashCommands)
   useEffect(() => {
     filteredSlashRef.current = filteredSlashCommands
     setSlashIndex(current =>
@@ -160,22 +181,155 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     )
   }, [filteredSlashCommands])
 
-  const updateSlashMenu = useCallback((view: EditorView) => {
-    const match = getActiveSlashMatch(view)
+  const editor = useEditor({
+    immediatelyRender: false,
+    content: value,
+    contentType: 'markdown',
+    extensions: [
+      StarterKit.configure({
+        codeBlock: false,
+        trailingNode: false,
+        link: {
+          openOnClick: false,
+          autolink: true,
+        },
+      }),
+      TiptapShikiCodeBlock,
+      Markdown.configure({
+        markedOptions: {
+          gfm: true,
+          breaks: false,
+        },
+      }),
+      TableKit.configure({
+        table: {
+          resizable: false,
+        },
+      }),
+      GfmTaskList,
+      TaskItem.configure({
+        nested: true,
+        HTMLAttributes: {
+          'data-type': 'taskItem',
+        },
+      }),
+      DoubleDollarInlineMath.configure({
+        katexOptions: {
+          strict: 'ignore',
+          throwOnError: false,
+        },
+        onClick: (node, pos) => {
+          setMathTarget({
+            kind: 'inlineMath',
+            pos,
+            latex: String(node.attrs.latex ?? ''),
+          })
+        },
+      }),
+      DoubleDollarBlockMath.configure({
+        katexOptions: {
+          strict: 'ignore',
+          displayMode: true,
+          throwOnError: false,
+        },
+        onClick: (node, pos) => {
+          setMathTarget({
+            kind: 'blockMath',
+            pos,
+            latex: String(node.attrs.latex ?? ''),
+          })
+        },
+      }),
+      GithubAlert,
+      FootnoteRef,
+      FootnoteDefinition,
+      AnchoredImage,
+      Placeholder.configure({
+        placeholder: t.editor.bodyPlaceholder,
+      }),
+    ],
+    editorProps: {
+      attributes: {
+        id,
+        role: 'textbox',
+        'aria-labelledby': labelId,
+        'aria-multiline': 'true',
+        spellcheck: 'true',
+        class: 'prose prose-neutral dark:prose-invert max-w-none outline-none min-h-80',
+      },
+      handlePaste: (_view, event) => {
+        const images = extractImageFiles(event.clipboardData)
+        if (images.length === 0 || !onImageFilesRef.current) return false
+        event.preventDefault()
+        onImageFilesRef.current(images)
+        return true
+      },
+      handleDrop: (_view, event) => {
+        const images = extractImageFiles(event.dataTransfer)
+        if (images.length === 0 || !onImageFilesRef.current) return false
+        event.preventDefault()
+        onImageFilesRef.current(images)
+        return true
+      },
+      handleKeyDown: (_view, event) => {
+        const active = slashStateRef.current
+        const list = filteredSlashRef.current
+        if (!active || list.length === 0) return false
+
+        if (event.key === 'ArrowDown') {
+          event.preventDefault()
+          setSlashIndex(current => (current + 1) % list.length)
+          return true
+        }
+        if (event.key === 'ArrowUp') {
+          event.preventDefault()
+          setSlashIndex(current => (current - 1 + list.length) % list.length)
+          return true
+        }
+        if (event.key === 'Enter') {
+          event.preventDefault()
+          const item = list[slashIndexRef.current]
+          if (item && editor) {
+            item.execute(editor, { from: active.from, to: active.to })
+          }
+          setSlashState(null)
+          return true
+        }
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          setSlashState(null)
+          return true
+        }
+        return false
+      },
+    },
+    onUpdate: ({ editor: activeEditor }) => {
+      const nextMarkdown = activeEditor.getMarkdown()
+      lastEmittedMarkdownRef.current = nextMarkdown
+      onChangeRef.current(nextMarkdown)
+    },
+  })
+
+  const refreshEditorUi = useCallback(() => {
+    if (!editor || editor.isDestroyed) return
+    setInTable(editor.isActive('table'))
+
+    const match = getTiptapSlashMatch(editor.state)
     const host = containerRef.current
     if (!match || !host) {
       setSlashState(null)
       return
     }
-    let coords: ReturnType<EditorView['coordsAtPos']> = null
+    setManualInsertOpen(false)
+    let coords: { left: number; bottom: number } | null = null
     try {
-      coords = view.coordsAtPos(match.to)
+      coords = editor.view.coordsAtPos(match.to)
     } catch {
       coords = null
     }
     const box = host.getBoundingClientRect()
-    const top = coords ? Math.max(40, coords.bottom - box.top + 6) : 48
-    const left = coords ? Math.max(8, Math.min(coords.left - box.left, Math.max(8, box.width - 240))) : 12
+    const top = coords ? Math.max(44, coords.bottom - box.top + 6) : 52
+    const left = coords ? Math.max(8, Math.min(coords.left - box.left, Math.max(8, box.width - 256))) : 12
     setSlashState({
       from: match.from,
       to: match.to,
@@ -183,174 +337,188 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       top,
       left,
     })
-  }, [])
-
-  useImperativeHandle(ref, () => ({
-    focus() {
-      viewRef.current?.focus()
-    },
-    prepareImageInsertion() {
-      const view = viewRef.current
-      if (!view) return null
-      const point = { position: view.state.selection.main.head }
-      const points = insertionPoints.current
-      points.add(point)
-      return {
-        release: () => { points.delete(point) },
-        insert(markdownImage) {
-          if (viewRef.current !== view || !points.delete(point)) return false
-          const position = point.position
-          const before = position > 0 ? view.state.doc.sliceString(position - 1, position) : ''
-          const after = position < view.state.doc.length ? view.state.doc.sliceString(position, position + 1) : ''
-          const prefix = before && !/\s/u.test(before) ? ' ' : ''
-          const suffix = after && !/\s/u.test(after) ? ' ' : ''
-          view.dispatch({
-            changes: { from: position, insert: `${prefix}${markdownImage}${suffix}` },
-            selection: { anchor: position + prefix.length + markdownImage.length },
-            userEvent: 'input',
-          })
-          view.focus()
-          return true
-        },
-      }
-    },
-  }), [])
+  }, [editor])
 
   useEffect(() => {
-    const parent = parentRef.current
-    if (!parent) return
-
-    const slashKeymap = keymap.of([
-      {
-        key: 'ArrowDown',
-        run: () => {
-          const active = slashStateRef.current
-          const list = filteredSlashRef.current
-          if (!active || list.length === 0) return false
-          setSlashIndex(current => (current + 1) % list.length)
-          return true
-        },
-      },
-      {
-        key: 'ArrowUp',
-        run: () => {
-          const active = slashStateRef.current
-          const list = filteredSlashRef.current
-          if (!active || list.length === 0) return false
-          setSlashIndex(current => (current - 1 + list.length) % list.length)
-          return true
-        },
-      },
-      {
-        key: 'Enter',
-        run: view => {
-          const active = slashStateRef.current
-          const list = filteredSlashRef.current
-          const item = active ? list[slashIndexRef.current] : undefined
-          if (!active || !item) return false
-          item.execute(view, { from: active.from, to: active.to })
-          setSlashState(null)
-          return true
-        },
-      },
-      {
-        key: 'Escape',
-        run: () => {
-          if (!slashStateRef.current) return false
-          setSlashState(null)
-          return true
-        },
-      },
-    ])
-
-    const state = EditorState.create({
-      doc: initialValueRef.current,
-      extensions: [
-        markdown({ base: commonmarkLanguage, extensions: GFM, pasteURLAsLink: false }),
-        history(),
-        slashKeymap,
-        markdownFormattingKeymap,
-        keymap.of([...defaultKeymap, ...historyKeymap]),
-        EditorView.lineWrapping,
-        EditorView.contentAttributes.of({
-          id,
-          role: 'textbox',
-          'aria-labelledby': labelId,
-          'aria-multiline': 'true',
-          spellcheck: 'true',
-        }),
-        EditorView.domEventHandlers({
-          paste(event) {
-            const images = extractImageFiles(event.clipboardData)
-            if (images.length === 0 || !onImageFilesRef.current) return false
-            event.preventDefault()
-            onImageFilesRef.current(images)
-            return true
-          },
-          drop(event) {
-            const images = extractImageFiles(event.dataTransfer)
-            if (images.length === 0 || !onImageFilesRef.current) return false
-            event.preventDefault()
-            onImageFilesRef.current(images)
-            return true
-          },
-        }),
-        EditorView.updateListener.of(update => {
-          if (update.transactions.some(transaction => transaction.annotation(externalDocumentChange))) {
-            insertionPoints.current.clear()
-          } else if (update.docChanged) {
-            for (const point of insertionPoints.current) point.position = update.changes.mapPos(point.position, 1)
-          }
-          if (update.docChanged && update.transactions.some(transaction =>
-            transaction.docChanged && !transaction.annotation(externalDocumentChange))) {
-            onChangeRef.current(update.state.doc.toString())
-          }
-          if (update.docChanged || update.selectionSet) {
-            updateSlashMenu(update.view)
-          }
-        }),
-        livePreviewExtensions,
-        editorTheme,
-      ],
-    })
-    const view = new EditorView({ state, parent })
-    const points = insertionPoints.current
-    viewRef.current = view
-
-    return () => {
-      points.clear()
-      view.destroy()
-      viewRef.current = null
+    if (!editor) return
+    const onSelectionOrTransaction = () => {
+      refreshEditorUi()
     }
-  }, [id, labelId, updateSlashMenu])
+    editor.on('selectionUpdate', onSelectionOrTransaction)
+    editor.on('update', onSelectionOrTransaction)
+    return () => {
+      editor.off('selectionUpdate', onSelectionOrTransaction)
+      editor.off('update', onSelectionOrTransaction)
+    }
+  }, [editor, refreshEditorUi])
 
+  // 切换 Visual / Source 或接收来自外部（如草稿加载、AI 改写应用、重置）更新时，同步文档并避免双 DOM id 冲突。
   useEffect(() => {
-    const view = viewRef.current
-    if (!view || view.state.doc.toString() === value) return
+    if (!editor || editor.isDestroyed) return
+    try {
+      editor.view.dom.id = viewMode === 'visual' ? id : `${id}-inactive`
+      if (viewMode === 'visual') {
+        editor.view.dom.setAttribute('aria-labelledby', labelId)
+        editor.view.dom.removeAttribute('aria-hidden')
+      } else {
+        editor.view.dom.removeAttribute('aria-labelledby')
+        editor.view.dom.setAttribute('aria-hidden', 'true')
+      }
+    } catch {
+      // jsdom 未完成视图挂载时安全跳过
+    }
+    if (viewMode === 'visual' && value !== lastEmittedMarkdownRef.current) {
+      lastEmittedMarkdownRef.current = value
+      editor.view.dispatch(
+        editor.state.tr.setMeta(imageAnchorPluginKey, { type: 'clear' }).setMeta('addToHistory', false),
+      )
+      editor.commands.setContent(value, { contentType: 'markdown', emitUpdate: false })
+    }
+  }, [editor, id, labelId, value, viewMode])
 
-    view.dispatch({
-      changes: { from: 0, to: view.state.doc.length, insert: value },
-      annotations: externalDocumentChange.of(true),
-    })
-  }, [value])
+  useImperativeHandle(
+    ref,
+    () => ({
+      focus() {
+        if (viewMode === 'source') {
+          sourceEditorRef.current?.focus()
+        } else {
+          editor?.commands.focus()
+        }
+      },
+      prepareImageInsertion() {
+        if (viewMode === 'source') {
+          return sourceEditorRef.current?.prepareImageInsertion() ?? null
+        }
+        if (!editor || editor.isDestroyed) return null
+        anchorCounterRef.current += 1
+        const key = `img-${anchorCounterRef.current}`
+        const initialPos = editor.state.selection.from
+        editor.view.dispatch(
+          editor.state.tr
+            .setMeta(imageAnchorPluginKey, { type: 'set', key, pos: initialPos })
+            .setMeta('addToHistory', false),
+        )
+        return {
+          release: () => {
+            if (isUnmountedRef.current || !editor || editor.isDestroyed) return
+            editor.view.dispatch(
+              editor.state.tr
+                .setMeta(imageAnchorPluginKey, { type: 'delete', key })
+                .setMeta('addToHistory', false),
+            )
+          },
+          insert(markdownImage: string) {
+            if (isUnmountedRef.current || !editor || editor.isDestroyed) return false
+            const map = imageAnchorPluginKey.getState(editor.state)
+            const pos = map?.get(key)
+            if (pos === undefined) return false
 
-  function runCommand(fn: (view: EditorView) => boolean) {
-    const view = viewRef.current
-    if (!view) return
-    if (viewMode === 'preview') setViewMode('live')
-    fn(view)
+            editor.view.dispatch(
+              editor.state.tr
+                .setMeta(imageAnchorPluginKey, { type: 'delete', key })
+                .setMeta('addToHistory', false),
+            )
+
+            const parsed = parseMarkdownImageToken(markdownImage)
+            if (parsed) {
+              const $pos = editor.state.doc.resolve(pos)
+              const beforeChar = $pos.parentOffset > 0
+                ? $pos.parent.textBetween($pos.parentOffset - 1, $pos.parentOffset)
+                : ''
+              const afterChar = $pos.parentOffset < $pos.parent.content.size
+                ? $pos.parent.textBetween($pos.parentOffset, $pos.parentOffset + 1)
+                : ''
+              const nodes: Array<{ type: string; attrs?: Record<string, unknown>; text?: string }> = []
+              if (beforeChar && !/\s/u.test(beforeChar)) {
+                nodes.push({ type: 'text', text: ' ' })
+              }
+              nodes.push({
+                type: 'image',
+                attrs: { src: parsed.src, alt: parsed.alt },
+              })
+              if (afterChar && !/\s/u.test(afterChar)) {
+                nodes.push({ type: 'text', text: ' ' })
+              }
+              editor
+                .chain()
+                .focus()
+                .insertContentAt(pos, nodes)
+                .run()
+            } else {
+              editor.chain().focus().insertContentAt(pos, markdownImage).run()
+            }
+            return true
+          },
+        }
+      },
+    }),
+    [editor, viewMode],
+  )
+
+  function applySlashItem(item: TiptapSlashCommandItem) {
+    if (!editor) return
+    if (viewMode === 'source') setViewMode('visual')
+    const active = slashState
+    item.execute(editor, active ? { from: active.from, to: active.to } : undefined)
+    setSlashState(null)
+    setManualInsertOpen(false)
   }
 
-  function applySlashItem(index: number) {
-    const view = viewRef.current
-    const active = slashState
-    const item = filteredSlashCommands[index]
-    if (!view || !active || !item) return
-    item.execute(view, { from: active.from, to: active.to })
-    setSlashState(null)
+  function applyLinkFromBubble() {
+    if (!editor) return
+    const trimmed = linkHref.trim()
+    if (!trimmed) {
+      editor.chain().focus().unsetLink().run()
+    } else {
+      editor.chain().focus().extendMarkRange('link').setLink({ href: trimmed }).run()
+    }
+    setLinkInputOpen(false)
+  }
+
+  function wrapSelectionAsInlineMath() {
+    if (!editor) return
+    const { from, to, empty } = editor.state.selection
+    if (empty) return
+    const selectedText = editor.state.doc.textBetween(from, to, ' ').trim()
+    if (!selectedText) return
+    editor
+      .chain()
+      .focus()
+      .deleteRange({ from, to })
+      .insertInlineMath({ latex: selectedText, pos: from })
+      .run()
+  }
+
+  function applyMathEdit() {
+    if (!editor || !mathTarget) return
+    const latex = mathTarget.latex.trim()
+    if (!latex) {
+      if (mathTarget.kind === 'inlineMath') {
+        editor.chain().focus().deleteInlineMath({ pos: mathTarget.pos }).run()
+      } else {
+        editor.chain().focus().deleteBlockMath({ pos: mathTarget.pos }).run()
+      }
+    } else if (mathTarget.kind === 'inlineMath') {
+      editor.chain().focus().updateInlineMath({ latex, pos: mathTarget.pos }).run()
+    } else {
+      editor.chain().focus().updateBlockMath({ latex, pos: mathTarget.pos }).run()
+    }
+    setMathTarget(null)
+  }
+
+  function deleteMathNode() {
+    if (!editor || !mathTarget) return
+    if (mathTarget.kind === 'inlineMath') {
+      editor.chain().focus().deleteInlineMath({ pos: mathTarget.pos }).run()
+    } else {
+      editor.chain().focus().deleteBlockMath({ pos: mathTarget.pos }).run()
+    }
+    setMathTarget(null)
   }
 
   const isInline = variant === 'inline'
+  const showSlashMenu = (slashState !== null || manualInsertOpen) && filteredSlashCommands.length > 0 && viewMode === 'visual'
 
   return (
     <div
@@ -367,77 +535,29 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         aria-label={t.editor.toolbarLabel}
         className={cn(
           'sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 bg-background/95 py-1.5 backdrop-blur-sm',
-          isInline ? 'mb-3 border-b border-border/80' : 'rounded-t-xl border-b border-border px-2.5',
+          isInline ? 'mb-4 border-b border-border/80' : 'rounded-t-xl border-b border-border px-3',
         )}
       >
-        <div className="flex flex-wrap items-center gap-0.5">
-          <Button type="button" variant="ghost" size="icon-sm" title={t.editor.undo} aria-label={t.editor.undo} onClick={() => runCommand(triggerUndo)}>
-            <Undo2Icon className="size-4" />
-          </Button>
-          <Button type="button" variant="ghost" size="icon-sm" title={t.editor.redo} aria-label={t.editor.redo} onClick={() => runCommand(triggerRedo)}>
-            <Redo2Icon className="size-4" />
-          </Button>
-
-          <span aria-hidden="true" className="mx-1 h-4 w-px bg-border" />
-
-          <Button type="button" variant="ghost" size="icon-sm" title={t.editor.heading2} aria-label={t.editor.heading2} onClick={() => runCommand(view => setLineHeading(view, 2))}>
-            <Heading2Icon className="size-4" />
-          </Button>
-          <Button type="button" variant="ghost" size="icon-sm" title={t.editor.heading3} aria-label={t.editor.heading3} onClick={() => runCommand(view => setLineHeading(view, 3))}>
-            <Heading3Icon className="size-4" />
-          </Button>
-          <Button type="button" variant="ghost" size="icon-sm" title={`${t.editor.bold} (Ctrl+B)`} aria-label={t.editor.bold} onClick={() => runCommand(view => toggleInlineWrap(view, '**', 'bold'))}>
-            <BoldIcon className="size-4" />
-          </Button>
-          <Button type="button" variant="ghost" size="icon-sm" title={`${t.editor.italic} (Ctrl+I)`} aria-label={t.editor.italic} onClick={() => runCommand(view => toggleInlineWrap(view, '*', 'italic'))}>
-            <ItalicIcon className="size-4" />
-          </Button>
-          <Button type="button" variant="ghost" size="icon-sm" title={t.editor.strikethrough} aria-label={t.editor.strikethrough} onClick={() => runCommand(view => toggleInlineWrap(view, '~~', 'text'))}>
-            <StrikethroughIcon className="size-4" />
-          </Button>
-          <Button type="button" variant="ghost" size="icon-sm" title={`${t.editor.inlineCode} (Ctrl+E)`} aria-label={t.editor.inlineCode} onClick={() => runCommand(view => toggleInlineWrap(view, '`', 'code'))}>
-            <CodeIcon className="size-4" />
-          </Button>
-          <Button type="button" variant="ghost" size="icon-sm" title={`${t.editor.link} (Ctrl+K)`} aria-label={t.editor.link} onClick={() => runCommand(insertLinkTemplate)}>
-            <Link2Icon className="size-4" />
-          </Button>
-
-          <span aria-hidden="true" className="mx-1 h-4 w-px bg-border" />
-
-          <Button type="button" variant="ghost" size="icon-sm" title={t.editor.bulletList} aria-label={t.editor.bulletList} onClick={() => runCommand(view => toggleLinePrefix(view, '- '))}>
-            <ListIcon className="size-4" />
-          </Button>
-          <Button type="button" variant="ghost" size="icon-sm" title={t.editor.orderedList} aria-label={t.editor.orderedList} onClick={() => runCommand(view => toggleLinePrefix(view, '1. '))}>
-            <ListOrderedIcon className="size-4" />
-          </Button>
-          <Button type="button" variant="ghost" size="icon-sm" title={t.editor.taskList} aria-label={t.editor.taskList} onClick={() => runCommand(view => toggleLinePrefix(view, '- [ ] '))}>
-            <ListChecksIcon className="size-4" />
-          </Button>
-          <Button type="button" variant="ghost" size="icon-sm" title={t.editor.quote} aria-label={t.editor.quote} onClick={() => runCommand(view => toggleLinePrefix(view, '> '))}>
-            <QuoteIcon className="size-4" />
-          </Button>
-          <Button type="button" variant="ghost" size="icon-sm" title={t.editor.calloutNote} aria-label={t.editor.calloutNote} onClick={() => runCommand(view => insertBlockTemplate(view, '> [!NOTE]\n> ', 12))}>
-            <MessageSquareQuoteIcon className="size-4" />
-          </Button>
-          <Button type="button" variant="ghost" size="icon-sm" title={t.editor.codeBlock} aria-label={t.editor.codeBlock} onClick={() => runCommand(view => insertBlockTemplate(view, '```ts\n\n```', 6))}>
-            <Code2Icon className="size-4" />
-          </Button>
-          <Button type="button" variant="ghost" size="icon-sm" title={t.editor.table} aria-label={t.editor.table} onClick={() => runCommand(view => insertBlockTemplate(view, '| Column 1 | Column 2 |\n| --- | --- |\n| Value 1 | Value 2 |', 2))}>
-            <TableIcon className="size-4" />
-          </Button>
-          <Button type="button" variant="ghost" size="icon-sm" title={t.editor.mathBlock} aria-label={t.editor.mathBlock} onClick={() => runCommand(view => insertBlockTemplate(view, '$$\nE = mc^2\n$$', 3))}>
-            <SigmaIcon className="size-4" />
-          </Button>
-          <Button type="button" variant="ghost" size="icon-sm" title={t.editor.mermaidBlock} aria-label={t.editor.mermaidBlock} onClick={() => runCommand(view => insertBlockTemplate(view, '```mermaid\nflowchart LR\n  A[Start] --> B[End]\n```', 11))}>
-            <GitBranchIcon className="size-4" />
-          </Button>
-          <Button type="button" variant="ghost" size="icon-sm" title={t.editor.divider} aria-label={t.editor.divider} onClick={() => runCommand(view => insertBlockTemplate(view, '---\n\n', 5))}>
-            <MinusIcon className="size-4" />
-          </Button>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {viewMode === 'visual' && (
+            <Button
+              type="button"
+              size="sm"
+              variant={manualInsertOpen ? 'secondary' : 'ghost'}
+              onClick={() => {
+                setSlashState(null)
+                setManualInsertOpen(open => !open)
+              }}
+              aria-expanded={manualInsertOpen}
+            >
+              <PlusIcon className="size-3.5" />
+              {t.editor.insertBlock}
+            </Button>
+          )}
 
           {toolbarSlot && (
             <>
-              <span aria-hidden="true" className="mx-1 h-4 w-px bg-border" />
+              {viewMode === 'visual' && <span aria-hidden="true" className="mx-0.5 h-4 w-px bg-border" />}
               {toolbarSlot}
             </>
           )}
@@ -447,58 +567,266 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
           <Button
             type="button"
             size="sm"
-            variant={viewMode === 'live' ? 'secondary' : 'ghost'}
-            onClick={() => setViewMode('live')}
+            variant={viewMode === 'visual' ? 'secondary' : 'ghost'}
+            onClick={() => {
+              setManualInsertOpen(false)
+              setViewMode('visual')
+            }}
           >
             <PenLineIcon className="size-3.5" />
-            {t.editor.modeLive}
+            {t.editor.modeVisual}
           </Button>
           <Button
             type="button"
             size="sm"
-            variant={viewMode === 'split' ? 'secondary' : 'ghost'}
-            onClick={() => setViewMode('split')}
+            variant={viewMode === 'source' ? 'secondary' : 'ghost'}
+            onClick={() => {
+              setSlashState(null)
+              setManualInsertOpen(false)
+              setMathTarget(null)
+              setViewMode('source')
+            }}
           >
-            <Columns2Icon className="size-3.5" />
-            {t.editor.modeSplit}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={viewMode === 'preview' ? 'secondary' : 'ghost'}
-            onClick={() => setViewMode('preview')}
-          >
-            <EyeIcon className="size-3.5" />
-            {t.editor.modePreview}
+            <Code2Icon className="size-3.5" />
+            {t.editor.modeSource}
           </Button>
         </div>
       </div>
 
-      <div className={cn(viewMode === 'split' && 'grid grid-cols-1 gap-6 lg:grid-cols-2')}>
-        <div className={cn(viewMode === 'preview' && 'hidden', isInline && '[&_.cm-content]:px-0 [&_.cm-line]:px-0')}>
-          <div ref={parentRef} />
+      {viewMode === 'visual' && inTable && editor && (
+        <div className="mb-3 flex flex-wrap items-center gap-1 rounded-lg border border-border bg-muted/40 px-2.5 py-1.5 text-xs">
+          <Button type="button" size="sm" variant="ghost" onClick={() => editor.chain().focus().addRowAfter().run()}>
+            {t.editor.addRow}
+          </Button>
+          <Button type="button" size="sm" variant="ghost" onClick={() => editor.chain().focus().deleteRow().run()}>
+            {t.editor.deleteRow}
+          </Button>
+          <span aria-hidden="true" className="mx-0.5 h-3.5 w-px bg-border" />
+          <Button type="button" size="sm" variant="ghost" onClick={() => editor.chain().focus().addColumnAfter().run()}>
+            {t.editor.addColumn}
+          </Button>
+          <Button type="button" size="sm" variant="ghost" onClick={() => editor.chain().focus().deleteColumn().run()}>
+            {t.editor.deleteColumn}
+          </Button>
+          <span aria-hidden="true" className="mx-0.5 h-3.5 w-px bg-border" />
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="text-destructive hover:text-destructive"
+            onClick={() => editor.chain().focus().deleteTable().run()}
+          >
+            {t.editor.deleteTable}
+          </Button>
         </div>
-        {(viewMode === 'split' || viewMode === 'preview') && (
-          <div
-            aria-label={t.editor.modePreview}
-            className={cn(
-              'min-h-80 overflow-x-auto',
-              viewMode === 'split' ? 'border-t pt-4 lg:border-t-0 lg:border-l lg:pl-5 lg:pt-0' : 'py-2',
+      )}
+
+      {viewMode === 'visual' && mathTarget && (
+        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs">
+          <label htmlFor={`${id}-math-input`} className="font-medium text-foreground">
+            {t.editor.editMathTitle}
+          </label>
+          <Input
+            id={`${id}-math-input`}
+            value={mathTarget.latex}
+            onChange={event => setMathTarget(prev => (prev ? { ...prev, latex: event.target.value } : null))}
+            onKeyDown={event => {
+              if (event.key === 'Enter') {
+                event.preventDefault()
+                applyMathEdit()
+              } else if (event.key === 'Escape') {
+                event.preventDefault()
+                setMathTarget(null)
+              }
+            }}
+            placeholder={t.editor.latexPlaceholder}
+            className="h-8 min-w-48 flex-1 font-mono text-xs"
+          />
+          <Button type="button" size="sm" onClick={applyMathEdit}>
+            {t.editor.applyBtn}
+          </Button>
+          <Button type="button" size="sm" variant="ghost" onClick={() => setMathTarget(null)}>
+            {t.editor.cancelBtn}
+          </Button>
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="ghost"
+            aria-label={t.common.delete}
+            className="text-destructive hover:text-destructive"
+            onClick={deleteMathNode}
+          >
+            <Trash2Icon className="size-3.5" />
+          </Button>
+        </div>
+      )}
+
+      {editor && viewMode === 'visual' && (
+        <BubbleMenu
+          editor={editor}
+          options={{ placement: 'top', offset: 8 }}
+          shouldShow={({ editor: activeEditor, state }) => {
+            if (!activeEditor.isEditable || viewMode !== 'visual') return false
+            if (state.selection.empty) return false
+            if (activeEditor.isActive('codeBlock')) return false
+            return true
+          }}
+        >
+          <div className="flex flex-wrap items-center gap-0.5 rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-lg">
+            {linkInputOpen ? (
+              <div className="flex items-center gap-1 px-1">
+                <Input
+                  value={linkHref}
+                  onChange={event => setLinkHref(event.target.value)}
+                  onKeyDown={event => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault()
+                      applyLinkFromBubble()
+                    } else if (event.key === 'Escape') {
+                      event.preventDefault()
+                      setLinkInputOpen(false)
+                    }
+                  }}
+                  placeholder={t.editor.linkPlaceholder}
+                  className="h-7 w-44 text-xs"
+                />
+                <Button type="button" size="sm" className="h-7 px-2 text-xs" onClick={applyLinkFromBubble}>
+                  {t.editor.applyBtn}
+                </Button>
+                {editor.isActive('link') && (
+                  <Button
+                    type="button"
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-label={t.editor.removeLink}
+                    onClick={() => {
+                      editor.chain().focus().unsetLink().run()
+                      setLinkInputOpen(false)
+                    }}
+                  >
+                    <Link2OffIcon className="size-3.5" />
+                  </Button>
+                )}
+              </div>
+            ) : (
+              <>
+                <Button
+                  type="button"
+                  size="icon-sm"
+                  variant={editor.isActive('heading', { level: 2 }) ? 'secondary' : 'ghost'}
+                  aria-label={t.editor.heading2}
+                  title={t.editor.heading2}
+                  onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
+                >
+                  <Heading2Icon className="size-3.5" />
+                </Button>
+                <Button
+                  type="button"
+                  size="icon-sm"
+                  variant={editor.isActive('heading', { level: 3 }) ? 'secondary' : 'ghost'}
+                  aria-label={t.editor.heading3}
+                  title={t.editor.heading3}
+                  onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
+                >
+                  <Heading3Icon className="size-3.5" />
+                </Button>
+                <span aria-hidden="true" className="mx-0.5 h-4 w-px bg-border" />
+                <Button
+                  type="button"
+                  size="icon-sm"
+                  variant={editor.isActive('bold') ? 'secondary' : 'ghost'}
+                  aria-label={t.editor.bold}
+                  title={`${t.editor.bold} (Ctrl+B)`}
+                  onClick={() => editor.chain().focus().toggleBold().run()}
+                >
+                  <BoldIcon className="size-3.5" />
+                </Button>
+                <Button
+                  type="button"
+                  size="icon-sm"
+                  variant={editor.isActive('italic') ? 'secondary' : 'ghost'}
+                  aria-label={t.editor.italic}
+                  title={`${t.editor.italic} (Ctrl+I)`}
+                  onClick={() => editor.chain().focus().toggleItalic().run()}
+                >
+                  <ItalicIcon className="size-3.5" />
+                </Button>
+                <Button
+                  type="button"
+                  size="icon-sm"
+                  variant={editor.isActive('strike') ? 'secondary' : 'ghost'}
+                  aria-label={t.editor.strikethrough}
+                  title={t.editor.strikethrough}
+                  onClick={() => editor.chain().focus().toggleStrike().run()}
+                >
+                  <StrikethroughIcon className="size-3.5" />
+                </Button>
+                <Button
+                  type="button"
+                  size="icon-sm"
+                  variant={editor.isActive('code') ? 'secondary' : 'ghost'}
+                  aria-label={t.editor.inlineCode}
+                  title={`${t.editor.inlineCode} (Ctrl+E)`}
+                  onClick={() => editor.chain().focus().toggleCode().run()}
+                >
+                  <CodeIcon className="size-3.5" />
+                </Button>
+                <Button
+                  type="button"
+                  size="icon-sm"
+                  variant={editor.isActive('link') ? 'secondary' : 'ghost'}
+                  aria-label={t.editor.link}
+                  title={t.editor.link}
+                  onClick={() => {
+                    const currentHref = String(editor.getAttributes('link').href ?? '')
+                    setLinkHref(currentHref)
+                    setLinkInputOpen(true)
+                  }}
+                >
+                  <Link2Icon className="size-3.5" />
+                </Button>
+                <Button
+                  type="button"
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label={t.editor.mathBlock}
+                  title="$$"
+                  onClick={wrapSelectionAsInlineMath}
+                >
+                  <SigmaIcon className="size-3.5" />
+                </Button>
+              </>
             )}
-          >
-            <MarkdownProse>
-              <LazyMarkdownPreview source={value} />
-            </MarkdownProse>
           </div>
-        )}
+        </BubbleMenu>
+      )}
+
+      <div className={cn(viewMode !== 'visual' && 'hidden', !isInline && 'px-4 py-4')}>
+        <EditorContent editor={editor} />
       </div>
 
-      {slashState && filteredSlashCommands.length > 0 && viewMode !== 'preview' && (
+      {viewMode === 'source' && (
+        <SourceMarkdownEditor
+          ref={sourceEditorRef}
+          id={id}
+          labelId={labelId}
+          value={value}
+          onChange={onChange}
+          inline={isInline}
+          onImageFiles={onImageFiles}
+        />
+      )}
+
+      {showSlashMenu && (
         <div
           role="listbox"
           aria-label={t.editor.slashMenuLabel}
-          style={{ top: slashState.top, left: slashState.left }}
-          className="absolute z-30 w-60 rounded-xl border bg-popover p-1.5 text-popover-foreground shadow-lg"
+          style={
+            slashState
+              ? { top: slashState.top, left: slashState.left }
+              : { top: 44, left: 8 }
+          }
+          className="absolute z-30 max-h-72 w-64 overflow-y-auto rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-lg"
         >
           {filteredSlashCommands.map((item, idx) => (
             <button
@@ -508,10 +836,10 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
               aria-selected={idx === slashIndex}
               onMouseDown={event => {
                 event.preventDefault()
-                applySlashItem(idx)
+                applySlashItem(item)
               }}
               className={cn(
-                'flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm transition-colors',
+                'flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm transition-colors',
                 idx === slashIndex ? 'bg-accent text-accent-foreground' : 'hover:bg-accent/60',
               )}
             >

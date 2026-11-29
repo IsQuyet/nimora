@@ -12,8 +12,9 @@ function deferred<Value>() {
 }
 
 const date = '2026-11-15T00:00:00.000Z'
-const text = (body = '正文', title = '标题'): PostContent => ({ title, description: '', body })
-const blank = (): PostContent => ({ title: '', description: '', body: '' })
+const emptyMeta = { category: '', tags: [] as string[], coverImage: '', customPublishedAt: null }
+const text = (body = '正文', title = '标题'): PostContent => ({ title, description: '', body, ...emptyMeta })
+const blank = (): PostContent => ({ title: '', description: '', body: '', ...emptyMeta })
 function draft(id: string = crypto.randomUUID(), revisionId = 1, content = text()): DraftPost {
   return { id, revisionId, ...content, createdAt: date, updatedAt: date }
 }

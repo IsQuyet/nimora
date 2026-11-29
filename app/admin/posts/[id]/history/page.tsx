@@ -171,6 +171,10 @@ export default async function RevisionHistoryPage({ params, searchParams }: Revi
                 title: selectedRevision.title,
                 description: selectedRevision.description,
                 body: selectedRevision.body,
+                category: selectedRevision.category,
+                tags: selectedRevision.tags,
+                coverImage: selectedRevision.coverImage,
+                customPublishedAt: selectedRevision.customPublishedAt,
               }}
             />
           </section>

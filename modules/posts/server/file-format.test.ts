@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { parseMarkdownFile, serializeMarkdownFile } from './file-format'
 
 const id = '264efa5a-5f48-4f4d-bbc3-56021a5f6342'
-const content = { title: '  标题："原文"  ', description: '第一行\n第二行', body: '# 正文\r\n' }
+const emptyMeta = { category: '', tags: [] as string[], coverImage: '', customPublishedAt: null }
+const content = { title: '  标题："原文"  ', description: '第一行\n第二行', body: '# 正文\r\n', ...emptyMeta }
 
 function parsed(source: string) {
   const result = parseMarkdownFile(source)
@@ -30,13 +31,13 @@ describe('Markdown 文件交换格式', () => {
 
   it('无 ID 的文档保留新建语义，格式标识与摘要缺省值有明确定义', () => {
     expect(parsed('---\ntitle: New post\n---\n# Body\n')).toEqual({
-      title: 'New post', description: '', body: '# Body\n',
+      title: 'New post', description: '', body: '# Body\n', ...emptyMeta,
     })
   })
 
   it('支持 UTF-8 标记与 CRLF 文件头，不改变正文换行', () => {
     const source = `${String.fromCharCode(0xFEFF)}---\r\nid: ${id}\r\ntitle: Title\r\n---\r\n\r\n    code\r\n`
-    expect(parsed(source)).toEqual({ id, title: 'Title', description: '', body: '\r\n    code\r\n' })
+    expect(parsed(source)).toEqual({ id, title: 'Title', description: '', body: '\r\n    code\r\n', ...emptyMeta })
   })
 
   it.each([id, '019496d5-2f8a-7b35-8c34-123456789abc', id.toUpperCase()])(
@@ -52,7 +53,7 @@ describe('Markdown 文件交换格式', () => {
 
   it('保留 YAML 块标量声明的尾换行，不把元数据末尾换行当作分隔符的一部分', () => {
     const source = '---\ntitle: Title\ndescription: |+\n  Line\n\n---\n# Body\n'
-    expect(parsed(source)).toEqual({ title: 'Title', description: 'Line\n\n', body: '# Body\n' })
+    expect(parsed(source)).toEqual({ title: 'Title', description: 'Line\n\n', body: '# Body\n', ...emptyMeta })
   })
 
   it('限制 YAML 别名展开，不把元数据解析错误传成内容', () => {
@@ -80,7 +81,8 @@ describe('Markdown 文件交换格式', () => {
     '---\ntitle: Title\ndescription: false\n---\n',
     '---\ntitle: Title\nid: not-an-id\n---\n',
     '---\ntitle: Title\nformat: nimora-post/v2\n---\n',
-    '---\ntitle: Title\ntags: [unknown]\n---\n',
+    '---\ntitle: Title\nunknownField: [unknown]\n---\n',
+    '---\ntitle: Title\ntags: [123]\n---\n',
     '---\ntitle: First\ntitle: Second\n---\n',
     '---\ntitle: [unterminated\n---\n',
     '---js\n({ title: "JavaScript is not metadata" })\n---\n',

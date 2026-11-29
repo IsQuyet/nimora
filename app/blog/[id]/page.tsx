@@ -48,13 +48,48 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
         <BlogPostInlineShell
           postId={post.id}
           publishedAt={post.publishedAt}
+          publishedContent={{
+            title: post.title,
+            description: post.description,
+            body: post.body,
+            category: post.category,
+            tags: post.tags,
+            coverImage: post.coverImage,
+            customPublishedAt: post.customPublishedAt,
+          }}
           headings={headings}
           headerSlot={
-            <header className="mb-8 max-w-160 space-y-2">
+            <header className="space-y-3">
+              <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                <time dateTime={post.publishedAt}>
+                  {formatDate(post.publishedAt, locale, 'long')}
+                </time>
+                {post.category && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="rounded-full border border-border px-2.5 py-0.5 text-xs text-foreground">
+                      {post.category}
+                    </span>
+                  </>
+                )}
+              </div>
               <h1 className="text-2xl font-medium">{post.title}</h1>
-              <time dateTime={post.publishedAt} className="block text-sm text-muted-foreground">
-                {formatDate(post.publishedAt, locale, 'long')}
-              </time>
+              {post.tags.length > 0 && (
+                <ul className="flex flex-wrap gap-1.5">
+                  {post.tags.map(tag => (
+                    <li key={tag} className="rounded-full bg-muted px-2.5 py-0.5 text-xs text-muted-foreground">
+                      #{tag}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {post.coverImage && (
+                <img
+                  src={post.coverImage}
+                  alt={post.title}
+                  className="mt-3 max-h-96 w-full rounded-xl border border-border bg-muted object-cover"
+                />
+              )}
             </header>
           }
           articleSlot={

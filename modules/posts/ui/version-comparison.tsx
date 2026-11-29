@@ -3,11 +3,11 @@
 import type { ReactNode } from 'react'
 import { useI18n } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
-import { samePostContent, type PostContent, type PublishedPost } from '../model'
+import { postContentSchema, samePostContent, type PostContentInput, type PublishedPost } from '../model'
 import { MarkdownPreviewLoader } from '@/modules/markdown/ui/preview-loader'
 import { MarkdownProse } from '@/modules/markdown/ui/prose'
 
-type ComparedVersion = PostContent & {
+type ComparedVersion = PostContentInput & {
   label: string
   revisionId: number | null
   detail?: string
@@ -58,7 +58,11 @@ function VersionPanel({
 
 export function MarkdownComparison({ published, compared, action }: MarkdownComparisonProps) {
   const { t } = useI18n()
-  const identical = published !== null && samePostContent(published, compared)
+  const normalizedCompared = postContentSchema.safeParse(compared)
+  const identical =
+    published !== null &&
+    normalizedCompared.success &&
+    samePostContent(published, normalizedCompared.data)
 
   return (
     <section aria-label={t.posts.comparisonSectionLabel} className="@container space-y-4">
@@ -88,6 +92,10 @@ export function MarkdownComparison({ published, compared, action }: MarkdownComp
             title={published.title}
             description={published.description}
             body={published.body}
+            category={published.category}
+            tags={published.tags}
+            coverImage={published.coverImage}
+            customPublishedAt={published.customPublishedAt}
           />
         )}
         <VersionPanel {...compared} />

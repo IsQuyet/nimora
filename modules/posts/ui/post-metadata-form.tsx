@@ -1,0 +1,293 @@
+'use client'
+
+import { useState, type ChangeEvent, type KeyboardEvent } from 'react'
+import { ImagePlusIcon, RotateCcwIcon, XIcon } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Input, Label } from '@/components/primitives/field'
+import { useI18n } from '@/lib/i18n'
+import { routes } from '@/lib/routes'
+import { cn } from '@/lib/utils'
+import { mediaImageFormats } from '@/modules/media/model'
+import { listReadyMediaAction, type ReadyMediaOption } from '@/modules/media/server/actions/list'
+import { uploadMediaFile } from '@/modules/media/upload-client'
+import { isValidCoverImage, type PostContent } from '../model'
+
+type PostMetadataFormProps = {
+  prefix: string
+  value: PostContent
+  onChange: (patch: Partial<PostContent>) => void
+  compact?: boolean
+}
+
+const ALLOWED_COVER_MIME = new Set<string>(mediaImageFormats.map(item => item.mediaType))
+
+function pad2(n: number): string {
+  return String(n).padStart(2, '0')
+}
+
+function toDatetimeLocalValue(iso: string | null): string {
+  if (!iso) return ''
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return ''
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}T${pad2(date.getHours())}:${pad2(date.getMinutes())}`
+}
+
+function fromDatetimeLocalValue(raw: string): string | null {
+  const trimmed = raw.trim()
+  if (!trimmed) return null
+  const parsed = new Date(trimmed)
+  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString()
+}
+
+export function PostMetadataForm({ prefix, value, onChange, compact = false }: PostMetadataFormProps) {
+  const { t } = useI18n()
+  const [tagDraft, setTagDraft] = useState('')
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const [pickerLoading, setPickerLoading] = useState(false)
+  const [pickerItems, setPickerItems] = useState<ReadyMediaOption[]>([])
+  const [coverError, setCoverError] = useState<string | null>(null)
+  const [uploadingCover, setUploadingCover] = useState(false)
+
+  function commitTags(raw: string) {
+    const parts = raw
+      .split(',')
+      .map(item => item.trim())
+      .filter(Boolean)
+    if (parts.length === 0) return
+
+    const next = [...value.tags]
+    for (const part of parts) {
+      if (part.length > 40) continue
+      if (next.includes(part)) continue
+      if (next.length >= 20) break
+      next.push(part)
+    }
+    onChange({ tags: next })
+    setTagDraft('')
+  }
+
+  function handleTagKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === 'Enter' || event.key === ',') {
+      event.preventDefault()
+      commitTags(tagDraft)
+    } else if (event.key === 'Backspace' && !tagDraft && value.tags.length > 0) {
+      onChange({ tags: value.tags.slice(0, -1) })
+    }
+  }
+
+  async function toggleMediaPicker() {
+    if (pickerOpen) {
+      setPickerOpen(false)
+      return
+    }
+    setPickerOpen(true)
+    setPickerLoading(true)
+    setCoverError(null)
+    try {
+      const res = await listReadyMediaAction()
+      if (res.status === 'success') {
+        setPickerItems(res.items)
+      } else {
+        setCoverError(res.message)
+      }
+    } catch {
+      setCoverError(t.common.tryAgain)
+    } finally {
+      setPickerLoading(false)
+    }
+  }
+
+  async function handleCoverUpload(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0] ?? null
+    event.currentTarget.value = ''
+    if (!file) return
+    if (!ALLOWED_COVER_MIME.has(file.type)) {
+      setCoverError(t.editor.unsupportedImageType)
+      return
+    }
+    setUploadingCover(true)
+    setCoverError(null)
+    try {
+      const uploaded = await uploadMediaFile({ id: crypto.randomUUID(), file })
+      onChange({ coverImage: routes.media(uploaded.id) })
+      setPickerOpen(false)
+    } catch (cause) {
+      setCoverError(cause instanceof Error ? cause.message : t.editor.uploadImageFailed)
+    } finally {
+      setUploadingCover(false)
+    }
+  }
+
+  const showPreview = Boolean(value.coverImage && isValidCoverImage(value.coverImage))
+
+  return (
+    <section
+      aria-label={t.posts.metadataHeading}
+      className={cn(
+        'rounded-xl border border-border/80 bg-muted/20 p-4',
+        compact ? 'space-y-4' : 'space-y-4',
+      )}
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <Label htmlFor={`${prefix}-category`} className="text-xs text-muted-foreground">
+            {t.posts.categoryLabel}
+          </Label>
+          <Input
+            id={`${prefix}-category`}
+            name="category"
+            value={value.category}
+            onChange={event => onChange({ category: event.target.value })}
+            placeholder={t.posts.categoryPlaceholder}
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <Label htmlFor={`${prefix}-publish-time`} className="text-xs text-muted-foreground">
+              {t.posts.publishTimeLabel}
+            </Label>
+            {value.customPublishedAt && (
+              <Button
+                type="button"
+                variant="quiet"
+                size="text"
+                onClick={() => onChange({ customPublishedAt: null })}
+                className="text-xs"
+              >
+                <RotateCcwIcon className="size-3" />
+                {t.posts.publishTimeReset}
+              </Button>
+            )}
+          </div>
+          <Input
+            id={`${prefix}-publish-time`}
+            name="customPublishedAt"
+            type="datetime-local"
+            value={toDatetimeLocalValue(value.customPublishedAt)}
+            onChange={event => onChange({ customPublishedAt: fromDatetimeLocalValue(event.target.value) })}
+          />
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor={`${prefix}-tags`} className="text-xs text-muted-foreground">
+          {t.posts.tagsLabel}
+        </Label>
+        {value.tags.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {value.tags.map(tag => (
+              <span
+                key={tag}
+                className="inline-flex items-center gap-1 rounded-full border border-border bg-background px-2.5 py-0.5 text-xs text-foreground"
+              >
+                <span>{tag}</span>
+                <button
+                  type="button"
+                  aria-label={t.posts.removeTagLabel(tag)}
+                  onClick={() => onChange({ tags: value.tags.filter(item => item !== tag) })}
+                  className="rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                >
+                  <XIcon className="size-3" />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+        <Input
+          id={`${prefix}-tags`}
+          value={tagDraft}
+          onChange={event => setTagDraft(event.target.value)}
+          onKeyDown={handleTagKeyDown}
+          onBlur={() => commitTags(tagDraft)}
+          placeholder={t.posts.tagsPlaceholder}
+        />
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor={`${prefix}-cover-image`} className="text-xs text-muted-foreground">
+          {t.posts.coverImageLabel}
+        </Label>
+        <div className="flex flex-wrap items-center gap-2">
+          <Input
+            id={`${prefix}-cover-image`}
+            name="coverImage"
+            value={value.coverImage}
+            onChange={event => onChange({ coverImage: event.target.value })}
+            placeholder={t.posts.coverImagePlaceholder}
+            className="min-w-48 flex-1"
+          />
+          <Button type="button" size="sm" variant="outline" onClick={() => void toggleMediaPicker()}>
+            <ImagePlusIcon className="size-3.5" />
+            {t.posts.chooseCoverFromMedia}
+          </Button>
+          <Button asChild size="sm" variant="outline" disabled={uploadingCover}>
+            <label className="cursor-pointer">
+              <span>{t.posts.uploadCoverBtn}</span>
+              <input
+                type="file"
+                className="sr-only"
+                accept={mediaImageFormats.map(item => item.mediaType).join(',')}
+                disabled={uploadingCover}
+                onChange={event => void handleCoverUpload(event)}
+              />
+            </label>
+          </Button>
+          {value.coverImage && (
+            <Button type="button" size="sm" variant="ghost" onClick={() => onChange({ coverImage: '' })}>
+              {t.posts.clearCoverBtn}
+            </Button>
+          )}
+        </div>
+
+        {coverError && (
+          <p role="alert" className="text-xs text-destructive">
+            {coverError}
+          </p>
+        )}
+
+        {showPreview && (
+          <img
+            src={value.coverImage}
+            alt=""
+            className="mt-1 h-28 w-48 rounded-lg border border-border bg-muted object-cover"
+          />
+        )}
+
+        {pickerOpen && (
+          <div className="mt-2 rounded-lg border border-border bg-background p-3">
+            {pickerLoading ? (
+              <p className="text-xs text-muted-foreground">{t.common.loading}</p>
+            ) : pickerItems.length === 0 ? (
+              <p className="text-xs text-muted-foreground">{t.posts.noReadyMedia}</p>
+            ) : (
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5">
+                {pickerItems.map(item => {
+                  const mediaUrl = routes.media(item.id)
+                  const selected = value.coverImage === mediaUrl
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        onChange({ coverImage: mediaUrl })
+                        setPickerOpen(false)
+                      }}
+                      className={cn(
+                        'group overflow-hidden rounded-lg border text-left transition-colors',
+                        selected ? 'border-foreground ring-1 ring-foreground' : 'border-border hover:border-foreground/60',
+                      )}
+                      title={item.originalName}
+                    >
+                      <img src={mediaUrl} alt={item.originalName} className="aspect-square w-full bg-muted object-cover" />
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </section>
+  )
+}

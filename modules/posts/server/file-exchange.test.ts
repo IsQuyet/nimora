@@ -23,10 +23,12 @@ import { postDrafts, postPublications, postPublished, postRevisions, posts } fro
 const script = fileURLToPath(new URL('../../../scripts/post-file.ts', import.meta.url))
 const tsx = fileURLToPath(import.meta.resolve('tsx/cli'))
 const tsconfig = fileURLToPath(new URL('../../../tsconfig.json', import.meta.url))
+const emptyMeta = { category: '', tags: [] as string[], coverImage: '', customPublishedAt: null }
 const content = {
   title: '  中文标题  ',
   description: '\n摘要\r\n',
   body: '    code\r\n\n# 正文\r\n末尾空白  \r\n',
+  ...emptyMeta,
 }
 const noIdSource = '---\ntitle: No identity\n---\n# New draft\r\n'
 let directory: string
@@ -222,7 +224,7 @@ describe('Markdown 文件与真实文章存储', () => {
     expect(imported).toEqual({ status: 'success', value: draft })
     expect(await importPostMarkdown(store, exported.source, randomUUID())).toEqual(imported)
     expect(await snapshot()).toEqual(before)
-    expect(parse(exported.source)).toEqual({ ...content, id: draft.id })
+    expect(parse(exported.source)).toMatchObject({ ...content, id: draft.id })
   })
 
   it('缺失文章或公开版本返回 missing，不回退到草稿', async () => {

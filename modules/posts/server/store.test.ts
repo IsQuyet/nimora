@@ -10,7 +10,7 @@ import { createPostStore, importPublishedPosts, type PostStore } from './store'
 import { createWritingStore } from './writing-store'
 import type { WritingStore } from '../writing'
 import { createTestDraft, publishTestDraft, saveTestDraft } from '@/test/post-commands'
-import type { DraftPost, PostContent, PostMutationResult } from '../model'
+import type { DraftPost, PostContentInput, PostMutationResult } from '../model'
 import { postDrafts, postPublications, postPublished, postRevisions, posts } from './schema'
 
 let shared: SharedTestDatabase
@@ -19,18 +19,19 @@ let database: ManagedDatabase
 let store: PostStore
 let writer: WritingStore
 
-const content = { title: 'First post', description: 'Description.', body: '# First body\r\n' }
+const emptyMeta = { category: '', tags: [] as string[], coverImage: '', customPublishedAt: null }
+const content = { title: 'First post', description: 'Description.', body: '# First body\r\n', ...emptyMeta }
 
 function success<T>(result: PostMutationResult<T>): T {
   assert.ok(result.status === 'success')
   return result.value
 }
 
-function save(draft: DraftPost, input: PostContent) {
+function save(draft: DraftPost, input: PostContentInput) {
   return saveTestDraft(writer, draft, input)
 }
 
-function publish(draft: DraftPost, input: PostContent = draft) {
+function publish(draft: DraftPost, input: PostContentInput = draft) {
   return publishTestDraft(writer, draft, input)
 }
 
@@ -280,6 +281,7 @@ describe('历史恢复与管理状态', () => {
     expect(await store.getPublishedPost(draft.id)).toEqual(published)
     expect(await store.listPosts()).toEqual([{
       id: draft.id, title: content.title, description: content.description,
+      category: '', tags: [], coverImage: '',
       updatedAt: restored.updatedAt, status: 'published',
     }])
     expect(success(await store.restoreRevision(draft.id, draft.revisionId, restored.revisionId))).toEqual(restored)
