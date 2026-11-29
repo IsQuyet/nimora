@@ -278,6 +278,10 @@ html::-webkit-scrollbar {
   font-weight: 500;
 }
 
+.markdown-alert > .markdown-alert-title + * {
+  margin-top: 0;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .markdown-heading-anchor {
     opacity: 0;
