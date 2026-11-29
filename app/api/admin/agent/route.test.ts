@@ -1,12 +1,10 @@
 // @vitest-environment node
 import { randomUUID } from 'node:crypto'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { simulateReadableStream, ToolLoopAgent } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { closeDatabaseConnections, initializeDatabase, openDatabase } from '@/lib/server/database'
+import { closeDatabaseConnections, openDatabase } from '@/lib/server/database'
+import { startSharedTestDatabase, type SharedTestDatabase } from '@/test/pglite-db'
 import { createAgentConversationStore } from '@/modules/agent/server/conversation-store'
 import * as agentModule from '@/modules/agent/server/agent'
 import {
@@ -26,10 +24,15 @@ vi.mock('next/server', async importOriginal => ({
 }))
 vi.mock('@/modules/auth/server/auth', () => ({ getAdminSession: vi.fn() }))
 
-let directory: string
+let shared: SharedTestDatabase
 let filename: string
 const origin = 'http://localhost:3000'
 const masterSecret = 'agent-route-test-auth-secret'
+
+beforeAll(async () => {
+  shared = await startSharedTestDatabase()
+  filename = shared.url
+})
 
 async function seedConfiguredModel() {
   const db = await openDatabase(filename)
@@ -53,20 +56,21 @@ async function seedConfiguredModel() {
 }
 
 beforeEach(async () => {
-  directory = mkdtempSync(join(tmpdir(), 'nim-agent-route-'))
-  filename = join(directory, 'pgdata')
-  vi.stubEnv('DATABASE_PATH', filename)
+  await shared.reset()
+  vi.stubEnv('DATABASE_URL', filename)
   vi.stubEnv('SITE_URL', origin)
   vi.stubEnv('AUTH_SECRET', masterSecret)
   vi.mocked(getAdminSession).mockReset().mockResolvedValue(createTestAdminSession())
-  await initializeDatabase(filename)
 })
 
 afterEach(async () => {
   await closeDatabaseConnections()
   vi.restoreAllMocks()
   vi.unstubAllEnvs()
-  if (directory) rmSync(directory, { recursive: true, force: true })
+})
+
+afterAll(async () => {
+  await shared?.close()
 })
 
 function makeRequest(body: unknown, headers: Record<string, string> = {}) {

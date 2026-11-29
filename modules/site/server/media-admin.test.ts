@@ -3,8 +3,9 @@ import { randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { initializeDatabase, openDatabase, type ManagedDatabase } from '@/lib/server/database'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { type ManagedDatabase } from '@/lib/server/database'
+import { startSharedTestDatabase, type SharedTestDatabase } from '@/test/pglite-db'
 import { createGalleryStore } from '@/modules/gallery/server/store'
 import { createFileMediaStorage, type MediaStorage } from '@/modules/media/server/storage'
 import { createMediaStore } from '@/modules/media/server/store'
@@ -14,21 +15,29 @@ import { createTestImage } from '@/test/media-fixtures'
 import { createTestDraft, publishTestDraft } from '@/test/post-commands'
 import { deleteSiteAdminMedia, isSiteMediaPublished, listSiteAdminMedia } from './media-admin'
 
+let shared: SharedTestDatabase
 let directory: string
 let database: ManagedDatabase
 let storage: MediaStorage
 
+beforeAll(async () => {
+  shared = await startSharedTestDatabase()
+})
+
 beforeEach(async () => {
   directory = mkdtempSync(join(tmpdir(), 'nim-site-media-admin-'))
-  const target = join(directory, 'pgdata')
-  await initializeDatabase(target)
-  database = await openDatabase(target)
+  await shared.reset()
+  database = await shared.open()
   storage = createFileMediaStorage(join(directory, 'media'))
 })
 
 afterEach(async () => {
   await database?.close()
   if (directory) rmSync(directory, { recursive: true, force: true })
+})
+
+afterAll(async () => {
+  await shared?.close()
 })
 
 async function uploadAsset(name: string) {

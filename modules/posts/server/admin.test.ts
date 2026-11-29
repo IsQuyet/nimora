@@ -3,19 +3,27 @@ import assert from 'node:assert/strict'
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getAdminSession } from '@/modules/auth/server/auth'
-import { closeDatabaseConnections, initializeDatabase } from '@/lib/server/database'
+import { closeDatabaseConnections } from '@/lib/server/database'
 import { getAdminDraft, getAdminPosts, getAdminRevisionHistory, withAdminPostStore, withAdminWritingStore } from './admin'
 import { createTestDraft, publishTestDraft, saveTestDraft } from '@/test/post-commands'
+import { startSharedTestDatabase, type SharedTestDatabase } from '@/test/pglite-db'
 
 vi.mock('server-only', () => ({}))
 vi.mock('@/modules/auth/server/auth', () => ({ getAdminSession: vi.fn() }))
 
 let directory: string
+let shared: SharedTestDatabase
 
-beforeEach(() => {
+beforeAll(async () => {
+  shared = await startSharedTestDatabase()
+})
+
+beforeEach(async () => {
   directory = mkdtempSync(join(tmpdir(), 'nim-admin-posts-'))
+  await shared.reset()
+  vi.stubEnv('DATABASE_URL', shared.url)
   vi.stubEnv('DATABASE_PATH', join(directory, 'pgdata'))
   vi.mocked(getAdminSession).mockReset()
   vi.mocked(getAdminSession).mockResolvedValue({
@@ -43,6 +51,10 @@ afterEach(async () => {
   vi.restoreAllMocks()
   vi.unstubAllEnvs()
   if (directory) rmSync(directory, { recursive: true, force: true })
+})
+
+afterAll(async () => {
+  await shared?.close()
 })
 
 describe('管理端文章访问', () => {
@@ -80,6 +92,7 @@ describe('管理端文章访问', () => {
   })
 
   it('数据库无法打开时传播错误，不执行内容操作', async () => {
+    vi.stubEnv('DATABASE_URL', '')
     const operation = vi.fn()
 
     await expect(withAdminPostStore(operation)).rejects.toThrow()
@@ -87,7 +100,6 @@ describe('管理端文章访问', () => {
   })
 
   it('异步操作等待期间存储保持可用，结果在操作完成后交还', async () => {
-    await initializeDatabase()
     const content = { title: 'Async draft', description: '', body: '# Async body' }
     const entered = Promise.withResolvers<void>()
     const resume = Promise.withResolvers<void>()
@@ -106,7 +118,6 @@ describe('管理端文章访问', () => {
   })
 
   it('经过验证后可以创建、读取和保存同一草稿，管理列表保持最新内容', async () => {
-    await initializeDatabase()
     const first = {
       title: 'First title',
       description: 'Description.',
@@ -138,7 +149,6 @@ describe('管理端文章访问', () => {
   })
 
   it('历史查询返回同一快照的草稿、公开指针和选中修订，列表仅含摘要', async () => {
-    await initializeDatabase()
     const first = { title: 'Initial title', description: 'Original summary', body: '# Original body' }
     const result = await withAdminWritingStore(async store => {
       const draft = await createTestDraft(store, first)
@@ -165,7 +175,6 @@ describe('管理端文章访问', () => {
   })
 
   it('历史页只接受共享schema定义的查询，非法查询或不存在的选择返回缺失结果', async () => {
-    await initializeDatabase()
     const result = await withAdminWritingStore(store => createTestDraft(store, {
       title: 'History query', description: '', body: '# Body',
     }))

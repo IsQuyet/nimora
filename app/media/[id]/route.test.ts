@@ -3,10 +3,11 @@ import { createHash, randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import sharp from 'sharp'
 import { getAdminSession } from '@/modules/auth/server/auth'
-import { closeDatabaseConnections, initializeDatabase, openDatabase } from '@/lib/server/database'
+import { closeDatabaseConnections, openDatabase } from '@/lib/server/database'
+import { startSharedTestDatabase, type SharedTestDatabase } from '@/test/pglite-db'
 import { createTestDraft, publishTestDraft, saveTestDraft } from '@/test/post-commands'
 import { createTestAdminSession } from '@/test/admin-session'
 import { createTestImage } from '@/test/media-fixtures'
@@ -20,17 +21,23 @@ vi.mock('next/server', () => ({ connection: vi.fn(async () => {}) }))
 vi.mock('@/modules/auth/server/auth', () => ({ getAdminSession: vi.fn() }))
 
 const origin = 'http://localhost:3000'
+let shared: SharedTestDatabase
 let bytes: Uint8Array
 let directory: string
 let filename: string
 
+beforeAll(async () => {
+  shared = await startSharedTestDatabase()
+  filename = shared.url
+  bytes = await createTestImage()
+})
+
 beforeEach(async () => {
   directory = mkdtempSync(join(tmpdir(), 'nim-media-read-'))
-  filename = join(directory, 'pgdata')
-  vi.stubEnv('DATABASE_PATH', filename)
+  await shared.reset()
+  vi.stubEnv('DATABASE_URL', filename)
+  vi.stubEnv('DATA_DIR', directory)
   vi.mocked(getAdminSession).mockReset().mockResolvedValue(createTestAdminSession())
-  bytes = await createTestImage()
-  await initializeDatabase(filename)
 })
 
 afterEach(async () => {
@@ -38,6 +45,10 @@ afterEach(async () => {
   vi.restoreAllMocks()
   vi.unstubAllEnvs()
   rmSync(directory, { recursive: true, force: true })
+})
+
+afterAll(async () => {
+  await shared?.close()
 })
 
 async function upload(id: string) {

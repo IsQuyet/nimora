@@ -1,9 +1,7 @@
 // @vitest-environment node
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { closeDatabaseConnections, initializeDatabase, openDatabase, type ManagedDatabase } from '@/lib/server/database'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { closeDatabaseConnections, openDatabase, type ManagedDatabase } from '@/lib/server/database'
+import { startSharedTestDatabase, type SharedTestDatabase } from '@/test/pglite-db'
 import { createWritingStore } from './writing-store'
 import { createTestDraft, publishTestDraft, saveTestDraft } from '@/test/post-commands'
 import { getBlogPost, getBlogPosts } from './public'
@@ -11,16 +9,18 @@ import { getBlogPost, getBlogPosts } from './public'
 vi.mock('server-only', () => ({}))
 vi.mock('next/server', () => ({ connection: async () => {} }))
 
-let directory: string
+let shared: SharedTestDatabase
 let database: ManagedDatabase
 let writer: ReturnType<typeof createWritingStore>
 
+beforeAll(async () => {
+  shared = await startSharedTestDatabase()
+})
+
 beforeEach(async () => {
-  directory = mkdtempSync(join(tmpdir(), 'nim-blog-'))
-  const target = join(directory, 'pgdata')
-  vi.stubEnv('DATABASE_PATH', target)
-  await initializeDatabase(target)
-  database = await openDatabase(target)
+  await shared.reset()
+  vi.stubEnv('DATABASE_URL', shared.url)
+  database = await openDatabase()
   writer = createWritingStore(database)
 })
 
@@ -28,7 +28,10 @@ afterEach(async () => {
   await database?.close()
   await closeDatabaseConnections()
   vi.unstubAllEnvs()
-  if (directory) rmSync(directory, { recursive: true, force: true })
+})
+
+afterAll(async () => {
+  await shared?.close()
 })
 
 describe('公开文章数据来源', () => {

@@ -3,9 +3,10 @@ import { randomUUID } from 'node:crypto'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import sharp from 'sharp'
-import { closeDatabaseConnections, initializeDatabase, openDatabase } from '@/lib/server/database'
+import { closeDatabaseConnections, openDatabase } from '@/lib/server/database'
+import { startSharedTestDatabase, type SharedTestDatabase } from '@/test/pglite-db'
 import { mediaAssets } from '@/modules/media/server/schema'
 import { getAdminSession } from '@/modules/auth/server/auth'
 import { mediaUploadResponseSchema } from '@/modules/media/model'
@@ -19,20 +20,25 @@ vi.mock('@/lib/server/data-paths', async importOriginal => {
   return { ...actual, getMediaDirectory: () => join(directory, 'media') }
 })
 
+let shared: SharedTestDatabase
 let directory: string
 let filename: string
 let bytes: Uint8Array<ArrayBuffer>
 const origin = 'http://localhost:3000'
 const id = '264efa5a-5f48-4f4d-bbc3-56021a5f6342'
 
+beforeAll(async () => {
+  shared = await startSharedTestDatabase()
+  filename = shared.url
+  bytes = new Uint8Array(await createTestImage())
+})
+
 beforeEach(async () => {
   directory = mkdtempSync(join(tmpdir(), 'nim-media-route-'))
-  filename = join(directory, 'pgdata')
-  vi.stubEnv('DATABASE_PATH', filename)
+  await shared.reset()
+  vi.stubEnv('DATABASE_URL', filename)
   vi.stubEnv('SITE_URL', origin)
   vi.mocked(getAdminSession).mockReset().mockResolvedValue(createTestAdminSession())
-  bytes = new Uint8Array(await createTestImage())
-  await initializeDatabase(filename)
 })
 
 afterEach(async () => {
@@ -40,6 +46,10 @@ afterEach(async () => {
   vi.restoreAllMocks()
   vi.unstubAllEnvs()
   rmSync(directory, { recursive: true, force: true })
+})
+
+afterAll(async () => {
+  await shared?.close()
 })
 
 async function request(form: FormData, headers: Record<string, string> = {}) {

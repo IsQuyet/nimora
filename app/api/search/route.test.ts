@@ -3,8 +3,9 @@ import { randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { closeDatabaseConnections, initializeDatabase, openDatabase, type ManagedDatabase } from '@/lib/server/database'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { closeDatabaseConnections, openDatabase, type ManagedDatabase } from '@/lib/server/database'
+import { startSharedTestDatabase, type SharedTestDatabase } from '@/test/pglite-db'
 import { createGalleryStore } from '@/modules/gallery/server/store'
 import { createFileMediaStorage } from '@/modules/media/server/storage'
 import { createMediaStore } from '@/modules/media/server/store'
@@ -16,15 +17,20 @@ import { GET } from './route'
 
 vi.mock('next/server', () => ({ connection: vi.fn(async () => {}) }))
 
+let shared: SharedTestDatabase
 let directory: string
 let filename: string
 let database: ManagedDatabase
 
+beforeAll(async () => {
+  shared = await startSharedTestDatabase()
+  filename = shared.url
+})
+
 beforeEach(async () => {
   directory = mkdtempSync(join(tmpdir(), 'nim-search-api-'))
-  filename = join(directory, 'pgdata')
-  vi.stubEnv('DATABASE_PATH', filename)
-  await initializeDatabase(filename)
+  await shared.reset()
+  vi.stubEnv('DATABASE_URL', filename)
   database = await openDatabase(filename)
 })
 
@@ -34,6 +40,10 @@ afterEach(async () => {
   vi.restoreAllMocks()
   vi.unstubAllEnvs()
   if (directory) rmSync(directory, { recursive: true, force: true })
+})
+
+afterAll(async () => {
+  await shared?.close()
 })
 
 async function uploadPhoto(name: string) {
