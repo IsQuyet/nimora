@@ -46,7 +46,7 @@
 ## 三、下一阶段开发路线（配置入库、后台重整与线上闭环）
 
 ### Phase 1：本地完整测试收口
-- [ ] 完成全量 Vitest 与 Playwright `npm run test:e2e` 回归验证。
+- [x] 完成全量 Vitest（90 文件 / 687 用例）与 Playwright `npm run test:e2e`（81 项通过，1 项截图脚本跳过）回归验证。
 - [ ] 本地启动 `npm run dev` 完成站点资料、Markdown 示例渲染与画廊灯箱的直观体验确认。
 
 ### Phase 2：第三方集成配置入库 & 后台信息架构重整
@@ -67,7 +67,7 @@
   - [x] 延续站内工具只读隔离与 `save_post_draft` 基于 `post_revisions` 的 HMAC 人工审批边界。
 
 ### Phase 3：线上真实环境闭环验收
-- [x] 已绑定 Vercel 与 `IsQuyet/nimora`（生产分支 `main`），并完成两次生产部署（均为 Ready）。
-- [ ] 在空白 Neon 库验证首次建表与 Seed 自动触发（部署已成功，Seed 结果尚未核对）。
-- [ ] 仅配置最小启动环境变量（`DATABASE_URL`、GitHub OAuth、`AUTH_SECRET`、`ADMIN_GITHUB_ID`），随后在 `/admin/settings` 图形界面完成 R2 存储与 AI 供应商配置及连通测试。
+- [x] 已绑定 Vercel 与 `IsQuyet/nimora`（生产分支 `main`），并完成多轮生产部署（均 Ready）。
+- [x] 在空白 Neon 库（`nimora-db`）完成首次建表与 Bootstrap Seed 自动触发验证（写入示例文章 2 篇，未配存储时画廊跳过）。
+- [ ] 仅配置最小启动环境变量（`DATABASE_URL`、GitHub OAuth、`AUTH_SECRET`、`ADMIN_GITHUB_ID`——已完成并验证 `/admin/login` 切换），随后在 `/admin/settings` 图形界面完成 R2 存储与 AI 供应商配置及连通测试。
 - [ ] 在真实域名与真机环境下验收登录、媒体上传、侧边抽屉 Agent 对话及中文输入法（IME）编辑器交互。
