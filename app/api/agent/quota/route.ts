@@ -2,17 +2,17 @@ import { NextResponse } from 'next/server'
 import { connection } from 'next/server'
 import { getSharedDatabase } from '@/lib/server/database'
 import { isDatabaseConfigured } from '@/lib/server/platform'
+import { jsonError } from '@/lib/server/request-guards'
 import { listEnabledModelOptions } from '@/modules/agent/server/provider-store'
 import { getUserAgentQuotaStatus } from '@/modules/agent/server/quota-store'
 import { withAuthUser } from '@/modules/auth/server/user'
-import { jsonAgentError } from '../../admin/agent/guards'
 
 export const runtime = 'nodejs'
 
 export async function GET() {
   await connection()
   if (!isDatabaseConfigured()) {
-    return jsonAgentError('Database (DATABASE_URL) is not configured.', 503)
+    return jsonError('Database (DATABASE_URL) is not configured.', 503)
   }
 
   const authorized = await withAuthUser(async authSession => {
@@ -35,8 +35,8 @@ export async function GET() {
 
   if (!authorized.authorized) {
     return authorized.reason === 'blocked'
-      ? jsonAgentError('Your account has been restricted from using AI chat.', 403)
-      : jsonAgentError('Sign in with GitHub to inspect AI quota.', 401)
+      ? jsonError('Your account has been restricted from using AI chat.', 403)
+      : jsonError('Sign in with GitHub to inspect AI quota.', 401)
   }
 
   return authorized.value

@@ -3,9 +3,9 @@ import { connection } from 'next/server'
 import { getSharedDatabase } from '@/lib/server/database'
 import { isDatabaseConfigured } from '@/lib/server/platform'
 import { DEFAULT_AGENT_PROTOCOL } from '@/modules/agent/model'
+import { jsonError } from '@/lib/server/request-guards'
 import { listEnabledModelOptions } from '@/modules/agent/server/provider-store'
 import { withAdmin } from '@/modules/auth/server/admin'
-import { jsonAgentError } from '../guards'
 
 export const runtime = 'nodejs'
 
@@ -30,7 +30,7 @@ export async function GET() {
     }
   })
   if (!authorized.authorized) {
-    return jsonAgentError('Sign in as admin to inspect agent models.', 401)
+    return jsonError('Sign in as admin to inspect agent models.', 401)
   }
   return NextResponse.json(authorized.value, {
     headers: { 'Cache-Control': 'no-store' },

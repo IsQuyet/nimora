@@ -49,7 +49,7 @@ test('管理员可通过 Settings → Agent 配置页面与顶栏抽屉联动并
 
     const dialog = page.getByRole('dialog')
     await expect(dialog.getByRole('heading', { name: 'Agent assistant', exact: true })).toBeVisible()
-    await expect(dialog.getByText(draft.id.slice(0, 8), { exact: true })).toBeVisible()
+    await expect(dialog.getByText('Agent E2E Context Draft', { exact: true })).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()

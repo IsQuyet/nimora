@@ -18,10 +18,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 ## 1. 模块分层与依赖边界（由 `eslint.config.mjs` 强校验）
 
 - 顶层依赖方向：**`lib/`、`components/`、`hooks/` → `modules/`（按 `moduleTiers` 逐层向上）→ `app/`**。
-- 当前模块层级（`eslint.config.mjs`）：`[['auth', 'markdown'], ['media'], ['posts', 'gallery'], ['search'], ['site'], ['agent']]`。
+- 当前模块层级（`eslint.config.mjs`）：`[['auth', 'markdown'], ['media'], ['posts', 'gallery'], ['search', 'comments'], ['site'], ['agent']]`。
   - 新增 `modules/<能力>/` 时必须同步登记到 `eslint.config.mjs` 的 `moduleTiers`。
   - 同层模块禁止互引；下层禁止引用上层；跨模块和跨顶层目录统一使用 `@/` 路径导入。
 - **前后端隔离**：`modules/*/server/` 仅允许服务端调用；客户端组件只能通过 `server/actions/` 或 `app/api/` 路由与服务端通信（ESLint `serverOnly` 规则强拦截）。
+- **国际化与跨模块通信**：多语言词典与 SSR/CSR 解析入口统一放在 `lib/i18n/`（无业务依赖，`components/` 与所有 `modules/` 共用）；文章编辑器的实时草稿上下文通过 `lib/writing-context-bridge.ts` 事件桥接 `posts` 与 `agent`，禁止反向引入。
 
 ## 2. UI 组件存放与视觉规范
 
