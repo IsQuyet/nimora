@@ -3,6 +3,8 @@ import { notFound } from 'next/navigation'
 import { Canvas } from '@/components/layout/canvas'
 import { Panes } from '@/components/layout/panes'
 import { ScrollProgress } from '@/components/motion/scroll-progress'
+import { getPublishedCommentsForPost } from '@/modules/comments/server/public'
+import { PostComments } from '@/modules/comments/ui/post-comments'
 import { MarkdownContent } from '@/modules/markdown/server/content'
 import { extractMarkdownHeadings } from '@/modules/markdown/headings'
 import { MarkdownProse } from '@/modules/markdown/ui/prose'
@@ -38,7 +40,10 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
   const { id } = await params
   const post = await getBlogPost(id)
   if (!post) notFound()
-  const headings = extractMarkdownHeadings(post.body)
+  const [headings, initialComments] = await Promise.all([
+    Promise.resolve(extractMarkdownHeadings(post.body)),
+    getPublishedCommentsForPost(post.id),
+  ])
 
   return (
     <>
@@ -73,6 +78,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
           <MarkdownProse as="main" className="max-w-160">
             <MarkdownContent source={post.body} />
           </MarkdownProse>
+          <PostComments postId={post.id} initialThreads={initialComments} />
         </Panes>
       </Canvas>
     </>

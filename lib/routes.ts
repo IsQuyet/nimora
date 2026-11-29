@@ -34,6 +34,7 @@ export const routes = {
   search: route('/search'),
   searchWith: searchParamsQuery,
   searchApi: route('/api/search'),
+  commentsApi: route('/api/comments'),
   agentApi: route('/api/agent'),
   agentQuotaApi: route('/api/agent/quota'),
   agentConversationsApi: route('/api/agent/conversations'),
@@ -42,6 +43,7 @@ export const routes = {
   admin: {
     home: route('/admin'),
     posts: route('/admin/posts'),
+    comments: route('/admin/comments'),
     media: route('/admin/media'),
     settings: route('/admin/settings'),
     settingsSite: route('/admin/settings/site'),

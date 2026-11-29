@@ -12,7 +12,7 @@ export const ADMIN_SECTION_LINKS: readonly AdminSectionLink[] = [
   {
     href: routes.admin.posts,
     label: 'Posts',
-    matchPrefixes: [routes.admin.import],
+    matchPrefixes: [routes.admin.import, routes.admin.comments],
   },
   { href: routes.admin.media, label: 'Media' },
   { href: routes.admin.settings, label: 'Settings' },
@@ -29,6 +29,7 @@ export function isTopLevelAdminWorkspacePath(pathname: string): boolean {
   return (
     pathname === routes.admin.home ||
     pathname === routes.admin.posts ||
+    pathname === routes.admin.comments ||
     pathname === routes.admin.media ||
     pathname === routes.admin.settings ||
     pathname.startsWith(`${routes.admin.settings}/`)

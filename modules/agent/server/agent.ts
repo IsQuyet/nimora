@@ -6,7 +6,9 @@ import { routes } from '@/lib/routes'
 import { getSharedDatabase, type AppDatabase } from '@/lib/server/database'
 import { isDatabaseConfigured } from '@/lib/server/platform'
 import { withAdmin } from '@/modules/auth/server/admin'
+import type { ManagedUserSummary } from '@/modules/auth/model'
 import { getAuthSecret } from '@/modules/auth/server/secret'
+import { createUserControlStore } from '@/modules/auth/server/users'
 import type { MediaStorage } from '@/modules/media/server/storage'
 import {
   AGENT_MAX_STEPS_GUARD,
@@ -137,10 +139,16 @@ export async function getAgentRuntimeStatus(): Promise<AgentRuntimeStatus> {
   }
 }
 
-export async function getAdminAgentSettingsPageData() {
+export async function getAdminAgentSettingsPageData(): Promise<
+  Awaited<ReturnType<typeof getAgentSettingsData>> & { users?: ManagedUserSummary[] }
+> {
   const result = await withAdmin(async () => {
     const database = await getSharedDatabase()
-    return getAgentSettingsData(database)
+    const [settings, users] = await Promise.all([
+      getAgentSettingsData(database),
+      createUserControlStore(database).listUsers(),
+    ])
+    return { ...settings, users }
   })
   if (!result.authorized) redirect(routes.admin.login)
   return result.value

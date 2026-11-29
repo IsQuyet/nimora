@@ -5,7 +5,7 @@
 ## 一、核心架构与产品约定
 
 1. **模块划分与依赖方向**（由 `eslint.config.mjs` 的 `moduleTiers` 强制检查）
-   - 顶层按能力划分为 `modules/auth`、`modules/markdown`、`modules/media`、`modules/posts`、`modules/gallery`、`modules/search`、`modules/site`、`modules/agent`。
+   - 顶层按能力划分为 `modules/auth`、`modules/markdown`、`modules/media`、`modules/posts`、`modules/gallery`、`modules/search`、`modules/comments`、`modules/site`、`modules/agent`。
    - `lib/` 与 `components/` 不认识具体业务；模块内 `server/` 仅在服务端运行，浏览器端只能通过 `server/actions/` 调用；同层模块互不引用。
    - 新增内容栏目或 Agent 能力时按 `modules/<能力>/` 建模块并登记到 `eslint.config.mjs` 分层中，跨内容能力放在内容模块之上的一层。
 
@@ -61,10 +61,12 @@
     - `/admin/settings/storage`：R2 / S3 存储连接参数、加密密钥与连接测试（媒体文件仍存 R2/S3 或本地盘；**彻底移除 `S3_*` 环境变量**）。
     - `/admin/settings/agent`：多 AI 供应商维护、加密 `apiKey`、拉取 `/models`、协议兼容开关（如 `openai-responses` 无状态 `store: false`、自定义推理模型 `reasoning.encrypted_content` 标记）、抽屉精选模型清单与 `agent_runs` 审计（**彻底移除 `AI_*` 环境变量**，同步更新 `AGENTS.md`）。
 - [x] **取消重复聊天页，全站对话收口到侧边抽屉**：移除 `/admin/agent` 聊天室页面（仅保留侧边抽屉作为全站对话入口）。
-- [ ] **取消短步数硬截断，确立额度与安全边界（不做 Web BYOK）**：
+- [x] **取消短步数硬截断，确立额度与安全边界（不做 Web BYOK）**：
   - [x] 移除 `ADMIN_AGENT_MAX_STEPS = 6` 类人为短步数限制，仅保留防死循环熔断上限（40 步）。
-  - [ ] 放弃访客网页端自带 Key（BYOK，规避浏览器 `localStorage` XSS 泄密与中转信任问题）；后续面向普通登录用户补齐站长可控的**基础免费额度（Quota / 限流）**。
+  - [x] 放弃访客网页端自带 Key（BYOK，规避浏览器 `localStorage` XSS 泄密与中转信任问题）；已基于 PostgreSQL 原子配额与 90s 单并发短锁实现站长可控的访客只读 AI 对话与免费额度（`/admin/settings/agent` 开关、模型 `publicEnabled` 白名单与用户封禁）。
   - [x] 延续站内工具只读隔离与 `save_post_draft` 基于 `post_revisions` 的 HMAC 人工审批边界。
+- [x] **原生纯文本评论与精选可见性治理（`modules/comments` + `/admin/comments`）**：
+  - [x] 三层身份（访客 / GitHub 普通登录用户 / 管理员），评论纯文本两级讨论（不做 Markdown 与附件），默认 `pending` 仅本人与管理员即时可见、管理员精选后对全站公开，配套防刷限流与用户封禁控制。
 
 ### Phase 3：线上真实环境闭环验收
 - [x] 已绑定 Vercel 与 `IsQuyet/nimora`（生产分支 `main`），并完成多轮生产部署（均 Ready）。
