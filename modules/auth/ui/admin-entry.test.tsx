@@ -21,7 +21,7 @@ vi.mock('next/navigation', () => ({
 
 beforeEach(() => {
   mocks.useSession.mockReset().mockReturnValue({
-    data: { session: { id: 's1' }, user: { id: 'u1' } },
+    data: { session: { id: 's1' }, user: { id: 'u1', name: 'Admin' }, isAdmin: true, blocked: false },
     refetch: vi.fn(),
   })
   mocks.usePathname.mockReset().mockReturnValue('/admin')
@@ -51,6 +51,23 @@ describe('页头头像管理入口 AdminEntry', () => {
       const item = screen.getByRole('menuitem', { name: label })
       expect(item.getAttribute('href')).toBe(href)
     }
+    expect(screen.getByRole('menuitem', { name: 'Sign out' })).toBeDefined()
+  })
+
+  it('普通登录成员只看到账号与退出入口，不露出任何 /admin 管理链接', () => {
+    mocks.useSession.mockReturnValue({
+      data: { session: { id: 's2' }, user: { id: 'u2', name: 'Reader' }, isAdmin: false, blocked: false },
+      refetch: vi.fn(),
+    })
+    render(<AdminEntry />)
+    expect(screen.queryByRole('button', { name: 'Admin menu' })).toBeNull()
+    const trigger = screen.getByRole('button', { name: 'Account menu' })
+    fireEvent.keyDown(trigger, { key: 'Enter' })
+
+    expect(screen.getByText('Reader')).toBeDefined()
+    expect(screen.getByText('Signed in with GitHub')).toBeDefined()
+    expect(screen.queryByRole('menuitem', { name: 'Overview' })).toBeNull()
+    expect(screen.queryByRole('menuitem', { name: 'Posts' })).toBeNull()
     expect(screen.getByRole('menuitem', { name: 'Sign out' })).toBeDefined()
   })
 })

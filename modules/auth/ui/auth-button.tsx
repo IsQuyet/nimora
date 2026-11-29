@@ -10,9 +10,17 @@ import { routes } from '@/lib/routes'
 
 type AuthButtonProps = {
   action: 'sign-in' | 'sign-out'
+  callbackURL?: string
+  errorCallbackURL?: string
+  label?: string
 }
 
-export function AuthButton({ action }: AuthButtonProps) {
+export function AuthButton({
+  action,
+  callbackURL = routes.admin.home,
+  errorCallbackURL = routes.admin.login,
+  label,
+}: AuthButtonProps) {
   const router = useRouter()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState(false)
@@ -27,8 +35,8 @@ export function AuthButton({ action }: AuthButtonProps) {
       if (isSignIn) {
         const result = await authClient.signIn.social({
           provider: 'github',
-          callbackURL: routes.admin.home,
-          errorCallbackURL: routes.admin.login,
+          callbackURL,
+          errorCallbackURL,
         })
         if (result.error) {
           setError(true)
@@ -56,7 +64,7 @@ export function AuthButton({ action }: AuthButtonProps) {
         <Button type="button" onClick={handleClick} disabled={pending} aria-busy={pending}>
           {pending
             ? (isSignIn ? 'Signing in…' : 'Signing out…')
-            : (isSignIn ? 'Continue with GitHub' : 'Sign out')}
+            : (label ?? (isSignIn ? 'Continue with GitHub' : 'Sign out'))}
         </Button>
       </Magnetic>
       {error && (

@@ -1,6 +1,7 @@
 import 'server-only'
 import { cache } from 'react'
 import { betterAuth, type BetterAuthOptions } from 'better-auth'
+import { customSession } from 'better-auth/plugins'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { and, eq } from 'drizzle-orm'
 import { headers } from 'next/headers'
@@ -8,16 +9,39 @@ import { redirect } from 'next/navigation'
 import { connection } from 'next/server'
 import { getSiteUrl } from '@/lib/server/site-config'
 import { isDatabaseConfigured } from '@/lib/server/platform'
-import { getSharedDatabase, withDatabase } from '@/lib/server/database'
+import { getSharedDatabase, withDatabase, type AppDatabase } from '@/lib/server/database'
 import { routes } from '@/lib/routes'
 import * as authSchema from './schema'
 import { getAuthSecret } from './secret'
 
 const SESSION_MAX_AGE = 24 * 60 * 60
-let auth: ReturnType<typeof betterAuth> | undefined
-let pendingAuth: Promise<ReturnType<typeof betterAuth> | null> | undefined
+let auth: ReturnType<typeof createAuthInstance> | undefined
+let pendingAuth: Promise<ReturnType<typeof createAuthInstance> | null> | undefined
 
-export function getAuthOptions(): BetterAuthOptions | null {
+async function resolveUserFlags(database: AppDatabase, userId: string, adminId: string) {
+  const [[adminAccount], [control]] = await Promise.all([
+    database
+      .select({ id: authSchema.account.id })
+      .from(authSchema.account)
+      .where(and(
+        eq(authSchema.account.userId, userId),
+        eq(authSchema.account.providerId, 'github'),
+        eq(authSchema.account.accountId, adminId),
+      ))
+      .limit(1),
+    database
+      .select({ status: authSchema.userControls.status })
+      .from(authSchema.userControls)
+      .where(eq(authSchema.userControls.userId, userId))
+      .limit(1),
+  ])
+  return {
+    isAdmin: Boolean(adminAccount),
+    blocked: !adminAccount && control?.status === 'blocked',
+  }
+}
+
+function buildBetterAuthOptions(): BetterAuthOptions | null {
   if (!isDatabaseConfigured()) return null
   const clientId = process.env.GITHUB_CLIENT_ID?.trim()
   const clientSecret = process.env.GITHUB_CLIENT_SECRET?.trim()
@@ -35,11 +59,8 @@ export function getAuthOptions(): BetterAuthOptions | null {
     socialProviders: { github: { clientId, clientSecret } },
     user: {
       validateUserInfo({ source }) {
-        if (
-          source.method !== 'oauth' ||
-          source.oauth?.providerId !== 'github' ||
-          String(source.oauth.profile?.id) !== process.env.ADMIN_GITHUB_ID?.trim()
-        ) {
+        // 仅允许通过 GitHub OAuth 登录；普通 GitHub 账号可作为普通成员建号，后台权限仍严格由 ADMIN_GITHUB_ID 判定。
+        if (source.method !== 'oauth' || source.oauth?.providerId !== 'github') {
           return { error: 'account_not_allowed' }
         }
       },
@@ -53,18 +74,38 @@ export function getAuthOptions(): BetterAuthOptions | null {
   }
 }
 
+function createAuthInstance(database: AppDatabase, options: BetterAuthOptions) {
+  return betterAuth({
+    ...options,
+    database: drizzleAdapter(database, { provider: 'pg', schema: authSchema, transaction: true }),
+    plugins: [
+      customSession(async ({ user, session }) => {
+        const adminId = process.env.ADMIN_GITHUB_ID?.trim()
+        if (!adminId) return { user, session, isAdmin: false, blocked: false }
+        try {
+          const flags = await withDatabase(db => resolveUserFlags(db, user.id, adminId))
+          return { user, session, ...flags }
+        } catch {
+          return { user, session, isAdmin: false, blocked: false }
+        }
+      }),
+    ],
+  })
+}
+
+export function getAuthOptions(): BetterAuthOptions | null {
+  return buildBetterAuthOptions()
+}
+
 export async function getAuth() {
-  const options = getAuthOptions()
+  const options = buildBetterAuthOptions()
   if (!options) return null
   if (auth) return auth
 
   if (!pendingAuth) {
     pendingAuth = getSharedDatabase()
       .then(database => {
-        auth = betterAuth<BetterAuthOptions>({
-          ...options,
-          database: drizzleAdapter(database, { provider: 'pg', schema: authSchema, transaction: true }),
-        })
+        auth = createAuthInstance(database, options)
         return auth
       })
       .finally(() => {
@@ -74,31 +115,36 @@ export async function getAuth() {
   return pendingAuth
 }
 
-export const getAdminSession = cache(async () => {
+/** 读取当前已登录用户的完整会话与角色标记（管理员 / 普通成员 / 封禁状态）。 */
+export const getAuthSession = cache(async () => {
   await connection()
   const authInstance = await getAuth()
   if (!authInstance) return null
 
   const requestHeaders = await headers()
-  const session = await authInstance.api.getSession({ headers: requestHeaders })
-  if (!session) return null
+  const baseSession = await authInstance.api.getSession({ headers: requestHeaders })
+  if (!baseSession) return null
 
   const adminId = process.env.ADMIN_GITHUB_ID?.trim()
   if (!adminId) return null
 
-  return withDatabase(async database => {
-    const [adminAccount] = await database.select({ id: authSchema.account.id }).from(authSchema.account).where(and(
-      eq(authSchema.account.userId, session.user.id),
-      eq(authSchema.account.providerId, 'github'),
-      eq(authSchema.account.accountId, adminId),
-    )).limit(1)
-    return adminAccount ? session : null
-  })
+  const flags = await withDatabase(database => resolveUserFlags(database, baseSession.user.id, adminId))
+  return {
+    session: baseSession.session,
+    user: baseSession.user,
+    ...flags,
+  }
+})
+
+export const getAdminSession = cache(async () => {
+  const viewer = await getAuthSession()
+  if (!viewer || !viewer.isAdmin) return null
+  return { session: viewer.session, user: viewer.user }
 })
 
 export async function requireAdminSession() {
-  const session = await getAdminSession()
-  if (!session) redirect(routes.admin.login)
-
-  return session
+  const viewer = await getAuthSession()
+  if (!viewer) redirect(routes.admin.login)
+  if (!viewer.isAdmin) redirect(`${routes.admin.login}?error=account_not_allowed`)
+  return { session: viewer.session, user: viewer.user }
 }

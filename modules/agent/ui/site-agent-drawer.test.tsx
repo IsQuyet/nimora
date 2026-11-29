@@ -24,7 +24,7 @@ beforeEach(() => {
   mocks.refresh.mockReset()
   mocks.usePathname.mockReset().mockReturnValue('/')
   mocks.useSession.mockReset().mockReturnValue({
-    data: { session: { id: 's1' }, user: { id: 'u1' } },
+    data: { session: { id: 's1' }, user: { id: 'u1' }, isAdmin: true, blocked: false },
   })
   mocks.useChat.mockReset().mockReturnValue({
     messages: [],

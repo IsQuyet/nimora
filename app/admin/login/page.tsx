@@ -1,8 +1,10 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { Focus } from '@/components/layout/canvas'
 import { PageHeader } from '@/components/layout/page-header'
-import { getAdminSession, getAuthOptions } from '@/modules/auth/server/auth'
+import { Button } from '@/components/ui/button'
+import { getAuthOptions, getAuthSession } from '@/modules/auth/server/auth'
 import { AdminOAuthSetupGuide } from '@/modules/auth/ui/admin-setup-tools'
 import { AuthButton } from '@/modules/auth/ui/auth-button'
 import { DatabaseNotConfiguredNotice } from '@/modules/site/ui/database-notice'
@@ -42,11 +44,35 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
     )
   }
 
-  if (await getAdminSession()) redirect(routes.admin.home)
+  const viewer = await getAuthSession()
+  if (viewer?.isAdmin) redirect(routes.admin.home)
 
   const configured = getAuthOptions() !== null
   const siteOrigin = configured ? '' : resolveOriginSafely()
   const { error } = await searchParams
+
+  if (viewer && !viewer.isAdmin) {
+    return (
+      <Focus>
+        <main>
+          <PageHeader
+            title="Account"
+            description={
+              <p>
+                Signed in as {viewer.user.name || 'GitHub member'}. Only the configured admin GitHub account can manage this site.
+              </p>
+            }
+          />
+          <div className="flex flex-wrap items-center gap-3">
+            <AuthButton action="sign-out" />
+            <Button asChild variant="ghost">
+              <Link href={routes.home}>Back to site</Link>
+            </Button>
+          </div>
+        </main>
+      </Focus>
+    )
+  }
 
   return (
     <Focus>
