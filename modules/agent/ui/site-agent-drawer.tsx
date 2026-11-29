@@ -14,6 +14,11 @@ import {
 } from '@/components/ui/sheet'
 import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
+import {
+  getCurrentLiveWritingContext,
+  WRITING_DRAFT_CONTEXT_EVENT,
+  type LiveWritingDraftContext,
+} from '@/lib/writing-context-bridge'
 import { authClient } from '@/modules/auth/client'
 import { isAdminViewer, isBlockedViewer, type ViewerSessionShape } from '@/modules/auth/model'
 import { AuthButton } from '@/modules/auth/ui/auth-button'
@@ -78,6 +83,9 @@ export function SiteAgentDrawer({
   const { t } = useI18n()
   const session = authClient.useSession()
   const [open, setOpen] = useState(false)
+  const [liveDraftContext, setLiveDraftContext] = useState<LiveWritingDraftContext>(() =>
+    getCurrentLiveWritingContext(),
+  )
   const [quotaStatus, setQuotaStatus] = useState<AgentQuotaStatus | null>(null)
   const [fetchedAdmin, setFetchedAdmin] = useState<{
     configured: boolean
@@ -166,6 +174,15 @@ export function SiteAgentDrawer({
   }, [databaseConfigured, isAdmin, isSignedIn, publicChatEnabled])
 
   useEffect(() => {
+    const handleWritingContext = (event: Event) => {
+      const detail = (event as CustomEvent<LiveWritingDraftContext>).detail ?? null
+      setLiveDraftContext(detail)
+    }
+    window.addEventListener(WRITING_DRAFT_CONTEXT_EVENT, handleWritingContext)
+    return () => window.removeEventListener(WRITING_DRAFT_CONTEXT_EVENT, handleWritingContext)
+  }, [])
+
+  useEffect(() => {
     if (!isAdmin) return
     const handleSettingsUpdated = () => {
       void refreshAdminModels()
@@ -191,6 +208,15 @@ export function SiteAgentDrawer({
   }
 
   const routeContext = extractAgentPostContext(pathname)
+  const adminContextPost = liveDraftContext && (!routeContext || liveDraftContext.id === routeContext.postId)
+    ? liveDraftContext
+    : routeContext
+      ? { id: routeContext.postId }
+      : undefined
+  const activeContextMode: 'editing' | 'reading' | null = liveDraftContext
+    ? 'editing'
+    : routeContext?.mode ?? null
+  const activeContextId = adminContextPost?.id ?? routeContext?.postId ?? null
   const resolvedAdminConfigured = fetchedAdmin?.configured ?? configured ?? false
   const resolvedAdminProtocol = fetchedAdmin?.protocol ?? protocol
   const resolvedAdminModel = fetchedAdmin?.defaultModel ?? model
@@ -218,12 +244,18 @@ export function SiteAgentDrawer({
       >
         <SheetTitle className="px-0 pr-8">{t.agent.drawerTitle}</SheetTitle>
         <SheetDescription className="sr-only">
-          {t.agent.adminDescSite}
+          {isAdmin
+            ? activeContextMode && activeContextId
+              ? t.agent.adminDescContext(activeContextMode, activeContextId.slice(0, 8))
+              : t.agent.adminDescSite
+            : routeContext?.mode === 'reading'
+              ? t.agent.publicDescContext(routeContext.postId.slice(0, 8))
+              : t.agent.publicDescSite}
         </SheetDescription>
 
         {isAdmin ? (
           <LazyAgentWorkspace
-            key={`admin:${routeContext?.postId ?? 'site'}`}
+            key={`admin:${adminContextPost?.id ?? 'site'}`}
             mode="admin"
             variant="drawer"
             configured={resolvedAdminConfigured}
@@ -231,7 +263,7 @@ export function SiteAgentDrawer({
             protocol={resolvedAdminProtocol}
             model={resolvedAdminModel}
             models={resolvedAdminModels}
-            contextPost={routeContext ? { id: routeContext.postId } : undefined}
+            contextPost={adminContextPost}
             onDraftSaved={handleDraftSaved}
           />
         ) : !isSignedIn ? (

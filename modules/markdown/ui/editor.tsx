@@ -1,27 +1,82 @@
 'use client'
 
-import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
+import {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
+import dynamic from 'next/dynamic'
 import { history, historyKeymap, defaultKeymap } from '@codemirror/commands'
 import { commonmarkLanguage, markdown } from '@codemirror/lang-markdown'
-import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
-import { EditorState, Annotation, type Range } from '@codemirror/state'
-import type { SyntaxNode } from '@lezer/common'
+import { Annotation, EditorState } from '@codemirror/state'
+import { EditorView, keymap } from '@codemirror/view'
 import { GFM } from '@lezer/markdown'
 import {
-  Decoration,
-  EditorView,
-  ViewPlugin,
-  keymap,
-  type DecorationSet,
-  type ViewUpdate,
-  WidgetType,
-} from '@codemirror/view'
+  BoldIcon,
+  Code2Icon,
+  CodeIcon,
+  Columns2Icon,
+  EyeIcon,
+  GitBranchIcon,
+  Heading2Icon,
+  Heading3Icon,
+  ItalicIcon,
+  Link2Icon,
+  ListChecksIcon,
+  ListIcon,
+  ListOrderedIcon,
+  MessageSquareQuoteIcon,
+  MinusIcon,
+  PenLineIcon,
+  QuoteIcon,
+  Redo2Icon,
+  SigmaIcon,
+  StrikethroughIcon,
+  TableIcon,
+  Undo2Icon,
+} from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { useI18n } from '@/lib/i18n'
+import { cn } from '@/lib/utils'
+import {
+  buildSlashCommands,
+  getActiveSlashMatch,
+  insertBlockTemplate,
+  insertLinkTemplate,
+  markdownFormattingKeymap,
+  setLineHeading,
+  toggleInlineWrap,
+  toggleLinePrefix,
+  triggerRedo,
+  triggerUndo,
+} from './editor-commands'
+import { editorTheme, livePreviewExtensions } from './editor-live-preview'
+import { MarkdownProse } from './prose'
+
+const LazyMarkdownPreview = dynamic(
+  () => import('./preview').then(module => module.MarkdownPreview),
+  {
+    ssr: false,
+    loading: () => <p role="status" className="text-sm text-muted-foreground">Rendering preview…</p>,
+  },
+)
+
+type EditorViewMode = 'live' | 'split' | 'preview'
 
 type MarkdownEditorProps = {
   id: string
   labelId: string
   value: string
   onChange: (value: string) => void
+  variant?: 'card' | 'inline'
+  onImageFiles?: (files: File[]) => void
+  toolbarSlot?: ReactNode
+  statusSlot?: ReactNode
 }
 
 export type MarkdownImageInsertion = {
@@ -31,406 +86,109 @@ export type MarkdownImageInsertion = {
 
 export type MarkdownEditorHandle = {
   prepareImageInsertion: () => MarkdownImageInsertion | null
+  focus: () => void
 }
 
 const externalDocumentChange = Annotation.define<boolean>()
 
-class MarkerWidget extends WidgetType {
-  constructor(
-    readonly text: string,
-    readonly className: string,
-    readonly ariaLabel?: string,
-  ) {
-    super()
+function extractImageFiles(dataTransfer: DataTransfer | null | undefined): File[] {
+  if (!dataTransfer) return []
+  const files: File[] = []
+  for (const file of Array.from(dataTransfer.files)) {
+    if (file.type.startsWith('image/')) files.push(file)
   }
-
-  eq(other: MarkerWidget) {
-    return other.text === this.text && other.className === this.className && other.ariaLabel === this.ariaLabel
-  }
-
-  ignoreEvent() {
-    return false
-  }
-
-  toDOM() {
-    const marker = document.createElement('span')
-    marker.className = this.className
-    marker.textContent = this.text
-    if (this.ariaLabel) marker.setAttribute('aria-label', this.ariaLabel)
-    else marker.setAttribute('aria-hidden', 'true')
-    return marker
-  }
+  return files
 }
-
-class ImagePreviewWidget extends WidgetType {
-  constructor(
-    readonly src: string,
-    readonly alt: string,
-  ) {
-    super()
-  }
-
-  eq(other: ImagePreviewWidget) {
-    return other.src === this.src && other.alt === this.alt
-  }
-
-  ignoreEvent() {
-    return false
-  }
-
-  toDOM() {
-    const wrapper = document.createElement('span')
-    wrapper.className = 'cm-md-image-preview'
-    const image = document.createElement('img')
-    image.src = this.src
-    image.alt = this.alt
-    image.loading = 'lazy'
-    image.className = 'cm-md-image-img'
-    image.addEventListener('error', () => {
-      wrapper.replaceChildren(document.createTextNode(this.alt || this.src))
-      wrapper.classList.add('cm-md-image-fallback')
-    })
-    wrapper.appendChild(image)
-    if (this.alt) {
-      const caption = document.createElement('span')
-      caption.className = 'cm-md-image-caption'
-      caption.textContent = this.alt
-      wrapper.appendChild(caption)
-    }
-    return wrapper
-  }
-}
-
-function previewImageUrl(raw: string): string | null {
-  const trimmed = raw.trim()
-  const unwrapped = trimmed.startsWith('<') && trimmed.endsWith('>') ? trimmed.slice(1, -1).trim() : trimmed
-  if (!unwrapped) return null
-  if (/^\/media\/[^\s]+$/u.test(unwrapped)) return unwrapped
-  try {
-    const parsed = new URL(unwrapped)
-    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return parsed.href
-  } catch {
-    return null
-  }
-  return null
-}
-
-function selectionTouches(view: EditorView, from: number, to: number) {
-  return view.state.selection.ranges.some(range => range.empty
-    ? range.head >= from && range.head <= to
-    : range.from < to && range.to > from)
-}
-
-function selectionTouchesLine(view: EditorView, lineNumber: number) {
-  return view.state.selection.ranges.some(range =>
-    view.state.doc.lineAt(range.head).number === lineNumber)
-}
-
-function addLineRange(
-  view: EditorView,
-  lines: Map<number, Set<string>>,
-  from: number,
-  to: number,
-  className: string,
-) {
-  const start = Math.max(from, view.viewport.from)
-  const end = Math.min(to, view.viewport.to, view.state.doc.length)
-  if (start > end) return
-
-  const first = view.state.doc.lineAt(start).number
-  const last = view.state.doc.lineAt(end).number
-  for (let number = first; number <= last; number += 1) {
-    const lineStart = view.state.doc.line(number).from
-    const classes = lines.get(lineStart) ?? new Set<string>()
-    classes.add(className)
-    lines.set(lineStart, classes)
-  }
-}
-
-function directChildren(node: SyntaxNode): SyntaxNode[] {
-  const result: SyntaxNode[] = []
-  for (let child = node.firstChild; child; child = child.nextSibling) result.push(child)
-  return result
-}
-
-function descendants(node: SyntaxNode): SyntaxNode[] {
-  const result: SyntaxNode[] = []
-  const visit = (parent: SyntaxNode) => {
-    for (let child = parent.firstChild; child; child = child.nextSibling) {
-      result.push(child)
-      visit(child)
-    }
-  }
-  visit(node)
-  return result
-}
-
-function buildLivePreview(view: EditorView): DecorationSet {
-  const decorations: Range<Decoration>[] = []
-  const lines = new Map<number, Set<string>>()
-  const hide = (from: number, to: number) => {
-    if (from < to) decorations.push(Decoration.replace({}).range(from, to))
-  }
-  const mark = (from: number, to: number, className: string) => {
-    if (from < to) decorations.push(Decoration.mark({ class: className }).range(from, to))
-  }
-  const widget = (from: number, to: number, text: string, className: string, ariaLabel?: string) => {
-    if (from < to) decorations.push(Decoration.replace({
-      widget: new MarkerWidget(text, className, ariaLabel),
-    }).range(from, to))
-  }
-
-  const selectionEnd = view.state.selection.ranges.reduce((end, range) => Math.max(end, range.to), 0)
-  const parseTo = Math.max(view.viewport.to, selectionEnd)
-  const tree = ensureSyntaxTree(view.state, parseTo, 15) ?? syntaxTree(view.state)
-  tree.iterate({
-    from: view.viewport.from,
-    to: view.viewport.to,
-    enter(nodeRef) {
-      const node = nodeRef.node
-      const name = node.name
-      const active = selectionTouches(view, node.from, node.to)
-
-      const heading = /^ATXHeading([1-6])$/.exec(name)
-      if (heading) {
-        addLineRange(view, lines, node.from, node.to, `cm-md-heading-${heading[1]}`)
-        if (!active) {
-          for (const child of descendants(node)) {
-            if (child.name === 'HeaderMark') hide(child.from, child.to)
-          }
-        }
-      }
-
-      if (name === 'SetextHeading1' || name === 'SetextHeading2') {
-        addLineRange(view, lines, node.from, node.to, name === 'SetextHeading1' ? 'cm-md-heading-1' : 'cm-md-heading-2')
-        if (!active) {
-          for (const child of descendants(node)) {
-            if (child.name === 'SetextHeadingMark') hide(child.from, child.to)
-          }
-        }
-      }
-
-      if (name === 'Emphasis' || name === 'StrongEmphasis' || name === 'Strikethrough') {
-        const marks = directChildren(node).filter(child =>
-          child.name === 'EmphasisMark' || child.name === 'StrikethroughMark')
-        if (marks.length >= 2) {
-          const contentFrom = marks[0].to
-          const contentTo = marks[marks.length - 1].from
-          const className = name === 'Emphasis'
-            ? 'cm-md-emphasis'
-            : name === 'StrongEmphasis' ? 'cm-md-strong' : 'cm-md-strikethrough'
-          mark(contentFrom, contentTo, className)
-          if (!active) for (const delimiter of marks) hide(delimiter.from, delimiter.to)
-        }
-      }
-
-      if (name === 'InlineCode') {
-        const marks = directChildren(node).filter(child => child.name === 'CodeMark')
-        const contentFrom = marks[0]?.to ?? node.from
-        const contentTo = marks.at(-1)?.from ?? node.to
-        mark(contentFrom, contentTo, 'cm-md-inline-code')
-        if (!active) for (const delimiter of marks) hide(delimiter.from, delimiter.to)
-      }
-
-      if (name === 'Link') {
-        const linkMarks = directChildren(node).filter(child => child.name === 'LinkMark')
-        const labelFrom = linkMarks[0]?.to
-        const labelTo = linkMarks[1]?.from
-        if (labelFrom !== undefined && labelTo !== undefined) mark(labelFrom, labelTo, 'cm-md-link')
-        if (!active) {
-          for (const child of directChildren(node)) {
-            const isLabel = labelFrom !== undefined && labelTo !== undefined
-              && child.from >= labelFrom && child.to <= labelTo
-            if (!isLabel) hide(child.from, child.to)
-          }
-        }
-      }
-
-      if (name === 'Image') {
-        const children = directChildren(node)
-        const urlNode = children.find(child => child.name === 'URL')
-        const safeSrc = urlNode ? previewImageUrl(view.state.doc.sliceString(urlNode.from, urlNode.to)) : null
-        const sameLine = view.state.doc.lineAt(node.from).number === view.state.doc.lineAt(node.to).number
-        if (!active && safeSrc !== null && sameLine) {
-          const marks = children.filter(child => child.name === 'LinkMark')
-          const alt = marks.length >= 2 ? view.state.doc.sliceString(marks[0].to, marks[1].from) : ''
-          decorations.push(Decoration.replace({
-            widget: new ImagePreviewWidget(safeSrc, alt),
-          }).range(node.from, node.to))
-        } else {
-          mark(node.from, node.to, 'cm-md-image-source')
-        }
-      }
-
-      if (name === 'Blockquote') {
-        addLineRange(view, lines, node.from, node.to, 'cm-md-blockquote')
-        if (!active) {
-          for (const child of descendants(node)) {
-            if (child.name === 'QuoteMark') hide(child.from, child.to)
-          }
-        }
-      }
-
-      if (name === 'BulletList' || name === 'OrderedList') {
-        addLineRange(view, lines, node.from, node.to, 'cm-md-list')
-      }
-
-      if (name === 'ListMark') {
-        const lineNumber = view.state.doc.lineAt(node.from).number
-        if (!selectionTouchesLine(view, lineNumber)) {
-          const list = node.parent?.parent
-          const ordered = list?.name === 'OrderedList'
-          const source = view.state.doc.sliceString(node.from, node.to)
-          widget(node.from, node.to, ordered ? source : '•', 'cm-md-list-marker')
-        }
-      }
-
-      if (name === 'TaskMarker') {
-        const lineNumber = view.state.doc.lineAt(node.from).number
-        if (!selectionTouchesLine(view, lineNumber)) {
-          const source = view.state.doc.sliceString(node.from, node.to)
-          const complete = source.toLowerCase().includes('x')
-          widget(
-            node.from,
-            node.to,
-            complete ? '☑' : '□',
-            'cm-md-task-marker',
-            complete ? 'Completed task' : 'Incomplete task',
-          )
-        }
-      }
-
-      if (name === 'FencedCode') {
-        addLineRange(view, lines, node.from, node.to, 'cm-md-code-block')
-        if (!active) {
-          for (const child of descendants(node)) {
-            if (child.name === 'CodeMark' || child.name === 'CodeInfo') hide(child.from, child.to)
-          }
-        }
-      }
-
-      if (name === 'TableHeader') mark(node.from, node.to, 'cm-md-table-header')
-      if (name === 'TableDelimiter') mark(node.from, node.to, 'cm-md-table-delimiter')
-      if (name === 'HorizontalRule') addLineRange(view, lines, node.from, node.to, 'cm-md-horizontal-rule')
-
-      return true
-    },
-  })
-
-  for (const [from, classes] of lines) {
-    decorations.push(Decoration.line({ class: [...classes].join(' ') }).range(from))
-  }
-
-  return Decoration.set(decorations, true)
-}
-
-const livePreview = ViewPlugin.fromClass(
-  class {
-    decorations: DecorationSet
-
-    constructor(view: EditorView) {
-      this.decorations = buildLivePreview(view)
-    }
-
-    update(update: ViewUpdate) {
-      if (update.docChanged || update.selectionSet || update.viewportChanged) {
-        this.decorations = buildLivePreview(update.view)
-      }
-    }
-  },
-  { decorations: instance => instance.decorations },
-)
-
-const editorTheme = EditorView.theme({
-  '&': {
-    color: 'inherit',
-    backgroundColor: 'transparent',
-    fontFamily: 'inherit',
-    fontSize: '0.9375rem',
-  },
-  '.cm-scroller': { fontFamily: 'inherit', overflow: 'auto' },
-  '.cm-content': { minHeight: '20rem', padding: '0.75rem', caretColor: 'currentColor' },
-  '.cm-line': { margin: '0', padding: '0 0.25rem', lineHeight: '1.75rem' },
-  '.cm-gutters': { display: 'none' },
-  '&.cm-focused': { outline: 'none' },
-  '.cm-cursor': { borderLeftColor: 'currentColor' },
-  '.cm-selectionBackground': { backgroundColor: 'Highlight' },
-  // 垂直间距包含在行盒内，保持显示坐标与光标命中的高度一致。
-  '.cm-md-heading-1': { paddingTop: '1.25rem', paddingBottom: '0.5rem', fontSize: '1.25rem', fontWeight: '500', lineHeight: '1.4' },
-  '.cm-md-heading-2': { paddingTop: '2.5rem', paddingBottom: '0.5rem', fontSize: '1.125rem', fontWeight: '500', lineHeight: '1.5' },
-  '.cm-md-heading-3': { paddingTop: '1.5rem', paddingBottom: '0.5rem', fontSize: '1rem', fontWeight: '500' },
-  '.cm-md-heading-4, .cm-md-heading-5, .cm-md-heading-6': { paddingTop: '1rem', paddingBottom: '0.5rem', fontSize: '1rem', fontWeight: '500' },
-  '.cm-md-emphasis': { fontStyle: 'italic' },
-  '.cm-md-strong': { fontWeight: '500' },
-  '.cm-md-strikethrough': { textDecoration: 'line-through' },
-  '.cm-md-inline-code': {
-    borderRadius: '0.25rem',
-    backgroundColor: 'color-mix(in srgb, currentColor 8%, transparent)',
-    padding: '0.1em 0.25em',
-    fontFamily: 'var(--font-mono)',
-    fontSize: '0.875em',
-  },
-  '.cm-md-link': { color: 'inherit', textDecoration: 'underline', textUnderlineOffset: '0.2em' },
-  '.cm-md-image-source': { color: 'color-mix(in srgb, currentColor 65%, transparent)' },
-  '.cm-md-image-preview': {
-    display: 'inline-flex',
-    flexDirection: 'column',
-    gap: '0.375rem',
-    maxWidth: '100%',
-    margin: '0.5rem 0',
-    verticalAlign: 'middle',
-  },
-  '.cm-md-image-img': {
-    display: 'block',
-    maxWidth: '100%',
-    maxHeight: '24rem',
-    borderRadius: '0.5rem',
-    border: '1px solid var(--border)',
-    backgroundColor: 'var(--muted)',
-    objectFit: 'contain',
-  },
-  '.cm-md-image-caption': {
-    fontSize: '0.75rem',
-    lineHeight: '1.25',
-    color: 'var(--muted-foreground)',
-  },
-  '.cm-md-image-fallback': {
-    fontSize: '0.875rem',
-    color: 'var(--muted-foreground)',
-    textDecoration: 'underline',
-  },
-  '.cm-md-blockquote': {
-    borderLeft: '2px solid color-mix(in srgb, currentColor 24%, transparent)',
-    paddingLeft: '1rem',
-    color: 'color-mix(in srgb, currentColor 72%, transparent)',
-  },
-  '.cm-md-list-marker, .cm-md-task-marker': {
-    display: 'inline-block',
-    minWidth: '1.5rem',
-    color: 'color-mix(in srgb, currentColor 65%, transparent)',
-    textAlign: 'center',
-  },
-  '.cm-md-code-block': {
-    backgroundColor: 'color-mix(in srgb, currentColor 5%, transparent)',
-    fontFamily: 'var(--font-mono)',
-    fontSize: '0.875rem',
-  },
-  '.cm-md-table-header': { fontWeight: '600' },
-  '.cm-md-table-delimiter': { color: 'color-mix(in srgb, currentColor 45%, transparent)' },
-  '.cm-md-horizontal-rule': { color: 'color-mix(in srgb, currentColor 45%, transparent)' },
-})
 
 export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorProps>(function MarkdownEditor(
-  { id, labelId, value, onChange },
+  { id, labelId, value, onChange, variant = 'card', onImageFiles, toolbarSlot, statusSlot },
   ref,
 ) {
+  const { t } = useI18n()
+  const containerRef = useRef<HTMLDivElement>(null)
   const parentRef = useRef<HTMLDivElement>(null)
   const viewRef = useRef<EditorView | null>(null)
   const initialValueRef = useRef(value)
   const onChangeRef = useRef(onChange)
+  const onImageFilesRef = useRef(onImageFiles)
   const insertionPoints = useRef(new Set<{ position: number }>())
 
+  const [viewMode, setViewMode] = useState<EditorViewMode>('live')
+  const [slashState, setSlashState] = useState<{
+    from: number
+    to: number
+    query: string
+    top: number
+    left: number
+  } | null>(null)
+  const [slashIndex, setSlashIndex] = useState(0)
+
+  const slashStateRef = useRef(slashState)
+  const slashIndexRef = useRef(slashIndex)
+
+  useEffect(() => {
+    slashStateRef.current = slashState
+  }, [slashState])
+
+  useEffect(() => {
+    slashIndexRef.current = slashIndex
+  }, [slashIndex])
+
+  useEffect(() => {
+    onChangeRef.current = onChange
+  }, [onChange])
+
+  useEffect(() => {
+    onImageFilesRef.current = onImageFiles
+  }, [onImageFiles])
+
+  const allSlashCommands = useMemo(() => buildSlashCommands(t), [t])
+  const filteredSlashCommands = useMemo(() => {
+    if (!slashState) return []
+    const q = slashState.query
+    if (!q) return allSlashCommands
+    return allSlashCommands.filter(item =>
+      item.id.includes(q) || item.label.toLowerCase().includes(q) || item.keywords.toLowerCase().includes(q),
+    )
+  }, [allSlashCommands, slashState])
+
+  const filteredSlashRef = useRef(filteredSlashCommands)
+  useEffect(() => {
+    filteredSlashRef.current = filteredSlashCommands
+    setSlashIndex(current =>
+      filteredSlashCommands.length === 0 ? 0 : Math.min(current, filteredSlashCommands.length - 1),
+    )
+  }, [filteredSlashCommands])
+
+  const updateSlashMenu = useCallback((view: EditorView) => {
+    const match = getActiveSlashMatch(view)
+    const host = containerRef.current
+    if (!match || !host) {
+      setSlashState(null)
+      return
+    }
+    let coords: ReturnType<EditorView['coordsAtPos']> = null
+    try {
+      coords = view.coordsAtPos(match.to)
+    } catch {
+      coords = null
+    }
+    const box = host.getBoundingClientRect()
+    const top = coords ? Math.max(40, coords.bottom - box.top + 6) : 48
+    const left = coords ? Math.max(8, Math.min(coords.left - box.left, Math.max(8, box.width - 240))) : 12
+    setSlashState({
+      from: match.from,
+      to: match.to,
+      query: match.query,
+      top,
+      left,
+    })
+  }, [])
+
   useImperativeHandle(ref, () => ({
+    focus() {
+      viewRef.current?.focus()
+    },
     prepareImageInsertion() {
       const view = viewRef.current
       if (!view) return null
@@ -459,18 +217,59 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
   }), [])
 
   useEffect(() => {
-    onChangeRef.current = onChange
-  }, [onChange])
-
-  useEffect(() => {
     const parent = parentRef.current
     if (!parent) return
+
+    const slashKeymap = keymap.of([
+      {
+        key: 'ArrowDown',
+        run: () => {
+          const active = slashStateRef.current
+          const list = filteredSlashRef.current
+          if (!active || list.length === 0) return false
+          setSlashIndex(current => (current + 1) % list.length)
+          return true
+        },
+      },
+      {
+        key: 'ArrowUp',
+        run: () => {
+          const active = slashStateRef.current
+          const list = filteredSlashRef.current
+          if (!active || list.length === 0) return false
+          setSlashIndex(current => (current - 1 + list.length) % list.length)
+          return true
+        },
+      },
+      {
+        key: 'Enter',
+        run: view => {
+          const active = slashStateRef.current
+          const list = filteredSlashRef.current
+          const item = active ? list[slashIndexRef.current] : undefined
+          if (!active || !item) return false
+          item.execute(view, { from: active.from, to: active.to })
+          setSlashState(null)
+          return true
+        },
+      },
+      {
+        key: 'Escape',
+        run: () => {
+          if (!slashStateRef.current) return false
+          setSlashState(null)
+          return true
+        },
+      },
+    ])
 
     const state = EditorState.create({
       doc: initialValueRef.current,
       extensions: [
         markdown({ base: commonmarkLanguage, extensions: GFM, pasteURLAsLink: false }),
         history(),
+        slashKeymap,
+        markdownFormattingKeymap,
         keymap.of([...defaultKeymap, ...historyKeymap]),
         EditorView.lineWrapping,
         EditorView.contentAttributes.of({
@@ -479,6 +278,22 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
           'aria-labelledby': labelId,
           'aria-multiline': 'true',
           spellcheck: 'true',
+        }),
+        EditorView.domEventHandlers({
+          paste(event) {
+            const images = extractImageFiles(event.clipboardData)
+            if (images.length === 0 || !onImageFilesRef.current) return false
+            event.preventDefault()
+            onImageFilesRef.current(images)
+            return true
+          },
+          drop(event) {
+            const images = extractImageFiles(event.dataTransfer)
+            if (images.length === 0 || !onImageFilesRef.current) return false
+            event.preventDefault()
+            onImageFilesRef.current(images)
+            return true
+          },
         }),
         EditorView.updateListener.of(update => {
           if (update.transactions.some(transaction => transaction.annotation(externalDocumentChange))) {
@@ -490,8 +305,11 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
             transaction.docChanged && !transaction.annotation(externalDocumentChange))) {
             onChangeRef.current(update.state.doc.toString())
           }
+          if (update.docChanged || update.selectionSet) {
+            updateSlashMenu(update.view)
+          }
         }),
-        livePreview,
+        livePreviewExtensions,
         editorTheme,
       ],
     })
@@ -504,7 +322,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       view.destroy()
       viewRef.current = null
     }
-  }, [id, labelId])
+  }, [id, labelId, updateSlashMenu])
 
   useEffect(() => {
     const view = viewRef.current
@@ -516,9 +334,199 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     })
   }, [value])
 
+  function runCommand(fn: (view: EditorView) => boolean) {
+    const view = viewRef.current
+    if (!view) return
+    if (viewMode === 'preview') setViewMode('live')
+    fn(view)
+  }
+
+  function applySlashItem(index: number) {
+    const view = viewRef.current
+    const active = slashState
+    const item = filteredSlashCommands[index]
+    if (!view || !active || !item) return
+    item.execute(view, { from: active.from, to: active.to })
+    setSlashState(null)
+  }
+
+  const isInline = variant === 'inline'
+
   return (
-    <div className="min-h-80 rounded-lg border border-border bg-transparent text-foreground focus-within:outline focus-within:outline-2 focus-within:outline-offset-4">
-      <div ref={parentRef} />
+    <div
+      ref={containerRef}
+      className={cn(
+        'relative text-foreground',
+        isInline
+          ? 'bg-transparent'
+          : 'rounded-xl border border-border bg-transparent focus-within:ring-2 focus-within:ring-ring/40',
+      )}
+    >
+      <div
+        role="toolbar"
+        aria-label={t.editor.toolbarLabel}
+        className={cn(
+          'sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 bg-background/95 py-1.5 backdrop-blur-sm',
+          isInline ? 'mb-3 border-b border-border/80' : 'rounded-t-xl border-b border-border px-2.5',
+        )}
+      >
+        <div className="flex flex-wrap items-center gap-0.5">
+          <Button type="button" variant="ghost" size="icon-sm" title={t.editor.undo} aria-label={t.editor.undo} onClick={() => runCommand(triggerUndo)}>
+            <Undo2Icon className="size-4" />
+          </Button>
+          <Button type="button" variant="ghost" size="icon-sm" title={t.editor.redo} aria-label={t.editor.redo} onClick={() => runCommand(triggerRedo)}>
+            <Redo2Icon className="size-4" />
+          </Button>
+
+          <span aria-hidden="true" className="mx-1 h-4 w-px bg-border" />
+
+          <Button type="button" variant="ghost" size="icon-sm" title={t.editor.heading2} aria-label={t.editor.heading2} onClick={() => runCommand(view => setLineHeading(view, 2))}>
+            <Heading2Icon className="size-4" />
+          </Button>
+          <Button type="button" variant="ghost" size="icon-sm" title={t.editor.heading3} aria-label={t.editor.heading3} onClick={() => runCommand(view => setLineHeading(view, 3))}>
+            <Heading3Icon className="size-4" />
+          </Button>
+          <Button type="button" variant="ghost" size="icon-sm" title={`${t.editor.bold} (Ctrl+B)`} aria-label={t.editor.bold} onClick={() => runCommand(view => toggleInlineWrap(view, '**', 'bold'))}>
+            <BoldIcon className="size-4" />
+          </Button>
+          <Button type="button" variant="ghost" size="icon-sm" title={`${t.editor.italic} (Ctrl+I)`} aria-label={t.editor.italic} onClick={() => runCommand(view => toggleInlineWrap(view, '*', 'italic'))}>
+            <ItalicIcon className="size-4" />
+          </Button>
+          <Button type="button" variant="ghost" size="icon-sm" title={t.editor.strikethrough} aria-label={t.editor.strikethrough} onClick={() => runCommand(view => toggleInlineWrap(view, '~~', 'text'))}>
+            <StrikethroughIcon className="size-4" />
+          </Button>
+          <Button type="button" variant="ghost" size="icon-sm" title={`${t.editor.inlineCode} (Ctrl+E)`} aria-label={t.editor.inlineCode} onClick={() => runCommand(view => toggleInlineWrap(view, '`', 'code'))}>
+            <CodeIcon className="size-4" />
+          </Button>
+          <Button type="button" variant="ghost" size="icon-sm" title={`${t.editor.link} (Ctrl+K)`} aria-label={t.editor.link} onClick={() => runCommand(insertLinkTemplate)}>
+            <Link2Icon className="size-4" />
+          </Button>
+
+          <span aria-hidden="true" className="mx-1 h-4 w-px bg-border" />
+
+          <Button type="button" variant="ghost" size="icon-sm" title={t.editor.bulletList} aria-label={t.editor.bulletList} onClick={() => runCommand(view => toggleLinePrefix(view, '- '))}>
+            <ListIcon className="size-4" />
+          </Button>
+          <Button type="button" variant="ghost" size="icon-sm" title={t.editor.orderedList} aria-label={t.editor.orderedList} onClick={() => runCommand(view => toggleLinePrefix(view, '1. '))}>
+            <ListOrderedIcon className="size-4" />
+          </Button>
+          <Button type="button" variant="ghost" size="icon-sm" title={t.editor.taskList} aria-label={t.editor.taskList} onClick={() => runCommand(view => toggleLinePrefix(view, '- [ ] '))}>
+            <ListChecksIcon className="size-4" />
+          </Button>
+          <Button type="button" variant="ghost" size="icon-sm" title={t.editor.quote} aria-label={t.editor.quote} onClick={() => runCommand(view => toggleLinePrefix(view, '> '))}>
+            <QuoteIcon className="size-4" />
+          </Button>
+          <Button type="button" variant="ghost" size="icon-sm" title={t.editor.calloutNote} aria-label={t.editor.calloutNote} onClick={() => runCommand(view => insertBlockTemplate(view, '> [!NOTE]\n> ', 12))}>
+            <MessageSquareQuoteIcon className="size-4" />
+          </Button>
+          <Button type="button" variant="ghost" size="icon-sm" title={t.editor.codeBlock} aria-label={t.editor.codeBlock} onClick={() => runCommand(view => insertBlockTemplate(view, '```ts\n\n```', 6))}>
+            <Code2Icon className="size-4" />
+          </Button>
+          <Button type="button" variant="ghost" size="icon-sm" title={t.editor.table} aria-label={t.editor.table} onClick={() => runCommand(view => insertBlockTemplate(view, '| Column 1 | Column 2 |\n| --- | --- |\n| Value 1 | Value 2 |', 2))}>
+            <TableIcon className="size-4" />
+          </Button>
+          <Button type="button" variant="ghost" size="icon-sm" title={t.editor.mathBlock} aria-label={t.editor.mathBlock} onClick={() => runCommand(view => insertBlockTemplate(view, '$$\nE = mc^2\n$$', 3))}>
+            <SigmaIcon className="size-4" />
+          </Button>
+          <Button type="button" variant="ghost" size="icon-sm" title={t.editor.mermaidBlock} aria-label={t.editor.mermaidBlock} onClick={() => runCommand(view => insertBlockTemplate(view, '```mermaid\nflowchart LR\n  A[Start] --> B[End]\n```', 11))}>
+            <GitBranchIcon className="size-4" />
+          </Button>
+          <Button type="button" variant="ghost" size="icon-sm" title={t.editor.divider} aria-label={t.editor.divider} onClick={() => runCommand(view => insertBlockTemplate(view, '---\n\n', 5))}>
+            <MinusIcon className="size-4" />
+          </Button>
+
+          {toolbarSlot && (
+            <>
+              <span aria-hidden="true" className="mx-1 h-4 w-px bg-border" />
+              {toolbarSlot}
+            </>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1">
+          <Button
+            type="button"
+            size="sm"
+            variant={viewMode === 'live' ? 'secondary' : 'ghost'}
+            onClick={() => setViewMode('live')}
+          >
+            <PenLineIcon className="size-3.5" />
+            {t.editor.modeLive}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={viewMode === 'split' ? 'secondary' : 'ghost'}
+            onClick={() => setViewMode('split')}
+          >
+            <Columns2Icon className="size-3.5" />
+            {t.editor.modeSplit}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={viewMode === 'preview' ? 'secondary' : 'ghost'}
+            onClick={() => setViewMode('preview')}
+          >
+            <EyeIcon className="size-3.5" />
+            {t.editor.modePreview}
+          </Button>
+        </div>
+      </div>
+
+      <div className={cn(viewMode === 'split' && 'grid grid-cols-1 gap-6 lg:grid-cols-2')}>
+        <div className={cn(viewMode === 'preview' && 'hidden', isInline && '[&_.cm-content]:px-0 [&_.cm-line]:px-0')}>
+          <div ref={parentRef} />
+        </div>
+        {(viewMode === 'split' || viewMode === 'preview') && (
+          <div
+            aria-label={t.editor.modePreview}
+            className={cn(
+              'min-h-80 overflow-x-auto',
+              viewMode === 'split' ? 'border-t pt-4 lg:border-t-0 lg:border-l lg:pl-5 lg:pt-0' : 'py-2',
+            )}
+          >
+            <MarkdownProse>
+              <LazyMarkdownPreview source={value} />
+            </MarkdownProse>
+          </div>
+        )}
+      </div>
+
+      {slashState && filteredSlashCommands.length > 0 && viewMode !== 'preview' && (
+        <div
+          role="listbox"
+          aria-label={t.editor.slashMenuLabel}
+          style={{ top: slashState.top, left: slashState.left }}
+          className="absolute z-30 w-60 rounded-xl border bg-popover p-1.5 text-popover-foreground shadow-lg"
+        >
+          {filteredSlashCommands.map((item, idx) => (
+            <button
+              key={item.id}
+              type="button"
+              role="option"
+              aria-selected={idx === slashIndex}
+              onMouseDown={event => {
+                event.preventDefault()
+                applySlashItem(idx)
+              }}
+              className={cn(
+                'flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm transition-colors',
+                idx === slashIndex ? 'bg-accent text-accent-foreground' : 'hover:bg-accent/60',
+              )}
+            >
+              <span>{item.label}</span>
+              <code className="text-xs text-muted-foreground">{item.hint}</code>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {statusSlot ?? (
+        <p className={cn('text-xs text-muted-foreground', isInline ? 'pt-3' : 'border-t border-border/60 px-3 py-2')}>
+          {t.editor.slashHint}
+        </p>
+      )}
     </div>
   )
 })

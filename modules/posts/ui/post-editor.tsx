@@ -1,9 +1,10 @@
 'use client'
 
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { Route } from 'next'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Columns2Icon, DownloadIcon, HistoryIcon } from 'lucide-react'
+import { ArrowLeftIcon, Columns2Icon, DownloadIcon, ExternalLinkIcon, HistoryIcon } from 'lucide-react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -15,8 +16,12 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { MarkdownComparison } from './version-comparison'
+import { extractMarkdownHeadings } from '@/modules/markdown/headings'
 import { MarkdownEditor, type MarkdownEditorHandle } from '@/modules/markdown/ui/editor'
+import { TableOfContents } from '@/modules/markdown/ui/toc'
 import { MarkdownImageUpload } from '@/modules/media/ui/image-upload'
+import { formatMarkdownImage, mediaImageFormats } from '@/modules/media/model'
+import { uploadMediaFile } from '@/modules/media/upload-client'
 import { samePostContent, type DraftPost, type PostContent, type PublishedPost } from '../model'
 import { publishedPostReadSchema } from '../comparison'
 import type { WritingTransport } from '../writing'
@@ -28,13 +33,19 @@ import { useSettled } from '@/hooks/useSettled'
 import { Panes } from '@/components/layout/panes'
 import { Button } from '@/components/ui/button'
 import { Input, Label, Textarea } from '@/components/primitives/field'
+import { formatDate, useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
-import { useI18n } from '@/lib/i18n'
+import { cn } from '@/lib/utils'
+import { publishLiveWritingContext } from '@/lib/writing-context-bridge'
+import type { MarkdownHeading } from '@/modules/markdown/headings'
 
 export type PostEditorProps = {
   postId: string
   initial: DraftPost | null
   transport?: WritingTransport
+  surface?: 'admin' | 'inline'
+  publishedAt?: string
+  onExitInline?: () => void
 }
 
 const transport: WritingTransport = { read: readDraftAction, write: writeDraftAction, inspect: inspectDraftOperationAction }
@@ -65,23 +76,66 @@ function EditorComparison({ published, content, baseline, action }: {
   )
 }
 
-export function PostEditor({ postId, initial, transport: connection = transport }: PostEditorProps) {
-  const { t } = useI18n()
+const ALLOWED_IMAGE_MIME = new Set<string>(mediaImageFormats.map(item => item.mediaType))
+
+export function PostEditor({
+  postId,
+  initial,
+  transport: connection = transport,
+  surface = 'admin',
+  publishedAt,
+  onExitInline,
+}: PostEditorProps) {
+  const isInline = surface === 'inline'
+  const { locale, t } = useI18n()
   const prefix = useId()
   const router = useRouter()
   const markdownEditorRef = useRef<MarkdownEditorHandle>(null)
   const comparisonRef = useRef<HTMLDivElement>(null)
+  const lastRefreshedRevisionRef = useRef<number | null>(initial?.revisionId ?? null)
   const [comparison, setComparison] = useState<PublishedPost | null>(null)
   const [comparisonOpen, setComparisonOpen] = useState(false)
   const [comparisonLoads, setComparisonLoads] = useState(0)
   const [comparisonBusy, setComparisonBusy] = useState(false)
   const [comparisonFeedback, setComparisonFeedback] = useState<ReturnType<typeof publishedPostReadSchema.parse> | null>(null)
   const [pendingDeleteCopySessionId, setPendingDeleteCopySessionId] = useState<string | null>(null)
+  const [exitConfirmOpen, setExitConfirmOpen] = useState(false)
+  const [uploadingImage, setUploadingImage] = useState(false)
+  const [imageUploadError, setImageUploadError] = useState<string | null>(null)
   const { session, snapshot } = useWritingSession({ postId, initial, transport: connection })
   const { content, remote, candidates, feedback, lastConfirmed, pending } = snapshot
+  const settledBody = useSettled(content.body, COMPARISON_SETTLE_MS)
+  const headings = useMemo<MarkdownHeading[]>(() => {
+    if (!settledBody || settledBody.length > 250_000 || !/^#{2,3}[ \t]/m.test(settledBody)) {
+      return []
+    }
+    return extractMarkdownHeadings(settledBody)
+  }, [settledBody])
   // 被拦下的链接可以指向任何地址，这里按原地址继续导航。
   const navigate = useCallback((href: string) => router.push(href as Route, { scroll: false }), [router])
   const { pendingNavigation, cancelNavigation, confirmNavigation, leaveDescription } = useWritingLeaveGuard(snapshot.shouldWarn, navigate)
+
+  useEffect(() => {
+    publishLiveWritingContext({
+      id: snapshot.postId,
+      title: content.title,
+      description: content.description,
+      body: content.body,
+      revisionId: remote?.revisionId ?? null,
+    })
+  }, [content.body, content.description, content.title, remote?.revisionId, snapshot.postId])
+
+  useEffect(() => () => {
+    publishLiveWritingContext(null)
+  }, [])
+
+  useEffect(() => {
+    if (!isInline || !remote) return
+    if (lastRefreshedRevisionRef.current !== remote.revisionId) {
+      lastRefreshedRevisionRef.current = remote.revisionId
+      router.refresh()
+    }
+  }, [isInline, remote, router])
 
   useEffect(() => {
     const check = () => { void session.checkServer() }
@@ -100,9 +154,10 @@ export function PostEditor({ postId, initial, transport: connection = transport 
   }, [session, snapshot.postId])
 
   useEffect(() => {
+    if (isInline) return
     const pathname = snapshot.isNew ? routes.admin.newDraft(snapshot.postId) : routes.admin.post(snapshot.postId)
     if (`${location.pathname}${location.search}` !== pathname) router.replace(pathname, { scroll: false })
-  }, [router, snapshot.isNew, snapshot.postId])
+  }, [isInline, router, snapshot.isNew, snapshot.postId])
 
   // 对照排在编辑区之后。每次读取完成后把它带进视口。
   useEffect(() => {
@@ -111,6 +166,40 @@ export function PostEditor({ postId, initial, transport: connection = transport 
 
   function edit(field: keyof PostContent, value: string) {
     session.edit({ ...content, [field]: value })
+  }
+
+  async function handleImageFiles(files: File[]) {
+    const imageFile = files.find(file => ALLOWED_IMAGE_MIME.has(file.type))
+    if (!imageFile) {
+      setImageUploadError(t.editor.unsupportedImageType)
+      return
+    }
+    const insertion = markdownEditorRef.current?.prepareImageInsertion() ?? null
+    if (!insertion) return
+
+    setUploadingImage(true)
+    setImageUploadError(null)
+    try {
+      const uploaded = await uploadMediaFile({ id: crypto.randomUUID(), file: imageFile })
+      const markdown = formatMarkdownImage(uploaded.id, uploaded.originalName)
+      if (!insertion.insert(markdown)) {
+        setImageUploadError(t.editor.uploadImageFailed)
+      }
+    } catch (cause) {
+      setImageUploadError(cause instanceof Error ? cause.message : t.editor.uploadImageFailed)
+    } finally {
+      insertion.release()
+      setUploadingImage(false)
+    }
+  }
+
+  function handleRequestExitInline() {
+    if (!onExitInline) return
+    if (snapshot.shouldWarn) {
+      setExitConfirmOpen(true)
+      return
+    }
+    onExitInline()
   }
 
   async function refreshComparison() {
@@ -161,12 +250,17 @@ export function PostEditor({ postId, initial, transport: connection = transport 
     <>
       <form aria-label="Draft" method="post" onSubmit={handleSubmit}>
         <Panes
-          split="workspace"
+          split={isInline ? 'reading' : 'workspace'}
           side={
             <div className="space-y-6">
+              {isInline && headings.length > 0 && (
+                <div className="hidden md:block md:border-b md:pb-6">
+                  <TableOfContents headings={headings} variant="sidebar" />
+                </div>
+              )}
               <div className="flex flex-wrap items-center gap-2">
-                <Button type="submit" name="intent" value="save" disabled={blocked} aria-busy={snapshot.manualBusy}>Save draft</Button>
-                <Button type="submit" variant="default" name="intent" value="publish" disabled={blocked} aria-busy={snapshot.manualBusy}>Publish</Button>
+                <Button type="submit" name="intent" value="save" disabled={blocked} aria-busy={snapshot.manualBusy}>{t.editor.saveDraftBtn}</Button>
+                <Button type="submit" variant="default" name="intent" value="publish" disabled={blocked} aria-busy={snapshot.manualBusy}>{t.editor.publishBtn}</Button>
               </div>
               <div className="space-y-3">
                 <div aria-label="Saving status" aria-live="polite" className="space-y-1 text-sm text-muted-foreground">
@@ -182,30 +276,54 @@ export function PostEditor({ postId, initial, transport: connection = transport 
                 {snapshot.localStatus === 'failed' && <Button type="button" {...LINK_BUTTON} className="flex" onClick={() => { void session.retryLocal() }}>Retry local recovery</Button>}
               </div>
               <div className="flex flex-wrap gap-x-6 gap-y-3 border-t pt-6 md:flex-col md:items-start">
-                <Button type="button" {...QUIET_BUTTON} disabled={comparisonBusy} onClick={() => { void refreshComparison() }}>
-                  <Columns2Icon />
-                  {comparisonBusy ? 'Loading published version…' : comparisonOpen ? 'Refresh comparison' : 'Compare with published'}
-                </Button>
-                {comparisonFeedback?.status === 'error' && (
-                  <div role="alert" className="w-full space-y-2 text-sm text-destructive">
-                    <p>{comparisonFeedback.message}</p>
-                    {comparisonFeedback.signInRequired && <a href={routes.admin.login} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">Sign in in a new tab</a>}
-                  </div>
-                )}
-                {remote && (
-                  <nav aria-label="Draft tools" className="flex flex-wrap gap-x-6 gap-y-3 md:flex-col md:items-start">
+                {isInline ? (
+                  <>
+                    {onExitInline && (
+                      <Button type="button" {...QUIET_BUTTON} onClick={handleRequestExitInline}>
+                        <ArrowLeftIcon />
+                        {t.editor.exitInline}
+                      </Button>
+                    )}
                     <Button asChild {...QUIET_BUTTON}>
-                      <a href={routes.admin.postHistory(snapshot.postId)}><HistoryIcon />Revision history</a>
+                      <Link href={routes.admin.post(snapshot.postId)}>
+                        <ExternalLinkIcon />
+                        {t.editor.openAdminWorkspace}
+                      </Link>
                     </Button>
-                    <Button asChild {...QUIET_BUTTON}>
-                      <a href={routes.admin.postExport(snapshot.postId)} download><DownloadIcon />Download saved draft</a>
+                  </>
+                ) : (
+                  <>
+                    <Button type="button" {...QUIET_BUTTON} disabled={comparisonBusy} onClick={() => { void refreshComparison() }}>
+                      <Columns2Icon />
+                      {comparisonBusy ? 'Loading published version…' : comparisonOpen ? 'Refresh comparison' : 'Compare with published'}
                     </Button>
-                  </nav>
+                    {comparisonFeedback?.status === 'error' && (
+                      <div role="alert" className="w-full space-y-2 text-sm text-destructive">
+                        <p>{comparisonFeedback.message}</p>
+                        {comparisonFeedback.signInRequired && <a href={routes.admin.login} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">Sign in in a new tab</a>}
+                      </div>
+                    )}
+                    {remote && (
+                      <nav aria-label="Draft tools" className="flex flex-wrap gap-x-6 gap-y-3 md:flex-col md:items-start">
+                        <Button asChild {...QUIET_BUTTON}>
+                          <a href={routes.admin.postHistory(snapshot.postId)}><HistoryIcon />Revision history</a>
+                        </Button>
+                        <Button asChild {...QUIET_BUTTON}>
+                          <a href={routes.admin.postExport(snapshot.postId)} download><DownloadIcon />Download saved draft</a>
+                        </Button>
+                      </nav>
+                    )}
+                    {headings.length > 0 && (
+                      <div className="hidden w-full pt-2 md:block">
+                        <TableOfContents headings={headings} variant="sidebar" />
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             </div>
           }
-          wide={comparisonOpen && comparisonFeedback?.status === 'success' && (
+          wide={!isInline && comparisonOpen && comparisonFeedback?.status === 'success' && (
             <div ref={comparisonRef} className="scroll-mt-(--anchor-top) border-t pt-10">
               <EditorComparison
                 published={comparison}
@@ -216,7 +334,7 @@ export function PostEditor({ postId, initial, transport: connection = transport 
             </div>
           )}
         >
-          <div className="space-y-6">
+          <div className="max-w-160 space-y-6">
             {snapshot.recoveryRequired && (
               <section aria-label="Local recovery copies" className="space-y-4 rounded-lg border border-border p-4">
                 <h2 className="font-medium">Local recovery copies</h2>
@@ -282,26 +400,73 @@ export function PostEditor({ postId, initial, transport: connection = transport 
               </section>
             )}
 
-            <div className="space-y-2">
-              <Label htmlFor={`${prefix}-title`}>Title</Label>
-              <Input id={`${prefix}-title`} name="title" value={content.title} onChange={event => edit('title', event.target.value)} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor={`${prefix}-description`}>Description</Label>
-              <Textarea id={`${prefix}-description`} name="description" rows={2} value={content.description} onChange={event => edit('description', event.target.value)} />
-            </div>
+            <header className={cn('space-y-2', isInline && 'border-b border-border/60 pb-6')}>
+              <div>
+                <Label htmlFor={`${prefix}-title`} className={cn(isInline ? 'sr-only' : 'text-xs text-muted-foreground')}>
+                  {t.editor.titleLabel}
+                </Label>
+                <Input
+                  id={`${prefix}-title`}
+                  name="title"
+                  placeholder={t.editor.titlePlaceholder}
+                  value={content.title}
+                  onChange={event => edit('title', event.target.value)}
+                  className="h-auto rounded-none border-0 border-b border-transparent bg-transparent px-0 py-1 text-2xl font-medium shadow-none focus-visible:border-border focus-visible:ring-0 md:text-2xl"
+                />
+              </div>
+              {isInline && publishedAt && (
+                <time dateTime={publishedAt} className="block text-sm text-muted-foreground">
+                  {formatDate(publishedAt, locale, 'long')}
+                </time>
+              )}
+              <div>
+                <Label htmlFor={`${prefix}-description`} className={cn(isInline ? 'sr-only' : 'text-xs text-muted-foreground')}>
+                  {t.editor.descriptionLabel}
+                </Label>
+                <Textarea
+                  id={`${prefix}-description`}
+                  name="description"
+                  rows={2}
+                  placeholder={t.editor.descriptionPlaceholder}
+                  value={content.description}
+                  onChange={event => edit('description', event.target.value)}
+                  className="min-h-0 resize-none rounded-none border-0 border-b border-transparent bg-transparent px-0 py-1 text-base text-muted-foreground shadow-none focus-visible:border-border focus-visible:ring-0 md:text-sm"
+                />
+              </div>
+            </header>
+
+            {isInline && headings.length > 0 && (
+              <div className="md:hidden">
+                <TableOfContents headings={headings} variant="inline" />
+              </div>
+            )}
+
             <div className="space-y-3">
               <div className="space-y-2">
-                <Label id={`${prefix}-body-label`} htmlFor={`${prefix}-body`}>Body</Label>
+                <Label id={`${prefix}-body-label`} htmlFor={`${prefix}-body`} className={cn(isInline ? 'sr-only' : 'text-xs text-muted-foreground')}>
+                  {t.editor.bodyLabel}
+                </Label>
                 <MarkdownEditor
                   key={`editor:${snapshot.postId}`}
                   ref={markdownEditorRef}
                   id={`${prefix}-body`}
                   labelId={`${prefix}-body-label`}
+                  variant={isInline ? 'inline' : 'card'}
                   value={content.body}
                   onChange={value => edit('body', value)}
+                  onImageFiles={files => void handleImageFiles(files)}
                 />
               </div>
+              {uploadingImage && (
+                <p role="status" className="text-xs text-muted-foreground">
+                  {t.editor.uploadingImage}
+                </p>
+              )}
+              {imageUploadError && (
+                <p role="alert" className="text-sm text-destructive">
+                  {imageUploadError}
+                </p>
+              )}
               <MarkdownImageUpload
                 key={`upload:${snapshot.postId}`}
                 prepareInsertion={() => markdownEditorRef.current?.prepareImageInsertion() ?? null}
@@ -351,6 +516,30 @@ export function PostEditor({ postId, initial, transport: connection = transport 
               }}
             >
               {t.common.delete}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog
+        open={exitConfirmOpen}
+        onOpenChange={open => { if (!open) setExitConfirmOpen(false) }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Leave inline editor?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {leaveDescription} Unsubmitted changes remain stored locally on this browser until you save a draft.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep editing</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                setExitConfirmOpen(false)
+                onExitInline?.()
+              }}
+            >
+              {t.editor.exitInline}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
