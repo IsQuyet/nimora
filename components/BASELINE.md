@@ -48,5 +48,5 @@
 ## `components/motion/`、`components/icons/` 与 `components/primitives/`
 
 - **动效原语（`components/motion/`）**：`animated-background`（支持键盘 `focus` 联动、事件透传与 `fullWidth`）、`magnetic` / `magnetic-button`（细指针与非减弱动效保护下的轻度磁吸按钮封装）、`morphing-dialog`（支持 `tabIndex={0}` 与标准关闭热区）、`scroll-progress`、`spotlight`、`text-effect`、`text-loop`、`text-morph`（源自模板与 Motion-Primitives 体系，已适配语义颜色与滚动容器时序）。
-- **品牌与地区图标（`components/icons/`）**：[`icons/brand-icons.tsx`](./icons/brand-icons.tsx)（基于 Simple Icons v16.39.0 CC0 路径封装的品牌与社交平台 SVG 图标）与 [`icons/locale-icons.tsx`](./icons/locale-icons.tsx)（基于 Circle Flags MIT 路径封装的圆形地区旗帜 SVG 图标）。
+- **品牌与地区图标（`components/icons/`）**：[`icons/brand-icons.tsx`](./icons/brand-icons.tsx)（基于 Simple Icons v11.15.0 / v16.39.0 CC0 路径封装的品牌、AI 厂商与社交平台 SVG 图标）与 [`icons/locale-icons.tsx`](./icons/locale-icons.tsx)（基于 Circle Flags MIT 路径封装的圆形地区旗帜 SVG 图标）。
 - **自写基础控件（`components/primitives/`）**：[`primitives/field.tsx`](./primitives/field.tsx)（`Input`、`Textarea`、`Label` 统一样式包装，与 `ui/input` 对齐焦点环与 `select-none`）。
