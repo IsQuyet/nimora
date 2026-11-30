@@ -35,7 +35,7 @@ test('管理员在文章阅读页直接就地编辑并发布更新，且全站 A
   const editingMainBox = await page.locator('[data-pane="main"]').boundingBox()
   expect(editingMainBox?.x).toBe(readingMainBox?.x)
   expect(editingMainBox?.width).toBe(readingMainBox?.width)
-  await expect(page.locator('[data-pane="main"]').getByRole('heading', { name: 'Comments' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'View & comment', exact: true })).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Metadata', exact: true }).click()
   await expect(page.getByRole('dialog', { name: 'Metadata' })).toBeVisible()

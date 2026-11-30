@@ -3,7 +3,13 @@ import { notFound } from 'next/navigation'
 import { Canvas } from '@/components/layout/canvas'
 import { ScrollProgress } from '@/components/motion/scroll-progress'
 import { getPublishedCommentsForPost } from '@/modules/comments/server/public'
-import { PostComments } from '@/modules/comments/ui/post-comments'
+import {
+  PostCommentsDockTrigger,
+  PostCommentsDrawer,
+  PostCommentsProvider,
+  PostCommentsSidebarTrigger,
+  PostCommentsSummaryBar,
+} from '@/modules/comments/ui/post-comments'
 import { MarkdownContent } from '@/modules/markdown/server/content'
 import { extractMarkdownHeadings } from '@/modules/markdown/headings'
 import { MarkdownProse } from '@/modules/markdown/ui/prose'
@@ -44,26 +50,31 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
     <>
       <ScrollProgress className="fixed top-0 z-50 h-0.5 bg-foreground/30" springOptions={{ bounce: 0 }} />
       <Canvas>
-        <BlogPostInlineShell
-          postId={post.id}
-          publishedAt={post.publishedAt}
-          publishedContent={{
-            title: post.title,
-            description: post.description,
-            body: post.body,
-            category: post.category,
-            tags: post.tags,
-            coverImage: post.coverImage,
-            customPublishedAt: post.customPublishedAt,
-          }}
-          headings={headings}
-          articleSlot={
-            <MarkdownProse as="main" className="max-w-160">
-              <MarkdownContent source={post.body} />
-            </MarkdownProse>
-          }
-          commentsSlot={<PostComments postId={post.id} initialThreads={initialComments} />}
-        />
+        <PostCommentsProvider postId={post.id} initialThreads={initialComments}>
+          <BlogPostInlineShell
+            postId={post.id}
+            publishedAt={post.publishedAt}
+            publishedContent={{
+              title: post.title,
+              description: post.description,
+              body: post.body,
+              category: post.category,
+              tags: post.tags,
+              coverImage: post.coverImage,
+              customPublishedAt: post.customPublishedAt,
+            }}
+            headings={headings}
+            articleSlot={
+              <MarkdownProse as="main" className="max-w-160">
+                <MarkdownContent source={post.body} />
+              </MarkdownProse>
+            }
+            commentActionSlot={<PostCommentsSidebarTrigger />}
+            commentDockSlot={<PostCommentsDockTrigger />}
+            commentsSlot={<PostCommentsSummaryBar />}
+          />
+          <PostCommentsDrawer />
+        </PostCommentsProvider>
       </Canvas>
     </>
   )

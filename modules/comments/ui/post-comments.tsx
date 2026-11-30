@@ -1,8 +1,17 @@
 'use client'
 
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react'
 import { usePathname } from 'next/navigation'
 import { CheckIcon, EyeOffIcon, MessageSquareIcon, PencilIcon, ReplyIcon, SendIcon, Trash2Icon, XIcon } from 'lucide-react'
+import { MobileDockButton } from '@/components/layout/mobile-dock'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -14,6 +23,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { MagneticButton } from '@/components/motion/magnetic-button'
 import { Textarea } from '@/components/ui/textarea'
 import { useI18n } from '@/lib/i18n'
@@ -267,13 +277,10 @@ type ReplyTarget = {
   authorName: string
 }
 
-export function PostComments({
-  postId,
-  initialThreads = [],
-}: {
-  postId: string
-  initialThreads?: PublicCommentThread[]
-}) {
+function usePostCommentsController(
+  postId: string,
+  initialThreads: PublicCommentThread[] = [],
+) {
   const pathname = usePathname()
   const { t } = useI18n()
   const session = authClient.useSession()
@@ -285,6 +292,7 @@ export function PostComments({
   const canInteract = isSignedIn && !isBlocked
 
   const [threads, setThreads] = useState<PublicCommentThread[]>(initialThreads)
+  const [drawerOpen, setDrawerOpen] = useState(false)
   const [body, setBody] = useState('')
   const [replyTarget, setReplyTarget] = useState<ReplyTarget | null>(null)
   const [replyBody, setReplyBody] = useState('')
@@ -463,17 +471,189 @@ export function PostComments({
 
   const totalCount = threads.reduce((sum, thread) => sum + 1 + thread.replies.length, 0)
 
+  return {
+    pathname,
+    isAdmin,
+    isBlocked,
+    isSignedIn,
+    canInteract,
+    threads,
+    totalCount,
+    drawerOpen,
+    setDrawerOpen,
+    body,
+    setBody,
+    replyTarget,
+    setReplyTarget,
+    replyBody,
+    setReplyBody,
+    editingId,
+    setEditingId,
+    editBody,
+    setEditBody,
+    pendingDeleteId,
+    setPendingDeleteId,
+    busy,
+    feedback,
+    replyTextareaRef,
+    handleSubmitTopLevel,
+    handleSubmitReply,
+    handleSaveEdit,
+    handleConfirmDelete,
+    handleModerate,
+    handleComposerKeyDown,
+    openReplyBox,
+  }
+}
+
+type PostCommentsController = ReturnType<typeof usePostCommentsController>
+
+const PostCommentsContext = createContext<PostCommentsController | null>(null)
+
+function usePostCommentsContext(): PostCommentsController {
+  const ctx = useContext(PostCommentsContext)
+  if (!ctx) {
+    throw new Error('PostComments triggers/drawer must be used inside <PostCommentsProvider>.')
+  }
+  return ctx
+}
+
+/**
+ * 在文章阅读页外层共享评论线程数据、实时条数与右侧评论抽屉开关状态。
+ */
+export function PostCommentsProvider({
+  postId,
+  initialThreads = [],
+  children,
+}: {
+  postId: string
+  initialThreads?: PublicCommentThread[]
+  children: ReactNode
+}) {
+  const controller = usePostCommentsController(postId, initialThreads)
   return (
-    <section aria-label={t.comments.heading} className="mt-16 max-w-160 space-y-6 border-t pt-10">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <MessageSquareIcon className="size-4 text-muted-foreground" />
-          <h2 className="text-lg font-medium">{t.comments.heading}</h2>
-          {totalCount > 0 && (
-            <span className="text-sm text-muted-foreground">({totalCount})</span>
-          )}
-        </div>
+    <PostCommentsContext.Provider value={controller}>
+      {children}
+    </PostCommentsContext.Provider>
+  )
+}
+
+/** 桌面端右侧阅读辅栏中的「评论 (N)」抽屉入口。 */
+export function PostCommentsSidebarTrigger() {
+  const { t } = useI18n()
+  const { totalCount, setDrawerOpen } = usePostCommentsContext()
+
+  return (
+    <Button
+      type="button"
+      variant="quiet"
+      size="text"
+      onClick={() => setDrawerOpen(true)}
+    >
+      <MessageSquareIcon />
+      <span>
+        {t.comments.heading}
+        {totalCount > 0 ? ` (${totalCount})` : ''}
+      </span>
+    </Button>
+  )
+}
+
+/** 移动端底部居中悬浮 Dock 中的评论抽屉触发胶囊。 */
+export function PostCommentsDockTrigger() {
+  const { t } = useI18n()
+  const { totalCount, setDrawerOpen } = usePostCommentsContext()
+
+  return (
+    <MobileDockButton
+      icon={<MessageSquareIcon />}
+      label={t.comments.heading}
+      badge={totalCount > 0 ? totalCount : undefined}
+      onClick={() => setDrawerOpen(true)}
+    />
+  )
+}
+
+/** 正文末尾的轻量级单行讨论入口栏（仅提示数量并提供打开评论抽屉的按钮）。 */
+export function PostCommentsSummaryBar() {
+  const { t } = useI18n()
+  const { totalCount, setDrawerOpen } = usePostCommentsContext()
+
+  return (
+    <div className="mt-14 flex max-w-160 flex-wrap items-center justify-between gap-3 border-t border-border pt-6">
+      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <MessageSquareIcon className="size-4 shrink-0" aria-hidden="true" />
+        <span>{t.blog.discussionSummary(totalCount)}</span>
       </div>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={() => setDrawerOpen(true)}
+      >
+        <MessageSquareIcon />
+        <span>{t.blog.openCommentsDrawer}</span>
+      </Button>
+    </div>
+  )
+}
+
+function PostCommentsThreadBody({
+  controller,
+  embedded = false,
+}: {
+  controller: PostCommentsController
+  embedded?: boolean
+}) {
+  const { t } = useI18n()
+  const {
+    pathname,
+    isAdmin,
+    isBlocked,
+    isSignedIn,
+    canInteract,
+    threads,
+    totalCount,
+    body,
+    setBody,
+    replyTarget,
+    setReplyTarget,
+    replyBody,
+    setReplyBody,
+    editingId,
+    setEditingId,
+    editBody,
+    setEditBody,
+    pendingDeleteId,
+    setPendingDeleteId,
+    busy,
+    feedback,
+    replyTextareaRef,
+    handleSubmitTopLevel,
+    handleSubmitReply,
+    handleSaveEdit,
+    handleConfirmDelete,
+    handleModerate,
+    handleComposerKeyDown,
+    openReplyBox,
+  } = controller
+
+  return (
+    <section
+      aria-label={t.comments.heading}
+      className={embedded ? 'space-y-5' : 'mt-16 max-w-160 space-y-6 border-t pt-10'}
+    >
+      {!embedded && (
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <MessageSquareIcon className="size-4 text-muted-foreground" />
+            <h2 className="text-lg font-medium">{t.comments.heading}</h2>
+            {totalCount > 0 && (
+              <span className="text-sm text-muted-foreground">({totalCount})</span>
+            )}
+          </div>
+        </div>
+      )}
 
       {feedback && (
         <p
@@ -668,4 +848,43 @@ export function PostComments({
       </AlertDialog>
     </section>
   )
+}
+
+/** 右侧滑出评论区抽屉（承接完整留言与楼中楼讨论，避免超长评论推高正文页脚）。 */
+export function PostCommentsDrawer() {
+  const { t } = useI18n()
+  const controller = usePostCommentsContext()
+
+  return (
+    <Sheet open={controller.drawerOpen} onOpenChange={controller.setDrawerOpen}>
+      <SheetContent
+        side="right"
+        aria-describedby={undefined}
+        className="w-[min(94vw,30rem)] gap-0 p-0"
+      >
+        <div className="flex items-center gap-2 border-b border-border px-4 py-3.5 pr-12 sm:px-5">
+          <MessageSquareIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+          <SheetTitle className="text-sm font-medium">
+            {t.comments.heading}
+            {controller.totalCount > 0 ? ` (${controller.totalCount})` : ''}
+          </SheetTitle>
+        </div>
+        <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-5">
+          <PostCommentsThreadBody controller={controller} embedded />
+        </div>
+      </SheetContent>
+    </Sheet>
+  )
+}
+
+/** 独立内联渲染的评论区组件（兼容直接挂载场景与单元测试）。 */
+export function PostComments({
+  postId,
+  initialThreads = [],
+}: {
+  postId: string
+  initialThreads?: PublicCommentThread[]
+}) {
+  const controller = usePostCommentsController(postId, initialThreads)
+  return <PostCommentsThreadBody controller={controller} />
 }

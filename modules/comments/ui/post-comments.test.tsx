@@ -2,7 +2,14 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { I18nProvider } from '@/lib/i18n'
 import type { PublicCommentThread } from '../model'
-import { PostComments } from './post-comments'
+import {
+  PostComments,
+  PostCommentsDockTrigger,
+  PostCommentsDrawer,
+  PostCommentsProvider,
+  PostCommentsSidebarTrigger,
+  PostCommentsSummaryBar,
+} from './post-comments'
 
 const mocks = vi.hoisted(() => ({
   useSession: vi.fn(),
@@ -171,5 +178,24 @@ describe('PostComments 纯文本评论区组件', () => {
         postId: sampleThread.postId,
       })
     })
+  })
+
+  it('抽屉模式在正文中展示轻量计数条，点击入口后在右侧抽屉渲染完整评论线程', () => {
+    render(
+      <PostCommentsProvider postId={sampleThread.postId} initialThreads={[sampleThread]}>
+        <PostCommentsSidebarTrigger />
+        <PostCommentsDockTrigger />
+        <PostCommentsSummaryBar />
+        <PostCommentsDrawer />
+      </PostCommentsProvider>,
+    )
+
+    expect(screen.getByText('Discussion · 1 comment')).toBeDefined()
+    expect(screen.queryByRole('region', { name: 'Comments' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'View & comment' }))
+
+    const drawerRegion = screen.getByRole('region', { name: 'Comments' })
+    expect(drawerRegion.textContent).toContain('Hello **not markdown**')
   })
 })

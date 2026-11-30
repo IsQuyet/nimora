@@ -39,6 +39,7 @@ test('普通 GitHub 用户评论（默认仅本人与作者可见）到管理员
   await expect(page.getByRole('button', { name: 'Admin menu', exact: true })).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'Edit this post', exact: true })).toHaveCount(0)
 
+  await page.getByRole('button', { name: 'View & comment', exact: true }).click()
   const commentsSection = page.getByRole('region', { name: 'Comments' })
   await commentsSection.getByPlaceholder('Write a comment in plain text…').fill('这是一条仅作者和本人可见的评论 **raw**')
   await commentsSection.getByRole('button', { name: 'Post comment', exact: true }).click()
@@ -54,6 +55,7 @@ test('普通 GitHub 用户评论（默认仅本人与作者可见）到管理员
   await expect(guestPage.getByRole('navigation', { name: 'Admin sections' })).toHaveCount(0)
 
   await guestPage.goto(`${runtime.origin}${postPath}`)
+  await guestPage.getByRole('button', { name: 'View & comment', exact: true }).click()
   const guestComments = guestPage.getByRole('region', { name: 'Comments' })
   await expect(guestComments.getByText('这是一条仅作者和本人可见的评论 **raw**')).toHaveCount(0)
   await expect(guestComments.getByText('No curated comments yet.')).toBeVisible()
@@ -70,6 +72,7 @@ test('普通 GitHub 用户评论（默认仅本人与作者可见）到管理员
   await expect(adminPage.getByText('Comment curated and published.')).toBeVisible()
 
   await adminPage.goto(`${runtime.origin}${postPath}`)
+  await adminPage.getByRole('button', { name: 'View & comment', exact: true }).click()
   const adminComments = adminPage.getByRole('region', { name: 'Comments' })
   await adminComments.getByRole('button', { name: 'Reply', exact: true }).first().click()
   await adminComments.getByPlaceholder(/Reply to @/).fill('Admin level-2 reply')
@@ -83,8 +86,9 @@ test('普通 GitHub 用户评论（默认仅本人与作者可见）到管理员
   await expect(adminComments.getByText('Nested follow-up flattened')).toBeVisible()
   await expect(adminComments.getByText('@Local administrator').first()).toBeVisible()
 
-  // 匿名访客刷新文章页后现在可见已精选评论与作者两级扁平回复
+  // 匿名访客刷新文章页并打开评论抽屉后现在可见已精选评论与作者两级扁平回复
   await guestPage.reload()
+  await guestPage.getByRole('button', { name: 'View & comment', exact: true }).click()
   await expect(guestPage.getByText('这是一条仅作者和本人可见的评论 **raw**')).toBeVisible()
   await expect(guestPage.getByText('Admin level-2 reply')).toBeVisible()
   await expect(guestPage.getByText('Nested follow-up flattened')).toBeVisible()
