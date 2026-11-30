@@ -138,8 +138,9 @@ function ShikiCodeBlockNodeView({ node, updateAttributes, editor }: NodeViewProp
             )}
             <button
               type="button"
+              aria-label={copied ? 'Copied' : 'Copy'}
               onClick={() => void handleCopy()}
-              className="inline-flex h-6 cursor-pointer items-center gap-1 rounded px-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="inline-flex h-7 cursor-pointer items-center gap-1 rounded px-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             >
               {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
             </button>

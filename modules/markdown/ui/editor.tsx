@@ -22,6 +22,7 @@ import { BubbleMenu } from '@tiptap/react/menus'
 import StarterKit from '@tiptap/starter-kit'
 import {
   BoldIcon,
+  CheckIcon,
   Code2Icon,
   CodeIcon,
   Heading2Icon,
@@ -34,6 +35,7 @@ import {
   SigmaIcon,
   StrikethroughIcon,
   Trash2Icon,
+  XIcon,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -604,14 +606,15 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
               <Button
                 type="button"
                 size="sm"
-                variant={manualInsertOpen ? 'secondary' : 'ghost'}
+                variant="ghost"
+                aria-pressed={manualInsertOpen}
                 onClick={() => {
                   setSlashState(null)
                   setManualInsertOpen(open => !open)
                 }}
                 aria-expanded={manualInsertOpen}
               >
-                <PlusIcon className="size-3.5" />
+                <PlusIcon />
                 {t.editor.insertBlock}
               </Button>
             )}
@@ -628,19 +631,21 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
             <Button
               type="button"
               size="sm"
-              variant={viewMode === 'visual' ? 'secondary' : 'ghost'}
+              variant={viewMode === 'visual' ? 'default' : 'ghost'}
+              aria-pressed={viewMode === 'visual'}
               onClick={() => {
                 setManualInsertOpen(false)
                 setViewMode('visual')
               }}
             >
-              <PenLineIcon className="size-3.5" />
+              <PenLineIcon />
               {t.editor.modeVisual}
             </Button>
             <Button
               type="button"
               size="sm"
-              variant={viewMode === 'source' ? 'secondary' : 'ghost'}
+              variant={viewMode === 'source' ? 'default' : 'ghost'}
+              aria-pressed={viewMode === 'source'}
               onClick={() => {
                 setSlashState(null)
                 setManualInsertOpen(false)
@@ -648,7 +653,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
                 setViewMode('source')
               }}
             >
-              <Code2Icon className="size-3.5" />
+              <Code2Icon />
               {t.editor.modeSource}
             </Button>
           </div>
@@ -705,9 +710,11 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
             className="h-8 min-w-48 flex-1 font-mono text-xs"
           />
           <Button type="button" size="sm" onClick={applyMathEdit}>
+            <CheckIcon />
             {t.editor.applyBtn}
           </Button>
           <Button type="button" size="sm" variant="ghost" onClick={() => setMathTarget(null)}>
+            <XIcon />
             {t.editor.cancelBtn}
           </Button>
           <Button
@@ -718,7 +725,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
             className="text-destructive hover:text-destructive"
             onClick={deleteMathNode}
           >
-            <Trash2Icon className="size-3.5" />
+            <Trash2Icon />
           </Button>
         </div>
       )}
@@ -750,9 +757,10 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
                     }
                   }}
                   placeholder={t.editor.linkPlaceholder}
-                  className="h-7 w-44 text-xs"
+                  className="h-8 w-44 text-sm"
                 />
-                <Button type="button" size="sm" className="h-7 px-2 text-xs" onClick={applyLinkFromBubble}>
+                <Button type="button" size="sm" onClick={applyLinkFromBubble}>
+                  <CheckIcon />
                   {t.editor.applyBtn}
                 </Button>
                 {editor.isActive('link') && (
@@ -766,7 +774,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
                       setLinkInputOpen(false)
                     }}
                   >
-                    <Link2OffIcon className="size-3.5" />
+                    <Link2OffIcon />
                   </Button>
                 )}
               </div>
@@ -775,68 +783,75 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
                 <Button
                   type="button"
                   size="icon-sm"
-                  variant={editor.isActive('heading', { level: 2 }) ? 'secondary' : 'ghost'}
+                  variant="ghost"
+                  aria-pressed={editor.isActive('heading', { level: 2 })}
                   aria-label={t.editor.heading2}
                   title={t.editor.heading2}
                   onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
                 >
-                  <Heading2Icon className="size-3.5" />
+                  <Heading2Icon />
                 </Button>
                 <Button
                   type="button"
                   size="icon-sm"
-                  variant={editor.isActive('heading', { level: 3 }) ? 'secondary' : 'ghost'}
+                  variant="ghost"
+                  aria-pressed={editor.isActive('heading', { level: 3 })}
                   aria-label={t.editor.heading3}
                   title={t.editor.heading3}
                   onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
                 >
-                  <Heading3Icon className="size-3.5" />
+                  <Heading3Icon />
                 </Button>
                 <span aria-hidden="true" className="mx-0.5 h-4 w-px bg-border" />
                 <Button
                   type="button"
                   size="icon-sm"
-                  variant={editor.isActive('bold') ? 'secondary' : 'ghost'}
+                  variant="ghost"
+                  aria-pressed={editor.isActive('bold')}
                   aria-label={t.editor.bold}
                   title={`${t.editor.bold} (Ctrl+B)`}
                   onClick={() => editor.chain().focus().toggleBold().run()}
                 >
-                  <BoldIcon className="size-3.5" />
+                  <BoldIcon />
                 </Button>
                 <Button
                   type="button"
                   size="icon-sm"
-                  variant={editor.isActive('italic') ? 'secondary' : 'ghost'}
+                  variant="ghost"
+                  aria-pressed={editor.isActive('italic')}
                   aria-label={t.editor.italic}
                   title={`${t.editor.italic} (Ctrl+I)`}
                   onClick={() => editor.chain().focus().toggleItalic().run()}
                 >
-                  <ItalicIcon className="size-3.5" />
+                  <ItalicIcon />
                 </Button>
                 <Button
                   type="button"
                   size="icon-sm"
-                  variant={editor.isActive('strike') ? 'secondary' : 'ghost'}
+                  variant="ghost"
+                  aria-pressed={editor.isActive('strike')}
                   aria-label={t.editor.strikethrough}
                   title={t.editor.strikethrough}
                   onClick={() => editor.chain().focus().toggleStrike().run()}
                 >
-                  <StrikethroughIcon className="size-3.5" />
+                  <StrikethroughIcon />
                 </Button>
                 <Button
                   type="button"
                   size="icon-sm"
-                  variant={editor.isActive('code') ? 'secondary' : 'ghost'}
+                  variant="ghost"
+                  aria-pressed={editor.isActive('code')}
                   aria-label={t.editor.inlineCode}
                   title={`${t.editor.inlineCode} (Ctrl+E)`}
                   onClick={() => editor.chain().focus().toggleCode().run()}
                 >
-                  <CodeIcon className="size-3.5" />
+                  <CodeIcon />
                 </Button>
                 <Button
                   type="button"
                   size="icon-sm"
-                  variant={editor.isActive('link') ? 'secondary' : 'ghost'}
+                  variant="ghost"
+                  aria-pressed={editor.isActive('link')}
                   aria-label={t.editor.link}
                   title={t.editor.link}
                   onClick={() => {
@@ -845,7 +860,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
                     setLinkInputOpen(true)
                   }}
                 >
-                  <Link2Icon className="size-3.5" />
+                  <Link2Icon />
                 </Button>
                 <Button
                   type="button"
@@ -855,7 +870,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
                   title="$$"
                   onClick={wrapSelectionAsInlineMath}
                 >
-                  <SigmaIcon className="size-3.5" />
+                  <SigmaIcon />
                 </Button>
               </>
             )}
@@ -905,12 +920,13 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
               type="button"
               role="option"
               aria-selected={idx === slashIndex}
+              onMouseEnter={() => setSlashIndex(idx)}
               onMouseDown={event => {
                 event.preventDefault()
                 applySlashItem(item)
               }}
               className={cn(
-                'flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm transition-colors',
+                'flex w-full cursor-pointer select-none items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm transition-colors',
                 idx === slashIndex ? 'bg-accent text-accent-foreground' : 'hover:bg-accent/60',
               )}
             >
