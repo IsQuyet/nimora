@@ -27,6 +27,8 @@ export type AnimatedBackgroundProps = {
   className?: string
   transition?: Transition
   enableHover?: boolean
+  /** 让子项占满容器宽度（适用于纵向列表或网格卡片）。 */
+  fullWidth?: boolean
 }
 
 export function AnimatedBackground({
@@ -37,6 +39,7 @@ export function AnimatedBackground({
   className,
   transition,
   enableHover = false,
+  fullWidth = false,
 }: AnimatedBackgroundProps) {
   const [internalActiveId, setInternalActiveId] = useState<string | null>(
     defaultValue ?? null,
@@ -60,18 +63,40 @@ export function AnimatedBackground({
 
     const interactionProps = enableHover
       ? {
-          onMouseEnter: () => handleSetActiveId(id),
-          onMouseLeave: () => handleSetActiveId(null),
+          onMouseEnter: (event: React.MouseEvent<HTMLElement>) => {
+            handleSetActiveId(id)
+            child.props.onMouseEnter?.(event)
+          },
+          onMouseLeave: (event: React.MouseEvent<HTMLElement>) => {
+            handleSetActiveId(null)
+            child.props.onMouseLeave?.(event)
+          },
+          onFocus: (event: React.FocusEvent<HTMLElement>) => {
+            handleSetActiveId(id)
+            child.props.onFocus?.(event)
+          },
+          onBlur: (event: React.FocusEvent<HTMLElement>) => {
+            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+              handleSetActiveId(null)
+            }
+            child.props.onBlur?.(event)
+          },
         }
       : {
-          onClick: () => handleSetActiveId(id),
+          onClick: (event: React.MouseEvent<HTMLElement>) => {
+            handleSetActiveId(id)
+            child.props.onClick?.(event)
+          },
         }
 
     return cloneElement(
       child,
       {
         key: index,
-        className: cn('relative inline-flex', child.props.className),
+        className: cn(
+          fullWidth ? 'relative flex w-full' : 'relative inline-flex',
+          child.props.className,
+        ),
         'data-checked': activeId === id ? 'true' : 'false',
         ...interactionProps,
       },
@@ -80,7 +105,7 @@ export function AnimatedBackground({
           {activeId === id && (
             <motion.div
               layoutId={`background-${uniqueId}`}
-              className={cn('absolute inset-0', className)}
+              className={cn('pointer-events-none absolute inset-0', className)}
               transition={transition}
               initial={{ opacity: (value ?? defaultValue) ? 1 : 0 }}
               animate={{
@@ -92,7 +117,7 @@ export function AnimatedBackground({
             />
           )}
         </AnimatePresence>
-        <div className="z-10">{child.props.children}</div>
+        <div className="z-10 w-full">{child.props.children}</div>
       </>,
     )
   })

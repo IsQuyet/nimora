@@ -70,4 +70,27 @@ describe('背景选中状态', () => {
     )
     expect(selected('A')).toBe('false')
   })
+
+  it('悬停模式下支持键盘 focus/blur 联动，且透传子元素自身事件', () => {
+    const childClick = vi.fn()
+    render(
+      <AnimatedBackground enableHover fullWidth>
+        <button data-id="a" onClick={childClick}>A</button>
+        <button data-id="b">B</button>
+      </AnimatedBackground>,
+    )
+    const buttonA = screen.getByRole('button', { name: 'A' })
+    fireEvent.focus(buttonA)
+    expect(selected('A')).toBe('true')
+    fireEvent.blur(buttonA, { relatedTarget: null })
+    expect(selected('A')).toBe('false')
+
+    render(
+      <AnimatedBackground>
+        <button data-id="x" onClick={childClick}>X</button>
+      </AnimatedBackground>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'X' }))
+    expect(childClick).toHaveBeenCalledOnce()
+  })
 })

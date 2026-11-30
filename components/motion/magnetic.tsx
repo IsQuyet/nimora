@@ -12,14 +12,24 @@ const SPRING_CONFIG = { stiffness: 26.7, damping: 4.1, mass: 0.2 }
 
 export type MagneticProps = {
   children: React.ReactNode
+  className?: string
   intensity?: number
   range?: number
   actionArea?: 'self' | 'parent' | 'global'
   springOptions?: SpringOptions
 }
 
+function canUseMagnetic(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
+  return (
+    window.matchMedia('(hover: hover) and (pointer: fine)').matches &&
+    !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  )
+}
+
 export function Magnetic({
   children,
+  className,
   intensity = 0.6,
   range = 100,
   actionArea = 'self',
@@ -35,6 +45,12 @@ export function Magnetic({
   const springY = useSpring(y, springOptions)
 
   useEffect(() => {
+    if (!canUseMagnetic()) {
+      x.set(0)
+      y.set(0)
+      return
+    }
+
     const calculateDistance = (e: MouseEvent) => {
       if (ref.current) {
         const rect = ref.current.getBoundingClientRect()
@@ -97,6 +113,7 @@ export function Magnetic({
   return (
     <motion.div
       ref={ref}
+      className={className ?? 'inline-block'}
       onMouseEnter={actionArea === 'self' ? handleMouseEnter : undefined}
       onMouseLeave={actionArea === 'self' ? handleMouseLeave : undefined}
       style={{
