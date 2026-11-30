@@ -44,6 +44,9 @@ vi.mock('./version-comparison', () => ({
       <article aria-label="Current editor text"><p>{compared.title}</p><p>{compared.description}</p><p>{compared.body}</p></article>
     </section>
   ),
+  MarkdownVisualBlockDiff: ({ before, after }: { before: string; after: string }) => (
+    <div>{`${before} -> ${after}`}</div>
+  ),
 }))
 const historyAction = vi.hoisted(() => ({ list: vi.fn(), readSnapshot: vi.fn() }))
 vi.mock('../server/actions/comparison', () => ({ readPublishedPostAction: comparisonAction.read }))
@@ -336,25 +339,32 @@ describe('明确保存与本机恢复编辑器', () => {
     expect(server?.body).toBe('Explicit server protection')
   })
 
-  it('恢复本机文本保留源分支，不上传恢复结果', async () => {
+  it('本机恢复副本静默收纳在历史抽屉中，不阻断编辑且可按需恢复并保留源分支', async () => {
     const source = copy('Recovered local text')
     local.copies.set(source.sessionId, source)
     render(<PostEditor postId={id} initial={initial} transport={connection} />)
-    const recovery = await screen.findByRole('region', { name: 'Local recovery copies' })
-    fireEvent.click(within(recovery).getByRole('button', { name: 'Recover this copy' }))
+    await ready()
+    expect(screen.queryByRole('region', { name: 'Local recovery copies' })).toBeNull()
+    expect(body().value).toBe('# First body')
+
+    fireEvent.click(screen.getAllByRole('button', { name: /^History/ })[0])
+    const localSection = await screen.findByRole('region', { name: 'Local browser drafts' })
+    fireEvent.click(within(localSection).getByRole('button', { name: 'Load draft' }))
     await waitFor(() => expect(body().value).toBe('Recovered local text'))
     expect(local.copies.get(source.sessionId)).toEqual(source)
     expect(write).not.toHaveBeenCalled()
     expect(server).toEqual(initial)
   })
 
-  it('远端挂起时仍能选择本机恢复副本', async () => {
+  it('远端挂起时仍可在历史抽屉中选择本机恢复副本', async () => {
     const source = copy('Offline recovery text')
     local.copies.set(source.sessionId, source)
     const checking = Promise.withResolvers<Awaited<ReturnType<WritingTransport['read']>>>()
     read.mockReturnValueOnce(checking.promise)
     render(<PostEditor postId={id} initial={initial} transport={connection} />)
-    await screen.findByRole('region', { name: 'Local recovery copies' })
+    fireEvent.click(screen.getAllByRole('button', { name: /^History/ })[0])
+    const localSection = await screen.findByRole('region', { name: 'Local browser drafts' })
+    expect(within(localSection).getByText('Local draft')).toBeDefined()
     expect(write).not.toHaveBeenCalled()
     await act(async () => checking.resolve({ status: 'success', value: initial }))
   })
@@ -364,8 +374,9 @@ describe('明确保存与本机恢复编辑器', () => {
     const source = copy('Newer local text', pending)
     local.copies.set(source.sessionId, source)
     render(<PostEditor postId={id} initial={initial} transport={connection} />)
-    const recovery = await screen.findByRole('region', { name: 'Local recovery copies' })
-    fireEvent.click(within(recovery).getByRole('button', { name: 'Recover this copy' }))
+    fireEvent.click(screen.getAllByRole('button', { name: /^History/ })[0])
+    const localSection = await screen.findByRole('region', { name: 'Local browser drafts' })
+    fireEvent.click(within(localSection).getByRole('button', { name: 'Load draft' }))
     await screen.findByRole('button', { name: 'Retry previous publish' })
     expect(inspect).toHaveBeenCalledWith({ postId: id, operationId: pending.operationId })
     expect(body().value).toBe('Newer local text')
@@ -390,14 +401,15 @@ describe('明确保存与本机恢复编辑器', () => {
     const source = copy('Old local text')
     local.copies.set(source.sessionId, source)
     render(<PostEditor postId={id} initial={initial} transport={connection} />)
-    const recovery = await screen.findByRole('region', { name: 'Local recovery copies' })
+    fireEvent.click(screen.getAllByRole('button', { name: /^History/ })[0])
+    const localSection = await screen.findByRole('region', { name: 'Local browser drafts' })
 
-    fireEvent.click(within(recovery).getByRole('button', { name: 'Delete local copy' }))
+    fireEvent.click(within(localSection).getByRole('button', { name: 'Delete local copy' }))
     expect(screen.getByText('Discard local recovery copy?')).toBeDefined()
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(local.copies.has(source.sessionId)).toBe(true)
 
-    fireEvent.click(within(recovery).getByRole('button', { name: 'Delete local copy' }))
+    fireEvent.click(within(localSection).getByRole('button', { name: 'Delete local copy' }))
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
     await waitFor(() => expect(local.copies.has(source.sessionId)).toBe(false))
     expect(write).not.toHaveBeenCalled()
@@ -408,7 +420,6 @@ describe('明确保存与本机恢复编辑器', () => {
     await ready()
     fireEvent.change(body(), { target: { value: 'Unsaved text' } })
     const nativeConfirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
-    fireEvent.click(screen.getByRole('link', { name: 'Download saved draft' }))
     fireEvent.click(screen.getByRole('link', { name: 'New tab login' }))
     expect(nativeConfirm).not.toHaveBeenCalled()
 
@@ -497,7 +508,7 @@ describe('明确保存与本机恢复编辑器', () => {
     expect(write).not.toHaveBeenCalled()
   })
 
-  it('就地编辑静默收纳本地草稿至底部抽屉，支持恢复本地草稿与载入服务端修订', async () => {
+  it('就地编辑从已发布正文起步，并将未发布草稿安静收纳在历史抽屉中按需载入', async () => {
     const source = copy('Quiet local copy')
     local.copies.set(source.sessionId, source)
 
@@ -514,25 +525,26 @@ describe('明确保存与本机恢复编辑器', () => {
     )
 
     await ready()
-    // 就地编辑主栏不直接弹出大块恢复卡片
     expect(screen.queryByRole('region', { name: 'Local recovery copies' })).toBeNull()
-    expect(body().value).toBe('# First body')
+    expect(body().value).toBe('# Published body')
 
-    // 点开底部「Drafts & versions」抽屉后可见本地草稿与服务端修订
-    fireEvent.click(screen.getByRole('button', { name: /Drafts & versions/ }))
-    const localSection = await screen.findByRole('region', { name: 'Local drafts (this browser)' })
+    // 点开右侧「历史」抽屉后可见服务端未发布草稿、本机草稿与历史快照
+    fireEvent.click(screen.getAllByRole('button', { name: /^History/ })[0])
+    const serverDraftSection = await screen.findByRole('region', { name: 'Unpublished server draft' })
+    expect(within(serverDraftSection).getByText('Server draft')).toBeDefined()
+    const localSection = await screen.findByRole('region', { name: 'Local browser drafts' })
     expect(within(localSection).getByText('Local draft')).toBeDefined()
     fireEvent.click(within(localSection).getByRole('button', { name: 'Load draft' }))
     await waitFor(() => expect(body().value).toBe('Quiet local copy'))
 
-    // 重新打开抽屉并载入服务端修订快照
-    fireEvent.click(screen.getByRole('button', { name: /Drafts & versions/ }))
-    const serverSection = await screen.findByRole('region', { name: 'Server revisions' })
+    // 重新打开抽屉并载入历史快照
+    fireEvent.click(screen.getAllByRole('button', { name: /^History/ })[0])
+    const serverSection = await screen.findByRole('region', { name: 'Saved snapshots' })
     fireEvent.click(within(serverSection).getByRole('button', { name: 'Load into editor' }))
     await waitFor(() => expect(body().value).toBe('# Restored from drawer'))
   })
 
-  it('就地编辑确认放弃修改退出后删除当前会话的本地临时副本', async () => {
+  it('就地编辑暂不保存并退出后保留本机草稿于历史抽屉而不主动销毁', async () => {
     const onExitInline = vi.fn()
     render(
       <PostEditor
@@ -553,11 +565,11 @@ describe('明确保存与本机恢复编辑器', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Exit inline editor' }))
     const dialog = await screen.findByRole('alertdialog')
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Discard & exit' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Exit without saving' }))
 
     await waitFor(() => {
       expect(onExitInline).toHaveBeenCalledTimes(1)
-      expect(local.copies.size).toBe(0)
+      expect(local.copies.size).toBe(1)
     })
   })
 })

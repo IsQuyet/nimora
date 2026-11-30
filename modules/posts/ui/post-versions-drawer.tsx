@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { CheckIcon, ExternalLinkIcon, EyeIcon, FileTextIcon, HistoryIcon, RotateCcwIcon, Trash2Icon } from 'lucide-react'
+import { CheckIcon, DownloadIcon, ExternalLinkIcon, EyeIcon, FileTextIcon, HistoryIcon, RotateCcwIcon, Trash2Icon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Sheet,
@@ -12,7 +12,7 @@ import {
 import { formatDate, useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import type { PostRevisionHistory, PostRevisionSummary } from '../history'
-import type { PostContent, PostRevision } from '../model'
+import { samePostContent, type DraftPost, type PostContent, type PostRevision } from '../model'
 import {
   listRevisionDrawerAction,
   readRevisionSnapshotAction,
@@ -26,21 +26,23 @@ type PostVersionsDrawerProps = {
   postId: string
   hasRemote: boolean
   currentContent?: PostContent
+  serverDraft?: DraftPost | null
+  showServerDraft?: boolean
   localCopies: readonly RecoveryCopy[]
   onRecoverLocal: (copy: RecoveryCopy) => void
   onDeleteLocal: (sessionId: string) => void
   onLoadRevision: (content: PostContent) => void
 }
 
-function contentFromRevision(revision: PostRevision): PostContent {
+function contentFromFields(source: PostContent): PostContent {
   return {
-    title: revision.title,
-    description: revision.description,
-    body: revision.body,
-    category: revision.category,
-    tags: [...revision.tags],
-    coverImage: revision.coverImage,
-    customPublishedAt: revision.customPublishedAt,
+    title: source.title,
+    description: source.description,
+    body: source.body,
+    category: source.category,
+    tags: [...source.tags],
+    coverImage: source.coverImage,
+    customPublishedAt: source.customPublishedAt,
   }
 }
 
@@ -50,6 +52,8 @@ export function PostVersionsDrawer({
   postId,
   hasRemote,
   currentContent,
+  serverDraft = null,
+  showServerDraft = false,
   localCopies,
   onRecoverLocal,
   onDeleteLocal,
@@ -136,9 +140,16 @@ export function PostVersionsDrawer({
   async function handleApplyRevision(revisionId: number) {
     const snapshot = await ensureSnapshot(revisionId)
     if (!snapshot) return
-    onLoadRevision(contentFromRevision(snapshot))
+    onLoadRevision(contentFromFields(snapshot))
     onOpenChange(false)
   }
+
+  const displayServerDraft =
+    showServerDraft &&
+    serverDraft &&
+    (!currentContent || !samePostContent(serverDraft, currentContent))
+      ? serverDraft
+      : null
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -156,6 +167,63 @@ export function PostVersionsDrawer({
         </div>
 
         <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-4 py-4 sm:px-5">
+            {displayServerDraft && (
+              <section aria-label={t.posts.serverDraftSection} className="space-y-3">
+                <h3 className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                  <FileTextIcon className="size-3.5" />
+                  <span>{t.posts.serverDraftSection}</span>
+                </h3>
+                <div className="space-y-2.5 rounded-lg border border-border bg-background/60 p-3">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-foreground">
+                          {t.posts.serverDraftBadge}
+                        </span>
+                        <span className="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">
+                          {t.posts.revisionNumber(displayServerDraft.revisionId)}
+                        </span>
+                        <span className="text-sm font-medium text-foreground">
+                          {displayServerDraft.title || t.posts.untitledDraft}
+                        </span>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        <time dateTime={displayServerDraft.updatedAt}>
+                          {formatDate(displayServerDraft.updatedAt, locale, 'short')}
+                        </time>
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        onLoadRevision(contentFromFields(displayServerDraft))
+                        onOpenChange(false)
+                      }}
+                    >
+                      <CheckIcon />
+                      {t.posts.loadServerDraftBtn}
+                    </Button>
+                  </div>
+                  {currentContent && (
+                    <details>
+                      <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground">
+                        {t.posts.previewRevisionBtn}
+                      </summary>
+                      <div className="mt-2 max-h-48 overflow-y-auto rounded-md border border-border bg-muted/20 p-2.5">
+                        <MarkdownVisualBlockDiff
+                          before={currentContent.body}
+                          after={displayServerDraft.body}
+                          compact
+                        />
+                      </div>
+                    </details>
+                  )}
+                </div>
+              </section>
+            )}
+
             <section aria-label={t.posts.localDraftsSection} className="space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
@@ -236,13 +304,23 @@ export function PostVersionsDrawer({
                   <span>{t.posts.serverRevisionsSection}</span>
                 </h3>
                 {hasRemote && (
-                  <a
-                    href={routes.admin.postHistory(postId)}
-                    className="inline-flex items-center gap-1 text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
-                  >
-                    <span>{t.posts.openFullHistoryPage}</span>
-                    <ExternalLinkIcon className="size-3.5" aria-hidden="true" />
-                  </a>
+                  <div className="flex items-center gap-3">
+                    <a
+                      href={routes.admin.postExport(postId)}
+                      download
+                      className="inline-flex items-center gap-1 text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
+                    >
+                      <DownloadIcon className="size-3.5" aria-hidden="true" />
+                      <span>{t.posts.downloadSavedDraft}</span>
+                    </a>
+                    <a
+                      href={routes.admin.postHistory(postId)}
+                      className="inline-flex items-center gap-1 text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
+                    >
+                      <span>{t.posts.openFullHistoryPage}</span>
+                      <ExternalLinkIcon className="size-3.5" aria-hidden="true" />
+                    </a>
+                  </div>
                 )}
               </div>
 

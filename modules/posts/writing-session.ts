@@ -38,10 +38,14 @@ export type WritingSessionSnapshot = Readonly<{
 export type WritingSessionOptions = {
   postId: string
   initial: DraftPost | null
+  /** 可选初始展示正文（如就地编辑从线上发布版起步，而仍将 remote 指向服务端最新草稿）。 */
+  initialContent?: PostContent | null
   transport: WritingTransport
   recovery: RecoveryStore
-  /** 静默加载本地恢复副本（仅列在版本抽屉中，不强制弹出阻断卡片）。 */
+  /** 静默加载本地恢复副本（仅列在历史抽屉中，不强制弹出阻断卡片）。 */
   passiveRecovery?: boolean
+  /** 连续编辑时的本地持久化防抖毫秒数（0 表示立即持久化）。 */
+  persistDebounceMs?: number
   // 返回 true 表示 UI 已识别并转交控制流。钩子自身不抛出，也不接管普通网络失败。
   handleControlFlow?: (error: unknown) => boolean
 }
@@ -113,11 +117,14 @@ export class WritingSession {
   private readonly transport: WritingTransport
   private readonly recovery: RecoveryStore
   private readonly passiveRecovery: boolean
+  private readonly persistDebounceMs: number
   private readonly handleControlFlow: WritingSessionOptions['handleControlFlow']
   private sessionId = crypto.randomUUID()
   private postId: string
   private content: PostContent
+  private cleanBaseline: PostContent | null
   private remote: DraftPost | null
+  private persistTimer: ReturnType<typeof setTimeout> | null = null
   private candidates: readonly RecoveryCopy[] = Object.freeze([])
   private pending: WritingCommand | null = null
   private manual: WritingCommand | null = null
@@ -150,15 +157,27 @@ export class WritingSession {
   private listeners = new Set<() => void>()
   private snapshot: WritingSessionSnapshot
 
-  constructor({ postId, initial, transport, recovery, passiveRecovery = false, handleControlFlow }: WritingSessionOptions) {
+  constructor({
+    postId,
+    initial,
+    initialContent = null,
+    transport,
+    recovery,
+    passiveRecovery = false,
+    persistDebounceMs = 0,
+    handleControlFlow,
+  }: WritingSessionOptions) {
     recoveryCopySchema.shape.postId.parse(postId)
     if (initial && initial.id !== postId) throw new Error('初始草稿与文档身份不一致。')
     this.postId = postId
     this.remote = initial ? freezeRemote(initial) : null
-    this.content = contentOf(initial ?? emptyContent())
+    const seed = initialContent ?? initial
+    this.cleanBaseline = seed ? contentOf(seed) : null
+    this.content = contentOf(seed ?? emptyContent())
     this.transport = transport
     this.recovery = recovery
     this.passiveRecovery = passiveRecovery
+    this.persistDebounceMs = Math.max(0, persistDebounceMs)
     this.handleControlFlow = handleControlFlow
     this.snapshot = this.buildSnapshot()
   }
@@ -191,8 +210,32 @@ export class WritingSession {
       this.serverIssue = null
       if (this.feedback?.status === 'invalid') this.feedback = null
     }
-    void this.persist()
+    this.schedulePersist()
     this.emit()
+  }
+
+  private clearPersistTimer(): boolean {
+    if (!this.persistTimer) return false
+    clearTimeout(this.persistTimer)
+    this.persistTimer = null
+    return true
+  }
+
+  private schedulePersist(): void {
+    if (this.persistDebounceMs <= 0) {
+      void this.persist()
+      return
+    }
+    this.clearPersistTimer()
+    this.persistTimer = setTimeout(() => {
+      this.persistTimer = null
+      void this.persist()
+    }, this.persistDebounceMs)
+  }
+
+  private async flushPersist(): Promise<boolean> {
+    this.clearPersistTimer()
+    return this.persist()
   }
 
   submit(intent: WritingIntent): void {
@@ -256,8 +299,10 @@ export class WritingSession {
     if (this.disposed) return
     const epoch = this.epoch
     const retryList = this.listError !== null
-    // 无论服务器是否已确认，都重新提交本机快照。这里不调度任何网络操作。
-    const saving = this.persist()
+    const hadPendingPersist = this.clearPersistTimer()
+    const saving = hadPendingPersist || this.putError || this.localStatus !== 'saved'
+      ? this.persist()
+      : Promise.resolve(true)
     if (retryList) await this.listCandidates(epoch)
     await saving
   }
@@ -269,7 +314,7 @@ export class WritingSession {
       selected = freezeCopy(copy)
     } catch (error) {
       this.managementError = messageOf(error, '本机恢复副本损坏，原有数据已保留。')
-      this.recoveryGate = true
+      this.recoveryGate = !this.passiveRecovery
       this.manual = null
       this.writeRequested = false
       this.replayRequested = false
@@ -280,6 +325,7 @@ export class WritingSession {
       this.postId = selected.postId
       this.content = contentOf(selected.content)
       this.remote = selected.remote
+      this.cleanBaseline = selected.remote ? contentOf(selected.remote) : null
       this.pending = selected.pending
       this.needsCheck = true
     })
@@ -296,6 +342,7 @@ export class WritingSession {
     await this.changeBranch(() => {
       this.content = contentOf(current)
       this.remote = current
+      this.cleanBaseline = contentOf(current)
       this.needsCheck = true
     })
   }
@@ -305,6 +352,7 @@ export class WritingSession {
     await this.changeBranch(() => {
       this.postId = crypto.randomUUID()
       this.remote = null
+      this.cleanBaseline = null
     })
   }
 
@@ -346,6 +394,9 @@ export class WritingSession {
 
   dispose(): void {
     if (this.disposed) return
+    if (this.clearPersistTimer() && this.dirty()) {
+      void this.recovery.put(this.currentCopy()).catch(() => {})
+    }
     this.disposed = true
     this.epoch++
     this.transition++
@@ -355,7 +406,9 @@ export class WritingSession {
   }
 
   private dirty(): boolean {
-    return this.remote ? !samePostContent(this.content, this.remote) : nonempty(this.content)
+    return this.cleanBaseline
+      ? !samePostContent(this.content, this.cleanBaseline)
+      : nonempty(this.content)
   }
 
   private buildSnapshot(): WritingSessionSnapshot {
@@ -449,7 +502,7 @@ export class WritingSession {
     // 输入和服务器确认在等待期间都可能更新。只有最新完整分支已落本机，才能切换。
     while (true) {
       const revision = this.revision
-      const saved = await this.persist()
+      const saved = await this.flushPersist()
       if (this.disposed || this.transition !== transition || this.epoch !== epoch) return
       if (!saved) {
         this.switching = false
@@ -552,7 +605,7 @@ export class WritingSession {
     this.replayRequested = false
     this.sending = true
     this.emit()
-    await this.persist()
+    await this.flushPersist()
     if (this.disposed || this.epoch !== epoch) return
     if (this.switching) {
       this.sending = false
@@ -605,6 +658,7 @@ export class WritingSession {
 
   private confirm(command: WritingCommand, value: WritingAcknowledgement, via: 'write' | 'receipt'): void {
     this.remote = value.draft
+    this.cleanBaseline = value.draft
     this.pending = null
     this.writeRequested = false
     this.replayRequested = false

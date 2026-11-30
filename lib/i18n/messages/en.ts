@@ -515,17 +515,20 @@ export const enMessages = {
     stayOnPage: 'Stay on page',
     leavePageAction: 'Leave page',
     leaveInlineTitle: 'Leave inline editor?',
-    leaveInlineTail: 'Unsubmitted changes from this session will be discarded upon leaving.',
-    discardAndExitInline: 'Discard & exit',
+    leaveInlineTail: 'Unsubmitted edits remain saved locally in History.',
+    discardAndExitInline: 'Exit without saving',
     keepEditing: 'Keep editing',
-    versionsDrawerBtn: 'Drafts & versions',
-    versionsDrawerTitle: 'Local drafts & server revisions',
-    versionsDrawerDesc: 'Inspect unsaved local browser drafts or load an earlier server revision into the editor.',
-    localDraftsSection: 'Local drafts (this browser)',
+    versionsDrawerBtn: 'History',
+    versionsDrawerTitle: 'History',
+    versionsDrawerDesc: 'Inspect unpublished drafts and saved snapshots, or load any version into the editor.',
+    serverDraftSection: 'Unpublished server draft',
+    serverDraftBadge: 'Server draft',
+    loadServerDraftBtn: 'Load draft',
+    localDraftsSection: 'Local browser drafts',
     localDraftBadge: 'Local draft',
     noLocalDrafts: 'No saved local recovery drafts for this post.',
     loadLocalDraftBtn: 'Load draft',
-    serverRevisionsSection: 'Server revisions',
+    serverRevisionsSection: 'Saved snapshots',
     loadingRevisions: 'Loading server revisions…',
     noServerRevisions: 'No server revisions saved yet.',
     previewRevisionBtn: 'Preview',
@@ -641,7 +644,7 @@ export const enMessages = {
     quickSaveBtn: 'Save',
     quickInsertBtn: 'Insert',
     historyDockLabel: 'Revision quick actions',
-    openRevisionsDrawer: 'Revisions',
+    openRevisionsDrawer: 'History',
     revisionsDrawerDesc: 'Select any revision snapshot to compare or restore into the current draft.',
   },
   searchPage: {
@@ -1406,6 +1409,9 @@ export type Messages = {
     versionsDrawerBtn: string
     versionsDrawerTitle: string
     versionsDrawerDesc: string
+    serverDraftSection: string
+    serverDraftBadge: string
+    loadServerDraftBtn: string
     localDraftsSection: string
     localDraftBadge: string
     noLocalDrafts: string

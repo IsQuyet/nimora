@@ -6,12 +6,10 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
   ArrowLeftIcon,
-  ArrowRightIcon,
   ChevronLeftIcon,
   Code2Icon,
   Columns2Icon,
   CopyPlusIcon,
-  DownloadIcon,
   ExternalLinkIcon,
   HistoryIcon,
   ImagePlusIcon,
@@ -24,7 +22,6 @@ import {
   SaveIcon,
   SendIcon,
   SlidersHorizontalIcon,
-  Trash2Icon,
   XIcon,
 } from 'lucide-react'
 import {
@@ -150,8 +147,10 @@ export function PostEditor({
   const { session, snapshot } = useWritingSession({
     postId,
     initial,
+    initialContent: isInline && publishedContent ? publishedContent : null,
     transport: connection,
-    passiveRecovery: isInline,
+    passiveRecovery: true,
+    persistDebounceMs: 250,
   })
   const { content, remote, candidates, feedback, lastConfirmed, pending } = snapshot
   const settledBody = useSettled(content.body, COMPARISON_SETTLE_MS)
@@ -221,8 +220,14 @@ export function PostEditor({
     editContent({ [field]: value })
   }
 
-  const hasUnpublishedDraftChanges =
-    isInline && publishedContent !== null && !samePostContent(content, publishedContent)
+  const hasUnpublishedServerDraft = Boolean(
+    isInline &&
+    publishedContent &&
+    remote &&
+    !samePostContent(remote, publishedContent) &&
+    !samePostContent(remote, content),
+  )
+  const historyBadgeCount = candidates.length + (hasUnpublishedServerDraft ? 1 : 0)
 
   async function handleImageFiles(files: File[]) {
     const imageFile = files.find(file => ALLOWED_IMAGE_MIME.has(file.type))
@@ -436,9 +441,9 @@ export function PostEditor({
       >
         <HistoryIcon />
         <span className="sr-only">{t.posts.versionsDrawerBtn}</span>
-        {candidates.length > 0 && (
+        {historyBadgeCount > 0 && (
           <span className="rounded-full bg-muted px-1.5 py-0.5 text-xs font-medium text-foreground">
-            {candidates.length}
+            {historyBadgeCount}
           </span>
         )}
       </Button>
@@ -476,11 +481,6 @@ export function PostEditor({
                 </MagneticButton>
               </div>
               <div className="space-y-3">
-                {hasUnpublishedDraftChanges && (
-                  <p role="status" className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-                    {t.posts.unpublishedDraftNotice}
-                  </p>
-                )}
                 <div aria-label={t.posts.savingStatusLabel} aria-live="polite" className="space-y-1 text-sm text-muted-foreground">
                   <p>{snapshot.localStatus === 'saved' ? t.posts.localSaved : snapshot.localStatus === 'saving' ? t.posts.localSaving : snapshot.localStatus === 'failed' ? t.posts.localFailed : t.posts.localIdle}</p>
                   <p>{serverLabel}</p>
@@ -522,21 +522,13 @@ export function PostEditor({
                     </Link>
                   </Button>
                 ) : (
-                  <>
-                    {remote && (
-                      <nav aria-label={t.posts.draftToolsLabel} className="flex flex-wrap gap-x-6 gap-y-3 md:flex-col md:items-start">
-                        <Button asChild {...QUIET_BUTTON}>
-                          <a href={routes.admin.postHistory(snapshot.postId)}><HistoryIcon />{t.posts.revisionHistory}</a>
-                        </Button>
-                        <Button asChild {...QUIET_BUTTON}>
-                          <a href={routes.admin.postExport(snapshot.postId)} download><DownloadIcon />{t.posts.downloadSavedDraft}</a>
-                        </Button>
-                      </nav>
-                    )}
-                    <p className="w-full break-all font-mono text-xs text-muted-foreground/70">
-                      /blog/{snapshot.postId}
-                    </p>
-                  </>
+                  remote && (
+                    <nav aria-label={t.posts.draftToolsLabel} className="flex flex-wrap gap-x-6 gap-y-3 md:flex-col md:items-start">
+                      <Button asChild {...QUIET_BUTTON}>
+                        <a href={routes.admin.postHistory(snapshot.postId)}><HistoryIcon />{t.posts.revisionHistory}</a>
+                      </Button>
+                    </nav>
+                  )
                 )}
               </div>
             </div>
@@ -550,43 +542,6 @@ export function PostEditor({
                   {t.posts.backToPosts}
                 </Link>
               </Button>
-            )}
-
-            {snapshot.recoveryRequired && (
-              <section aria-label={t.posts.localRecoveryTitle} className="space-y-4 rounded-lg border border-border p-4">
-                <h2 className="font-medium">{t.posts.localRecoveryTitle}</h2>
-                <p className="text-sm text-muted-foreground">{t.posts.localRecoveryDesc}</p>
-                <ul className="space-y-4">
-                  {candidates.map(copy => (
-                    <li key={copy.sessionId} className="space-y-2 border-t border-border pt-3">
-                      <p>{copy.content.title || t.posts.untitledDraft}</p>
-                      <p className="text-xs break-all text-muted-foreground">{copy.postId} · <time dateTime={copy.updatedAt}>{copy.updatedAt}</time></p>
-                      <details>
-                        <summary className="cursor-pointer text-sm">{t.posts.reviewLocalText}</summary>
-                        <pre className="max-h-48 overflow-auto whitespace-pre-wrap text-xs">{copy.content.body}</pre>
-                      </details>
-                      <div className="flex flex-wrap gap-2">
-                        <Button type="button" onClick={() => { void session.recover(copy) }}>
-                          <RotateCcwIcon />
-                          {t.posts.recoverThisCopy}
-                        </Button>
-                        <Button
-                          type="button"
-                          {...LINK_BUTTON}
-                          onClick={() => setPendingDeleteCopySessionId(copy.sessionId)}
-                        >
-                          <Trash2Icon />
-                          {t.posts.deleteLocalCopy}
-                        </Button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-                <Button type="button" onClick={() => { void session.skipRecovery() }}>
-                  <ArrowRightIcon />
-                  {t.posts.continueWithoutRestoring}
-                </Button>
-              </section>
             )}
 
             {(snapshot.serverStatus === 'conflict' || snapshot.serverStatus === 'missing') && (
@@ -820,7 +775,7 @@ export function PostEditor({
         <MobileDockButton
           icon={<HistoryIcon />}
           label={t.posts.openRevisionsDrawer}
-          badge={candidates.length > 0 ? candidates.length : undefined}
+          badge={historyBadgeCount > 0 ? historyBadgeCount : undefined}
           onClick={() => setVersionsDrawerOpen(true)}
         />
         <MobileDockDivider />
@@ -842,6 +797,8 @@ export function PostEditor({
         postId={snapshot.postId}
         hasRemote={remote !== null}
         currentContent={content}
+        serverDraft={remote}
+        showServerDraft={hasUnpublishedServerDraft}
         localCopies={candidates}
         onRecoverLocal={copy => { void session.recover(copy) }}
         onDeleteLocal={sessionId => setPendingDeleteCopySessionId(sessionId)}
@@ -911,7 +868,7 @@ export function PostEditor({
             <AlertDialogAction
               onClick={() => {
                 setExitConfirmOpen(false)
-                void session.discardCurrent().then(() => onExitInline?.())
+                onExitInline?.()
               }}
             >
               {t.posts.discardAndExitInline}

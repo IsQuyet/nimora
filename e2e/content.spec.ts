@@ -8,12 +8,6 @@ import { test, expect, expireSession, signIn, snapshot, withStore, withWritingSt
 async function openNewDraft(page: Page) {
   await page.goto('/admin/posts/new')
   const status = page.getByLabel('Saving status')
-  await expect(status).toContainText(/Ready to write\.|Choose how to continue with your local copies\./)
-  const recovery = page.getByRole('region', { name: 'Local recovery copies' })
-  if (await recovery.isVisible()) {
-    await recovery.getByRole('button', { name: 'Continue without restoring', exact: true }).click()
-  }
-  await expect(recovery).toBeHidden()
   await expect(status).toContainText('Ready to write.')
   await expect(page.getByRole('button', { name: 'Save draft', exact: true })).toBeEnabled()
 }
@@ -149,10 +143,6 @@ test('旧编辑基线拒绝覆盖，过期会话重登后原标签页仍能保�
   const stale = await context.newPage()
   await stale.goto(`/admin/posts/${id}`)
   await expect(stale.getByLabel('Saving status')).toContainText('No unsaved changes.')
-  const staleRecovery = stale.getByRole('region', { name: 'Local recovery copies' })
-  if (await staleRecovery.isVisible()) {
-    await staleRecovery.getByRole('button', { name: 'Continue without restoring', exact: true }).click()
-  }
   await fillRawMarkdownBody(page, '# Current saved revision')
   await save(page)
   const before = await snapshot(runtime, id)
@@ -413,11 +403,6 @@ test('提交丢响应以原回执重试，保存发布断网与远端变化均�
     conflict.getByRole('link', { name: 'Review server draft in a new tab', exact: true }).click(),
   ])
   const reviewStatus = review.getByLabel('Saving status')
-  await expect(reviewStatus).toContainText('No unsaved changes.')
-  const recovery = review.getByRole('region', { name: 'Local recovery copies' })
-  if (await recovery.isVisible()) {
-    await recovery.getByRole('button', { name: 'Continue without restoring', exact: true }).click()
-  }
   await expect(reviewStatus).toContainText('No unsaved changes.')
   await expect(review.getByLabel('Body', { exact: true })).toContainText('Remote import after response loss')
   await expectLocalBody(page, changed[0].id, localBody)

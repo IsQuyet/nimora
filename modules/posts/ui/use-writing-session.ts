@@ -4,15 +4,17 @@ import { useContext, useState, useSyncExternalStore } from 'react'
 import { unstable_rethrow } from 'next/navigation'
 import { createRecoveryStore } from '../recovery-store'
 import { WritingSession } from '../writing-session'
-import type { DraftPost } from '../model'
+import type { DraftPost, PostContent } from '../model'
 import type { WritingTransport } from '../writing'
 import { WritingSessionsContext, type WritingBridgeSnapshot, type WritingSessionBridge } from './writing-sessions'
 
 type Options = {
   postId: string
   initial: DraftPost | null
+  initialContent?: PostContent | null
   transport: WritingTransport
   passiveRecovery?: boolean
+  persistDebounceMs?: number
 }
 
 function sessionBridge(options: Options, activate: () => void, release: () => void): WritingSessionBridge {
