@@ -84,4 +84,27 @@ describe('TableOfContents', () => {
     expect(details.open).toBe(false)
     expect(summaryLink.getAttribute('aria-current')).toBe('location')
   })
+
+  it('忽略隐藏（0x0）的标题节点以免源码模式误判当前章节', () => {
+    for (const heading of headings) {
+      vi.spyOn(document.getElementById(heading.id)!, 'getBoundingClientRect').mockImplementation(() => ({
+        top: 0,
+        bottom: 0,
+        left: 0,
+        right: 0,
+        width: 0,
+        height: 0,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      }))
+    }
+
+    render(<TableOfContents headings={headings} variant="sidebar" />)
+    const nav = screen.getByRole('navigation', { name: 'On this page' })
+    const links = within(nav).getAllByRole('link')
+    // 所有隐藏节点都被跳过后，目录回退到首个章节而不是误落到最后一个
+    expect(links[0].getAttribute('aria-current')).toBe('location')
+    expect(links[2].getAttribute('aria-current')).toBeNull()
+  })
 })

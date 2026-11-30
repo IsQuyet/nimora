@@ -1,6 +1,6 @@
 'use client'
 
-import { InputRule, mergeAttributes, Node, type MarkdownLexerConfiguration, type MarkdownRendererHelpers } from '@tiptap/core'
+import { Extension, InputRule, mergeAttributes, Node, type MarkdownLexerConfiguration, type MarkdownRendererHelpers } from '@tiptap/core'
 import Image from '@tiptap/extension-image'
 import { TaskList } from '@tiptap/extension-list'
 import { BlockMath, InlineMath } from '@tiptap/extension-mathematics'
@@ -9,6 +9,7 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react'
 import { AlertTriangleIcon, InfoIcon, LightbulbIcon, MessageSquareWarningIcon, OctagonAlertIcon } from 'lucide-react'
 import { ALERT_TITLES } from '../alerts'
+import { assignHeadingIds } from '../headings'
 
 export type AlertKind = keyof typeof ALERT_TITLES
 
@@ -488,4 +489,61 @@ export const GfmTaskList = TaskList.extend({
         },
       }
     : undefined,
+})
+
+const headingAnchorIdsPluginKey = new PluginKey<DecorationSet>('headingAnchorIds')
+
+function buildHeadingAnchorDecorations(doc: Parameters<typeof DecorationSet.create>[0]): DecorationSet {
+  const entries: Array<{ pos: number; nodeSize: number; depth: 2 | 3; text: string }> = []
+  doc.descendants((node, pos) => {
+    if (node.type.name === 'heading') {
+      const level = node.attrs.level
+      if (level === 2 || level === 3) {
+        const text = node.textContent.trim()
+        if (text) {
+          entries.push({ pos, nodeSize: node.nodeSize, depth: level, text })
+        }
+      }
+      return false
+    }
+    return undefined
+  })
+
+  if (entries.length === 0) return DecorationSet.empty
+
+  const ids = assignHeadingIds(entries)
+  const decorations: Decoration[] = []
+  entries.forEach((entry, index) => {
+    const id = ids[index]
+    if (id) {
+      decorations.push(Decoration.node(entry.pos, entry.pos + entry.nodeSize, { id }))
+    }
+  })
+
+  return decorations.length > 0 ? DecorationSet.create(doc, decorations) : DecorationSet.empty
+}
+
+/**
+ * 为 Tiptap 编辑态中的 h2/h3 标题节点实时挂载与 `rehype-slug` 一致的 DOM id，
+ * 使编辑模式下的目录跳转、滚动高亮与吸顶章节栏保持一致（不污染 Markdown 源码）。
+ */
+export const HeadingAnchorIds = Extension.create({
+  name: 'headingAnchorIds',
+
+  addProseMirrorPlugins() {
+    return [
+      new Plugin<DecorationSet>({
+        key: headingAnchorIdsPluginKey,
+        state: {
+          init: (_config, state) => buildHeadingAnchorDecorations(state.doc),
+          apply: (tr, prev) => (tr.docChanged ? buildHeadingAnchorDecorations(tr.doc) : prev),
+        },
+        props: {
+          decorations(state) {
+            return headingAnchorIdsPluginKey.getState(state) ?? DecorationSet.empty
+          },
+        },
+      }),
+    ]
+  },
 })

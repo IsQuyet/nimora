@@ -18,6 +18,28 @@ const headingProcessor = unified()
   .use(remarkRehype, markdownRehypeOptions)
   .use(rehypeSlug)
 
+const slugOnlyProcessor = unified().use(rehypeSlug)
+
+/**
+ * 为一组已知层级的纯文本标题生成与正文渲染完全一致的去重锚点 id。
+ */
+export function assignHeadingIds(items: readonly { depth: 2 | 3; text: string }[]): string[] {
+  if (items.length === 0) return []
+  const root: Root = {
+    type: 'root',
+    children: items.map(item => ({
+      type: 'element',
+      tagName: item.depth === 2 ? 'h2' : 'h3',
+      properties: {},
+      children: [{ type: 'text', value: item.text }],
+    })),
+  }
+  const slugged = slugOnlyProcessor.runSync(root) as Root
+  return slugged.children.map(node =>
+    node.type === 'element' && typeof node.properties?.id === 'string' ? node.properties.id : '',
+  )
+}
+
 function textOf(node: RootContent): string {
   if (node.type === 'text') return node.value
   if ('children' in node) return node.children.map(textOf).join('')

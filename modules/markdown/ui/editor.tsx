@@ -40,6 +40,7 @@ import { Input } from '@/components/ui/input'
 import { useI18n } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { SourceMarkdownEditor, type SourceMarkdownEditorHandle } from './editor-source'
+import { HEADINGS_LAYOUT_EVENT } from './toc'
 import {
   AnchoredImage,
   DoubleDollarBlockMath,
@@ -48,6 +49,7 @@ import {
   FootnoteRef,
   GfmTaskList,
   GithubAlert,
+  HeadingAnchorIds,
   imageAnchorPluginKey,
 } from './tiptap-extensions'
 import { TiptapShikiCodeBlock } from './tiptap-shiki-code-block'
@@ -282,6 +284,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       FootnoteRef,
       FootnoteDefinition,
       AnchoredImage,
+      HeadingAnchorIds,
       Placeholder.configure({
         placeholder: t.editor.bodyPlaceholder,
       }),
@@ -414,6 +417,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       )
       editor.commands.setContent(value, { contentType: 'markdown', emitUpdate: false })
     }
+    window.dispatchEvent(new Event(HEADINGS_LAYOUT_EVENT))
   }, [editor, id, labelId, value, viewMode])
 
   useImperativeHandle(
