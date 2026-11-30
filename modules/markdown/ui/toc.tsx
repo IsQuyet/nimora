@@ -31,7 +31,10 @@ export function pickActiveHeadingId(headings: MarkdownHeading[]): string | null 
   for (const heading of headings) {
     const element = document.getElementById(heading.id)
     if (!element) continue
-    if (element.getBoundingClientRect().top <= offset) {
+    const rect = element.getBoundingClientRect()
+    // 跳过处于 display: none 容器内的隐藏节点（例如切换到 Markdown 源码模式时的视觉层）
+    if (rect.width === 0 && rect.height === 0) continue
+    if (rect.top <= offset) {
       active = heading.id
     } else {
       break
@@ -44,7 +47,10 @@ export function pickActiveHeadingId(headings: MarkdownHeading[]): string | null 
   if (reachedBottom) {
     for (let index = headings.length - 1; index >= 0; index -= 1) {
       const element = document.getElementById(headings[index].id)
-      if (element && element.getBoundingClientRect().top < window.innerHeight) {
+      if (!element) continue
+      const rect = element.getBoundingClientRect()
+      if (rect.width === 0 && rect.height === 0) continue
+      if (rect.top < window.innerHeight) {
         return headings[index].id
       }
     }
@@ -93,9 +99,17 @@ function HeadingList({
   )
 }
 
+export const HEADINGS_LAYOUT_EVENT = 'nimora:headings-layout'
+
 /** 监听页面滚动并返回当前视口激活的标题 id，可供侧边目录与单行吸顶条共用。 */
-export function useActiveHeadingId(headings: MarkdownHeading[]): [string | null, (id: string) => void] {
-  const [activeId, setActiveId] = useState<string | null>(() => headings[0]?.id ?? null)
+export function useActiveHeadingId(
+  headings: MarkdownHeading[],
+  options: { fallbackToFirst?: boolean } = {},
+): [string | null, (id: string) => void] {
+  const { fallbackToFirst = true } = options
+  const [activeId, setActiveId] = useState<string | null>(() =>
+    fallbackToFirst ? (headings[0]?.id ?? null) : null,
+  )
 
   useEffect(() => {
     if (headings.length === 0) return
@@ -104,7 +118,7 @@ export function useActiveHeadingId(headings: MarkdownHeading[]): [string | null,
     const sync = () => {
       frame = 0
       const next = pickActiveHeadingId(headings)
-      setActiveId(next ?? headings[0]?.id ?? null)
+      setActiveId(next ?? (fallbackToFirst ? (headings[0]?.id ?? null) : null))
     }
     const schedule = () => {
       if (frame !== 0) return
@@ -115,16 +129,18 @@ export function useActiveHeadingId(headings: MarkdownHeading[]): [string | null,
     window.addEventListener('scroll', schedule, { passive: true })
     window.addEventListener('resize', schedule, { passive: true })
     window.addEventListener('hashchange', schedule)
+    window.addEventListener(HEADINGS_LAYOUT_EVENT, schedule)
 
     return () => {
       if (frame !== 0) window.cancelAnimationFrame(frame)
       window.removeEventListener('scroll', schedule)
       window.removeEventListener('resize', schedule)
       window.removeEventListener('hashchange', schedule)
+      window.removeEventListener(HEADINGS_LAYOUT_EVENT, schedule)
     }
-  }, [headings])
+  }, [fallbackToFirst, headings])
 
-  return [activeId, setActiveId]
+  return [headings.length === 0 ? null : activeId, setActiveId]
 }
 
 /** 文章目录：宽屏停靠在阅读辅栏随滚动高亮当前章节，窄屏折叠在正文上方。 */

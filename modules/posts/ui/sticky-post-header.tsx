@@ -20,7 +20,7 @@ type StickyPostHeaderProps = {
 export function StickyPostHeader({ title, headings, sentinelRef, actions }: StickyPostHeaderProps) {
   const { t } = useI18n()
   const [visible, setVisible] = useState(false)
-  const [activeId] = useActiveHeadingId(headings)
+  const [activeId] = useActiveHeadingId(headings, { fallbackToFirst: false })
 
   useEffect(() => {
     const target = sentinelRef.current
@@ -52,21 +52,27 @@ export function StickyPostHeader({ title, headings, sentinelRef, actions }: Stic
     >
       <div className="canvas py-1.5">
         <div className="canvas-grid">
-          <div className="col-span-full flex min-h-8 items-center justify-between gap-3 md:col-span-8 lg:col-span-7 lg:col-start-3">
-            <div className="flex min-w-0 items-center gap-1.5 text-sm">
-              <span className="truncate font-medium text-foreground">
+          <div className="col-span-full flex min-h-8 items-center justify-between gap-2 sm:gap-3 md:col-span-8 lg:col-span-7 lg:col-start-3">
+            <div className="flex min-w-0 flex-1 items-center gap-1.5 text-sm">
+              <span
+                className={
+                  activeHeading
+                    ? 'max-w-[46%] shrink-0 truncate font-medium text-foreground sm:max-w-[55%]'
+                    : 'truncate font-medium text-foreground'
+                }
+              >
                 {title || t.posts.untitled}
               </span>
               {activeHeading && (
                 <>
                   <span aria-hidden="true" className="shrink-0 text-muted-foreground">/</span>
-                  <span className="hidden truncate text-muted-foreground sm:inline">
+                  <span className="min-w-0 flex-1 truncate text-muted-foreground">
                     {activeHeading.text}
                   </span>
                 </>
               )}
             </div>
-            {actions && <div className="flex shrink-0 items-center gap-1.5">{actions}</div>}
+            {actions && <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">{actions}</div>}
           </div>
         </div>
       </div>

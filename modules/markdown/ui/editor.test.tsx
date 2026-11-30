@@ -266,4 +266,29 @@ describe('Markdown Tiptap WYSIWYG 编辑器', () => {
     fireEvent.mouseDown(screen.getByRole('option', { name: /Image/ }))
     expect(onRequestImage).toHaveBeenCalledTimes(1)
   })
+
+  it('为所见即所得正文中的二级与三级标题挂载与目录一致的锚点 id', async () => {
+    const source = [
+      '## 第一节',
+      '',
+      '### 子标题',
+      '',
+      '## 第一节',
+    ].join('\n')
+
+    render(
+      <>
+        <label id="body-label">Body</label>
+        <MarkdownEditor id="body" labelId="body-label" value={source} onChange={() => {}} />
+      </>,
+    )
+
+    const dom = await visualTextbox()
+    await waitFor(() => {
+      const h2s = Array.from(dom.querySelectorAll('h2'))
+      expect(h2s).toHaveLength(2)
+      expect(h2s.map(node => node.id)).toEqual(['第一节', '第一节-1'])
+      expect(dom.querySelector('h3')?.id).toBe('子标题')
+    })
+  })
 })

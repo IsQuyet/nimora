@@ -306,31 +306,37 @@ export function PostEditor({
         type="button"
         size="sm"
         variant={viewMode === 'visual' ? 'secondary' : 'ghost'}
+        aria-label={t.editor.modeVisual}
+        title={t.editor.modeVisual}
         onClick={() => setViewMode('visual')}
         className="h-7 px-2 text-xs"
       >
         <PenLineIcon className="size-3" />
-        <span>{t.editor.modeVisual}</span>
+        <span className="hidden sm:inline">{t.editor.modeVisual}</span>
       </Button>
       <Button
         type="button"
         size="sm"
         variant={viewMode === 'source' ? 'secondary' : 'ghost'}
+        aria-label={t.editor.modeSource}
+        title={t.editor.modeSource}
         onClick={() => setViewMode('source')}
         className="h-7 px-2 text-xs"
       >
         <Code2Icon className="size-3" />
-        <span>{t.editor.modeSource}</span>
+        <span className="hidden sm:inline">{t.editor.modeSource}</span>
       </Button>
       <Button
         type="button"
         size="sm"
         variant="outline"
+        aria-label={t.posts.metadataToggle}
+        title={t.posts.metadataToggle}
         onClick={() => setMetadataDialogOpen(true)}
-        className="h-7 px-2.5 text-xs"
+        className="h-7 px-2 sm:px-2.5 text-xs"
       >
         <SlidersHorizontalIcon className="size-3" />
-        <span>{t.posts.metadataToggle}</span>
+        <span className="hidden sm:inline">{t.posts.metadataToggle}</span>
       </Button>
       {isInline && onExitInline && (
         <Button
