@@ -64,7 +64,7 @@ export function InlineEditHeaderButton({
       aria-busy={loading}
       onClick={onClick}
     >
-      <PenLineIcon className="size-3.5" />
+      <PenLineIcon />
       <span>{loading ? t.editor.loadingInlineEditor : t.editor.editInline}</span>
     </Button>
   )

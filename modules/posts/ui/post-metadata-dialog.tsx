@@ -1,5 +1,6 @@
 'use client'
 
+import { CheckIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -43,6 +44,7 @@ export function PostMetadataDialog({
         <PostMetadataForm prefix={prefix} value={value} onChange={onChange} />
         <DialogFooter>
           <Button type="button" onClick={() => onOpenChange(false)}>
+            <CheckIcon />
             {t.editor.doneEditing}
           </Button>
         </DialogFooter>

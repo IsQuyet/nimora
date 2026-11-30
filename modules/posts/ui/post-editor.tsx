@@ -9,13 +9,20 @@ import {
   ChevronLeftIcon,
   Code2Icon,
   Columns2Icon,
+  CopyPlusIcon,
   DownloadIcon,
   ExternalLinkIcon,
   HistoryIcon,
   ImagePlusIcon,
+  Loader2Icon,
   PenLineIcon,
   PlusIcon,
+  RefreshCwIcon,
+  RotateCcwIcon,
+  SaveIcon,
+  SendIcon,
   SlidersHorizontalIcon,
+  Trash2Icon,
 } from 'lucide-react'
 import {
   AlertDialog,
@@ -27,6 +34,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { MagneticButton } from '@/components/motion/magnetic-button'
 import { Panes } from '@/components/layout/panes'
 import { Button } from '@/components/ui/button'
 import { Label, Textarea } from '@/components/primitives/field'
@@ -296,68 +304,73 @@ export function PostEditor({
           aria-label={t.editor.insertBlock}
           onClick={() => markdownEditorRef.current?.toggleInsertMenu()}
         >
-          <PlusIcon className="size-3.5" />
+          <PlusIcon />
         </Button>
       )}
       <Button
         type="button"
         size="icon-sm"
         variant="ghost"
+        aria-pressed={imageDialogOpen}
         title={t.editor.imageBlock}
         aria-label={t.editor.imageBlock}
         onClick={() => setImageDialogOpen(true)}
       >
-        <ImagePlusIcon className="size-3.5" />
+        <ImagePlusIcon />
       </Button>
       <Button
         type="button"
         size="sm"
-        variant={viewMode === 'visual' ? 'secondary' : 'ghost'}
+        variant={viewMode === 'visual' ? 'default' : 'ghost'}
+        aria-pressed={viewMode === 'visual'}
         aria-label={t.editor.modeVisual}
         title={t.editor.modeVisual}
         onClick={() => setViewMode('visual')}
-        className="h-7 px-2 text-xs"
+        className="px-2.5"
       >
-        <PenLineIcon className="size-3" />
+        <PenLineIcon />
         <span className="hidden sm:inline">{t.editor.modeVisual}</span>
       </Button>
       <Button
         type="button"
         size="sm"
-        variant={viewMode === 'source' ? 'secondary' : 'ghost'}
+        variant={viewMode === 'source' ? 'default' : 'ghost'}
+        aria-pressed={viewMode === 'source'}
         aria-label={t.editor.modeSource}
         title={t.editor.modeSource}
         onClick={() => setViewMode('source')}
-        className="h-7 px-2 text-xs"
+        className="px-2.5"
       >
-        <Code2Icon className="size-3" />
+        <Code2Icon />
         <span className="hidden sm:inline">{t.editor.modeSource}</span>
       </Button>
       <Button
         type="button"
         size="sm"
         variant="outline"
+        aria-pressed={metadataDialogOpen}
         aria-label={t.posts.metadataToggle}
         title={t.posts.metadataToggle}
         onClick={() => setMetadataDialogOpen(true)}
-        className="h-7 px-2 sm:px-2.5 text-xs"
+        className="px-2.5"
       >
-        <SlidersHorizontalIcon className="size-3" />
+        <SlidersHorizontalIcon />
         <span className="hidden sm:inline">{t.posts.metadataToggle}</span>
       </Button>
       <Button
         type="button"
         size="sm"
         variant="ghost"
+        aria-pressed={versionsDrawerOpen}
         aria-label={t.posts.versionsDrawerBtn}
         title={t.posts.versionsDrawerBtn}
         onClick={() => setVersionsDrawerOpen(true)}
-        className="h-7 px-2 text-xs"
+        className="px-2.5"
       >
-        <HistoryIcon className="size-3" />
+        <HistoryIcon />
         <span className="hidden sm:inline">{t.posts.versionsDrawerBtn}</span>
         {candidates.length > 0 && (
-          <span className="rounded-full bg-muted px-1.5 text-[11px] font-medium text-foreground">
+          <span className="rounded-full bg-muted px-1.5 py-0.5 text-xs font-medium text-foreground">
             {candidates.length}
           </span>
         )}
@@ -370,9 +383,9 @@ export function PostEditor({
           aria-label={t.editor.exitInline}
           title={t.editor.exitInline}
           onClick={handleRequestExitInline}
-          className="h-7 px-2 text-xs"
+          className="px-2.5"
         >
-          <ArrowLeftIcon className="size-3" />
+          <ArrowLeftIcon />
           <span className="hidden sm:inline">{t.editor.doneEditing}</span>
         </Button>
       )}
@@ -398,8 +411,14 @@ export function PostEditor({
                 </div>
               )}
               <div className="flex flex-wrap items-center gap-2">
-                <Button type="submit" name="intent" value="save" disabled={blocked} aria-busy={snapshot.manualBusy}>{t.editor.saveDraftBtn}</Button>
-                <Button type="submit" variant="default" name="intent" value="publish" disabled={blocked} aria-busy={snapshot.manualBusy}>{t.editor.publishBtn}</Button>
+                <Button type="submit" name="intent" value="save" disabled={blocked} aria-busy={snapshot.manualBusy}>
+                  {snapshot.manualBusy ? <Loader2Icon className="animate-spin" /> : <SaveIcon />}
+                  {t.editor.saveDraftBtn}
+                </Button>
+                <MagneticButton type="submit" variant="default" name="intent" value="publish" disabled={blocked} aria-busy={snapshot.manualBusy}>
+                  {snapshot.manualBusy ? <Loader2Icon className="animate-spin" /> : <SendIcon />}
+                  {t.editor.publishBtn}
+                </MagneticButton>
               </div>
               <div className="space-y-3">
                 {hasUnpublishedDraftChanges && (
@@ -492,12 +511,16 @@ export function PostEditor({
                         <pre className="max-h-48 overflow-auto whitespace-pre-wrap text-xs">{copy.content.body}</pre>
                       </details>
                       <div className="flex flex-wrap gap-2">
-                        <Button type="button" onClick={() => { void session.recover(copy) }}>{t.posts.recoverThisCopy}</Button>
+                        <Button type="button" onClick={() => { void session.recover(copy) }}>
+                          <RotateCcwIcon />
+                          {t.posts.recoverThisCopy}
+                        </Button>
                         <Button
                           type="button"
                           {...LINK_BUTTON}
                           onClick={() => setPendingDeleteCopySessionId(copy.sessionId)}
                         >
+                          <Trash2Icon />
                           {t.posts.deleteLocalCopy}
                         </Button>
                       </div>
@@ -520,8 +543,16 @@ export function PostEditor({
                   </details>
                 )}
                 <div className="flex flex-wrap gap-2">
-                  {snapshot.conflict?.current && <Button type="button" onClick={() => { void session.useServer() }}>{t.posts.useServerDraft}</Button>}
-                  <Button type="button" onClick={() => { void session.forkLocal() }}>{t.posts.keepLocalAsNewDraft}</Button>
+                  {snapshot.conflict?.current && (
+                    <Button type="button" onClick={() => { void session.useServer() }}>
+                      <RotateCcwIcon />
+                      {t.posts.useServerDraft}
+                    </Button>
+                  )}
+                  <Button type="button" onClick={() => { void session.forkLocal() }}>
+                    <CopyPlusIcon />
+                    {t.posts.keepLocalAsNewDraft}
+                  </Button>
                   <a href={routes.admin.post(snapshot.postId)} target="_blank" rel="noopener noreferrer" className="px-3 py-1.5 text-sm underline underline-offset-4">{t.posts.reviewServerDraftNewTab}</a>
                 </div>
               </section>
@@ -537,8 +568,14 @@ export function PostEditor({
                   <pre className="max-h-64 overflow-auto whitespace-pre-wrap text-xs">{pending.content.body}</pre>
                 </details>
                 <div className="flex flex-wrap gap-2">
-                  <Button type="button" onClick={() => { void session.checkServer() }}>{t.posts.checkPreviousOp}</Button>
-                  <Button type="button" disabled={decisionBlocked} onClick={() => { void session.retryPending() }}>{pending.intent === 'publish' ? t.posts.retryPreviousPublish : t.posts.retryPreviousSave}</Button>
+                  <Button type="button" onClick={() => { void session.checkServer() }}>
+                    <RefreshCwIcon />
+                    {t.posts.checkPreviousOp}
+                  </Button>
+                  <Button type="button" disabled={decisionBlocked} onClick={() => { void session.retryPending() }}>
+                    <RotateCcwIcon />
+                    {pending.intent === 'publish' ? t.posts.retryPreviousPublish : t.posts.retryPreviousSave}
+                  </Button>
                 </div>
               </section>
             )}

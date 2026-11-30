@@ -1,6 +1,7 @@
 'use client'
 
 import { useActionState } from 'react'
+import { Loader2Icon, RotateCcwIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useI18n } from '@/lib/i18n'
 import type { RestoreFormState } from '../history'
@@ -21,6 +22,7 @@ export function RestoreForm({ action, disabled }: RestoreFormProps) {
         {t.posts.restoreDesc}
       </p>
       <Button type="submit" disabled={disabled || pending} aria-busy={pending}>
+        {pending ? <Loader2Icon className="animate-spin" /> : <RotateCcwIcon />}
         {pending ? t.posts.restoring : t.posts.restoreDraftBtn}
       </Button>
       {disabled && (

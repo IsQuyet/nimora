@@ -2,6 +2,7 @@
 
 import { startTransition, useActionState, useId, useRef, useState, type FormEvent } from 'react'
 import { unstable_rethrow } from 'next/navigation'
+import { FileUpIcon, Loader2Icon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input, Label } from '@/components/primitives/field'
 import { useI18n } from '@/lib/i18n'
@@ -59,6 +60,7 @@ export function ImportForm({ newPostId, action }: ImportFormProps) {
           </p>
         </div>
         <Button type="submit" disabled={pending} aria-busy={pending}>
+          {pending ? <Loader2Icon className="animate-spin" /> : <FileUpIcon />}
           {pending ? t.posts.importing : t.posts.importDraftBtn}
         </Button>
       </fieldset>
