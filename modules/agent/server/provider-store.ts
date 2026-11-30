@@ -13,14 +13,16 @@ import {
   agentModelInputSchema,
   agentProviderInputSchema,
   type AgentModelConfig,
-  type AgentModelOption,
   type AgentProtocol,
   type AgentProviderPublic,
   type AgentSettingsData,
 } from '../model'
 import { createProtocolLanguageModel, fetchUpstreamModels, type UpstreamModelDiscovery } from './provider'
 import { getAgentQuotaPolicy } from './quota-store'
+import { listEnabledModelOptions } from './runtime-status'
 import { agentModels, agentProviders, agentRuns } from './schema'
+
+export { listEnabledModelOptions }
 
 const AGENT_PROVIDER_SECRET_CONTEXT = 'agent:provider:v1'
 
@@ -111,43 +113,6 @@ export async function listModelConfigs(database: AppDatabase): Promise<AgentMode
     sortOrder: model.sortOrder,
     createdAt: model.createdAt,
   }))
-}
-
-export async function listEnabledModelOptions(
-  database: AppDatabase,
-  options: { publicOnly?: boolean } = {},
-): Promise<AgentModelOption[]> {
-  const rows = await database
-    .select({
-      model: agentModels,
-      providerName: agentProviders.name,
-      protocol: agentProviders.protocol,
-      providerEnabled: agentProviders.enabled,
-    })
-    .from(agentModels)
-    .innerJoin(agentProviders, eq(agentModels.providerId, agentProviders.id))
-    .orderBy(
-      desc(agentModels.isDefault),
-      asc(agentModels.sortOrder),
-      asc(agentModels.createdAt),
-      asc(agentModels.id),
-    )
-
-  return rows
-    .filter(({ model, providerEnabled }) =>
-      providerEnabled && model.enabled && (!options.publicOnly || model.publicEnabled),
-    )
-    .map(({ model, providerName, protocol }) => ({
-      id: model.id,
-      providerId: model.providerId,
-      providerName,
-      protocol,
-      modelId: model.modelId,
-      label: model.label || model.modelId,
-      isReasoning: model.isReasoning,
-      isDefault: model.isDefault,
-      publicEnabled: model.publicEnabled,
-    }))
 }
 
 export async function getAgentSettingsData(database: AppDatabase): Promise<AgentSettingsData> {

@@ -5,7 +5,6 @@ import { redirect } from 'next/navigation'
 import { LOCALE_META, type Locale } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import { getSharedDatabase, type AppDatabase } from '@/lib/server/database'
-import { isDatabaseConfigured } from '@/lib/server/platform'
 import { withAdmin } from '@/modules/auth/server/admin'
 import type { ManagedUserSummary } from '@/modules/auth/model'
 import { getAuthSecret } from '@/modules/auth/server/secret'
@@ -14,36 +13,31 @@ import type { MediaStorage } from '@/modules/media/server/storage'
 import {
   AGENT_MAX_STEPS_GUARD,
   AGENT_PRUNE_AFTER_MESSAGES,
-  DEFAULT_AGENT_PROTOCOL,
-  type AgentModelOption,
-  type AgentProtocol,
-  type AgentQuotaPolicy,
 } from '../model'
 import {
   getAgentSettingsData,
-  listEnabledModelOptions,
   type OpenAIProviderStepOptions,
 } from './provider-store'
-import { DEFAULT_AGENT_QUOTA_POLICY, getAgentQuotaPolicy } from './quota-store'
+import {
+  getAgentRuntimeStatus,
+  getPublicAgentRuntimeStatus,
+  type AgentRuntimeStatus,
+  type PublicAgentRuntimeStatus,
+} from './runtime-status'
 import { createAdminAgentTools, createPublicAgentTools } from './tools'
+
+export {
+  getAgentRuntimeStatus,
+  getPublicAgentRuntimeStatus,
+  type AgentRuntimeStatus,
+  type PublicAgentRuntimeStatus,
+}
 
 export type AgentRunMetrics = {
   stepCount: number
   inputTokens: number
   outputTokens: number
   stoppedBy: string
-}
-
-export type AgentRuntimeStatus = {
-  configured: boolean
-  databaseConfigured: boolean
-  protocol: AgentProtocol
-  model: string
-  models: AgentModelOption[]
-  publicConfigured: boolean
-  publicModel: string
-  publicModels: AgentModelOption[]
-  quotaPolicy: AgentQuotaPolicy
 }
 
 function buildAdminWritingInstructions(contextPostId?: string | null, locale: Locale = 'zh'): string {
@@ -86,58 +80,6 @@ export function resolveToolApprovalSecret(environment: NodeJS.ProcessEnv = proce
   const authSecret = getAuthSecret()
   if (!authSecret) return undefined
   return createHmac('sha256', authSecret).update('nimora:agent-approval:v1').digest('base64url')
-}
-
-export async function getAgentRuntimeStatus(): Promise<AgentRuntimeStatus> {
-  const defaultPolicy: AgentQuotaPolicy = { ...DEFAULT_AGENT_QUOTA_POLICY, updatedAt: '' }
-  const databaseConfigured = isDatabaseConfigured()
-  if (!databaseConfigured) {
-    return {
-      configured: false,
-      databaseConfigured: false,
-      protocol: DEFAULT_AGENT_PROTOCOL,
-      model: '',
-      models: [],
-      publicConfigured: false,
-      publicModel: '',
-      publicModels: [],
-      quotaPolicy: defaultPolicy,
-    }
-  }
-
-  try {
-    const database = await getSharedDatabase()
-    const [models, quotaPolicy] = await Promise.all([
-      listEnabledModelOptions(database),
-      getAgentQuotaPolicy(database),
-    ])
-    const defaultOption = models.find(item => item.isDefault) ?? models[0] ?? null
-    const publicModels = models.filter(item => item.publicEnabled)
-    const defaultPublicOption = publicModels.find(item => item.isDefault) ?? publicModels[0] ?? null
-    return {
-      configured: models.length > 0,
-      databaseConfigured: true,
-      protocol: defaultOption?.protocol ?? DEFAULT_AGENT_PROTOCOL,
-      model: defaultOption?.modelId ?? '',
-      models,
-      publicConfigured: quotaPolicy.publicChatEnabled && publicModels.length > 0,
-      publicModel: defaultPublicOption?.modelId ?? '',
-      publicModels,
-      quotaPolicy,
-    }
-  } catch {
-    return {
-      configured: false,
-      databaseConfigured: true,
-      protocol: DEFAULT_AGENT_PROTOCOL,
-      model: '',
-      models: [],
-      publicConfigured: false,
-      publicModel: '',
-      publicModels: [],
-      quotaPolicy: defaultPolicy,
-    }
-  }
 }
 
 export async function getAdminAgentSettingsPageData(): Promise<
