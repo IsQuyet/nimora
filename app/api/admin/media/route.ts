@@ -114,7 +114,7 @@ export async function POST(request: Request) {
     return upload.value
   } catch (error) {
     unstable_rethrow(error)
-    console.error('上传图片失败。', error)
+    console.error('[media:upload] Failed to upload image:', error)
     return jsonError('Could not confirm the image upload. Retry the same file.', 500)
   }
 }
