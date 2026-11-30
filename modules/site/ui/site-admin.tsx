@@ -4,6 +4,7 @@ import { useRef, useState, type ChangeEvent } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ArrowDownIcon, ArrowUpIcon, DownloadIcon, Loader2Icon, PlusIcon, SaveIcon, Trash2Icon, UploadIcon } from 'lucide-react'
+import { GitHubBrandIcon } from '@/components/icons/brand-icons'
 import { MagneticButton } from '@/components/motion/magnetic-button'
 import {
   AlertDialog,
@@ -260,7 +261,10 @@ export function SiteAdmin({
           <span>{feedback.message}</span>
           {feedback.signInRequired && (
             <Button asChild size="sm" variant="outline">
-              <Link href={routes.admin.login}>{t.authUi.signInTitle}</Link>
+              <Link href={routes.admin.login}>
+                <GitHubBrandIcon aria-hidden="true" />
+                {t.authUi.signInTitle}
+              </Link>
             </Button>
           )}
         </div>
