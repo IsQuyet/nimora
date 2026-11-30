@@ -107,7 +107,7 @@ export async function POST(request: Request) {
               })
             }
           } catch (persistError) {
-            console.error('保存 Agent 对话记录失败。', persistError)
+            console.error('[agent:admin] Failed to persist conversation:', persistError)
           }
         },
       })
@@ -119,7 +119,7 @@ export async function POST(request: Request) {
     return authorized.value
   } catch (error) {
     unstable_rethrow(error)
-    console.error('管理员 Agent 响应失败。', error)
+    console.error('[agent:admin] Request failed:', error)
     return jsonError('Could not complete the agent request.', 500)
   }
 }

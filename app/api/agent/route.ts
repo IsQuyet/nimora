@@ -140,7 +140,7 @@ export async function POST(request: Request) {
             ...options,
           })
         } catch (settleError) {
-          console.error('结算公开 Agent 配额失败。', settleError)
+          console.error('[agent:public] Failed to settle public quota:', settleError)
         }
       }
 
@@ -187,7 +187,7 @@ export async function POST(request: Request) {
                 })
               }
             } catch (persistError) {
-              console.error('保存公开 Agent 对话记录失败。', persistError)
+              console.error('[agent:public] Failed to persist conversation:', persistError)
             } finally {
               await settleOnce({
                 inputTokens: runMetrics?.inputTokens ?? 0,
@@ -212,7 +212,7 @@ export async function POST(request: Request) {
     return authorized.value
   } catch (error) {
     unstable_rethrow(error)
-    console.error('公开 Agent 响应失败。', error)
+    console.error('[agent:public] Request failed:', error)
     return jsonError('Could not complete the agent request.', 500)
   }
 }
