@@ -668,7 +668,7 @@ function AgentWorkspaceInner({
             onClick={startNewConversation}
             className="w-full justify-start"
           >
-            <MessageSquarePlusIcon className="size-3.5" />
+            <MessageSquarePlusIcon aria-hidden="true" />
             {t.agent.newConversation}
           </Button>
           {conversations.length > 0 ? (
@@ -771,7 +771,7 @@ function AgentWorkspaceInner({
                     disabled={isBusy || loadingConversation}
                     aria-label={t.agent.conversationHistory}
                   >
-                    <HistoryIcon className="size-3.5" />
+                    <HistoryIcon aria-hidden="true" />
                     {t.agent.history}
                   </Button>
                 </DropdownMenuTrigger>
@@ -814,7 +814,7 @@ function AgentWorkspaceInner({
                   disabled={isBusy}
                   onClick={startNewConversation}
                 >
-                  <MessageSquarePlusIcon className="size-3.5" />
+                  <MessageSquarePlusIcon aria-hidden="true" />
                   {t.agent.newChat}
                 </Button>
               )}
