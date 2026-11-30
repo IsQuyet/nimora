@@ -108,38 +108,49 @@ export function AdminEntry() {
       <DropdownMenuContent className="min-w-52">
         <DropdownMenuLabel>{t.admin.overview}</DropdownMenuLabel>
         <DropdownMenuItem asChild>
-          <Link href={routes.admin.home}>
+          <Link href={routes.admin.home} aria-current={pathname === routes.admin.home ? 'page' : undefined}>
             <LayoutDashboardIcon />
             {t.admin.overview}
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
-          <Link href={routes.admin.posts}>
+          <Link
+            href={routes.admin.posts}
+            aria-current={
+              pathname === routes.admin.posts ||
+              (pathname.startsWith(`${routes.admin.posts}/`) && pathname !== routes.admin.newPost)
+                ? 'page'
+                : undefined
+            }
+          >
             <FilesIcon />
             {t.admin.posts}
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
-          <Link href={routes.admin.newPost}>
+          <Link href={routes.admin.newPost} aria-current={pathname === routes.admin.newPost ? 'page' : undefined}>
             <FilePlusIcon />
             {t.admin.newDraft}
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
-          <Link href={routes.admin.import}>
+          <Link href={routes.admin.import} aria-current={pathname === routes.admin.import ? 'page' : undefined}>
             <FileUpIcon />
             {t.admin.importMarkdown}
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
-          <Link href={routes.admin.media}>
+          <Link href={routes.admin.media} aria-current={pathname === routes.admin.media ? 'page' : undefined}>
             <ImageIcon />
             {t.admin.media}
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
-          <Link href={routes.admin.settingsSite}>
+          <Link
+            href={routes.admin.settingsSite}
+            aria-current={pathname.startsWith(routes.admin.settings) ? 'page' : undefined}
+          >
             <Settings2Icon />
             {t.admin.settings}
           </Link>

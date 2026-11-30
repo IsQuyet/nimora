@@ -2,10 +2,10 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { Loader2Icon, LogInIcon, LogOutIcon } from 'lucide-react'
 import { authClient } from '../client'
 import { signOut } from './sign-out'
-import { Magnetic } from '@/components/motion/magnetic'
-import { Button } from '@/components/ui/button'
+import { MagneticButton } from '@/components/motion/magnetic-button'
 import { routes } from '@/lib/routes'
 
 type AuthButtonProps = {
@@ -60,13 +60,20 @@ export function AuthButton({
 
   return (
     <div className="flex flex-col items-start gap-3">
-      <Magnetic springOptions={{ bounce: 0 }} intensity={0.3}>
-        <Button type="button" onClick={handleClick} disabled={pending} aria-busy={pending}>
+      <MagneticButton type="button" onClick={handleClick} disabled={pending} aria-busy={pending}>
+        {pending ? (
+          <Loader2Icon className="animate-spin" aria-hidden="true" />
+        ) : isSignIn ? (
+          <LogInIcon aria-hidden="true" />
+        ) : (
+          <LogOutIcon aria-hidden="true" />
+        )}
+        <span>
           {pending
             ? (isSignIn ? 'Signing in…' : 'Signing out…')
             : (label ?? (isSignIn ? 'Continue with GitHub' : 'Sign out'))}
-        </Button>
-      </Magnetic>
+        </span>
+      </MagneticButton>
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {isSignIn
