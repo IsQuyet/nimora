@@ -6,6 +6,7 @@ import { Canvas } from '@/components/layout/canvas'
 import { PageHeader } from '@/components/layout/page-header'
 import { Panes } from '@/components/layout/panes'
 import { MarkdownComparison } from '@/modules/posts/ui/version-comparison'
+import { HistoryMobileControls } from '@/modules/posts/ui/history-mobile-controls'
 import { getAdminRevisionHistory } from '@/modules/posts/server/admin'
 import type { PostRevisionHistory, PostRevisionSummary } from '@/modules/posts/history'
 import { samePostContent } from '@/modules/posts/model'
@@ -100,7 +101,7 @@ export default async function RevisionHistoryPage({ params, searchParams }: Revi
                 back={{ href: routes.admin.post(id), label: t.posts.backToEditor }}
                 description={<p>{t.posts.revisionCountSummary(revisionCount)}</p>}
               />
-              <div className="space-y-6 md:min-h-0 md:overflow-y-auto md:pr-1">
+              <div className="hidden space-y-6 md:block md:min-h-0 md:overflow-y-auto md:pr-1">
                 <ol aria-label={t.posts.revisionsListLabel} className="border-l">
                   {revisions.map(revision => {
                     const selected = selectedRevision.id === revision.id
@@ -157,7 +158,7 @@ export default async function RevisionHistoryPage({ params, searchParams }: Revi
           <section
             id={REVISION_DETAILS_ANCHOR}
             aria-label={t.posts.revisionDetailsLabel}
-            className="scroll-mt-(--anchor-top) space-y-8 border-t pt-10 md:scroll-mt-(--canvas-top) md:border-t-0 md:pt-0"
+            className="scroll-mt-(--anchor-top) space-y-8 md:scroll-mt-(--canvas-top)"
           >
             <header className="space-y-2">
               <h2 className="text-xl font-medium">{selectedRevision.title}</h2>
@@ -192,6 +193,16 @@ export default async function RevisionHistoryPage({ params, searchParams }: Revi
           </section>
         </Panes>
       </main>
+      <HistoryMobileControls
+        postId={id}
+        revisions={revisions}
+        selectedRevisionId={selectedRevision.id}
+        draftRevisionId={draft.revisionId}
+        publishedRevisionId={published?.revisionId ?? null}
+        page={page}
+        pageCount={pageCount}
+        revisionCount={revisionCount}
+      />
     </Canvas>
   )
 }

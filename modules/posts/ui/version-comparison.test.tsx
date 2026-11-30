@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { PublishedPost } from '../model'
 import { MarkdownComparison } from './version-comparison'
@@ -13,7 +13,7 @@ const published: PublishedPost = {
   publicationId: 3,
   title: 'Published title',
   description: 'Published summary',
-  body: '# Published body',
+  body: 'Intro stay\n\nMiddle unchanged 1\n\nMiddle unchanged 2\n\nMiddle unchanged 3\n\n# Published body',
   category: '',
   tags: [],
   coverImage: '',
@@ -28,22 +28,38 @@ const compared = {
   detail: 'Draft baseline revision 6',
   title: 'Current title',
   description: 'Current summary',
-  body: '# Current body',
+  body: 'Intro stay\n\nMiddle unchanged 1\n\nMiddle unchanged 2\n\nMiddle unchanged 3\n\n# Current body',
 }
 
 describe('Markdown 发布版本对照', () => {
-  it('在正常阅读布局中并排展示发布快照与当前内容的三个字段', () => {
+  it('默认以视觉块级 Diff 展示元信息与正文差异，并折叠未变更上下文', () => {
     render(<MarkdownComparison published={published} compared={compared} />)
     const comparison = screen.getByRole('region', { name: 'Rendered version comparison' })
+
+    expect(within(comparison).getByRole('button', { name: 'Diff' }).getAttribute('aria-pressed')).toBe('true')
+    const meta = within(comparison).getByRole('region', { name: 'Metadata changes' })
+    expect(meta.textContent).toContain('Published')
+    expect(meta.textContent).toContain('Current')
+
+    const expandFold = within(comparison).getByRole('button', { name: /Show 3 unchanged blocks/ })
+    expect(expandFold).toBeDefined()
+    fireEvent.click(expandFold)
+    expect(within(comparison).getByText('Middle unchanged 1')).toBeDefined()
+    expect(within(comparison).getByText('Collapse unchanged context')).toBeDefined()
+  })
+
+  it('可切换到成文对照模式并并排查看完整面板', () => {
+    render(<MarkdownComparison published={published} compared={compared} />)
+    const comparison = screen.getByRole('region', { name: 'Rendered version comparison' })
+
+    fireEvent.click(within(comparison).getByRole('button', { name: 'Rendered' }))
     const before = within(comparison).getByRole('article', { name: 'Published version' })
     const after = within(comparison).getByRole('article', { name: 'Current editor text' })
 
     expect(within(before).getByText('Published title')).toBeDefined()
     expect(within(before).getByText('Published summary')).toBeDefined()
-    expect(within(before).getByText('# Published body')).toBeDefined()
     expect(within(after).getByText('Current title')).toBeDefined()
     expect(within(after).getByText('Current summary')).toBeDefined()
-    expect(within(after).getByText('# Current body')).toBeDefined()
     expect(within(comparison).queryByText('no content differences', { exact: false })).toBeNull()
   })
 
@@ -67,7 +83,7 @@ describe('Markdown 发布版本对照', () => {
     expect(within(comparison).getByRole('article', { name: 'Current editor text' })).toBeDefined()
   })
 
-  it('展示扩展元数据字段差异并在各自面板中清晰呈现', () => {
+  it('在 Diff 与成文视图中均展示扩展元数据字段差异', () => {
     render(
       <MarkdownComparison
         published={{ ...published, category: 'OldCat', tags: ['v1'] }}
@@ -75,10 +91,11 @@ describe('Markdown 发布版本对照', () => {
       />,
     )
     const comparison = screen.getByRole('region', { name: 'Rendered version comparison' })
-    expect(within(comparison).getByText('OldCat')).toBeDefined()
-    expect(within(comparison).getByText('#v1')).toBeDefined()
-    expect(within(comparison).getByText('NewCat')).toBeDefined()
-    expect(within(comparison).getByText('#v2')).toBeDefined()
-    expect(within(comparison).getByText('https://example.test/cover.webp')).toBeDefined()
+    const meta = within(comparison).getByRole('region', { name: 'Metadata changes' })
+    expect(meta.textContent).toContain('OldCat')
+    expect(meta.textContent).toContain('NewCat')
+    expect(meta.textContent).toContain('#v1')
+    expect(meta.textContent).toContain('#v2')
+    expect(meta.textContent).toContain('https://example.test/cover.webp')
   })
 })

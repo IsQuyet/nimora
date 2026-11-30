@@ -113,9 +113,18 @@ describe('管理员修订历史页', () => {
       .toBe(`/admin/posts/${id}/history?page=2&revisionId=4#revision`)
   })
 
-  it('并排渲染发布版与选中修订，排除当前草稿指针正文', async () => {
+  it('默认展示块级视觉 Diff 并支持切换并排成文对照，排除当前草稿指针正文', async () => {
     const { container } = await renderHistory()
     const comparison = screen.getByRole('region', { name: 'Rendered version comparison' })
+    expect(within(comparison).getByText('PUBLIC_BODY_NOT_SELECTED')).toBeDefined()
+    expect(within(comparison).getByRole('heading', { name: /Selected snapshot/ })).toBeDefined()
+    expect(within(comparison).getByRole('table')).toBeDefined()
+    expect(container.textContent).not.toContain('DRAFT_BODY_NOT_SELECTED')
+
+    fireEvent.click(within(comparison).getByRole('button', { name: 'Rendered' }))
+    await waitFor(() => {
+      expect(screen.queryByText('Rendering preview…')).toBeNull()
+    })
     const published = within(comparison).getByRole('article', { name: 'Published version' })
     const selected = within(comparison).getByRole('article', { name: 'Selected revision' })
     expect(within(published).getByText('Published title')).toBeDefined()

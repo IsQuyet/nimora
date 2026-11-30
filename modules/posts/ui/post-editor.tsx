@@ -782,6 +782,7 @@ export function PostEditor({
         onOpenChange={setVersionsDrawerOpen}
         postId={snapshot.postId}
         hasRemote={remote !== null}
+        currentContent={content}
         localCopies={candidates}
         onRecoverLocal={copy => { void session.recover(copy) }}
         onDeleteLocal={sessionId => setPendingDeleteCopySessionId(sessionId)}

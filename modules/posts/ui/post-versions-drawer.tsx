@@ -18,12 +18,14 @@ import {
   readRevisionSnapshotAction,
 } from '../server/actions/history'
 import type { RecoveryCopy } from '../writing'
+import { MarkdownVisualBlockDiff } from './version-comparison'
 
 type PostVersionsDrawerProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   postId: string
   hasRemote: boolean
+  currentContent?: PostContent
   localCopies: readonly RecoveryCopy[]
   onRecoverLocal: (copy: RecoveryCopy) => void
   onDeleteLocal: (sessionId: string) => void
@@ -47,6 +49,7 @@ export function PostVersionsDrawer({
   onOpenChange,
   postId,
   hasRemote,
+  currentContent,
   localCopies,
   onRecoverLocal,
   onDeleteLocal,
@@ -58,6 +61,7 @@ export function PostVersionsDrawer({
   const [listError, setListError] = useState<string | null>(null)
   const [snapshots, setSnapshots] = useState<Record<number, PostRevision>>({})
   const [expandedRevisionId, setExpandedRevisionId] = useState<number | null>(null)
+  const [previewMode, setPreviewMode] = useState<'diff' | 'raw'>('diff')
   const [busyRevisionId, setBusyRevisionId] = useState<number | null>(null)
   const [revisionError, setRevisionError] = useState<string | null>(null)
 
@@ -325,9 +329,52 @@ export function PostVersionsDrawer({
                         </div>
 
                         {expanded && preview && (
-                          <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded-md border border-border bg-muted/40 p-2.5 text-xs">
-                            {preview.body || t.posts.noBody}
-                          </pre>
+                          <div className="space-y-2 rounded-md border border-border bg-background/80 p-3">
+                            {currentContent && (
+                              <div className="flex items-center justify-between gap-2 border-b border-border/70 pb-2">
+                                <span className="text-xs text-muted-foreground">
+                                  {preview.title !== currentContent.title
+                                    ? `${t.posts.fieldTitle}: ${currentContent.title || t.posts.untitled} → ${preview.title || t.posts.untitled}`
+                                    : t.posts.comparisonSectionLabel}
+                                </span>
+                                <div className="inline-flex items-center rounded-full border border-border bg-muted/40 p-0.5">
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant={previewMode === 'diff' ? 'default' : 'ghost'}
+                                    aria-pressed={previewMode === 'diff'}
+                                    onClick={() => setPreviewMode('diff')}
+                                    className="h-6 px-2 text-[11px]"
+                                  >
+                                    {t.posts.diffVisualMode}
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant={previewMode === 'raw' ? 'default' : 'ghost'}
+                                    aria-pressed={previewMode === 'raw'}
+                                    onClick={() => setPreviewMode('raw')}
+                                    className="h-6 px-2 text-[11px]"
+                                  >
+                                    {t.posts.diffRawFallback}
+                                  </Button>
+                                </div>
+                              </div>
+                            )}
+                            {currentContent && previewMode === 'diff' ? (
+                              <div className="max-h-64 overflow-y-auto pr-1">
+                                <MarkdownVisualBlockDiff
+                                  before={currentContent.body}
+                                  after={preview.body}
+                                  compact
+                                />
+                              </div>
+                            ) : (
+                              <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-md border border-border bg-muted/40 p-2.5 text-xs">
+                                {preview.body || t.posts.noBody}
+                              </pre>
+                            )}
+                          </div>
                         )}
                       </li>
                     )

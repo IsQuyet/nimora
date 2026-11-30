@@ -29,6 +29,10 @@ test('编辑器将未保存内容与当前发布快照并列预览，不写入�
   await page.getByRole('button', { name: 'Compare with published', exact: true }).click()
 
   const comparison = page.getByRole('region', { name: 'Rendered version comparison' })
+  await expect(comparison.getByRole('region', { name: 'Metadata changes' })).toContainText('Published')
+  await expect(comparison.getByRole('region', { name: 'Metadata changes' })).toContainText('Current')
+
+  await comparison.getByRole('button', { name: 'Rendered', exact: true }).click()
   const before = comparison.getByRole('article', { name: 'Published version' })
   const after = comparison.getByRole('article', { name: 'Current editor text' })
   await expect(before).toContainText('Published title')
