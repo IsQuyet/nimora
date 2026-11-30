@@ -171,7 +171,7 @@ export function PostVersionsDrawer({
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div className="min-w-0 space-y-1">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-foreground">
+                            <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-foreground">
                               {t.posts.localDraftBadge}
                             </span>
                             <span className="text-sm font-medium text-foreground">
@@ -235,7 +235,7 @@ export function PostVersionsDrawer({
                     className="inline-flex items-center gap-1 text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
                   >
                     <span>{t.posts.openFullHistoryPage}</span>
-                    <ExternalLinkIcon className="size-3" />
+                    <ExternalLinkIcon className="size-3.5" aria-hidden="true" />
                   </a>
                 )}
               </div>
