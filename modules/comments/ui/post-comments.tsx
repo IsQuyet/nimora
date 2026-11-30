@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { usePathname } from 'next/navigation'
-import { CheckIcon, EyeOffIcon, MessageSquareIcon, PencilIcon, ReplyIcon, Trash2Icon } from 'lucide-react'
+import { CheckIcon, EyeOffIcon, MessageSquareIcon, PencilIcon, ReplyIcon, SendIcon, Trash2Icon, XIcon } from 'lucide-react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -14,6 +14,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
+import { MagneticButton } from '@/components/motion/magnetic-button'
 import { Textarea } from '@/components/ui/textarea'
 import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
@@ -95,6 +96,7 @@ function CommentEntryCard({
   canInteract,
   busy,
   editingId,
+  replyingToId,
   editBody,
   onStartEdit,
   onCancelEdit,
@@ -110,6 +112,7 @@ function CommentEntryCard({
   canInteract: boolean
   busy: boolean
   editingId: string | null
+  replyingToId: string | null
   editBody: string
   onStartEdit: (entry: CommentEntry) => void
   onCancelEdit: () => void
@@ -122,6 +125,7 @@ function CommentEntryCard({
   const { t, formatDateTime } = useI18n()
   const editTextareaRef = useRef<HTMLTextAreaElement>(null)
   const isEditing = editingId === entry.id
+  const isReplying = replyingToId === entry.id
   const canEditOwn = entry.isOwn && entry.status !== 'hidden' && canInteract
   const canDelete = isAdmin || (entry.isOwn && canInteract)
 
@@ -160,10 +164,12 @@ function CommentEntryCard({
               variant="ghost"
               size="sm"
               disabled={busy}
+              aria-pressed={isReplying}
+              aria-expanded={isReplying}
               onClick={() => onStartReply(entry)}
               className="text-muted-foreground hover:text-foreground"
             >
-              <ReplyIcon className="size-3.5" />
+              <ReplyIcon />
               {t.comments.replyButton}
             </Button>
           )}
@@ -176,7 +182,7 @@ function CommentEntryCard({
               onClick={() => onStartEdit(entry)}
               className="text-muted-foreground hover:text-foreground"
             >
-              <PencilIcon className="size-3.5" />
+              <PencilIcon />
               {t.comments.editButton}
             </Button>
           )}
@@ -188,7 +194,7 @@ function CommentEntryCard({
               disabled={busy}
               onClick={() => onModerate(entry.id, 'published')}
             >
-              <CheckIcon className="size-3.5" />
+              <CheckIcon />
               {t.comments.featureButton}
             </Button>
           )}
@@ -201,7 +207,7 @@ function CommentEntryCard({
               onClick={() => onModerate(entry.id, 'hidden')}
               className="text-muted-foreground hover:text-foreground"
             >
-              <EyeOffIcon className="size-3.5" />
+              <EyeOffIcon />
               {t.comments.hideButton}
             </Button>
           )}
@@ -214,7 +220,7 @@ function CommentEntryCard({
               onClick={() => onRequestDelete(entry.id)}
               className="text-muted-foreground hover:text-destructive"
             >
-              <Trash2Icon className="size-3.5" />
+              <Trash2Icon />
               {t.common.delete}
             </Button>
           )}
@@ -234,6 +240,7 @@ function CommentEntryCard({
           />
           <div className="flex items-center justify-end gap-2">
             <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={onCancelEdit}>
+              <XIcon />
               {t.common.cancel}
             </Button>
             <Button
@@ -242,6 +249,7 @@ function CommentEntryCard({
               disabled={busy || !editBody.trim()}
               onClick={() => onSaveEdit(entry.id)}
             >
+              <CheckIcon />
               {t.common.save}
             </Button>
           </div>
@@ -517,14 +525,15 @@ export function PostComments({
               <span>
                 {body.trim().length}/{COMMENT_MAX_LENGTH}
               </span>
-              <Button
+              <MagneticButton
                 type="button"
                 size="sm"
                 disabled={busy || !body.trim()}
                 onClick={() => void handleSubmitTopLevel()}
               >
+                <SendIcon />
                 {t.comments.postButton}
-              </Button>
+              </MagneticButton>
             </div>
           </div>
         </div>
@@ -540,6 +549,7 @@ export function PostComments({
                 canInteract={canInteract}
                 busy={busy}
                 editingId={editingId}
+                replyingToId={replyTarget?.targetCommentId ?? null}
                 editBody={editBody}
                 onStartEdit={item => {
                   setReplyTarget(null)
@@ -583,6 +593,7 @@ export function PostComments({
                         setReplyBody('')
                       }}
                     >
+                      <XIcon />
                       {t.common.cancel}
                     </Button>
                     <Button
@@ -591,6 +602,7 @@ export function PostComments({
                       disabled={busy || !replyBody.trim()}
                       onClick={() => void handleSubmitReply(replyTarget)}
                     >
+                      <SendIcon />
                       {t.comments.sendReplyButton}
                     </Button>
                   </div>
@@ -608,6 +620,7 @@ export function PostComments({
                       canInteract={canInteract}
                       busy={busy}
                       editingId={editingId}
+                      replyingToId={replyTarget?.targetCommentId ?? null}
                       editBody={editBody}
                       onStartEdit={item => {
                         setReplyTarget(null)
