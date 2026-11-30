@@ -18,7 +18,7 @@ export async function setUserControlStatusAction(input: unknown) {
     operation => withAdmin(() => withDatabase(database => operation(createUserControlStore(database)))),
     {
       unauthorizedMessage: 'Sign in as admin before managing users.',
-      errorLog: '更新用户状态失败。',
+      errorLog: '[auth:users] Failed to update user status:',
       errorMessage: 'Could not update the user status.',
     },
     async (store: ReturnType<typeof createUserControlStore>) => {
