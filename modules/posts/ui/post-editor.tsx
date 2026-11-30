@@ -662,6 +662,18 @@ export function PostEditor({
                 </ul>
               )}
 
+              {content.description && (
+                <p>
+                  <button
+                    type="button"
+                    onClick={() => setMetadataDialogOpen(true)}
+                    className="cursor-pointer rounded-md text-left text-muted-foreground transition-colors outline-offset-4 outline-ring hover:text-foreground focus-visible:outline-2"
+                  >
+                    {content.description}
+                  </button>
+                </p>
+              )}
+
               {showCover && (
                 <button
                   type="button"
