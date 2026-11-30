@@ -6,7 +6,7 @@ export function Footer() {
     <footer className="overflow-hidden border-t">
       <div className="canvas flex h-14 items-center">
         <a href="https://github.com/IsQuyet/nimora" target="_blank" rel="noreferrer">
-          <TextLoop className="text-xs text-muted-foreground">
+          <TextLoop className="text-xs text-muted-foreground sm:text-sm">
             <span>© 2026 Nimora.</span>
             <span>Built with Motion-Primitives.</span>
           </TextLoop>

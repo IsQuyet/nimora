@@ -3,7 +3,8 @@
 import { useRef, useState, type ChangeEvent } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowDownIcon, ArrowUpIcon, DownloadIcon, PlusIcon, Trash2Icon, UploadIcon } from 'lucide-react'
+import { ArrowDownIcon, ArrowUpIcon, DownloadIcon, Loader2Icon, PlusIcon, SaveIcon, Trash2Icon, UploadIcon } from 'lucide-react'
+import { MagneticButton } from '@/components/motion/magnetic-button'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -245,9 +246,10 @@ export function SiteAdmin({
           </Button>
         </div>
 
-        <Button type="button" onClick={handleSave} disabled={saving || importing}>
+        <MagneticButton type="button" onClick={handleSave} disabled={saving || importing}>
+          {saving ? <Loader2Icon className="animate-spin" /> : <SaveIcon />}
           {saving ? t.siteSettings.savingBtn : t.siteSettings.saveSettingsBtn}
-        </Button>
+        </MagneticButton>
       </div>
 
       {feedback && (
