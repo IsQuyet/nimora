@@ -570,7 +570,13 @@ export const enMessages = {
     checkSavedDraftNewTab: 'Check saved draft in a new tab',
     startNewImport: 'Start new import',
     metadataHeading: 'Metadata',
+    metadataDesc: 'Configure summary, category, tags, cover image, and custom publish time.',
     metadataToggle: 'Metadata',
+    fieldCategory: 'Category',
+    fieldTags: 'Tags',
+    fieldCover: 'Cover image',
+    fieldPublishTime: 'Publish time',
+    autoPublishTime: 'Automatic',
     categoryLabel: 'Category',
     categoryPlaceholder: 'e.g. Engineering, Notes',
     tagsLabel: 'Tags',
@@ -648,8 +654,18 @@ export const enMessages = {
     table: 'Table',
     mathBlock: 'Math block',
     mermaidBlock: 'Mermaid diagram',
+    imageBlock: 'Image',
     footnote: 'Footnote',
     divider: 'Divider',
+    imageDialogTitle: 'Insert image',
+    imageDialogDesc: 'Upload a local image, pick from your media library, or paste an image URL.',
+    imageUploadBtn: 'Upload image',
+    imageUrlLabel: 'Image URL',
+    imageAltLabel: 'Alt text (optional)',
+    imageAltPlaceholder: 'Describe this image…',
+    insertBtn: 'Insert',
+    continueWriting: 'Click to continue writing…',
+    doneEditing: 'Done',
     slashMenuLabel: 'Insert Markdown block',
     slashHint: 'Type / to insert a block · drop or paste images',
     bodyPlaceholder: 'Start writing, or type / to insert a block…',
@@ -1379,7 +1395,13 @@ export type Messages = {
     checkSavedDraftNewTab: string
     startNewImport: string
     metadataHeading: string
+    metadataDesc: string
     metadataToggle: string
+    fieldCategory: string
+    fieldTags: string
+    fieldCover: string
+    fieldPublishTime: string
+    autoPublishTime: string
     categoryLabel: string
     categoryPlaceholder: string
     tagsLabel: string

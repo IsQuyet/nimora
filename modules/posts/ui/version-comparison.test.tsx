@@ -66,4 +66,19 @@ describe('Markdown 发布版本对照', () => {
     expect(within(comparison).queryByRole('article', { name: 'Published version' })).toBeNull()
     expect(within(comparison).getByRole('article', { name: 'Current editor text' })).toBeDefined()
   })
+
+  it('展示扩展元数据字段差异并在各自面板中清晰呈现', () => {
+    render(
+      <MarkdownComparison
+        published={{ ...published, category: 'OldCat', tags: ['v1'] }}
+        compared={{ ...compared, category: 'NewCat', tags: ['v2'], coverImage: 'https://example.test/cover.webp' }}
+      />,
+    )
+    const comparison = screen.getByRole('region', { name: 'Rendered version comparison' })
+    expect(within(comparison).getByText('OldCat')).toBeDefined()
+    expect(within(comparison).getByText('#v1')).toBeDefined()
+    expect(within(comparison).getByText('NewCat')).toBeDefined()
+    expect(within(comparison).getByText('#v2')).toBeDefined()
+    expect(within(comparison).getByText('https://example.test/cover.webp')).toBeDefined()
+  })
 })

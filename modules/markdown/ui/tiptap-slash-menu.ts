@@ -18,6 +18,10 @@ export type SlashMatch = {
   query: string
 }
 
+export type SlashCommandOptions = {
+  onInsertImage?: () => void
+}
+
 /**
  * 识别当前可输入文本块中光标前的 `/` 块命令触发串；代码块内不触发。
  */
@@ -59,8 +63,11 @@ function deleteSlashRange(editor: Editor, range?: { from: number; to: number }) 
   return range ? chain.deleteRange(range) : chain
 }
 
-export function buildTiptapSlashCommands(t: Messages): TiptapSlashCommandItem[] {
-  return [
+export function buildTiptapSlashCommands(
+  t: Messages,
+  options?: SlashCommandOptions,
+): TiptapSlashCommandItem[] {
+  const items: TiptapSlashCommandItem[] = [
     {
       id: 'h2',
       label: t.editor.heading2,
@@ -185,8 +192,7 @@ export function buildTiptapSlashCommands(t: Messages): TiptapSlashCommandItem[] 
       execute: (editor, range) => {
         const identifier = nextFootnoteId(editor)
         const docEndBefore = editor.state.doc.content.size
-        const chain = deleteSlashRange(editor, range)
-        chain
+        deleteSlashRange(editor, range)
           .insertContent({ type: 'footnoteRef', attrs: { identifier } })
           .insertContentAt(docEndBefore, {
             type: 'footnoteDefinition',
@@ -194,6 +200,9 @@ export function buildTiptapSlashCommands(t: Messages): TiptapSlashCommandItem[] 
             content: [{ type: 'paragraph' }],
           })
           .run()
+        // 把光标聚焦到刚追加的文末注脚空段落中，方便直接继续键入注解文本
+        const focusPos = Math.max(1, editor.state.doc.content.size - 2)
+        editor.commands.setTextSelection(focusPos)
       },
     },
     {
@@ -206,4 +215,20 @@ export function buildTiptapSlashCommands(t: Messages): TiptapSlashCommandItem[] 
       },
     },
   ]
+
+  if (options?.onInsertImage) {
+    const triggerImage = options.onInsertImage
+    items.splice(6, 0, {
+      id: 'image',
+      label: t.editor.insertBlock === 'Insert' ? t.editor.imageBlock : t.editor.imageBlock,
+      keywords: 'image photo media img upload 图片 上传 插图',
+      hint: '![]',
+      execute: (editor, range) => {
+        deleteSlashRange(editor, range).run()
+        triggerImage()
+      },
+    })
+  }
+
+  return items
 }

@@ -237,4 +237,33 @@ describe('Markdown Tiptap WYSIWYG 编辑器', () => {
     })
     expect(onImageFiles).toHaveBeenCalledWith([imgFile])
   })
+
+  it('无框 chromeless 模式隐藏独立横栏并通过 ref 唤起插图与块命令菜单', async () => {
+    const onRequestImage = vi.fn()
+    const editorRef = createRef<MarkdownEditorHandle>()
+    render(
+      <>
+        <label id="body-label">Body</label>
+        <MarkdownEditor
+          ref={editorRef}
+          id="body"
+          labelId="body-label"
+          variant="inline"
+          chromeless
+          value="Start"
+          onChange={() => {}}
+          onRequestImage={onRequestImage}
+        />
+      </>,
+    )
+
+    await visualTextbox()
+    expect(screen.queryByRole('toolbar', { name: 'Markdown formatting' })).toBeNull()
+
+    act(() => editorRef.current?.toggleInsertMenu())
+    const listbox = await screen.findByRole('listbox', { name: 'Insert Markdown block' })
+    expect(listbox).toBeDefined()
+    fireEvent.mouseDown(screen.getByRole('option', { name: /Image/ }))
+    expect(onRequestImage).toHaveBeenCalledTimes(1)
+  })
 })

@@ -101,7 +101,9 @@ test('发布当前可见内容，私有修改和历史恢复不改变公开版�
   const id = await createDraft(page, 'History origin', '# First snapshot\n\nORIGINAL_MARKER')
   const original = (await snapshot(runtime, id)).revisions[0]
   await page.getByLabel('Title', { exact: true }).fill('Published visible title')
+  await page.getByRole('button', { name: 'Metadata', exact: true }).click()
   await page.getByLabel('Description', { exact: true }).fill('Public summary')
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
   await fillRawMarkdownBody(page, '# Public snapshot\n\nPUBLIC_MARKER')
   await publish(page)
   const live = await snapshot(runtime, id)

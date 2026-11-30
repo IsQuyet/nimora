@@ -19,7 +19,9 @@ test('编辑器将未保存内容与当前发布快照并列预览，不写入�
   const baseline = await snapshot(runtime, published.id)
 
   await page.getByLabel('Title', { exact: true }).fill('Current title')
+  await page.getByRole('button', { name: 'Metadata', exact: true }).click()
   await page.getByLabel('Description', { exact: true }).fill('Current summary')
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
   await page.getByRole('button', { name: 'Source', exact: true }).click()
   await page.getByLabel('Body', { exact: true }).fill('# Current body\n\n| Name | Value |\n| --- | --- |\n| New | 2 |')
   await page.getByRole('button', { name: 'Visual', exact: true }).click()

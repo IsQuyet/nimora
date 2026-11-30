@@ -9,7 +9,6 @@ import { extractMarkdownHeadings } from '@/modules/markdown/headings'
 import { MarkdownProse } from '@/modules/markdown/ui/prose'
 import { getBlogPost } from '@/modules/posts/server/public'
 import { BlogPostInlineShell } from '@/modules/posts/ui/blog-post-inline-shell'
-import { formatDate } from '@/lib/i18n'
 import { getRequestLocale } from '@/lib/i18n/server'
 import { routes } from '@/lib/routes'
 
@@ -35,7 +34,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
   const { id } = await params
   const post = await getBlogPost(id)
   if (!post) notFound()
-  const [headings, initialComments, locale] = await Promise.all([
+  const [headings, initialComments] = await Promise.all([
     Promise.resolve(extractMarkdownHeadings(post.body)),
     getPublishedCommentsForPost(post.id),
     getRequestLocale(),
@@ -58,40 +57,6 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
             customPublishedAt: post.customPublishedAt,
           }}
           headings={headings}
-          headerSlot={
-            <header className="space-y-3">
-              <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                <time dateTime={post.publishedAt}>
-                  {formatDate(post.publishedAt, locale, 'long')}
-                </time>
-                {post.category && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span className="rounded-full border border-border px-2.5 py-0.5 text-xs text-foreground">
-                      {post.category}
-                    </span>
-                  </>
-                )}
-              </div>
-              <h1 className="text-2xl font-medium">{post.title}</h1>
-              {post.tags.length > 0 && (
-                <ul className="flex flex-wrap gap-1.5">
-                  {post.tags.map(tag => (
-                    <li key={tag} className="rounded-full bg-muted px-2.5 py-0.5 text-xs text-muted-foreground">
-                      #{tag}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {post.coverImage && (
-                <img
-                  src={post.coverImage}
-                  alt={post.title}
-                  className="mt-3 max-h-96 w-full rounded-xl border border-border bg-muted object-cover"
-                />
-              )}
-            </header>
-          }
           articleSlot={
             <MarkdownProse as="main" className="max-w-160">
               <MarkdownContent source={post.body} />

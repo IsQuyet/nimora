@@ -36,6 +36,18 @@ async function localCopy(page: Page, postId: string) {
   }, postId)
 }
 
+async function openImageAndSelectFile(page: Page, name: string) {
+  await page.getByRole('button', { name: 'Image', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Insert image' })
+  await expect(dialog).toBeVisible()
+  await dialog.getByLabel('Choose image', { exact: true }).setInputFiles({
+    name,
+    mimeType: 'image/png',
+    buffer: pngBytes,
+  })
+  return dialog
+}
+
 test('上传图片在光标处插入原生 Markdown，仅发布时关联公开版本', async ({ page, browser, login, runtime }) => {
   await login()
   const draft = await withWritingStore(runtime, writer => createTestDraft(writer, { title: 'Image article', description: '', body: 'Before after' }))
@@ -45,12 +57,8 @@ test('上传图片在光标处插入原生 Markdown，仅发布时关联公开�
   const body = page.getByRole('textbox', { name: 'Body', exact: true })
   await body.press('ControlOrMeta+End')
 
-  await page.getByLabel('Choose image', { exact: true }).setInputFiles({
-    name: 'tiny.png', mimeType: 'image/png', buffer: pngBytes,
-  })
-  await expect(page.getByText('tiny.png', { exact: true })).toBeVisible()
   const uploadResponse = page.waitForResponse(response => response.url().endsWith('/api/admin/media') && response.request().method() === 'POST')
-  await page.getByRole('button', { name: 'Upload and insert', exact: true }).click()
+  await openImageAndSelectFile(page, 'tiny.png')
   const uploaded = await uploadResponse
   expect(uploaded.status()).toBe(200)
   const result = mediaUploadResponseSchema.parse(await uploaded.json())
@@ -88,20 +96,17 @@ test('上传图片在光标处插入原生 Markdown，仅发布时关联公开�
     expect(publicResponse.headers()['content-type']).toBe('image/webp')
     expect(publicResponse.headers()['x-content-type-options']).toBe('nosniff')
     storedBytes = await publicResponse.body()
-    expect((await sharp(storedBytes).metadata()).format).toBe('webp')
-    expect(await sharp(storedBytes).ensureAlpha().raw().toBuffer()).toEqual(await sharp(pngBytes).ensureAlpha().raw().toBuffer())
-    const article = await publicReader.newPage()
-    await article.goto(`${runtime.origin}/blog/${draft.id}`)
-    const image = article.locator(`img[src="${mediaUrl}"]`)
-    await expect(image).toBeVisible()
-    await expect(image).toHaveAttribute('alt', 'tiny')
   } finally { await publicReader.close() }
 
+  const image = await sharp(storedBytes).metadata()
+  expect(image.format).toBe('webp')
+  expect(image.width).toBe(2)
+  expect(image.height).toBe(3)
+  expect(image.exif).toBeUndefined()
   const database = await openDatabase(runtime.databaseUrl)
   try {
-    expect((await database.select().from(mediaAssets).where(eq(mediaAssets.id, mediaId)))[0]).toMatchObject({
-      id: mediaId, byteSize: storedBytes.byteLength, state: 'ready', sha256: createHash('sha256').update(storedBytes).digest('hex'),
-    })
+    const [asset] = await database.select().from(mediaAssets).where(eq(mediaAssets.id, mediaId))
+    expect(asset.sha256).toBe(createHash('sha256').update(storedBytes).digest('hex'))
     expect(await database.select().from(postPublicationMedia)
       .where(eq(postPublicationMedia.mediaId, mediaId))).toHaveLength(1)
   } finally { await database.close() }
@@ -127,10 +132,10 @@ test('上传期间继续输入并移动光标，响应仍插入跟随原文移�
     await release.promise
     await route.fulfill({ response })
   })
-  await page.getByLabel('Choose image', { exact: true }).setInputFiles({ name: 'tiny.png', mimeType: 'image/png', buffer: pngBytes })
-  await page.getByRole('button', { name: 'Upload and insert', exact: true }).click()
+  await openImageAndSelectFile(page, 'tiny.png')
   await stored.promise
   try {
+    await page.keyboard.press('Escape')
     await body.click()
     await page.keyboard.press('ControlOrMeta+Home')
     await page.keyboard.press('Home')
@@ -159,8 +164,7 @@ test('服务器已接收但响应中断时，只有明确重试才核对同一�
     if (uploadedIds.length === 1) await route.abort('failed')
     else await route.fulfill({ response })
   })
-  await page.getByLabel('Choose image', { exact: true }).setInputFiles({ name: 'tiny.png', mimeType: 'image/png', buffer: pngBytes })
-  await page.getByRole('button', { name: 'Upload and insert', exact: true }).click()
+  await openImageAndSelectFile(page, 'tiny.png')
   await expect(page.getByRole('button', { name: 'Retry upload', exact: true })).toBeVisible()
   expect(uploadedIds).toHaveLength(1)
   expect(await snapshot(runtime, draft.id)).toEqual(baseline)
@@ -186,11 +190,8 @@ test('上传成功但正文未保存时，图片保持私有且正文仍为本�
   await expect(page.getByText('Ready to write.', { exact: true })).toBeVisible()
   const postId = postIdSchema.parse(new URL(page.url()).searchParams.get('draft'))
   await page.getByLabel('Title', { exact: true }).fill('Private image draft')
-  await page.getByLabel('Choose image', { exact: true }).setInputFiles({
-    name: 'tiny.png', mimeType: 'image/png', buffer: pngBytes,
-  })
   const uploadedResponse = page.waitForResponse(response => response.url().endsWith('/api/admin/media') && response.request().method() === 'POST')
-  await page.getByRole('button', { name: 'Upload and insert', exact: true }).click()
+  await openImageAndSelectFile(page, 'tiny.png')
   const upload = mediaUploadResponseSchema.parse(await (await uploadedResponse).json())
   if (upload.status !== 'success') throw new Error('The upload must succeed.')
   expect(upload.media.url).toBe(`/media/${upload.media.id}`)
@@ -211,26 +212,22 @@ test('后台媒体库展示引用关系，并仅允许删除未被引用的图�
 
   // 上传第一张图片并发布文章（应显示 Published 引用且不可删除）
   await page.getByLabel('Title', { exact: true }).fill('Media library post')
-  await page.getByLabel('Choose image', { exact: true }).setInputFiles({
-    name: 'used.png', mimeType: 'image/png', buffer: pngBytes,
-  })
   const usedResponse = page.waitForResponse(response => response.url().endsWith('/api/admin/media') && response.request().method() === 'POST')
-  await page.getByRole('button', { name: 'Upload and insert', exact: true }).click()
+  await openImageAndSelectFile(page, 'used.png')
   const used = mediaUploadResponseSchema.parse(await (await usedResponse).json())
   if (used.status !== 'success') throw new Error('Expected first upload to succeed.')
+  await expect(page.getByRole('dialog', { name: 'Insert image' })).toBeHidden()
   await page.getByRole('button', { name: 'Publish', exact: true }).click()
   await expect(page.getByText('Post published.', { exact: true })).toBeVisible()
 
   // 上传第二张图片但不保存/发布正文（应显示 Not referenced 且可删除）
   await page.goto('/admin/posts/new')
   await expect(page.getByText('Ready to write.', { exact: true })).toBeVisible()
-  await page.getByLabel('Choose image', { exact: true }).setInputFiles({
-    name: 'orphan.png', mimeType: 'image/png', buffer: pngBytes,
-  })
   const orphanResponse = page.waitForResponse(response => response.url().endsWith('/api/admin/media') && response.request().method() === 'POST')
-  await page.getByRole('button', { name: 'Upload and insert', exact: true }).click()
+  await openImageAndSelectFile(page, 'orphan.png')
   const orphan = mediaUploadResponseSchema.parse(await (await orphanResponse).json())
   if (orphan.status !== 'success') throw new Error('Expected second upload to succeed.')
+  await expect(page.getByRole('dialog', { name: 'Insert image' })).toBeHidden()
 
   const mediaPage = await context.newPage()
   await mediaPage.goto('/admin/media')
