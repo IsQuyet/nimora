@@ -19,7 +19,7 @@ import {
   Trash2Icon,
   XIcon,
 } from 'lucide-react'
-import { AnthropicBrandIcon, GoogleGeminiBrandIcon } from '@/components/icons/brand-icons'
+import { AnthropicBrandIcon, GitHubBrandIcon, GoogleGeminiBrandIcon } from '@/components/icons/brand-icons'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -718,7 +718,10 @@ export function AgentSettingsAdmin({
           </span>
           {feedback.signInRequired && (
             <Button asChild size="sm" variant="outline">
-              <Link href={routes.admin.login}>{t.common.signInWithGithub}</Link>
+              <Link href={routes.admin.login}>
+                <GitHubBrandIcon aria-hidden="true" />
+                {t.common.signInWithGithub}
+              </Link>
             </Button>
           )}
         </div>
@@ -901,7 +904,7 @@ export function AgentSettingsAdmin({
                     size="sm"
                     onClick={() => startEditCustomProvider(provider)}
                   >
-                    <PencilIcon className="size-3.5" />
+                    <PencilIcon aria-hidden="true" />
                     {t.common.edit}
                   </Button>
                   <Button
@@ -911,7 +914,7 @@ export function AgentSettingsAdmin({
                     disabled={busyKey === `delete-provider-${provider.id}`}
                     onClick={() => setPendingDeleteProvider(provider)}
                   >
-                    <Trash2Icon className="size-3.5" />
+                    <Trash2Icon aria-hidden="true" />
                     {t.agentSettings.removeBtn}
                   </Button>
                 </div>
@@ -1135,7 +1138,7 @@ export function AgentSettingsAdmin({
                 disabled={busyKey === 'model-add' || !manualProviderId || !manualModelId.trim()}
                 onClick={() => void handleAddManualModel()}
               >
-                <PlusIcon className="size-3.5" />
+                <PlusIcon aria-hidden="true" />
                 {t.agentSettings.addBtn}
               </Button>
             </div>
@@ -1204,7 +1207,7 @@ export function AgentSettingsAdmin({
                       disabled={busyKey === model.id}
                       onClick={() => void handleSetDefault(model)}
                     >
-                      <StarIcon className="size-3.5" />
+                      <StarIcon aria-hidden="true" />
                       {t.agentSettings.setDefault}
                     </Button>
                   )}
@@ -1215,7 +1218,7 @@ export function AgentSettingsAdmin({
                     disabled={busyKey === model.id}
                     onClick={() => setPendingDeleteModel(model)}
                   >
-                    <Trash2Icon className="size-3.5" />
+                    <Trash2Icon aria-hidden="true" />
                     {t.agentSettings.removeBtn}
                   </Button>
                 </div>
@@ -1326,7 +1329,7 @@ export function AgentSettingsAdmin({
               disabled={busyKey === 'quota-save'}
               onClick={() => void handleSaveQuotaPolicy()}
             >
-              <SaveIcon className="size-3.5" />
+              <SaveIcon aria-hidden="true" />
               {t.agentSettings.saveQuotaPolicy}
             </Button>
           </div>
