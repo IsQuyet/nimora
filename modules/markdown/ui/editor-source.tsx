@@ -53,8 +53,11 @@ const sourceTheme = EditorView.theme({
   '.cm-cursor': {
     borderLeftColor: 'var(--foreground)',
   },
-  '&.cm-focused .cm-selectionBackground, .cm-selectionBackground': {
-    backgroundColor: 'color-mix(in oklab, var(--foreground) 14%, transparent)',
+  '&.cm-focused .cm-selectionBackground': {
+    backgroundColor: 'color-mix(in oklab, var(--primary) 22%, transparent)',
+  },
+  '.cm-selectionBackground': {
+    backgroundColor: 'color-mix(in oklab, var(--foreground) 10%, transparent)',
   },
 })
 

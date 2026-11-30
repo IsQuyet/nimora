@@ -76,8 +76,7 @@ function HeadingList({
           <li
             key={heading.id}
             className={cn(
-              '-ml-px border-l-2 py-1',
-              heading.depth === 3 ? 'pl-6' : 'pl-3',
+              '-ml-px border-l-2',
               active ? 'border-foreground' : 'border-transparent',
             )}
           >
@@ -86,7 +85,8 @@ function HeadingList({
               aria-current={active ? 'location' : undefined}
               onClick={() => onSelect(heading.id)}
               className={cn(
-                'block rounded-sm leading-snug transition-colors outline-offset-2 outline-ring focus-visible:outline-2 hover:text-foreground',
+                'block select-none rounded-r-md py-1.5 pr-2 leading-snug transition-colors outline-offset-2 outline-ring hover:bg-accent/50 hover:text-foreground focus-visible:outline-2',
+                heading.depth === 3 ? 'pl-6' : 'pl-3',
                 active ? 'font-medium text-foreground' : 'text-muted-foreground',
               )}
             >
