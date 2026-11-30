@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu"
+import { CheckIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 const DropdownMenu = DropdownMenuPrimitive.Root
@@ -9,7 +10,7 @@ const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger
 const DropdownMenuRadioGroup = DropdownMenuPrimitive.RadioGroup
 
 const itemClassName =
-  "relative flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm outline-none select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-60 data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground"
+  "relative flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm outline-none select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-60 data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground aria-[current=page]:bg-accent/70 aria-[current=page]:font-medium aria-[current=page]:text-foreground data-[active=true]:bg-accent/70 data-[active=true]:font-medium data-[active=true]:text-foreground [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground aria-[current=page]:[&_svg]:text-foreground data-[active=true]:[&_svg]:text-foreground"
 
 function DropdownMenuContent({
   className,
@@ -48,6 +49,7 @@ function DropdownMenuItem({
 
 function DropdownMenuRadioItem({
   className,
+  children,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.RadioItem>) {
   return (
@@ -55,11 +57,18 @@ function DropdownMenuRadioItem({
       data-slot="dropdown-menu-radio-item"
       className={cn(
         itemClassName,
-        "data-[state=checked]:font-medium data-[state=checked]:[&_svg]:text-foreground",
+        "pr-8 data-[state=checked]:font-medium data-[state=checked]:text-foreground data-[state=checked]:[&_svg]:text-foreground",
         className
       )}
       {...props}
-    />
+    >
+      {children}
+      <span className="pointer-events-none absolute right-2.5 flex size-4 items-center justify-center">
+        <DropdownMenuPrimitive.ItemIndicator>
+          <CheckIcon className="size-4 text-foreground" />
+        </DropdownMenuPrimitive.ItemIndicator>
+      </span>
+    </DropdownMenuPrimitive.RadioItem>
   )
 }
 

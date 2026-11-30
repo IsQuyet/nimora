@@ -18,12 +18,13 @@
 
 | 文件 | 上游基线 | 本地站点定制摘要 |
 | --- | --- | --- |
-| [`ui/button.tsx`](./ui/button.tsx) | shadcn `button`（`2bdd25c` 引入、`be5194c` 更新） | 改为站点胶囊圆角 `rounded-full`；新增 `quiet` 变体与 `icon-sm` / `text` 尺寸；默认使用语义色角色 |
+| [`ui/button.tsx`](./ui/button.tsx) | shadcn `button`（`2bdd25c` 引入、`be5194c` 更新） | 改为站点胶囊圆角 `rounded-full`、`select-none`；新增 `quiet` 变体与 `icon-sm` / `text`（带 `-mx-2 min-h-8 px-2 py-1` 扩展热区）尺寸；`outline` / `ghost` 原生支持 `aria-[pressed=true]` 与 `data-[state=on]` 切换态；`icon` / `lg` 默认图标尺寸对齐为 `18px`，其余对齐 `16px` |
 | [`ui/alert-dialog.tsx`](./ui/alert-dialog.tsx) | shadcn `alert-dialog`（`2bdd25c` 引入、`be5194c` 更新） | 遮罩改用 `bg-overlay`，弹窗改用 `bg-popover` / 语义变量 |
-| [`ui/dropdown-menu.tsx`](./ui/dropdown-menu.tsx) | shadcn `dropdown-menu`（`9fcf23c` 引入） | 精简对齐站点主题与管理员菜单所需导出，使用语义色变量 |
+| [`ui/dropdown-menu.tsx`](./ui/dropdown-menu.tsx) | shadcn `dropdown-menu`（`9fcf23c` 引入） | 精简对齐站点主题与管理员菜单所需导出，使用语义色变量；`DropdownMenuRadioItem` 增加右置 `CheckIcon` 指示器，`DropdownMenuItem` 支持 `aria-[current=page]` / `data-[active=true]` 当前态 |
 | [`ui/sheet.tsx`](./ui/sheet.tsx) | shadcn `sheet`（`9fcf23c` 引入） | 支持 `side: 'left' | 'right' | 'bottom'`，适配桌面、移动端侧边与底部抽屉以及 `bg-popover` / `bg-overlay` |
-| [`ui/dialog.tsx`](./ui/dialog.tsx) | shadcn `dialog`（随 `@ai-elements/model-selector` 引入） | 遮罩改用语义变量 `bg-overlay`（替代 `bg-black/50`），`cn` 导入统一收口为 `@/lib/utils` |
-| 其余原版 shadcn 原语 | `button-group`、`collapsible`、`command`、`hover-card`、`input`、`input-group`、`select`、`separator`、`spinner`、`textarea`、`tooltip` | 保持上游原版行为；`cn` 导入统一改为 `@/lib/utils` |
+| [`ui/dialog.tsx`](./ui/dialog.tsx) | shadcn `dialog`（随 `@ai-elements/model-selector` 引入） | 遮罩改用语义变量 `bg-overlay`（替代 `bg-black/50`），右上角关闭按钮复用 `Button variant="ghost" size="icon"` 补足 `size-9` 热区与焦点环，`cn` 导入统一收口为 `@/lib/utils` |
+| [`ui/command.tsx`](./ui/command.tsx)、[`ui/select.tsx`](./ui/select.tsx)、[`ui/input-group.tsx`](./ui/input-group.tsx)、[`ui/textarea.tsx`](./ui/textarea.tsx) | 原版 shadcn 原语 | 统一列表项圆角（`rounded-lg`）、`cursor-pointer` 与 `SelectTrigger` hover 反馈；`Textarea` 补齐 `selection:bg-primary`；`InputGroupAddon` 支持点击聚焦内嵌 `textarea`；`cn` 导入统一改为 `@/lib/utils` |
+| 其余原版 shadcn 原语 | `button-group`、`collapsible`、`hover-card`、`input`、`separator`、`spinner`、`tooltip` | 保持上游原版行为；`cn` 导入统一改为 `@/lib/utils` |
 
 ---
 
@@ -45,5 +46,5 @@
 
 ## `components/motion/` 与 `components/primitives/`
 
-- **动效原语（`components/motion/`）**：`animated-background`、`magnetic`、`morphing-dialog`、`scroll-progress`、`spotlight`、`text-effect`、`text-loop`、`text-morph`（源自模板与 Motion-Primitives 体系，已适配语义颜色与滚动容器时序）。
-- **自写基础控件（`components/primitives/`）**：[`primitives/field.tsx`](./primitives/field.tsx)（`Input`、`Textarea`、`Label` 统一样式包装）。
+- **动效原语（`components/motion/`）**：`animated-background`（支持键盘 `focus` 联动、事件透传与 `fullWidth`）、`magnetic` / `magnetic-button`（细指针与非减弱动效保护下的轻度磁吸按钮封装）、`morphing-dialog`（支持 `tabIndex={0}` 与标准关闭热区）、`scroll-progress`、`spotlight`、`text-effect`、`text-loop`、`text-morph`（源自模板与 Motion-Primitives 体系，已适配语义颜色与滚动容器时序）。
+- **自写基础控件（`components/primitives/`）**：[`primitives/field.tsx`](./primitives/field.tsx)（`Input`、`Textarea`、`Label` 统一样式包装，与 `ui/input` 对齐焦点环与 `select-none`）。
