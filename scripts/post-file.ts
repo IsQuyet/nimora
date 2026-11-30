@@ -10,7 +10,7 @@ import { decodeMarkdownBytes, exportPostMarkdown, importPostMarkdown } from '../
 import { createPostStore } from '../modules/posts/server/store'
 
 const usage = [
-  '用法：',
+  'Usage:',
   '  post-file import <file> [--production]',
   '  post-file export <postId> <output> [--production] [--published] [--overwrite]',
 ].join('\n')
@@ -38,12 +38,12 @@ function parseCommand(args: string[]): Command {
   const production = values.production === true || process.env.NODE_ENV === 'production'
   if (command === 'import' && positionals.length === 2 && first) {
     if (values.published || values.overwrite) {
-      throw new Error(`import 不接受 --published 或 --overwrite。\n${usage}`)
+      throw new Error(`import does not accept --published or --overwrite.\n${usage}`)
     }
     return { kind: 'import', input: resolve(first), production }
   }
   if (command === 'export' && positionals.length === 3 && first && second) {
-    if (!postIdSchema.safeParse(first).success) throw new Error('导出文章 ID 必须是 UUID。')
+    if (!postIdSchema.safeParse(first).success) throw new Error('Export post ID must be a valid UUID.')
     return {
       kind: 'export',
       id: first,
@@ -89,19 +89,19 @@ async function importFile(filename: string) {
 
   const result = await withDatabase(database => importPostMarkdown(createPostStore(database), decoded.source, randomUUID()))
   if (result.status === 'invalid') throw new Error(result.message)
-  if (result.status === 'conflict') throw new Error('创建请求与已有草稿冲突，未覆盖已有内容。')
-  if (result.status === 'missing') throw new Error('目标草稿不存在，未完成导入。')
-  console.log(`已导入草稿：${result.value.id}`)
+  if (result.status === 'conflict') throw new Error('Import target conflicts with an existing draft.')
+  if (result.status === 'missing') throw new Error('Target draft does not exist.')
+  console.log(`[posts:file] Imported draft: ${result.value.id}`)
 }
 
 async function exportFile(command: Extract<Command, { kind: 'export' }>) {
   const result = await withDatabase(database => exportPostMarkdown(createPostStore(database), command.id, command.stage))
   if (result.status === 'missing') {
-    throw new Error(command.stage === 'published' ? '该文章没有公开版本，未导出文件。' : '目标草稿不存在，未导出文件。')
+    throw new Error(command.stage === 'published' ? 'Post has no published version.' : 'Target draft does not exist.')
   }
   if (result.status === 'invalid') throw new Error(result.message)
   await writeExport(command.output, result.source, command.overwrite)
-  console.log(`已导出${command.stage === 'published' ? '公开版本' : '草稿'}：${command.id} -> ${command.output}`)
+  console.log(`[posts:file] Exported ${command.stage} post: ${command.id} -> ${command.output}`)
 }
 
 async function main() {
@@ -120,6 +120,6 @@ async function main() {
 }
 
 main().catch(error => {
-  console.error(error instanceof Error ? error.message : '文件操作失败。')
+  console.error(error instanceof Error ? error.message : '[posts:file] File operation failed.')
   process.exitCode = 1
 })
