@@ -1,4 +1,8 @@
+'use client'
+
 import Link from 'next/link'
+import { FileTextIcon, ImageIcon } from 'lucide-react'
+import { AnimatedBackground } from '@/components/motion/animated-background'
 import { formatDate, getMessages, type Locale } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import { cn } from '@/lib/utils'
@@ -47,8 +51,7 @@ function HitCard({
         onClick={onNavigate}
         data-active={active ? 'true' : undefined}
         className={cn(
-          'flex items-start gap-3 rounded-xl border border-transparent p-3 transition-colors outline-offset-2 outline-ring hover:bg-accent/60 focus-visible:outline-2',
-          active && 'border-border bg-accent',
+          'flex items-start gap-3 rounded-xl p-3 transition-colors outline-offset-2 outline-ring focus-visible:outline-2',
         )}
       >
         <div className="aspect-[4/3] w-16 shrink-0 overflow-hidden rounded-md border bg-muted">
@@ -67,7 +70,10 @@ function HitCard({
             <h3 className="truncate font-medium">
               <HighlightedText segments={hit.titleSegments} />
             </h3>
-            <span className="shrink-0 text-xs text-muted-foreground sm:text-sm">{t.searchPage.typeGallery}</span>
+            <span className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground sm:text-sm">
+              <ImageIcon className="size-3.5" aria-hidden="true" />
+              {t.searchPage.typeGallery}
+            </span>
           </div>
           {hit.detailSegments.length > 0 && (
             <p className="line-clamp-2 text-sm text-muted-foreground">
@@ -87,8 +93,7 @@ function HitCard({
       onClick={onNavigate}
       data-active={active ? 'true' : undefined}
       className={cn(
-        'block rounded-xl border border-transparent p-3 transition-colors outline-offset-2 outline-ring hover:bg-accent/60 focus-visible:outline-2',
-        active && 'border-border bg-accent',
+        'block rounded-xl p-3 transition-colors outline-offset-2 outline-ring focus-visible:outline-2',
       )}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -96,7 +101,10 @@ function HitCard({
           <HighlightedText segments={hit.titleSegments} />
         </h3>
         <div className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground sm:text-sm">
-          <span>{t.searchPage.typePost}</span>
+          <span className="inline-flex items-center gap-1">
+            <FileTextIcon className="size-3.5" aria-hidden="true" />
+            {t.searchPage.typePost}
+          </span>
           <time dateTime={hit.publishedAt}>{formatDate(hit.publishedAt, locale)}</time>
         </div>
       </div>
@@ -139,19 +147,42 @@ export function SearchResults({
     )
   }
 
+  const activeHit = activeIndex >= 0 ? response.hits[activeIndex] : undefined
+  const activeKey = activeHit ? `${activeHit.kind}:${activeHit.id}` : undefined
+
   return (
     <ul aria-label="Search results" className="divide-y divide-border">
-      {response.hits.map((hit, index) => (
-        <li key={`${hit.kind}:${hit.id}`} className="py-1 first:pt-0 last:pb-0">
-          <HitCard
-            hit={hit}
-            active={index === activeIndex}
-            onHighlight={onHighlight ? () => onHighlight(index) : undefined}
-            onNavigate={onNavigate}
-            locale={locale}
-          />
-        </li>
-      ))}
+      <AnimatedBackground
+        enableHover
+        fullWidth
+        value={activeKey}
+        onValueChange={nextId => {
+          if (!onHighlight || !nextId) return
+          const matchedIndex = response.hits.findIndex(hit => `${hit.kind}:${hit.id}` === nextId)
+          if (matchedIndex >= 0) onHighlight(matchedIndex)
+        }}
+        className="h-full w-full rounded-xl border border-border/60 bg-accent"
+        transition={{
+          type: 'spring',
+          bounce: 0,
+          duration: 0.2,
+        }}
+      >
+        {response.hits.map((hit, index) => {
+          const hitKey = `${hit.kind}:${hit.id}`
+          return (
+            <li key={hitKey} data-id={hitKey} className="rounded-xl py-1 first:pt-0 last:pb-0">
+              <HitCard
+                hit={hit}
+                active={index === activeIndex}
+                onHighlight={onHighlight ? () => onHighlight(index) : undefined}
+                onNavigate={onNavigate}
+                locale={locale}
+              />
+            </li>
+          )
+        })}
+      </AnimatedBackground>
     </ul>
   )
 }
