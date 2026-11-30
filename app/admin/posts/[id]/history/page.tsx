@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
 import { Canvas } from '@/components/layout/canvas'
 import { PageHeader } from '@/components/layout/page-header'
 import { Panes } from '@/components/layout/panes'
@@ -129,14 +130,22 @@ export default async function RevisionHistoryPage({ params, searchParams }: Revi
                 </ol>
                 <nav aria-label={t.posts.revisionPagesLabel} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm">
                   {page > 1 && (
-                    <Link href={routes.admin.postHistoryPage(id, { page: page - 1, revisionId: selectedRevision.id })} className={pageLinkClassName}>
-                      {t.posts.previousPage}
+                    <Link
+                      href={routes.admin.postHistoryPage(id, { page: page - 1, revisionId: selectedRevision.id })}
+                      className={cn(pageLinkClassName, 'inline-flex items-center gap-1')}
+                    >
+                      <ChevronLeftIcon className="size-4" aria-hidden="true" />
+                      <span>{t.posts.previousPage}</span>
                     </Link>
                   )}
                   <span className="text-muted-foreground">{t.posts.pageOf(page, pageCount)}</span>
                   {page < pageCount && (
-                    <Link href={routes.admin.postHistoryPage(id, { page: page + 1, revisionId: selectedRevision.id })} className={pageLinkClassName}>
-                      {t.posts.nextPage}
+                    <Link
+                      href={routes.admin.postHistoryPage(id, { page: page + 1, revisionId: selectedRevision.id })}
+                      className={cn(pageLinkClassName, 'inline-flex items-center gap-1')}
+                    >
+                      <span>{t.posts.nextPage}</span>
+                      <ChevronRightIcon className="size-4" aria-hidden="true" />
                     </Link>
                   )}
                 </nav>
