@@ -9,6 +9,7 @@
 | `components/ui/` | `npx shadcn@latest` 官方 CLI 托管（配置见 [`components.json`](../components.json)，style: `new-york`） | 禁止引入 `motion` 与业务逻辑（ESLint 拦截） |
 | `components/ai-elements/` | `npx ai-elements@latest` 官方 CLI 托管 | 严禁直接写色板字面色；不引用 `modules/` |
 | `components/motion/` | Motion / Motion-Primitives 动效与视效原语 | 仅做纯视觉与交互增强，不耦合业务模型 |
+| `components/icons/` | 品牌与外部平台 SVG 图标原语（Simple Icons CC0） | 仅放无业务逻辑的纯 SVG 组件与图标匹配工具 |
 | `components/primitives/` | 极少数纯自写跨模块基础控件 | 无业务逻辑与领域文案 |
 | `components/layout/` | 全站版式骨架（`Canvas`、`PageHeader`、`Panes`、`AdminNav`） | 允许组合基础原语，不直接读取业务存储 |
 
