@@ -30,6 +30,7 @@ import {
   ItalicIcon,
   Link2Icon,
   Link2OffIcon,
+  MinusIcon,
   PenLineIcon,
   PlusIcon,
   SigmaIcon,
@@ -661,18 +662,22 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       )}
 
       {viewMode === 'visual' && inTable && editor && (
-        <div className="mb-3 flex flex-wrap items-center gap-1 rounded-lg border border-border bg-muted/40 px-2.5 py-1.5 text-xs">
+        <div className="mb-3 flex flex-wrap items-center gap-1 rounded-lg border border-border bg-muted/40 px-2.5 py-1.5 text-sm">
           <Button type="button" size="sm" variant="ghost" onClick={() => editor.chain().focus().addRowAfter().run()}>
+            <PlusIcon />
             {t.editor.addRow}
           </Button>
           <Button type="button" size="sm" variant="ghost" onClick={() => editor.chain().focus().deleteRow().run()}>
+            <MinusIcon />
             {t.editor.deleteRow}
           </Button>
           <span aria-hidden="true" className="mx-0.5 h-3.5 w-px bg-border" />
           <Button type="button" size="sm" variant="ghost" onClick={() => editor.chain().focus().addColumnAfter().run()}>
+            <PlusIcon />
             {t.editor.addColumn}
           </Button>
           <Button type="button" size="sm" variant="ghost" onClick={() => editor.chain().focus().deleteColumn().run()}>
+            <MinusIcon />
             {t.editor.deleteColumn}
           </Button>
           <span aria-hidden="true" className="mx-0.5 h-3.5 w-px bg-border" />
@@ -683,6 +688,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
             className="text-destructive hover:text-destructive"
             onClick={() => editor.chain().focus().deleteTable().run()}
           >
+            <Trash2Icon />
             {t.editor.deleteTable}
           </Button>
         </div>
