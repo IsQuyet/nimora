@@ -347,7 +347,7 @@ function FileAttachmentPart({ part }: { part: FileUIPart }) {
   if (isRenderableImageFilePart(part)) {
     return (
       <figure className="space-y-1">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
+        { }
         <img
           src={part.url}
           alt={part.filename ?? t.agent.attachedImageAlt}
@@ -381,7 +381,7 @@ function PendingAttachmentList() {
           >
             {file.mediaType?.startsWith('image/') && file.url ? (
               <>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
+                { }
                 <img
                   src={file.url}
                   alt={file.filename ?? t.agent.attachmentPreviewAlt}

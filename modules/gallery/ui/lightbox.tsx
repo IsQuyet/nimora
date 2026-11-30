@@ -99,7 +99,7 @@ export function GalleryLightbox({
 
               <div className="flex min-h-0 flex-1 items-center justify-center bg-muted/40 p-4 sm:p-6">
                 {/* 保持原图宽高比展示，不走默认图片代理以与私有/缓存策略一致。 */}
-                {/* eslint-disable-next-line @next/next/no-img-element */}
+                { }
                 <img
                   src={routes.media(active.mediaId)}
                   alt={active.title}

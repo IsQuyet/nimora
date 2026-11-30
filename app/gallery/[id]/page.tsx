@@ -54,7 +54,7 @@ export default async function GalleryItemPage({ params }: GalleryItemPageProps) 
 
         <figure className="space-y-4">
           <div className="flex justify-center overflow-hidden rounded-2xl border bg-muted/40 p-2 sm:p-4">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
+            { }
             <img
               src={routes.media(item.mediaId)}
               alt={item.title}

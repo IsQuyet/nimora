@@ -35,7 +35,7 @@
 | --- | --- |
 | [`ai-elements/conversation.tsx`](./ai-elements/conversation.tsx) | 保持上游原版（`StickToBottom` 自动滚底 + 回到底部悬浮按钮） |
 | [`ai-elements/message.tsx`](./ai-elements/message.tsx) | 保持上游原版（`from` 左右消息分栏与气泡） |
-| [`ai-elements/prompt-input.tsx`](./ai-elements/prompt-input.tsx) | 保持上游原版（禁拖拽自动增高输入、IME 防误发送、附件/工具栏插槽） |
+| [`ai-elements/prompt-input.tsx`](./ai-elements/prompt-input.tsx) | 保持上游原版行为（禁拖拽自动增高输入、IME 防误发送、附件/工具栏插槽）；第 865 行改用浅拷贝 `delete` 剥离前端临时 `id` 以消除未用变量警告 |
 | [`ai-elements/reasoning.tsx`](./ai-elements/reasoning.tsx) | 保持上游原版（流式自动展开与耗时折叠） |
 | [`ai-elements/model-selector.tsx`](./ai-elements/model-selector.tsx) | 保持上游原版（基于 `CommandDialog` 的可搜索模型弹窗） |
 | [`ai-elements/shimmer.tsx`](./ai-elements/shimmer.tsx) | 将动态 `motion.create` 收口为模块级静态映射以通过 React Compiler ESLint 校验 |

@@ -47,7 +47,7 @@ export function GalleryGrid({ items, variant = 'archive' }: GalleryGridProps) {
                 className="block w-full cursor-zoom-in overflow-hidden rounded-xl border border-border/60 bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 <div className="aspect-[4/3] w-full overflow-hidden">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  { }
                   <img
                     src={routes.media(item.mediaId)}
                     alt={item.title}
@@ -81,7 +81,7 @@ export function GalleryGrid({ items, variant = 'archive' }: GalleryGridProps) {
                 className="block w-full cursor-zoom-in overflow-hidden rounded-xl border border-border/60 bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 style={{ aspectRatio: `${item.media.width} / ${item.media.height}` }}
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
+                { }
                 <img
                   src={routes.media(item.mediaId)}
                   alt={item.title}
