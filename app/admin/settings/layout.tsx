@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import Link from 'next/link'
+import { BookOpenIcon } from 'lucide-react'
 import { Canvas } from '@/components/layout/canvas'
 import { PageHeader } from '@/components/layout/page-header'
 import { SettingsNav } from '@/components/layout/settings-nav'
@@ -20,7 +21,10 @@ export default async function AdminSettingsLayout({ children }: { children: Reac
           title={t.admin.settingsTitle}
           actions={
             <Button asChild variant="ghost" size="sm">
-              <Link href={routes.admin.guide}>{t.admin.guide}</Link>
+              <Link href={routes.admin.guide}>
+                <BookOpenIcon aria-hidden="true" />
+                <span>{t.admin.guide}</span>
+              </Link>
             </Button>
           }
         />
