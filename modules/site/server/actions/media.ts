@@ -17,7 +17,7 @@ export async function deleteMediaAssetAction(id: unknown): Promise<DeleteMediaFe
     operation => withAdminSiteMediaDatabase((database, storage) => operation({ database, storage })),
     {
       unauthorizedMessage: 'Sign in to manage media.',
-      errorLog: '删除媒体资源失败。',
+      errorLog: '[site:media] Failed to delete media asset:',
       errorMessage: 'Could not delete the media file. Please try again.',
     },
     async ({ database, storage }) => {
