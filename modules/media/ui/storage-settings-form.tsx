@@ -4,6 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { CheckCircle2Icon, CloudIcon, HardDriveIcon, Loader2Icon, PlugZapIcon, SaveIcon } from 'lucide-react'
+import { GitHubBrandIcon } from '@/components/icons/brand-icons'
 import { MagneticButton } from '@/components/motion/magnetic-button'
 import { Button } from '@/components/ui/button'
 import { Input, Label } from '@/components/primitives/field'
@@ -131,7 +132,10 @@ export function StorageSettingsForm({ initial }: { initial: MediaStorageSettings
           </span>
           {feedback.signInRequired && (
             <Button asChild size="sm" variant="outline">
-              <Link href={routes.admin.login}>{t.authUi.signInTitle}</Link>
+              <Link href={routes.admin.login}>
+                <GitHubBrandIcon aria-hidden="true" />
+                {t.authUi.signInTitle}
+              </Link>
             </Button>
           )}
         </div>
