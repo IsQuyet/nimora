@@ -3,7 +3,8 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { CheckCircle2Icon, HardDriveIcon, Loader2Icon, PlugZapIcon, SaveIcon } from 'lucide-react'
+import { CheckCircle2Icon, CloudIcon, HardDriveIcon, Loader2Icon, PlugZapIcon, SaveIcon } from 'lucide-react'
+import { MagneticButton } from '@/components/motion/magnetic-button'
 import { Button } from '@/components/ui/button'
 import { Input, Label } from '@/components/primitives/field'
 import { routes } from '@/lib/routes'
@@ -144,18 +145,22 @@ export function StorageSettingsForm({ initial }: { initial: MediaStorageSettings
               <Button
                 type="button"
                 variant={mode === 'local' ? 'default' : 'outline'}
+                aria-pressed={mode === 'local'}
                 size="sm"
                 onClick={() => setMode('local')}
               >
+                <HardDriveIcon />
                 {t.mediaAdmin.storageLocalDiskOption}
               </Button>
             )}
             <Button
               type="button"
               variant={mode === 's3' ? 'default' : 'outline'}
+              aria-pressed={mode === 's3'}
               size="sm"
               onClick={() => setMode('s3')}
             >
+              <CloudIcon />
               {t.mediaAdmin.storageS3Option}
             </Button>
           </div>
@@ -254,14 +259,14 @@ export function StorageSettingsForm({ initial }: { initial: MediaStorageSettings
             {testing ? <Loader2Icon className="size-4 animate-spin" /> : <PlugZapIcon className="size-4" />}
             {testing ? t.mediaAdmin.storageTesting : t.mediaAdmin.storageTestBtn}
           </Button>
-          <Button
+          <MagneticButton
             type="button"
             disabled={saving || testing || (mode === 's3' && !settings.encryptionReady)}
             onClick={() => void handleSave()}
           >
-            {saving ? <Loader2Icon className="size-4 animate-spin" /> : <SaveIcon className="size-4" />}
+            {saving ? <Loader2Icon className="animate-spin" /> : <SaveIcon />}
             {saving ? t.mediaAdmin.saving : t.mediaAdmin.storageSaveBtn}
-          </Button>
+          </MagneticButton>
         </div>
       </section>
     </div>

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { CheckIcon, ImagePlusIcon, Loader2Icon, RotateCwIcon, UploadIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useI18n } from '@/lib/i18n'
 import type { MarkdownImageInsertion } from '@/modules/markdown/ui/editor'
@@ -80,8 +81,9 @@ export function MarkdownImageUpload({ prepareInsertion }: MarkdownImageUploadPro
 
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2">
-      <Button asChild>
+      <Button asChild className="has-focus-visible:outline-2">
         <label className="cursor-pointer">
+          <ImagePlusIcon />
           <span>{file ? t.mediaAdmin.chooseAnotherImage : t.mediaAdmin.addImage}</span>
           <input
             aria-label={t.mediaAdmin.chooseImageAria}
@@ -95,12 +97,23 @@ export function MarkdownImageUpload({ prepareInsertion }: MarkdownImageUploadPro
       </Button>
       {file && (
         <>
-          <span className="max-w-48 truncate text-xs text-muted-foreground">{file.name}</span>
+          <span className="max-w-48 truncate text-sm text-muted-foreground">{file.name}</span>
           <Button type="button" disabled={busy} aria-busy={busy} onClick={() => {
             if (uploadedMarkdown) insertUploaded()
             else void upload()
           }}>
-            {busy ? t.mediaAdmin.uploading : uploadedMarkdown ? t.mediaAdmin.insertUploadedImage : error ? t.mediaAdmin.retryUpload : t.mediaAdmin.uploadAndInsert}
+            {busy ? (
+              <Loader2Icon className="animate-spin" />
+            ) : uploadedMarkdown ? (
+              <CheckIcon />
+            ) : error ? (
+              <RotateCwIcon />
+            ) : (
+              <UploadIcon />
+            )}
+            <span>
+              {busy ? t.mediaAdmin.uploading : uploadedMarkdown ? t.mediaAdmin.insertUploadedImage : error ? t.mediaAdmin.retryUpload : t.mediaAdmin.uploadAndInsert}
+            </span>
           </Button>
         </>
       )}
