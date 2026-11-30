@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { HomeIcon } from 'lucide-react'
 import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 
@@ -35,8 +36,12 @@ export function DatabaseNotConfiguredNotice({ context = 'public' }: { context?: 
       </div>
       {context === 'admin' && (
         <div>
-          <Link href={routes.home} className="text-sm underline underline-offset-4 transition-colors hover:text-muted-foreground">
-            {t.admin.backToHome}
+          <Link
+            href={routes.home}
+            className="inline-flex items-center gap-1.5 text-sm underline underline-offset-4 transition-colors hover:text-muted-foreground"
+          >
+            <HomeIcon className="size-4 shrink-0" aria-hidden="true" />
+            <span>{t.admin.backToHome}</span>
           </Link>
         </div>
       )}

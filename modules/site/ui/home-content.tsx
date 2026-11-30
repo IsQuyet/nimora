@@ -1,6 +1,7 @@
 'use client'
 import { motion } from 'motion/react'
 import { ArrowRightIcon, ArrowUpRightIcon, MailIcon, XIcon } from 'lucide-react'
+import { SocialBrandIcon } from '@/components/icons/brand-icons'
 import { Spotlight } from '@/components/motion/spotlight'
 import { Magnetic } from '@/components/motion/magnetic'
 import { MagneticButton } from '@/components/motion/magnetic-button'
@@ -90,9 +91,11 @@ function ProjectVideo({ src }: ProjectVideoProps) {
 function MagneticSocialLink({
   children,
   link,
+  label,
 }: {
   children: React.ReactNode
   link: string
+  label?: string
 }) {
   return (
     <Magnetic springOptions={{ bounce: 0 }} intensity={0.28}>
@@ -102,9 +105,10 @@ function MagneticSocialLink({
         rel="noopener noreferrer"
         className="group relative inline-flex h-9 shrink-0 select-none items-center gap-1.5 rounded-full bg-secondary px-3.5 text-sm font-medium text-secondary-foreground transition-colors duration-200 outline-offset-2 outline-ring hover:bg-primary hover:text-primary-foreground focus-visible:outline-2"
       >
+        <SocialBrandIcon url={link} label={label} className="size-4 shrink-0" />
         <span>{children}</span>
         <ArrowUpRightIcon
-          className="size-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+          className="size-3.5 opacity-70 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100"
           aria-hidden="true"
         />
       </a>
@@ -153,7 +157,7 @@ export function HomeContent({ data }: HomeContentProps) {
         {(profile.socialLinks.length > 0 || profile.email) && (
           <div className="flex flex-wrap items-center gap-3">
             {profile.socialLinks.map((link) => (
-              <MagneticSocialLink key={`${link.label}:${link.link}`} link={link.link}>
+              <MagneticSocialLink key={`${link.label}:${link.link}`} link={link.link} label={link.label}>
                 {link.label}
               </MagneticSocialLink>
             ))}
