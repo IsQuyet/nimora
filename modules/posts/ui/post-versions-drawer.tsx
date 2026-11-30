@@ -142,18 +142,20 @@ export function PostVersionsDrawer({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom" className="px-4 py-5 sm:px-6">
-        <div className="mx-auto flex min-h-0 w-full max-w-2xl flex-col gap-4">
-          <div className="space-y-1 pr-8">
-            <SheetTitle className="h-auto px-0 text-base">
-              {t.posts.versionsDrawerTitle}
-            </SheetTitle>
-            <SheetDescription className="text-xs text-muted-foreground">
-              {t.posts.versionsDrawerDesc}
-            </SheetDescription>
-          </div>
+      <SheetContent
+        side="right"
+        className="w-[min(94vw,34rem)] gap-0 p-0"
+      >
+        <div className="space-y-1 border-b border-border px-4 py-3.5 pr-12 sm:px-5">
+          <SheetTitle className="h-auto px-0 text-base">
+            {t.posts.versionsDrawerTitle}
+          </SheetTitle>
+          <SheetDescription className="text-xs text-muted-foreground">
+            {t.posts.versionsDrawerDesc}
+          </SheetDescription>
+        </div>
 
-          <div className="min-h-0 flex-1 space-y-6 overflow-y-auto pr-1">
+        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-4 py-4 sm:px-5">
             <section aria-label={t.posts.localDraftsSection} className="space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
@@ -386,7 +388,6 @@ export function PostVersionsDrawer({
               )}
             </section>
           </div>
-        </div>
       </SheetContent>
     </Sheet>
   )

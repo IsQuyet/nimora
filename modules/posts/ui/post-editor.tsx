@@ -96,6 +96,7 @@ function EditorComparison({ published, content, baseline, action }: {
     <MarkdownComparison
       published={published}
       action={action}
+      defaultShowAllContext
       compared={{
         label: t.posts.currentEditorText,
         revisionId: null,
@@ -300,9 +301,11 @@ export function PostEditor({
   const displayedDate = content.customPublishedAt ?? publishedAt ?? null
   const showCover = Boolean(content.coverImage && isValidCoverImage(content.coverImage))
 
+  const comparisonActive = comparisonOpen && comparisonFeedback?.status === 'success'
+
   const headerControls = (
     <div role="toolbar" aria-label={t.editor.toolbarLabel} className="flex flex-wrap items-center gap-1.5">
-      {viewMode === 'visual' && (
+      {viewMode === 'visual' && !comparisonActive && (
         <Button
           type="button"
           size="icon-sm"
@@ -314,26 +317,31 @@ export function PostEditor({
           <PlusIcon />
         </Button>
       )}
-      <Button
-        type="button"
-        size="icon-sm"
-        variant="ghost"
-        aria-pressed={imageDialogOpen}
-        title={t.editor.imageBlock}
-        aria-label={t.editor.imageBlock}
-        onClick={() => setImageDialogOpen(true)}
-      >
-        <ImagePlusIcon />
-      </Button>
+      {!comparisonActive && (
+        <Button
+          type="button"
+          size="icon-sm"
+          variant="ghost"
+          aria-pressed={imageDialogOpen}
+          title={t.editor.imageBlock}
+          aria-label={t.editor.imageBlock}
+          onClick={() => setImageDialogOpen(true)}
+        >
+          <ImagePlusIcon />
+        </Button>
+      )}
       <div className="inline-flex items-center rounded-full border border-border bg-muted/40 p-0.5">
         <Button
           type="button"
           size="sm"
-          variant={viewMode === 'visual' ? 'default' : 'ghost'}
-          aria-pressed={viewMode === 'visual'}
+          variant={!comparisonActive && viewMode === 'visual' ? 'default' : 'ghost'}
+          aria-pressed={!comparisonActive && viewMode === 'visual'}
           aria-label={t.editor.modeVisual}
           title={t.editor.modeVisual}
-          onClick={() => setViewMode('visual')}
+          onClick={() => {
+            setComparisonOpen(false)
+            setViewMode('visual')
+          }}
           className="h-7 px-2.5"
         >
           <PenLineIcon />
@@ -342,15 +350,38 @@ export function PostEditor({
         <Button
           type="button"
           size="sm"
-          variant={viewMode === 'source' ? 'default' : 'ghost'}
-          aria-pressed={viewMode === 'source'}
+          variant={!comparisonActive && viewMode === 'source' ? 'default' : 'ghost'}
+          aria-pressed={!comparisonActive && viewMode === 'source'}
           aria-label={t.editor.modeSource}
           title={t.editor.modeSource}
-          onClick={() => setViewMode('source')}
+          onClick={() => {
+            setComparisonOpen(false)
+            setViewMode('source')
+          }}
           className="h-7 px-2.5"
         >
           <Code2Icon />
           <span className="hidden sm:inline">{t.editor.modeSource}</span>
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant={comparisonActive ? 'default' : 'ghost'}
+          aria-pressed={comparisonActive}
+          aria-label={t.posts.diffViewMode}
+          title={t.posts.diffViewMode}
+          disabled={comparisonBusy}
+          onClick={() => {
+            if (comparisonActive) {
+              setComparisonOpen(false)
+            } else {
+              void refreshComparison()
+            }
+          }}
+          className="h-7 px-2.5"
+        >
+          <Columns2Icon />
+          <span className="hidden sm:inline">{t.posts.diffViewMode}</span>
         </Button>
       </div>
       <Button
@@ -459,6 +490,16 @@ export function PostEditor({
                 )}
               </div>
               <div className="flex flex-wrap gap-x-6 gap-y-3 border-t pt-6 md:flex-col md:items-start">
+                <Button type="button" {...QUIET_BUTTON} disabled={comparisonBusy} onClick={() => { void refreshComparison() }}>
+                  <Columns2Icon />
+                  {comparisonBusy ? t.posts.loadingPublishedVersion : comparisonOpen ? t.posts.refreshComparison : t.posts.compareWithPublished}
+                </Button>
+                {comparisonFeedback?.status === 'error' && (
+                  <div role="alert" className="w-full space-y-2 text-sm text-destructive">
+                    <p>{comparisonFeedback.message}</p>
+                    {comparisonFeedback.signInRequired && <a href={routes.admin.login} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">{t.posts.signInNewTab}</a>}
+                  </div>
+                )}
                 {isInline ? (
                   <Button asChild {...QUIET_BUTTON}>
                     <Link href={routes.admin.post(snapshot.postId)}>
@@ -468,16 +509,6 @@ export function PostEditor({
                   </Button>
                 ) : (
                   <>
-                    <Button type="button" {...QUIET_BUTTON} disabled={comparisonBusy} onClick={() => { void refreshComparison() }}>
-                      <Columns2Icon />
-                      {comparisonBusy ? t.posts.loadingPublishedVersion : comparisonOpen ? t.posts.refreshComparison : t.posts.compareWithPublished}
-                    </Button>
-                    {comparisonFeedback?.status === 'error' && (
-                      <div role="alert" className="w-full space-y-2 text-sm text-destructive">
-                        <p>{comparisonFeedback.message}</p>
-                        {comparisonFeedback.signInRequired && <a href={routes.admin.login} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">{t.posts.signInNewTab}</a>}
-                      </div>
-                    )}
                     {remote && (
                       <nav aria-label={t.posts.draftToolsLabel} className="flex flex-wrap gap-x-6 gap-y-3 md:flex-col md:items-start">
                         <Button asChild {...QUIET_BUTTON}>
@@ -496,21 +527,6 @@ export function PostEditor({
               </div>
             </div>
           }
-          wide={!isInline && comparisonOpen && comparisonFeedback?.status === 'success' && (
-            <div ref={comparisonRef} className="scroll-mt-(--anchor-top) border-t pt-10">
-              <EditorComparison
-                published={comparison}
-                content={content}
-                baseline={remote}
-                action={
-                  <Button type="button" {...LINK_BUTTON} onClick={() => setComparisonOpen(false)}>
-                    <XIcon />
-                    {t.posts.closeComparison}
-                  </Button>
-                }
-              />
-            </div>
-          )}
         >
           <div className="max-w-160 space-y-6">
             {!isInline && (
@@ -694,7 +710,23 @@ export function PostEditor({
               </div>
             </header>
 
-            <div className="space-y-3">
+            {comparisonActive && (
+              <div ref={comparisonRef} className="scroll-mt-(--anchor-top)">
+                <EditorComparison
+                  published={comparison}
+                  content={content}
+                  baseline={remote}
+                  action={
+                    <Button type="button" {...LINK_BUTTON} onClick={() => setComparisonOpen(false)}>
+                      <XIcon />
+                      {t.posts.diffClosePreview}
+                    </Button>
+                  }
+                />
+              </div>
+            )}
+
+            <div className={comparisonActive ? 'hidden' : 'space-y-3'}>
               <Label id={`${prefix}-body-label`} htmlFor={`${prefix}-body`} className="sr-only">
                 {t.editor.bodyLabel}
               </Label>
@@ -756,7 +788,7 @@ export function PostEditor({
         hideOnInputFocus={false}
         hideOnScrollDown={false}
       >
-        {viewMode === 'visual' && (
+        {viewMode === 'visual' && !comparisonActive && (
           <MobileDockButton
             icon={<PlusIcon />}
             label={t.posts.quickInsertBtn}

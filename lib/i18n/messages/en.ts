@@ -630,6 +630,11 @@ export const enMessages = {
     diffBlockModified: 'Modified',
     diffRawFallback: 'Raw',
     diffVisualMode: 'Diff',
+    diffPrev: 'Previous diff',
+    diffNext: 'Next diff',
+    diffShowFullContext: 'Full article',
+    diffFoldUnchangedContext: 'Compact diff',
+    diffClosePreview: 'Back to editor',
     editorDockLabel: 'Editor quick actions',
     quickSaveBtn: 'Save',
     quickInsertBtn: 'Insert',
@@ -1500,6 +1505,11 @@ export type Messages = {
     diffBlockModified: string
     diffRawFallback: string
     diffVisualMode: string
+    diffPrev: string
+    diffNext: string
+    diffShowFullContext: string
+    diffFoldUnchangedContext: string
+    diffClosePreview: string
     editorDockLabel: string
     quickSaveBtn: string
     quickInsertBtn: string

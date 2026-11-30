@@ -1,7 +1,14 @@
 'use client'
 
-import { useMemo, useState, type ReactNode } from 'react'
-import { ChevronDownIcon, ChevronUpIcon, MinusIcon, PlusIcon } from 'lucide-react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
+  MinusIcon,
+  PlusIcon,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useI18n } from '@/lib/i18n'
 import {
@@ -33,6 +40,8 @@ type MarkdownComparisonProps = {
   compared: ComparedVersion
   /** 针对整个对照的操作，排在标题右侧。 */
   action?: ReactNode
+  /** 默认展开全部未变更上下文块（用于正文内原地差异预览，保持阅读连贯性）。 */
+  defaultShowAllContext?: boolean
 }
 
 function InlineWordDiff({ spans }: { spans: readonly TextSpanDiff[] }) {
@@ -113,7 +122,7 @@ function DiffBlockRow({ entry }: { entry: BlockDiffEntry }) {
 
   if (entry.kind === 'context') {
     return (
-      <div className="px-3 py-1 opacity-75">
+      <div className="px-3 py-1 opacity-85">
         <MarkdownProse className="max-w-none">
           <MarkdownPreviewLoader source={entry.block.raw} />
         </MarkdownProse>
@@ -160,21 +169,45 @@ function DiffBlockRow({ entry }: { entry: BlockDiffEntry }) {
 }
 
 /**
- * 视觉块级 Markdown Diff 视图：按块识别增删改，段落与标题内高亮词/字符级变化，未变更上下文自动折叠。
+ * 视觉块级 Markdown Diff 视图：
+ * - 按语义块识别增删改，段落与标题内高亮词/字符级变化；
+ * - 配有「上一处 / 下一处」Diff 块快速跳转导航与「展开全文 / 仅看变更」上下文切换。
  */
 export function MarkdownVisualBlockDiff({
   before,
   after,
   compact = false,
+  defaultShowAllContext = false,
 }: {
   before: string
   after: string
   compact?: boolean
+  defaultShowAllContext?: boolean
 }) {
   const { t } = useI18n()
   const [expandedFoldIds, setExpandedFoldIds] = useState<string[]>([])
+  const [showAllContext, setShowAllContext] = useState(defaultShowAllContext)
+  const [activeDiffIndex, setActiveDiffIndex] = useState(-1)
+  const diffNodeRefs = useRef<(HTMLDivElement | null)[]>([])
 
   const diff = useMemo(() => computeMarkdownBlockDiff(before, after, 1), [before, after])
+
+  const diffOrdinals = useMemo(() => {
+    const map = new Map<number, number>()
+    let count = 0
+    diff.hunks.forEach((hunk, hunkIdx) => {
+      if (hunk.kind === 'add' || hunk.kind === 'remove' || hunk.kind === 'modify') {
+        map.set(hunkIdx, count)
+        count += 1
+      }
+    })
+    return { map, total: count }
+  }, [diff.hunks])
+
+  const hasFoldedHunks = useMemo(
+    () => diff.hunks.some(hunk => hunk.kind === 'folded'),
+    [diff.hunks],
+  )
 
   if (!diff.hasChanges) {
     return (
@@ -190,18 +223,116 @@ export function MarkdownVisualBlockDiff({
     )
   }
 
+  const jumpToDiff = (targetIdx: number) => {
+    if (diffOrdinals.total === 0) return
+    const bounded = Math.max(0, Math.min(diffOrdinals.total - 1, targetIdx))
+    setActiveDiffIndex(bounded)
+    diffNodeRefs.current[bounded]?.scrollIntoView?.({
+      behavior: 'smooth',
+      block: 'center',
+    })
+  }
+
+  const totalDiffs = diffOrdinals.total
+
   return (
     <div className={cn('space-y-3', compact && 'text-sm')}>
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-        <span className="font-mono">
-          {t.posts.diffSummaryCounts(diff.addedBlocks, diff.removedBlocks, diff.modifiedBlocks)}
-        </span>
+      <div
+        className={cn(
+          'flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/80 bg-background/95 px-3 py-2 text-xs text-muted-foreground backdrop-blur-sm',
+          !compact && 'sticky top-[calc(var(--header-height)+0.5rem)] z-20 shadow-xs',
+        )}
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-mono">
+            {t.posts.diffSummaryCounts(diff.addedBlocks, diff.removedBlocks, diff.modifiedBlocks)}
+          </span>
+          {!compact && hasFoldedHunks && (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              aria-pressed={showAllContext}
+              onClick={() => setShowAllContext(prev => !prev)}
+              className="h-6 px-2 text-xs"
+            >
+              {showAllContext ? t.posts.diffFoldUnchangedContext : t.posts.diffShowFullContext}
+            </Button>
+          )}
+        </div>
+
+        {totalDiffs > 0 && (
+          <div className="flex items-center gap-1">
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              aria-label={t.posts.diffPrev}
+              title={t.posts.diffPrev}
+              disabled={activeDiffIndex <= 0 && activeDiffIndex !== -1}
+              onClick={() => jumpToDiff(activeDiffIndex === -1 ? totalDiffs - 1 : activeDiffIndex - 1)}
+              className="h-6 gap-1 px-2 text-xs"
+            >
+              <ArrowUpIcon className="size-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">{t.posts.diffPrev}</span>
+            </Button>
+            <span className="min-w-10 text-center font-mono text-[11px] tabular-nums text-foreground">
+              {activeDiffIndex >= 0 ? `${activeDiffIndex + 1} / ${totalDiffs}` : `0 / ${totalDiffs}`}
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              aria-label={t.posts.diffNext}
+              title={t.posts.diffNext}
+              disabled={activeDiffIndex >= totalDiffs - 1}
+              onClick={() => jumpToDiff(activeDiffIndex === -1 ? 0 : activeDiffIndex + 1)}
+              className="h-6 gap-1 px-2 text-xs"
+            >
+              <span className="hidden sm:inline">{t.posts.diffNext}</span>
+              <ArrowDownIcon className="size-3.5" aria-hidden="true" />
+            </Button>
+          </div>
+        )}
       </div>
 
       <div className="space-y-3">
         {diff.hunks.map((hunk, index) => {
           if (hunk.kind !== 'folded') {
-            return <DiffBlockRow key={`entry-${index}`} entry={hunk} />
+            const ordinal = diffOrdinals.map.get(index)
+            const isActiveDiff = ordinal !== undefined && ordinal === activeDiffIndex
+            if (ordinal === undefined) {
+              return <DiffBlockRow key={`entry-${index}`} entry={hunk} />
+            }
+            return (
+              <div
+                key={`entry-${index}`}
+                ref={node => {
+                  diffNodeRefs.current[ordinal] = node
+                }}
+                data-diff-index={ordinal}
+                data-diff-active={isActiveDiff ? 'true' : undefined}
+                className={cn(
+                  'scroll-mt-32 rounded-r-lg transition-shadow',
+                  isActiveDiff && 'ring-2 ring-foreground/45',
+                )}
+              >
+                <DiffBlockRow entry={hunk} />
+              </div>
+            )
+          }
+
+          if (showAllContext) {
+            return (
+              <div key={hunk.id} className="space-y-3">
+                {hunk.blocks.map((block, blockIndex) => (
+                  <DiffBlockRow
+                    key={`${hunk.id}-${blockIndex}`}
+                    entry={{ kind: 'context', block }}
+                  />
+                ))}
+              </div>
+            )
           }
 
           const expanded = expandedFoldIds.includes(hunk.id)
@@ -329,7 +460,7 @@ function MetadataDiffSection({
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
         {rows.map(row => (
           <div key={row.key} className="contents">
-            <dt className="text-xs font-medium text-muted-foreground pt-0.5">{row.label}</dt>
+            <dt className="pt-0.5 text-xs font-medium text-muted-foreground">{row.label}</dt>
             <dd className="min-w-0 break-words">
               <InlineWordDiff spans={row.spans} />
             </dd>
@@ -415,10 +546,15 @@ function VersionPanel({
 
 /**
  * 在正常阅读版式下对照两个渲染版本：
- * - 默认采用视觉块级 Diff，折叠未变更正文并高亮元信息与正文块变化；
+ * - 默认采用视觉块级 Diff，支持「上一处 / 下一处」差异导航、完整文章上下文与折叠切换；
  * - 支持一键切换回「成文对照」模式（宽屏双栏并排，窄屏单栏标签页切换，避免长页面双倍堆叠）。
  */
-export function MarkdownComparison({ published, compared, action }: MarkdownComparisonProps) {
+export function MarkdownComparison({
+  published,
+  compared,
+  action,
+  defaultShowAllContext = false,
+}: MarkdownComparisonProps) {
   const { t, formatDate } = useI18n()
   const [viewMode, setViewMode] = useState<'diff' | 'rendered'>('diff')
   const [mobileRenderedTab, setMobileRenderedTab] = useState<'published' | 'compared'>('compared')
@@ -510,6 +646,7 @@ export function MarkdownComparison({ published, compared, action }: MarkdownComp
           <MarkdownVisualBlockDiff
             before={normalizedPublished.body}
             after={normalizedCompared.body}
+            defaultShowAllContext={defaultShowAllContext}
           />
         </div>
       )}
