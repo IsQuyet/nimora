@@ -121,15 +121,24 @@ describe('管理员修订历史页', () => {
       .toBe('true')
     expect(within(items[2]).getByRole('link', { name: 'Restored from revision 4' }).getAttribute('href'))
       .toBe(`/admin/posts/${id}/history?page=2&revisionId=4#revision`)
+    expect(within(items[0]).getByText(/chars$/)).toBeDefined()
   })
 
-  it('默认展示块级视觉 Diff 并支持切换并排成文对照，排除当前草稿指针正文', async () => {
+  it('默认展示 GitHub 源码左右对比，支持切换块级 Diff 与并排成文对照，排除当前草稿指针正文', async () => {
     const { container } = await renderHistory()
     const comparison = screen.getByRole('region', { name: 'Rendered version comparison' })
-    expect(within(comparison).getByText('PUBLIC_BODY_NOT_SELECTED')).toBeDefined()
-    expect(within(comparison).getByRole('heading', { name: /Selected snapshot/ })).toBeDefined()
-    expect(within(comparison).getByRole('table')).toBeDefined()
+    expect(within(comparison).getByRole('button', { name: 'Source Diff' }).getAttribute('aria-pressed')).toBe('true')
+    const splitTable = within(comparison).getByRole('table', { name: 'Source Diff' })
+    expect(splitTable.textContent).toContain('PUBLIC_BODY_NOT_SELECTED')
+    expect(splitTable.textContent).toContain('# Selected snapshot')
+    expect(splitTable.textContent).toContain('| Selected | 1 |')
     expect(container.textContent).not.toContain('DRAFT_BODY_NOT_SELECTED')
+
+    fireEvent.click(within(comparison).getByRole('button', { name: 'Diff' }))
+    await waitFor(() => {
+      expect(within(comparison).getByRole('heading', { name: /Selected snapshot/ })).toBeDefined()
+    })
+    expect(within(comparison).getByRole('table')).toBeDefined()
 
     fireEvent.click(within(comparison).getByRole('button', { name: 'Rendered' }))
     await waitFor(() => {
@@ -145,6 +154,29 @@ describe('管理员修订历史页', () => {
     expect(within(selected).getByRole('heading', { name: /Selected snapshot/ })).toBeDefined()
     expect(within(selected).getByRole('table')).toBeDefined()
     expect(container.textContent).not.toContain('DRAFT_BODY_NOT_SELECTED')
+  })
+
+  it('支持以任意历史修订作为对比基线（即使文章尚未发布）', async () => {
+    const history = createHistory()
+    mocks.getAdminRevisionHistory.mockResolvedValue({
+      ...history,
+      published: null,
+      baseRevision: {
+        ...history.selectedRevision,
+        id: 5,
+        title: 'Base snapshot',
+        description: 'Base desc',
+        body: 'BASE_BODY_ONLY\n\nShared line',
+      },
+    })
+    await renderHistory({ revisionId: '6', baseRevisionId: '5' })
+    const comparison = screen.getByRole('region', { name: 'Rendered version comparison' })
+    expect(within(comparison).getByText('Comparing against revision 5')).toBeDefined()
+    const splitTable = within(comparison).getByRole('table', { name: 'Source Diff' })
+    expect(splitTable.textContent).toContain('BASE_BODY_ONLY')
+    expect(splitTable.textContent).toContain('# Selected snapshot')
+    expect(screen.getByRole('link', { name: 'Reset to published' }).getAttribute('href'))
+      .toBe(`/admin/posts/${id}/history?page=2&revisionId=6#revision`)
   })
 
   it('没有发布版时明确说明，并只显示选中修订的阅读预览', async () => {

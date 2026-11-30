@@ -47,6 +47,9 @@ vi.mock('./version-comparison', () => ({
   MarkdownVisualBlockDiff: ({ before, after }: { before: string; after: string }) => (
     <div>{`${before} -> ${after}`}</div>
   ),
+  GitHubSourceDiff: ({ before, after }: { before: string; after: string }) => (
+    <div>{`source: ${before} -> ${after}`}</div>
+  ),
 }))
 const historyAction = vi.hoisted(() => ({ list: vi.fn(), readSnapshot: vi.fn() }))
 vi.mock('../server/actions/comparison', () => ({ readPublishedPostAction: comparisonAction.read }))
@@ -538,9 +541,15 @@ describe('明确保存与本机恢复编辑器', () => {
     fireEvent.click(within(localSection).getByRole('button', { name: 'Load draft' }))
     await waitFor(() => expect(body().value).toBe('Quiet local copy'))
 
-    // 重新打开抽屉并载入历史快照
+    // 重新打开抽屉，校验字数显示、可视化/源码/原文预览切换并载入历史快照
     fireEvent.click(screen.getAllByRole('button', { name: /^History/ })[0])
     const serverSection = await screen.findByRole('region', { name: 'Saved snapshots' })
+    expect(within(serverSection).getByText('10 chars')).toBeDefined()
+    fireEvent.click(within(serverSection).getByRole('button', { name: 'Preview' }))
+    fireEvent.click(await within(serverSection).findByRole('button', { name: 'Source' }))
+    expect(within(serverSection).getByText(/source: .*Restored from drawer/)).toBeDefined()
+    fireEvent.click(within(serverSection).getByRole('button', { name: 'Raw' }))
+    expect(within(serverSection).getByText('# Restored from drawer')).toBeDefined()
     fireEvent.click(within(serverSection).getByRole('button', { name: 'Load into editor' }))
     await waitFor(() => expect(body().value).toBe('# Restored from drawer'))
   })

@@ -139,4 +139,67 @@ describe('Markdown 发布版本对照', () => {
     expect(within(comparison).getByText('Keep 2')).toBeDefined()
     expect(within(comparison).getByRole('button', { name: 'Compact diff' })).toBeDefined()
   })
+
+  it('支持 GitHub 风格源码双栏 Split Diff（基线仅删、对比仅增、折叠无变化行与单栏合并跳转）', () => {
+    const scrollSpy = vi.fn()
+    Element.prototype.scrollIntoView = scrollSpy
+
+    render(
+      <MarkdownComparison
+        defaultViewMode="source"
+        published={{
+          ...published,
+          body: [
+            'L1',
+            'L2',
+            'L3',
+            'L4',
+            'L5',
+            'L6',
+            'L7',
+            'L8',
+            'L9',
+            'L10',
+            'Old tail',
+          ].join('\n'),
+        }}
+        compared={{
+          ...compared,
+          body: [
+            'L1 changed',
+            'L2',
+            'L3',
+            'L4',
+            'L5',
+            'L6',
+            'L7',
+            'L8',
+            'L9',
+            'L10',
+            'New tail',
+            'Extra line',
+          ].join('\n'),
+        }}
+      />,
+    )
+
+    const comparison = screen.getByRole('region', { name: 'Rendered version comparison' })
+    expect(within(comparison).getByRole('button', { name: 'Source Diff' }).getAttribute('aria-pressed')).toBe('true')
+    const splitTable = within(comparison).getByRole('table', { name: 'Source Diff' })
+    expect(splitTable.querySelectorAll('[data-diff-side="left"][data-diff-kind="add"]')).toHaveLength(0)
+    expect(splitTable.querySelectorAll('[data-diff-side="right"][data-diff-kind="remove"]')).toHaveLength(0)
+    expect(splitTable.querySelectorAll('[data-diff-side="left"][data-diff-kind="remove"]').length).toBeGreaterThan(0)
+    expect(splitTable.querySelectorAll('[data-diff-side="right"][data-diff-kind="add"]').length).toBeGreaterThan(0)
+    expect(splitTable.querySelectorAll('[data-diff-side="right"][data-diff-kind="empty"]').length).toBeGreaterThanOrEqual(0)
+
+    const expandFold = within(splitTable).getByRole('button', { name: /Show 3 unchanged lines/ })
+    fireEvent.click(expandFold)
+    expect(within(splitTable).getByRole('button', { name: 'Collapse unchanged context' })).toBeDefined()
+    expect(within(splitTable).getAllByText('L6').length).toBeGreaterThanOrEqual(2)
+
+    expect(within(comparison).getByText('0 / 2')).toBeDefined()
+    fireEvent.click(within(comparison).getByRole('button', { name: 'Next diff' }))
+    expect(within(comparison).getByText('1 / 2')).toBeDefined()
+    expect(comparison.querySelector('[data-diff-hunk="0"]')?.getAttribute('data-diff-active')).toBe('true')
+  })
 })

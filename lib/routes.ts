@@ -11,10 +11,12 @@ export const MEDIA_PATH_PREFIX = '/media/'
 // 修订历史页上，选中修订的详情所在的页内锚点。
 export const REVISION_DETAILS_ANCHOR = 'revision'
 
-type RevisionSelection = { page: number; revisionId: number }
+type RevisionSelection = { page: number; revisionId: number; baseRevisionId?: number }
 
-function revisionQuery({ page, revisionId }: RevisionSelection) {
-  return new URLSearchParams({ page: String(page), revisionId: String(revisionId) }).toString()
+function revisionQuery({ page, revisionId, baseRevisionId }: RevisionSelection) {
+  const params = new URLSearchParams({ page: String(page), revisionId: String(revisionId) })
+  if (baseRevisionId !== undefined) params.set('baseRevisionId', String(baseRevisionId))
+  return params.toString()
 }
 
 function searchParamsQuery(query: string, scope: 'all' | 'posts' | 'gallery') {

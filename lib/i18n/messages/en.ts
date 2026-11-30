@@ -623,20 +623,32 @@ export const enMessages = {
     unpublishedDraftNotice: 'Editing latest draft (contains unpublished changes compared with the live post).',
     loadingInlineError: 'Could not load the inline editor.',
     diffViewMode: 'Diff',
+    sourceDiffViewMode: 'Source Diff',
     renderedViewMode: 'Rendered',
     viewModeLabel: 'Comparison view',
     diffMetadataSection: 'Metadata changes',
     diffNoBodyChanges: 'Body Markdown is identical.',
     diffSummaryCounts: (added: number, removed: number, modified: number) =>
       `+${added} · -${removed} · ~${modified}`,
+    diffSourceSummaryCounts: (added: number, removed: number) => `+${added} · -${removed} lines`,
     diffFoldedBlocks: (count: number) =>
       `Show ${count} unchanged ${count === 1 ? 'block' : 'blocks'}`,
+    diffFoldedLines: (count: number) =>
+      `Show ${count} unchanged ${count === 1 ? 'line' : 'lines'}`,
     diffCollapseFolded: 'Collapse unchanged context',
     diffBlockAdded: 'Added',
     diffBlockRemoved: 'Removed',
     diffBlockModified: 'Modified',
     diffRawFallback: 'Raw',
-    diffVisualMode: 'Diff',
+    diffVisualMode: 'Visual',
+    diffSourceMode: 'Source',
+    diffBaselineLabel: 'Baseline',
+    diffTargetLabel: 'Compared',
+    diffCompareAsBaselineBtn: 'Set as baseline',
+    diffCurrentBaselineBadge: 'Baseline',
+    diffClearBaselineBtn: 'Reset to published',
+    diffBaselineRevisionSummary: (id: number) => `Comparing against revision ${id}`,
+    charCountLabel: (count: number) => `${count.toLocaleString('en-US')} chars`,
     diffPrev: 'Previous diff',
     diffNext: 'Next diff',
     diffShowFullContext: 'Full article',
@@ -1507,18 +1519,29 @@ export type Messages = {
     unpublishedDraftNotice: string
     loadingInlineError: string
     diffViewMode: string
+    sourceDiffViewMode: string
     renderedViewMode: string
     viewModeLabel: string
     diffMetadataSection: string
     diffNoBodyChanges: string
     diffSummaryCounts: (added: number, removed: number, modified: number) => string
+    diffSourceSummaryCounts: (added: number, removed: number) => string
     diffFoldedBlocks: (count: number) => string
+    diffFoldedLines: (count: number) => string
     diffCollapseFolded: string
     diffBlockAdded: string
     diffBlockRemoved: string
     diffBlockModified: string
     diffRawFallback: string
     diffVisualMode: string
+    diffSourceMode: string
+    diffBaselineLabel: string
+    diffTargetLabel: string
+    diffCompareAsBaselineBtn: string
+    diffCurrentBaselineBadge: string
+    diffClearBaselineBtn: string
+    diffBaselineRevisionSummary: (id: number) => string
+    charCountLabel: (count: number) => string
     diffPrev: string
     diffNext: string
     diffShowFullContext: string

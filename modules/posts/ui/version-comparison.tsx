@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowDownIcon,
   ArrowUpIcon,
@@ -12,10 +12,13 @@ import {
 import { Button } from '@/components/ui/button'
 import { useI18n } from '@/lib/i18n'
 import {
+  computeGitHubSourceDiff,
   computeMarkdownBlockDiff,
   computeWordDiff,
   type BlockDiffEntry,
+  type DiffLine,
   type MarkdownBlock,
+  type SplitDiffRow,
   type TextSpanDiff,
 } from '@/lib/text-diff'
 import { cn } from '@/lib/utils'
@@ -26,18 +29,27 @@ import {
   type PostContentInput,
   type PublishedPost,
 } from '../model'
+import { useHistoryWorkbenchNavigation } from './history-navigation'
 import { MarkdownPreviewLoader } from '@/modules/markdown/ui/preview-loader'
 import { MarkdownProse } from '@/modules/markdown/ui/prose'
 
-type ComparedVersion = PostContentInput & {
+export type ComparedVersion = PostContentInput & {
   label: string
   revisionId: number | null
   detail?: string
 }
 
+export type ComparisonViewMode = 'source' | 'diff' | 'rendered'
+
 type MarkdownComparisonProps = {
   published: PublishedPost | null
   compared: ComparedVersion
+  /** 可选自定义对比基线（未传时使用 published）。 */
+  baseline?: ComparedVersion | null
+  /** 自定义基线的头部摘要说明。 */
+  baselineSummary?: string
+  /** 默认视图模式（编辑器对照默认 'diff'，历史工作台默认 'source'）。 */
+  defaultViewMode?: ComparisonViewMode
   /** 针对整个对照的操作，排在标题右侧。 */
   action?: ReactNode
   /** 默认展开全部未变更上下文块（用于正文内原地差异预览，保持阅读连贯性）。 */
@@ -238,10 +250,7 @@ export function MarkdownVisualBlockDiff({
   return (
     <div className={cn('space-y-3', compact && 'text-sm')}>
       <div
-        className={cn(
-          'flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/80 bg-background/95 px-3 py-2 text-xs text-muted-foreground backdrop-blur-sm',
-          !compact && 'sticky top-[calc(var(--header-height)+0.5rem)] z-20 shadow-xs',
-        )}
+        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/80 bg-background/95 px-3 py-2 text-xs text-muted-foreground"
       >
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono">
@@ -366,6 +375,383 @@ export function MarkdownVisualBlockDiff({
                   entry={{ kind: 'context', block }}
                 />
               ))}
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+function UnifiedSourceDiffRows({ lines }: { lines: readonly DiffLine[] }) {
+  return (
+    <div className="divide-y divide-border/30 font-mono text-xs">
+      {lines.map((line, lineIdx) => (
+        <div
+          key={lineIdx}
+          data-diff-line-kind={line.kind}
+          className={cn(
+            'grid grid-cols-[2.25rem_2.25rem_1.25rem_minmax(0,1fr)] items-start gap-x-1 px-2 py-0.5 leading-5',
+            line.kind === 'remove' && 'bg-destructive/12 text-destructive',
+            line.kind === 'add' && 'bg-diff-add/12 text-diff-add',
+            line.kind === 'context' && 'text-foreground/85',
+          )}
+        >
+          <span className="select-none text-right text-[11px] text-muted-foreground tabular-nums">
+            {line.oldLine ?? ''}
+          </span>
+          <span className="select-none text-right text-[11px] text-muted-foreground tabular-nums">
+            {line.newLine ?? ''}
+          </span>
+          <span aria-hidden="true" className="select-none text-center">
+            {line.kind === 'remove' ? '-' : line.kind === 'add' ? '+' : ' '}
+          </span>
+          <span className="min-w-0 whitespace-pre-wrap break-all">{line.text || ' '}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function SplitSourceDiffRows({
+  rows,
+}: {
+  rows: readonly SplitDiffRow[]
+}) {
+  return (
+    <>
+      {rows.map((row, rowIdx) => (
+        <tr key={rowIdx} className="border-t border-border/35 first:border-t-0">
+          <td className="w-10 select-none border-r border-border/50 px-1.5 py-0.5 text-right text-[11px] text-muted-foreground tabular-nums">
+            {row.leftKind !== 'empty' ? (row.leftLine ?? '') : ''}
+          </td>
+          <td
+            data-diff-side="left"
+            data-diff-kind={row.leftKind}
+            className={cn(
+              'w-1/2 px-2.5 py-0.5 align-top leading-5 whitespace-pre-wrap break-all',
+              row.leftKind === 'remove' && 'bg-destructive/12 text-destructive',
+              row.leftKind === 'context' && 'text-foreground/85',
+              row.leftKind === 'empty' && 'bg-muted/20',
+            )}
+          >
+            {row.leftKind !== 'empty' ? (
+              <div className="flex gap-1.5">
+                <span aria-hidden="true" className="w-3 shrink-0 select-none">
+                  {row.leftKind === 'remove' ? '-' : ' '}
+                </span>
+                <span className="min-w-0">{row.leftText || ' '}</span>
+              </div>
+            ) : null}
+          </td>
+          <td className="w-10 select-none border-x border-border/50 px-1.5 py-0.5 text-right text-[11px] text-muted-foreground tabular-nums">
+            {row.rightKind !== 'empty' ? (row.rightLine ?? '') : ''}
+          </td>
+          <td
+            data-diff-side="right"
+            data-diff-kind={row.rightKind}
+            className={cn(
+              'w-1/2 px-2.5 py-0.5 align-top leading-5 whitespace-pre-wrap break-all',
+              row.rightKind === 'add' && 'bg-diff-add/12 text-diff-add',
+              row.rightKind === 'context' && 'text-foreground/85',
+              row.rightKind === 'empty' && 'bg-muted/20',
+            )}
+          >
+            {row.rightKind !== 'empty' ? (
+              <div className="flex gap-1.5">
+                <span aria-hidden="true" className="w-3 shrink-0 select-none">
+                  {row.rightKind === 'add' ? '+' : ' '}
+                </span>
+                <span className="min-w-0">{row.rightText || ' '}</span>
+              </div>
+            ) : null}
+          </td>
+        </tr>
+      ))}
+    </>
+  )
+}
+
+/**
+ * GitHub 风格源码级 Diff 视图：
+ * - 宽屏（>= @3xl）默认渲染左右分栏 Split View，左侧仅展示基线上下文与删除行，右侧仅展示目标上下文与新增行；
+ * - 窄屏及抽屉预览（或 unifiedOnly）自动切换为统一单栏「先删后增」视图，支持未变更代码折叠与变更块上下跳转。
+ */
+export function GitHubSourceDiff({
+  before,
+  after,
+  beforeLabel,
+  afterLabel,
+  compact = false,
+  unifiedOnly = false,
+}: {
+  before: string
+  after: string
+  beforeLabel?: string
+  afterLabel?: string
+  compact?: boolean
+  unifiedOnly?: boolean
+}) {
+  const { t } = useI18n()
+  const workbenchNav = useHistoryWorkbenchNavigation()
+  const [expandedFoldIds, setExpandedFoldIds] = useState<string[]>([])
+  const [showAllContext, setShowAllContext] = useState(false)
+  const [activeHunkIndex, setActiveHunkIndex] = useState(-1)
+  const splitHunkRefs = useRef<(HTMLTableSectionElement | null)[]>([])
+  const unifiedHunkRefs = useRef<(HTMLDivElement | null)[]>([])
+  const handledJumpSeqRef = useRef<number>(0)
+
+  const diff = useMemo(() => computeGitHubSourceDiff(before, after, 3), [before, after])
+
+  const changeOrdinals = useMemo(() => {
+    const map = new Map<number, number>()
+    let count = 0
+    diff.hunks.forEach((hunk, idx) => {
+      if (hunk.kind === 'change') {
+        map.set(idx, count)
+        count += 1
+      }
+    })
+    return { map, total: count }
+  }, [diff.hunks])
+
+  const hasFoldedLines = useMemo(
+    () => diff.hunks.some(hunk => hunk.kind === 'folded'),
+    [diff.hunks],
+  )
+
+  const totalHunks = changeOrdinals.total
+  const reportSummary = workbenchNav?.reportSummary
+  const jumpCommand = workbenchNav?.jumpCommand ?? null
+
+  useEffect(() => {
+    if (compact || !reportSummary) return
+    reportSummary({ activeIndex: activeHunkIndex, totalHunks })
+  }, [activeHunkIndex, compact, reportSummary, totalHunks])
+
+  useEffect(() => {
+    if (compact || !reportSummary) return
+    return () => reportSummary({ activeIndex: -1, totalHunks: 0 })
+  }, [compact, reportSummary])
+
+  const jumpToHunk = useCallback((targetIdx: number) => {
+    if (totalHunks === 0) return
+    const bounded = Math.max(0, Math.min(totalHunks - 1, targetIdx))
+    setActiveHunkIndex(bounded)
+    const splitEl = splitHunkRefs.current[bounded]
+    const unifiedEl = unifiedHunkRefs.current[bounded]
+    const candidate = unifiedEl && unifiedEl.offsetParent !== null ? unifiedEl : splitEl ?? unifiedEl
+    candidate?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
+  }, [totalHunks])
+
+  useEffect(() => {
+    if (compact || !jumpCommand) return
+    if (jumpCommand.seq === handledJumpSeqRef.current) return
+    handledJumpSeqRef.current = jumpCommand.seq
+    const target = jumpCommand.index
+    void Promise.resolve().then(() => jumpToHunk(target))
+  }, [compact, jumpCommand, jumpToHunk])
+
+  if (!diff.hasChanges) {
+    return (
+      <p className="rounded-lg border border-border bg-muted/30 px-3.5 py-2.5 text-xs text-muted-foreground">
+        {t.posts.diffNoBodyChanges}
+      </p>
+    )
+  }
+
+  const toggleFold = (id: string) => {
+    setExpandedFoldIds(prev => (prev.includes(id) ? prev.filter(item => item !== id) : [...prev, id]))
+  }
+
+  const leftHeader = beforeLabel ?? t.posts.diffBaselineLabel
+  const rightHeader = afterLabel ?? t.posts.diffTargetLabel
+
+  return (
+    <div className={cn('space-y-3', compact && 'text-xs')}>
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/80 bg-background/95 px-3 py-2 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-mono">
+            {t.posts.diffSourceSummaryCounts(diff.addedLines, diff.removedLines)}
+          </span>
+          {!compact && hasFoldedLines && (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              aria-pressed={showAllContext}
+              onClick={() => setShowAllContext(prev => !prev)}
+              className="h-6 px-2 text-xs"
+            >
+              {showAllContext ? t.posts.diffFoldUnchangedContext : t.posts.diffShowFullContext}
+            </Button>
+          )}
+        </div>
+
+        {totalHunks > 0 && (
+          <div className="flex items-center gap-1">
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              aria-label={t.posts.diffPrev}
+              title={t.posts.diffPrev}
+              disabled={activeHunkIndex <= 0 && activeHunkIndex !== -1}
+              onClick={() => jumpToHunk(activeHunkIndex === -1 ? totalHunks - 1 : activeHunkIndex - 1)}
+              className="h-6 gap-1 px-2 text-xs"
+            >
+              <ArrowUpIcon className="size-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">{t.posts.diffPrev}</span>
+            </Button>
+            <span className="min-w-10 text-center font-mono text-[11px] tabular-nums text-foreground">
+              {activeHunkIndex >= 0 ? `${activeHunkIndex + 1} / ${totalHunks}` : `0 / ${totalHunks}`}
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              aria-label={t.posts.diffNext}
+              title={t.posts.diffNext}
+              disabled={activeHunkIndex >= totalHunks - 1}
+              onClick={() => jumpToHunk(activeHunkIndex === -1 ? 0 : activeHunkIndex + 1)}
+              className="h-6 gap-1 px-2 text-xs"
+            >
+              <span className="hidden sm:inline">{t.posts.diffNext}</span>
+              <ArrowDownIcon className="size-3.5" aria-hidden="true" />
+            </Button>
+          </div>
+        )}
+      </div>
+
+      {!unifiedOnly && (
+        <div className="hidden overflow-x-auto rounded-lg border border-border @3xl:block">
+          <table aria-label={t.posts.sourceDiffViewMode} className="w-full table-fixed border-collapse text-left font-mono text-xs">
+            <thead className="border-b border-border bg-muted/40 text-[11px] font-medium text-muted-foreground">
+              <tr>
+                <th colSpan={2} className="w-1/2 border-r border-border px-3 py-1.5 font-medium">
+                  {leftHeader}
+                </th>
+                <th colSpan={2} className="w-1/2 px-3 py-1.5 font-medium">
+                  {rightHeader}
+                </th>
+              </tr>
+            </thead>
+            {diff.hunks.map((hunk, hunkIdx) => {
+              if (hunk.kind === 'folded') {
+                const expanded = showAllContext || expandedFoldIds.includes(hunk.id)
+                if (!expanded) {
+                  return (
+                    <tbody key={hunk.id} className="border-t border-border/60 bg-muted/20">
+                      <tr>
+                        <td colSpan={4} className="p-0">
+                          <button
+                            type="button"
+                            onClick={() => toggleFold(hunk.id)}
+                            className="flex w-full cursor-pointer items-center justify-center gap-1.5 px-3 py-1.5 font-sans text-xs text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
+                          >
+                            <ChevronDownIcon className="size-3.5" aria-hidden="true" />
+                            <span>{t.posts.diffFoldedLines(hunk.count)}</span>
+                          </button>
+                        </td>
+                      </tr>
+                    </tbody>
+                  )
+                }
+
+                return (
+                  <tbody key={hunk.id} className="border-t border-border/60">
+                    {!showAllContext && (
+                      <tr className="bg-muted/20">
+                        <td colSpan={4} className="p-0">
+                          <button
+                            type="button"
+                            onClick={() => toggleFold(hunk.id)}
+                            className="flex w-full cursor-pointer items-center justify-center gap-1.5 px-3 py-1 font-sans text-xs text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
+                          >
+                            <ChevronUpIcon className="size-3.5" aria-hidden="true" />
+                            <span>{t.posts.diffCollapseFolded}</span>
+                          </button>
+                        </td>
+                      </tr>
+                    )}
+                    <SplitSourceDiffRows rows={hunk.rows} />
+                  </tbody>
+                )
+              }
+
+              const ordinal = changeOrdinals.map.get(hunkIdx) ?? 0
+              const isActive = ordinal === activeHunkIndex
+              return (
+                <tbody
+                  key={`split-hunk-${hunkIdx}`}
+                  ref={node => {
+                    splitHunkRefs.current[ordinal] = node
+                  }}
+                  data-diff-hunk={ordinal}
+                  data-diff-active={isActive ? 'true' : undefined}
+                  className={cn(
+                    'scroll-mt-24 border-t border-border/70',
+                    isActive && 'ring-2 ring-inset ring-foreground/45',
+                  )}
+                >
+                  <SplitSourceDiffRows rows={hunk.rows} />
+                </tbody>
+              )
+            })}
+          </table>
+        </div>
+      )}
+
+      <div className={cn('space-y-2', !unifiedOnly && '@3xl:hidden')}>
+        {diff.hunks.map((hunk, hunkIdx) => {
+          if (hunk.kind === 'folded') {
+            const expanded = showAllContext || expandedFoldIds.includes(hunk.id)
+            if (!expanded) {
+              return (
+                <button
+                  key={hunk.id}
+                  type="button"
+                  onClick={() => toggleFold(hunk.id)}
+                  className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed border-border bg-muted/25 px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
+                >
+                  <ChevronDownIcon className="size-3.5" aria-hidden="true" />
+                  <span>{t.posts.diffFoldedLines(hunk.count)}</span>
+                </button>
+              )
+            }
+            return (
+              <div key={hunk.id} className="overflow-hidden rounded-lg border border-border/70">
+                {!showAllContext && (
+                  <button
+                    type="button"
+                    onClick={() => toggleFold(hunk.id)}
+                    className="flex w-full cursor-pointer items-center justify-center gap-1.5 border-b border-border/60 bg-muted/25 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
+                  >
+                    <ChevronUpIcon className="size-3.5" aria-hidden="true" />
+                    <span>{t.posts.diffCollapseFolded}</span>
+                  </button>
+                )}
+                <UnifiedSourceDiffRows lines={hunk.unifiedLines} />
+              </div>
+            )
+          }
+
+          const ordinal = changeOrdinals.map.get(hunkIdx) ?? 0
+          const isActive = ordinal === activeHunkIndex
+          return (
+            <div
+              key={`unified-hunk-${hunkIdx}`}
+              ref={node => {
+                unifiedHunkRefs.current[ordinal] = node
+              }}
+              data-diff-hunk={ordinal}
+              data-diff-active={isActive ? 'true' : undefined}
+              className={cn(
+                'scroll-mt-24 overflow-hidden rounded-lg border border-border transition-shadow',
+                isActive && 'ring-2 ring-foreground/45',
+              )}
+            >
+              <UnifiedSourceDiffRows lines={hunk.unifiedLines} />
             </div>
           )
         })}
@@ -552,43 +938,54 @@ function VersionPanel({
 export function MarkdownComparison({
   published,
   compared,
+  baseline: customBaseline = null,
+  baselineSummary,
+  defaultViewMode = 'diff',
   action,
   defaultShowAllContext = false,
 }: MarkdownComparisonProps) {
   const { t, formatDate } = useI18n()
-  const [viewMode, setViewMode] = useState<'diff' | 'rendered'>('diff')
+  const [viewMode, setViewMode] = useState<ComparisonViewMode>(defaultViewMode)
   const [mobileRenderedTab, setMobileRenderedTab] = useState<'published' | 'compared'>('compared')
 
-  const normalizedCompared = useMemo(() => postContentSchema.parse(compared), [compared])
-  const normalizedPublished = useMemo(
-    () => (published ? postContentSchema.parse(published) : null),
-    [published],
+  const baselinePanelProps = useMemo<ComparedVersion | null>(
+    () =>
+      customBaseline
+        ? customBaseline
+        : published
+          ? {
+              label: t.posts.publishedVersionLabel,
+              revisionId: published.revisionId,
+              detail: `${t.posts.publicationLabel(published.publicationId)} · ${formatDate(published.publishedAt, 'short')}`,
+              title: published.title,
+              description: published.description,
+              body: published.body,
+              category: published.category,
+              tags: published.tags,
+              coverImage: published.coverImage,
+              customPublishedAt: published.customPublishedAt,
+            }
+          : null,
+    [customBaseline, formatDate, published, t.posts],
   )
-  const same = normalizedPublished
-    ? samePostContent(normalizedPublished, normalizedCompared)
-    : false
 
-  const publishedPanelProps: ComparedVersion | null = published
-    ? {
-        label: t.posts.publishedVersionLabel,
-        revisionId: published.revisionId,
-        detail: `${t.posts.publicationLabel(published.publicationId)} · ${formatDate(published.publishedAt, 'short')}`,
-        title: published.title,
-        description: published.description,
-        body: published.body,
-        category: published.category,
-        tags: published.tags,
-        coverImage: published.coverImage,
-        customPublishedAt: published.customPublishedAt,
-      }
-    : null
+  const normalizedCompared = useMemo(() => postContentSchema.parse(compared), [compared])
+  const normalizedBaseline = useMemo(
+    () => (baselinePanelProps ? postContentSchema.parse(baselinePanelProps) : null),
+    [baselinePanelProps],
+  )
+  const same = normalizedBaseline
+    ? samePostContent(normalizedBaseline, normalizedCompared)
+    : false
 
   return (
     <section aria-label={t.posts.comparisonSectionLabel} className="@container space-y-6">
       <div className="flex flex-wrap items-baseline justify-between gap-4">
         <div className="space-y-1">
           <h3 className="font-medium">{t.posts.publishedComparisonTitle}</h3>
-          {published ? (
+          {baselineSummary ? (
+            <p className="text-xs text-muted-foreground">{baselineSummary}</p>
+          ) : published ? (
             <p className="text-xs text-muted-foreground">
               {t.posts.publishedRevisionSummary(published.revisionId, published.publicationId)} · {formatDate(published.publishedAt, 'short')}
             </p>
@@ -600,12 +997,22 @@ export function MarkdownComparison({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {published && (
+          {baselinePanelProps && (
             <div
               role="group"
               aria-label={t.posts.viewModeLabel}
               className="inline-flex items-center rounded-full border border-border bg-muted/40 p-0.5"
             >
+              <Button
+                type="button"
+                size="sm"
+                variant={viewMode === 'source' ? 'default' : 'ghost'}
+                aria-pressed={viewMode === 'source'}
+                onClick={() => setViewMode('source')}
+                className="h-7 px-3 text-xs"
+              >
+                {t.posts.sourceDiffViewMode}
+              </Button>
               <Button
                 type="button"
                 size="sm"
@@ -638,20 +1045,40 @@ export function MarkdownComparison({
         </p>
       )}
 
-      {!published && <VersionPanel {...compared} />}
+      {!baselinePanelProps && <VersionPanel {...compared} />}
 
-      {published && normalizedPublished && viewMode === 'diff' && !same && (
+      {baselinePanelProps && normalizedBaseline && viewMode === 'source' && !same && (
         <div className="space-y-5">
-          <MetadataDiffSection before={normalizedPublished} after={normalizedCompared} />
+          <MetadataDiffSection before={normalizedBaseline} after={normalizedCompared} />
+          <GitHubSourceDiff
+            before={normalizedBaseline.body}
+            after={normalizedCompared.body}
+            beforeLabel={
+              baselinePanelProps.revisionId !== null
+                ? `${baselinePanelProps.label} (#${baselinePanelProps.revisionId})`
+                : baselinePanelProps.label
+            }
+            afterLabel={
+              compared.revisionId !== null
+                ? `${compared.label} (#${compared.revisionId})`
+                : compared.label
+            }
+          />
+        </div>
+      )}
+
+      {baselinePanelProps && normalizedBaseline && viewMode === 'diff' && !same && (
+        <div className="space-y-5">
+          <MetadataDiffSection before={normalizedBaseline} after={normalizedCompared} />
           <MarkdownVisualBlockDiff
-            before={normalizedPublished.body}
+            before={normalizedBaseline.body}
             after={normalizedCompared.body}
             defaultShowAllContext={defaultShowAllContext}
           />
         </div>
       )}
 
-      {published && publishedPanelProps && viewMode === 'rendered' && (
+      {baselinePanelProps && viewMode === 'rendered' && (
         <div className="space-y-4">
           <div className="inline-flex w-full rounded-full border border-border bg-muted/40 p-0.5 @3xl:hidden">
             <Button
@@ -662,7 +1089,7 @@ export function MarkdownComparison({
               onClick={() => setMobileRenderedTab('published')}
               className="h-7 flex-1 text-xs"
             >
-              {publishedPanelProps.label}
+              {baselinePanelProps.label}
             </Button>
             <Button
               type="button"
@@ -677,7 +1104,7 @@ export function MarkdownComparison({
           </div>
           <div className="grid gap-6 @3xl:grid-cols-2">
             <div className={cn('min-w-0', mobileRenderedTab !== 'published' && 'hidden @3xl:block')}>
-              <VersionPanel {...publishedPanelProps} />
+              <VersionPanel {...baselinePanelProps} />
             </div>
             <div className={cn('min-w-0', mobileRenderedTab !== 'compared' && 'hidden @3xl:block')}>
               <VersionPanel {...compared} />

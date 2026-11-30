@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/sheet'
 import { formatDate, useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
+import { countBodyCharacters } from '@/lib/text-diff'
 import type { PostRevisionHistory, PostRevisionSummary } from '../history'
 import { samePostContent, type DraftPost, type PostContent, type PostRevision } from '../model'
 import {
@@ -18,7 +19,7 @@ import {
   readRevisionSnapshotAction,
 } from '../server/actions/history'
 import type { RecoveryCopy } from '../writing'
-import { MarkdownVisualBlockDiff } from './version-comparison'
+import { GitHubSourceDiff, MarkdownVisualBlockDiff } from './version-comparison'
 
 type PostVersionsDrawerProps = {
   open: boolean
@@ -65,7 +66,7 @@ export function PostVersionsDrawer({
   const [listError, setListError] = useState<string | null>(null)
   const [snapshots, setSnapshots] = useState<Record<number, PostRevision>>({})
   const [expandedRevisionId, setExpandedRevisionId] = useState<number | null>(null)
-  const [previewMode, setPreviewMode] = useState<'diff' | 'raw'>('diff')
+  const [previewMode, setPreviewMode] = useState<'visual' | 'source' | 'raw'>('visual')
   const [busyRevisionId, setBusyRevisionId] = useState<number | null>(null)
   const [revisionError, setRevisionError] = useState<string | null>(null)
 
@@ -158,9 +159,16 @@ export function PostVersionsDrawer({
         className="w-[min(94vw,34rem)] gap-0 p-0"
       >
         <div className="space-y-1 border-b border-border px-4 py-3.5 pr-12 sm:px-5">
-          <SheetTitle className="h-auto px-0 text-base">
-            {t.posts.versionsDrawerTitle}
-          </SheetTitle>
+          <div className="flex flex-wrap items-center gap-2">
+            <SheetTitle className="h-auto px-0 text-base">
+              {t.posts.versionsDrawerTitle}
+            </SheetTitle>
+            {currentContent && (
+              <span className="rounded-full border border-border px-2 py-0.5 text-[11px] font-mono text-muted-foreground tabular-nums">
+                {t.posts.charCountLabel(countBodyCharacters(currentContent.body))}
+              </span>
+            )}
+          </div>
           <SheetDescription className="text-xs text-muted-foreground">
             {t.posts.versionsDrawerDesc}
           </SheetDescription>
@@ -187,10 +195,14 @@ export function PostVersionsDrawer({
                           {displayServerDraft.title || t.posts.untitledDraft}
                         </span>
                       </div>
-                      <p className="text-xs text-muted-foreground">
+                      <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                         <time dateTime={displayServerDraft.updatedAt}>
                           {formatDate(displayServerDraft.updatedAt, locale, 'short')}
                         </time>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-mono tabular-nums">
+                          {t.posts.charCountLabel(countBodyCharacters(displayServerDraft.body))}
+                        </span>
                       </p>
                     </div>
                     <Button
@@ -211,12 +223,63 @@ export function PostVersionsDrawer({
                       <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground">
                         {t.posts.previewRevisionBtn}
                       </summary>
-                      <div className="mt-2 max-h-48 overflow-y-auto rounded-md border border-border bg-muted/20 p-2.5">
-                        <MarkdownVisualBlockDiff
-                          before={currentContent.body}
-                          after={displayServerDraft.body}
-                          compact
-                        />
+                      <div className="mt-2 space-y-2 rounded-md border border-border bg-muted/20 p-2.5">
+                        <div className="flex justify-end">
+                          <div className="inline-flex items-center rounded-full border border-border bg-background/80 p-0.5">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant={previewMode === 'visual' ? 'default' : 'ghost'}
+                              aria-pressed={previewMode === 'visual'}
+                              onClick={() => setPreviewMode('visual')}
+                              className="h-6 px-2 text-[11px]"
+                            >
+                              {t.posts.diffVisualMode}
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant={previewMode === 'source' ? 'default' : 'ghost'}
+                              aria-pressed={previewMode === 'source'}
+                              onClick={() => setPreviewMode('source')}
+                              className="h-6 px-2 text-[11px]"
+                            >
+                              {t.posts.diffSourceMode}
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant={previewMode === 'raw' ? 'default' : 'ghost'}
+                              aria-pressed={previewMode === 'raw'}
+                              onClick={() => setPreviewMode('raw')}
+                              className="h-6 px-2 text-[11px]"
+                            >
+                              {t.posts.diffRawFallback}
+                            </Button>
+                          </div>
+                        </div>
+                        {previewMode === 'visual' ? (
+                          <div className="max-h-56 overflow-y-auto pr-1">
+                            <MarkdownVisualBlockDiff
+                              before={currentContent.body}
+                              after={displayServerDraft.body}
+                              compact
+                            />
+                          </div>
+                        ) : previewMode === 'source' ? (
+                          <div className="max-h-56 overflow-y-auto pr-1">
+                            <GitHubSourceDiff
+                              before={currentContent.body}
+                              after={displayServerDraft.body}
+                              compact
+                              unifiedOnly
+                            />
+                          </div>
+                        ) : (
+                          <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-md border border-border bg-muted/40 p-2 text-xs">
+                            {displayServerDraft.body || t.posts.noBody}
+                          </pre>
+                        )}
                       </div>
                     </details>
                   )}
@@ -252,10 +315,14 @@ export function PostVersionsDrawer({
                               {copy.content.title || t.posts.untitledDraft}
                             </span>
                           </div>
-                          <p className="text-xs text-muted-foreground">
+                          <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                             <time dateTime={copy.updatedAt}>
                               {formatDate(copy.updatedAt, locale, 'short')}
                             </time>
+                            <span aria-hidden="true">·</span>
+                            <span className="font-mono tabular-nums">
+                              {t.posts.charCountLabel(countBodyCharacters(copy.content.body))}
+                            </span>
                           </p>
                         </div>
                         <div className="flex shrink-0 items-center gap-1.5">
@@ -377,6 +444,10 @@ export function PostVersionsDrawer({
                             <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground sm:text-sm">
                               <span>{sourceLabels[rev.source]}</span>
                               <span aria-hidden="true">·</span>
+                              <span className="font-mono text-xs tabular-nums">
+                                {t.posts.charCountLabel(rev.charCount)}
+                              </span>
+                              <span aria-hidden="true">·</span>
                               <time dateTime={rev.createdAt}>
                                 {formatDate(rev.createdAt, locale, 'short')}
                               </time>
@@ -421,12 +492,22 @@ export function PostVersionsDrawer({
                                   <Button
                                     type="button"
                                     size="sm"
-                                    variant={previewMode === 'diff' ? 'default' : 'ghost'}
-                                    aria-pressed={previewMode === 'diff'}
-                                    onClick={() => setPreviewMode('diff')}
+                                    variant={previewMode === 'visual' ? 'default' : 'ghost'}
+                                    aria-pressed={previewMode === 'visual'}
+                                    onClick={() => setPreviewMode('visual')}
                                     className="h-6 px-2 text-[11px]"
                                   >
                                     {t.posts.diffVisualMode}
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant={previewMode === 'source' ? 'default' : 'ghost'}
+                                    aria-pressed={previewMode === 'source'}
+                                    onClick={() => setPreviewMode('source')}
+                                    className="h-6 px-2 text-[11px]"
+                                  >
+                                    {t.posts.diffSourceMode}
                                   </Button>
                                   <Button
                                     type="button"
@@ -441,12 +522,21 @@ export function PostVersionsDrawer({
                                 </div>
                               </div>
                             )}
-                            {currentContent && previewMode === 'diff' ? (
+                            {currentContent && previewMode === 'visual' ? (
                               <div className="max-h-64 overflow-y-auto pr-1">
                                 <MarkdownVisualBlockDiff
                                   before={currentContent.body}
                                   after={preview.body}
                                   compact
+                                />
+                              </div>
+                            ) : currentContent && previewMode === 'source' ? (
+                              <div className="max-h-64 overflow-y-auto pr-1">
+                                <GitHubSourceDiff
+                                  before={currentContent.body}
+                                  after={preview.body}
+                                  compact
+                                  unifiedOnly
                                 />
                               </div>
                             ) : (

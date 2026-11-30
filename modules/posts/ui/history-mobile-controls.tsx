@@ -2,18 +2,20 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { ChevronLeftIcon, ChevronRightIcon, HistoryIcon } from 'lucide-react'
-import { MobileDock, MobileDockButton } from '@/components/layout/mobile-dock'
+import { ArrowDownIcon, ArrowUpIcon, ChevronLeftIcon, ChevronRightIcon, HistoryIcon } from 'lucide-react'
+import { MobileDock, MobileDockButton, MobileDockDivider } from '@/components/layout/mobile-dock'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { formatDate, useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import { cn } from '@/lib/utils'
 import type { PostRevisionSummary } from '../history'
+import { useHistoryWorkbenchNavigation } from './history-navigation'
 
 type HistoryMobileControlsProps = {
   postId: string
   revisions: readonly PostRevisionSummary[]
   selectedRevisionId: number
+  baseRevisionId?: number
   draftRevisionId: number
   publishedRevisionId: number | null
   page: number
@@ -22,12 +24,14 @@ type HistoryMobileControlsProps = {
 }
 
 /**
- * 移动端修订历史快捷控制台：用底部 Dock + 右侧抽屉替代首屏超长修订列表堆叠。
+ * 移动端修订历史快捷控制台：
+ * - 在底部 Dock 内同步 GitHub Diff 变更块的「上一处 / i / N / 下一处」跳转，并搭配右侧历史抽屉（含字数与基线切换）。
  */
 export function HistoryMobileControls({
   postId,
   revisions,
   selectedRevisionId,
+  baseRevisionId,
   draftRevisionId,
   publishedRevisionId,
   page,
@@ -36,6 +40,9 @@ export function HistoryMobileControls({
 }: HistoryMobileControlsProps) {
   const { locale, t } = useI18n()
   const [open, setOpen] = useState(false)
+  const workbenchNav = useHistoryWorkbenchNavigation()
+  const activeHunk = workbenchNav?.activeIndex ?? -1
+  const totalHunks = workbenchNav?.totalHunks ?? 0
 
   const sourceLabels: Record<PostRevisionSummary['source'], string> = {
     create: t.posts.sourceCreate,
@@ -72,7 +79,11 @@ export function HistoryMobileControls({
                     )}
                   >
                     <Link
-                      href={routes.admin.postRevision(postId, { page, revisionId: revision.id })}
+                      href={routes.admin.postRevision(postId, {
+                        page,
+                        revisionId: revision.id,
+                        baseRevisionId,
+                      })}
                       aria-current={selected ? 'true' : undefined}
                       onClick={() => setOpen(false)}
                       className={cn(
@@ -85,12 +96,28 @@ export function HistoryMobileControls({
                     <div className="flex flex-wrap gap-x-2.5 gap-y-0.5 text-xs text-muted-foreground">
                       <span>{t.posts.revisionNumber(revision.id)}</span>
                       <span>{sourceLabels[revision.source]}</span>
+                      <span className="font-mono tabular-nums">{t.posts.charCountLabel(revision.charCount)}</span>
                       <span>{formatDate(revision.createdAt, locale, 'short')}</span>
                       {revision.id === draftRevisionId && (
                         <span className="text-foreground">{t.posts.lastSavedRevision}</span>
                       )}
                       {revision.id === publishedRevisionId && (
                         <span className="text-foreground">{t.posts.currentlyPublishedRevision}</span>
+                      )}
+                      {revision.id === baseRevisionId ? (
+                        <span className="text-foreground">{t.posts.diffCurrentBaselineBadge}</span>
+                      ) : (
+                        <Link
+                          href={routes.admin.postRevision(postId, {
+                            page,
+                            revisionId: selectedRevisionId,
+                            baseRevisionId: revision.id,
+                          })}
+                          onClick={() => setOpen(false)}
+                          className="relative z-10 underline underline-offset-4 hover:text-foreground"
+                        >
+                          {t.posts.diffCompareAsBaselineBtn}
+                        </Link>
                       )}
                     </div>
                   </li>
@@ -102,7 +129,11 @@ export function HistoryMobileControls({
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-sm">
                 {page > 1 ? (
                   <Link
-                    href={routes.admin.postHistoryPage(postId, { page: page - 1, revisionId: selectedRevisionId })}
+                    href={routes.admin.postHistoryPage(postId, {
+                      page: page - 1,
+                      revisionId: selectedRevisionId,
+                      baseRevisionId,
+                    })}
                     onClick={() => setOpen(false)}
                     className="inline-flex items-center gap-1 underline underline-offset-4"
                   >
@@ -115,7 +146,11 @@ export function HistoryMobileControls({
                 <span className="text-xs text-muted-foreground">{t.posts.pageOf(page, pageCount)}</span>
                 {page < pageCount ? (
                   <Link
-                    href={routes.admin.postHistoryPage(postId, { page: page + 1, revisionId: selectedRevisionId })}
+                    href={routes.admin.postHistoryPage(postId, {
+                      page: page + 1,
+                      revisionId: selectedRevisionId,
+                      baseRevisionId,
+                    })}
                     onClick={() => setOpen(false)}
                     className="inline-flex items-center gap-1 underline underline-offset-4"
                   >
@@ -132,6 +167,28 @@ export function HistoryMobileControls({
       </Sheet>
 
       <MobileDock label={t.posts.historyDockLabel}>
+        {workbenchNav && totalHunks > 0 && (
+          <>
+            <MobileDockButton
+              icon={<ArrowUpIcon />}
+              label={t.posts.diffPrev}
+              disabled={activeHunk <= 0 && activeHunk !== -1}
+              onClick={() =>
+                workbenchNav.requestJump(activeHunk === -1 ? totalHunks - 1 : activeHunk - 1)
+              }
+            />
+            <span className="px-1 font-mono text-xs tabular-nums text-muted-foreground">
+              {activeHunk >= 0 ? `${activeHunk + 1}/${totalHunks}` : `0/${totalHunks}`}
+            </span>
+            <MobileDockButton
+              icon={<ArrowDownIcon />}
+              label={t.posts.diffNext}
+              disabled={activeHunk >= totalHunks - 1}
+              onClick={() => workbenchNav.requestJump(activeHunk === -1 ? 0 : activeHunk + 1)}
+            />
+            <MobileDockDivider />
+          </>
+        )}
         <MobileDockButton
           icon={<HistoryIcon />}
           label={t.posts.openRevisionsDrawer}
