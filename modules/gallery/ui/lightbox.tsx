@@ -3,7 +3,7 @@
 import { useEffect } from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import Link from 'next/link'
-import { ChevronLeftIcon, ChevronRightIcon, XIcon } from 'lucide-react'
+import { ChevronLeftIcon, ChevronRightIcon, ExternalLinkIcon, XIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
@@ -126,7 +126,8 @@ export function GalleryLightbox({
                 </div>
                 <Button asChild variant="outline" size="sm">
                   <Link href={routes.galleryItem(active.id)} onClick={onClose}>
-                    {t.gallery.openDetailPage}
+                    <span>{t.gallery.openDetailPage}</span>
+                    <ExternalLinkIcon aria-hidden="true" />
                   </Link>
                 </Button>
               </div>
