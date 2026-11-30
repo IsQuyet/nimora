@@ -19,7 +19,7 @@ export type RevisionSnapshotReadResult =
 export async function listRevisionDrawerAction(id: string): Promise<RevisionDrawerListResult> {
   return runAdminAction(withAdminPostStore, {
     unauthorizedMessage: 'Sign in to view revision history.',
-    errorLog: '读取草稿修订列表失败。',
+    errorLog: '[posts:history] Failed to list draft revisions:',
     errorMessage: 'Could not load revision history. Please try again.',
   }, async store => {
     const target = postIdSchema.safeParse(id)
@@ -31,7 +31,7 @@ export async function listRevisionDrawerAction(id: string): Promise<RevisionDraw
 export async function readRevisionSnapshotAction(id: string, revisionId: number): Promise<RevisionSnapshotReadResult> {
   return runAdminAction(withAdminPostStore, {
     unauthorizedMessage: 'Sign in to read this revision.',
-    errorLog: '读取历史修订内容失败。',
+    errorLog: '[posts:history] Failed to read revision snapshot:',
     errorMessage: 'Could not load the revision content. Please try again.',
   }, async store => {
     const target = postIdSchema.safeParse(id)
@@ -51,7 +51,7 @@ export async function restoreRevisionAction(
   void _state
   const result = await runAdminAction(withAdminPostStore, {
     unauthorizedMessage: 'Sign in to restore this revision.',
-    errorLog: '恢复草稿修订失败。',
+    errorLog: '[posts:history] Failed to restore draft revision:',
     errorMessage: 'Could not restore the revision. Please try again.',
   }, async store => {
     const target = postIdSchema.safeParse(id)

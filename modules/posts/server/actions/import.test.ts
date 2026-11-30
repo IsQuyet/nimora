@@ -182,7 +182,7 @@ describe('Markdown 文件上传入口', () => {
     expect(await importMarkdownAction({ status: 'idle' }, input)).toEqual({
       status: 'error', message: 'Could not import the Markdown file. Please try again.',
     })
-    expect(log).toHaveBeenCalledWith('导入 Markdown 文件失败。', error)
+    expect(log).toHaveBeenCalledWith('[posts:import] Failed to import Markdown file:', error)
     expect(mocks.revalidatePath).not.toHaveBeenCalled()
   })
 

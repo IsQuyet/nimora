@@ -36,7 +36,7 @@ export async function GET(
     return result.value
   } catch (error) {
     unstable_rethrow(error)
-    console.error('导出 Markdown 文件失败。', error)
+    console.error('[posts:export] Failed to export Markdown file:', error)
     return errorResponse('Could not export the Markdown file. Please try again.', 500)
   }
 }

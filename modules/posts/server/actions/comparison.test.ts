@@ -75,7 +75,7 @@ describe('发布版本只读比较入口', () => {
     expect(await readPublishedPostAction(published.id)).toEqual({
       status: 'error', message: 'Could not load the published version.',
     })
-    expect(log).toHaveBeenCalledWith('读取文章发布版本失败。', error)
+    expect(log).toHaveBeenCalledWith('[posts:comparison] Failed to read published post:', error)
     log.mockRestore()
   })
 

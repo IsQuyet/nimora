@@ -79,7 +79,7 @@ describe('修订恢复入口', () => {
     else mocks.restoreRevision.mockImplementation(() => { throw error })
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
     expect(await restoreRevisionAction(id, input, { status: 'idle' })).toEqual({ status: 'error', message: 'Could not restore the revision. Please try again.' })
-    expect(log).toHaveBeenCalledWith('恢复草稿修订失败。', error)
+    expect(log).toHaveBeenCalledWith('[posts:history] Failed to restore draft revision:', error)
     expect(mocks.revalidatePath).not.toHaveBeenCalled()
     expect(mocks.redirect).not.toHaveBeenCalled()
   })

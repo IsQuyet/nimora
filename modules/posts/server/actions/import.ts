@@ -19,7 +19,7 @@ export async function importMarkdownAction(
 ): Promise<PostFileFormState> {
   const result = await runAdminAction(withAdminPostStore, {
     unauthorizedMessage: 'Sign in to import Markdown.',
-    errorLog: '导入 Markdown 文件失败。',
+    errorLog: '[posts:import] Failed to import Markdown file:',
     errorMessage: 'Could not import the Markdown file. Please try again.',
   }, async (store): Promise<ImportResult> => {
     if (!(input instanceof FormData)) {
