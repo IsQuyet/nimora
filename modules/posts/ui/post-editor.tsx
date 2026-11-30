@@ -16,6 +16,7 @@ import {
   HistoryIcon,
   ImagePlusIcon,
   Loader2Icon,
+  PencilIcon,
   PenLineIcon,
   PlusIcon,
   RefreshCwIcon,
@@ -39,10 +40,11 @@ import {
 import { MagneticButton } from '@/components/motion/magnetic-button'
 import { Panes } from '@/components/layout/panes'
 import { Button } from '@/components/ui/button'
-import { Label, Textarea } from '@/components/primitives/field'
+import { Label } from '@/components/primitives/field'
 import { useSettled } from '@/hooks/useSettled'
 import { formatDate, useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
+import { cn } from '@/lib/utils'
 import { publishLiveWritingContext } from '@/lib/writing-context-bridge'
 import { extractMarkdownHeadings, type MarkdownHeading } from '@/modules/markdown/headings'
 import { MarkdownEditor, type EditorViewMode, type MarkdownEditorHandle } from '@/modules/markdown/ui/editor'
@@ -296,7 +298,7 @@ export function PostEditor({
   const showCover = Boolean(content.coverImage && isValidCoverImage(content.coverImage))
 
   const headerControls = (
-    <div role="toolbar" aria-label={t.editor.toolbarLabel} className="flex flex-wrap items-center gap-1">
+    <div role="toolbar" aria-label={t.editor.toolbarLabel} className="flex flex-wrap items-center gap-1.5">
       {viewMode === 'visual' && (
         <Button
           type="button"
@@ -304,7 +306,7 @@ export function PostEditor({
           variant="ghost"
           title={t.editor.insertBlock}
           aria-label={t.editor.insertBlock}
-          onClick={() => markdownEditorRef.current?.toggleInsertMenu()}
+          onClick={event => markdownEditorRef.current?.toggleInsertMenu(event.currentTarget)}
         >
           <PlusIcon />
         </Button>
@@ -320,32 +322,34 @@ export function PostEditor({
       >
         <ImagePlusIcon />
       </Button>
-      <Button
-        type="button"
-        size="sm"
-        variant={viewMode === 'visual' ? 'default' : 'ghost'}
-        aria-pressed={viewMode === 'visual'}
-        aria-label={t.editor.modeVisual}
-        title={t.editor.modeVisual}
-        onClick={() => setViewMode('visual')}
-        className="px-2.5"
-      >
-        <PenLineIcon />
-        <span className="hidden sm:inline">{t.editor.modeVisual}</span>
-      </Button>
-      <Button
-        type="button"
-        size="sm"
-        variant={viewMode === 'source' ? 'default' : 'ghost'}
-        aria-pressed={viewMode === 'source'}
-        aria-label={t.editor.modeSource}
-        title={t.editor.modeSource}
-        onClick={() => setViewMode('source')}
-        className="px-2.5"
-      >
-        <Code2Icon />
-        <span className="hidden sm:inline">{t.editor.modeSource}</span>
-      </Button>
+      <div className="inline-flex items-center rounded-full border border-border bg-muted/40 p-0.5">
+        <Button
+          type="button"
+          size="sm"
+          variant={viewMode === 'visual' ? 'default' : 'ghost'}
+          aria-pressed={viewMode === 'visual'}
+          aria-label={t.editor.modeVisual}
+          title={t.editor.modeVisual}
+          onClick={() => setViewMode('visual')}
+          className="h-7 px-2.5"
+        >
+          <PenLineIcon />
+          <span className="hidden sm:inline">{t.editor.modeVisual}</span>
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant={viewMode === 'source' ? 'default' : 'ghost'}
+          aria-pressed={viewMode === 'source'}
+          aria-label={t.editor.modeSource}
+          title={t.editor.modeSource}
+          onClick={() => setViewMode('source')}
+          className="h-7 px-2.5"
+        >
+          <Code2Icon />
+          <span className="hidden sm:inline">{t.editor.modeSource}</span>
+        </Button>
+      </div>
       <Button
         type="button"
         size="sm"
@@ -370,7 +374,7 @@ export function PostEditor({
         className="px-2.5"
       >
         <HistoryIcon />
-        <span className="hidden sm:inline">{t.posts.versionsDrawerBtn}</span>
+        <span className="sr-only">{t.posts.versionsDrawerBtn}</span>
         {candidates.length > 0 && (
           <span className="rounded-full bg-muted px-1.5 py-0.5 text-xs font-medium text-foreground">
             {candidates.length}
@@ -621,23 +625,22 @@ export function PostEditor({
                 </div>
               )}
 
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0 flex-1">
-                  <Label htmlFor={`${prefix}-title`} className="sr-only">
-                    {t.editor.titleLabel}
-                  </Label>
-                  <Textarea
-                    id={`${prefix}-title`}
-                    name="title"
-                    rows={1}
-                    placeholder={t.editor.titlePlaceholder}
-                    value={content.title}
-                    onChange={event => edit('title', event.target.value)}
-                    className="field-sizing-content min-h-0 w-full resize-none rounded-none border-0 bg-transparent px-0 py-0 text-2xl leading-snug font-medium shadow-none focus-visible:ring-0 md:text-2xl"
+              <h1 className="text-2xl leading-snug font-medium">
+                <button
+                  type="button"
+                  onClick={() => setMetadataDialogOpen(true)}
+                  className={cn(
+                    'group inline-flex max-w-full cursor-pointer items-baseline gap-2 rounded-md text-left transition-colors outline-offset-4 outline-ring hover:text-foreground/80 focus-visible:outline-2',
+                    !content.title && 'text-muted-foreground',
+                  )}
+                >
+                  <span>{content.title || t.editor.titlePlaceholder}</span>
+                  <PencilIcon
+                    className="size-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-70"
+                    aria-hidden="true"
                   />
-                </div>
-                <div className="shrink-0 pt-0.5">{headerControls}</div>
-              </div>
+                </button>
+              </h1>
 
               {content.tags.length > 0 && (
                 <ul className="flex flex-wrap gap-1.5">
@@ -669,6 +672,10 @@ export function PostEditor({
                   />
                 </button>
               )}
+
+              <div className="border-y border-border/70 py-1.5">
+                {headerControls}
+              </div>
             </header>
 
             {headings.length > 0 && (

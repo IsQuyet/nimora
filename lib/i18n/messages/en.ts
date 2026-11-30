@@ -584,7 +584,7 @@ export const enMessages = {
     checkSavedDraftNewTab: 'Check saved draft in a new tab',
     startNewImport: 'Start new import',
     metadataHeading: 'Metadata',
-    metadataDesc: 'Configure summary, category, tags, cover image, and custom publish time.',
+    metadataDesc: 'Configure title, summary, category, tags, cover image, and custom publish time.',
     metadataToggle: 'Metadata',
     fieldCategory: 'Category',
     fieldTags: 'Tags',

@@ -573,7 +573,7 @@ export const zhMessages: Messages = {
     checkSavedDraftNewTab: '在新标签页检查已保存的草稿',
     startNewImport: '发起新的导入',
     metadataHeading: '文章元数据',
-    metadataDesc: '设置文章摘要、分类、标签、封面图与自定义发布时间。',
+    metadataDesc: '设置文章标题、摘要、分类、标签、封面图与自定义发布时间。',
     metadataToggle: '元数据',
     fieldCategory: '分类',
     fieldTags: '标签',

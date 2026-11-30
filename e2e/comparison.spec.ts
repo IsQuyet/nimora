@@ -18,8 +18,8 @@ test('编辑器将未保存内容与当前发布快照并列预览，不写入�
   await expect(page.getByText('No unsaved changes.', { exact: true })).toBeVisible()
   const baseline = await snapshot(runtime, published.id)
 
-  await page.getByLabel('Title', { exact: true }).fill('Current title')
   await page.getByRole('button', { name: 'Metadata', exact: true }).click()
+  await page.getByLabel('Title', { exact: true }).fill('Current title')
   await page.getByLabel('Description', { exact: true }).fill('Current summary')
   await page.getByRole('button', { name: 'Done', exact: true }).click()
   await page.getByRole('button', { name: 'Source', exact: true }).click()
@@ -48,7 +48,9 @@ test('未发布新稿对照时明确显示没有发布基线', async ({ page, lo
   await page.goto('/admin/posts/new')
   await expect(page.getByText('Ready to write.', { exact: true })).toBeVisible()
   const id = postIdSchema.parse(new URL(page.url()).searchParams.get('draft'))
+  await page.getByRole('button', { name: 'Metadata', exact: true }).click()
   await page.getByLabel('Title', { exact: true }).fill('Local only title')
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
   await page.getByLabel('Body', { exact: true }).fill('Local only body')
   await page.getByRole('button', { name: 'Compare with published', exact: true }).click()
 

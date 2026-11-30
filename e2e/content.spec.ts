@@ -28,7 +28,9 @@ async function fillRawMarkdownBody(page: Page, body: string) {
 
 async function createDraft(page: Page, title: string, body = '# First snapshot') {
   await openNewDraft(page)
+  await page.getByRole('button', { name: 'Metadata', exact: true }).click()
   await page.getByLabel('Title', { exact: true }).fill(title)
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
   await fillRawMarkdownBody(page, body)
   await save(page)
   await expect(page).toHaveURL(/\/admin\/posts\/[0-9a-f-]{36}$/)
@@ -100,8 +102,8 @@ test('发布当前可见内容，私有修改和历史恢复不改变公开版�
   await login()
   const id = await createDraft(page, 'History origin', '# First snapshot\n\nORIGINAL_MARKER')
   const original = (await snapshot(runtime, id)).revisions[0]
-  await page.getByLabel('Title', { exact: true }).fill('Published visible title')
   await page.getByRole('button', { name: 'Metadata', exact: true }).click()
+  await page.getByLabel('Title', { exact: true }).fill('Published visible title')
   await page.getByLabel('Description', { exact: true }).fill('Public summary')
   await page.getByRole('button', { name: 'Done', exact: true }).click()
   await fillRawMarkdownBody(page, '# Public snapshot\n\nPUBLIC_MARKER')
@@ -272,7 +274,9 @@ test('大于默认 HTTP 上限的合法文件能导入，超文件限额会保�
 test('提交丢响应以原回执重试，保存发布断网与远端变化均保留本地输入', async ({ page, context, login, runtime }) => {
   await login()
   await openNewDraft(page)
+  await page.getByRole('button', { name: 'Metadata', exact: true }).click()
   await page.getByLabel('Title', { exact: true }).fill('Lost response creation')
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
   await fillRawMarkdownBody(page, '# Keep after response loss')
   const committedResponse = Promise.withResolvers<void>()
   const dropResponse = Promise.withResolvers<void>()
@@ -358,7 +362,9 @@ test('提交丢响应以原回执重试，保存发布断网与远端变化均�
   }
 
   await openNewDraft(page)
+  await page.getByRole('button', { name: 'Metadata', exact: true }).click()
   await page.getByLabel('Title', { exact: true }).fill('Changed response creation')
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
   await fillRawMarkdownBody(page, '# Actually committed first text')
   const changedOperations: string[] = []
   drop = true

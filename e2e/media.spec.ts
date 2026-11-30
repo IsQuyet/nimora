@@ -189,7 +189,9 @@ test('上传成功但正文未保存时，图片保持私有且正文仍为本�
   await page.goto('/admin/posts/new')
   await expect(page.getByText('Ready to write.', { exact: true })).toBeVisible()
   const postId = postIdSchema.parse(new URL(page.url()).searchParams.get('draft'))
+  await page.getByRole('button', { name: 'Metadata', exact: true }).click()
   await page.getByLabel('Title', { exact: true }).fill('Private image draft')
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
   const uploadedResponse = page.waitForResponse(response => response.url().endsWith('/api/admin/media') && response.request().method() === 'POST')
   await openImageAndSelectFile(page, 'tiny.png')
   const upload = mediaUploadResponseSchema.parse(await (await uploadedResponse).json())
@@ -211,7 +213,9 @@ test('后台媒体库展示引用关系，并仅允许删除未被引用的图�
   await expect(page.getByText('Ready to write.', { exact: true })).toBeVisible()
 
   // 上传第一张图片并发布文章（应显示 Published 引用且不可删除）
+  await page.getByRole('button', { name: 'Metadata', exact: true }).click()
   await page.getByLabel('Title', { exact: true }).fill('Media library post')
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
   const usedResponse = page.waitForResponse(response => response.url().endsWith('/api/admin/media') && response.request().method() === 'POST')
   await openImageAndSelectFile(page, 'used.png')
   const used = mediaUploadResponseSchema.parse(await (await usedResponse).json())

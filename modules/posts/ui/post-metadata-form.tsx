@@ -122,6 +122,19 @@ export function PostMetadataForm({ prefix, value, onChange }: PostMetadataFormPr
   return (
     <div className="space-y-4">
       <div className="space-y-1.5">
+        <Label htmlFor={`${prefix}-title`}>
+          {t.editor.titleLabel}
+        </Label>
+        <Input
+          id={`${prefix}-title`}
+          name="title"
+          value={value.title}
+          onChange={event => onChange({ title: event.target.value })}
+          placeholder={t.editor.titlePlaceholder}
+        />
+      </div>
+
+      <div className="space-y-1.5">
         <Label htmlFor={`${prefix}-description`}>
           {t.editor.descriptionLabel}
         </Label>
