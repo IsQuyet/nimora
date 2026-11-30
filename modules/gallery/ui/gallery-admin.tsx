@@ -3,7 +3,8 @@
 import { useMemo, useState, type ChangeEvent } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Trash2Icon, UploadIcon } from 'lucide-react'
+import { ExternalLinkIcon, EyeOffIcon, Loader2Icon, PencilIcon, SaveIcon, SendIcon, Trash2Icon, UploadIcon, XIcon } from 'lucide-react'
+import { MagneticButton } from '@/components/motion/magnetic-button'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -225,6 +226,7 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
           </div>
           {editingId && (
             <Button type="button" variant="outline" size="sm" onClick={resetForm}>
+              <XIcon />
               {t.mediaAdmin.cancelEdit}
             </Button>
           )}
@@ -248,7 +250,7 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
-              <Button asChild variant="outline" disabled={uploading}>
+              <Button asChild variant="outline" disabled={uploading} className="has-focus-visible:outline-2">
                 <label className="cursor-pointer">
                   <UploadIcon />
                   <span>{uploading ? t.mediaAdmin.uploading : t.mediaAdmin.uploadNewImage}</span>
@@ -333,15 +335,17 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
                 disabled={saving || uploading}
                 onClick={() => { void handleSave('draft') }}
               >
+                {saving ? <Loader2Icon className="animate-spin" /> : <SaveIcon />}
                 {saving ? t.mediaAdmin.saving : t.mediaAdmin.saveDraftBtn}
               </Button>
-              <Button
+              <MagneticButton
                 type="button"
                 disabled={saving || uploading}
                 onClick={() => { void handleSave('published') }}
               >
+                {saving ? <Loader2Icon className="animate-spin" /> : <SendIcon />}
                 {saving ? t.mediaAdmin.saving : t.mediaAdmin.publishPhotoBtn}
-              </Button>
+              </MagneticButton>
             </div>
           </div>
         </div>
@@ -370,8 +374,17 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
           <ul aria-label={t.mediaAdmin.galleryItemsAria} className="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3">
             {items.map(item => {
               const isBusy = busyItemId === item.id
+              const isEditing = editingId === item.id
               return (
-                <li key={item.id} className="flex flex-col gap-3 rounded-xl border border-border p-4">
+                <li
+                  key={item.id}
+                  aria-current={isEditing ? 'true' : undefined}
+                  className={
+                    isEditing
+                      ? 'flex flex-col gap-3 rounded-xl border border-foreground bg-accent/30 p-4 ring-1 ring-foreground transition-colors'
+                      : 'flex flex-col gap-3 rounded-xl border border-border p-4 transition-colors'
+                  }
+                >
                   <div className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-lg bg-muted">
                     { }
                     <img
@@ -404,8 +417,15 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
                   </div>
 
                   <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-sm">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Button type="button" variant="quiet" size="text" onClick={() => startEdit(item)}>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <Button
+                        type="button"
+                        variant="quiet"
+                        size="text"
+                        aria-pressed={isEditing}
+                        onClick={() => startEdit(item)}
+                      >
+                        <PencilIcon />
                         {t.mediaAdmin.actionEdit}
                       </Button>
                       <Button
@@ -415,15 +435,16 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
                         disabled={isBusy}
                         onClick={() => { void handleToggleStatus(item) }}
                       >
+                        {item.status === 'published' ? <EyeOffIcon /> : <SendIcon />}
                         {item.status === 'published' ? t.mediaAdmin.actionUnpublish : t.mediaAdmin.actionPublish}
                       </Button>
                       {item.status === 'published' && (
-                        <Link
-                          href={routes.galleryItem(item.id)}
-                          className="text-xs underline underline-offset-4 transition-colors hover:text-muted-foreground"
-                        >
-                          {t.mediaAdmin.actionView}
-                        </Link>
+                        <Button asChild variant="quiet" size="text">
+                          <Link href={routes.galleryItem(item.id)}>
+                            <ExternalLinkIcon />
+                            {t.mediaAdmin.actionView}
+                          </Link>
+                        </Button>
                       )}
                     </div>
                     <Button
