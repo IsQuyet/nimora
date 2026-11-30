@@ -17,6 +17,7 @@ import { getBlogPost } from '@/modules/posts/server/public'
 import { BlogPostInlineShell } from '@/modules/posts/ui/blog-post-inline-shell'
 import { getRequestLocale } from '@/lib/i18n/server'
 import { routes } from '@/lib/routes'
+import { getSiteShell } from '@/modules/site/server/site'
 
 type BlogPostPageProps = {
   params: Promise<{ id: string }>
@@ -40,10 +41,11 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
   const { id } = await params
   const post = await getBlogPost(id)
   if (!post) notFound()
-  const [headings, initialComments] = await Promise.all([
+  const [headings, initialComments, , { site }] = await Promise.all([
     Promise.resolve(extractMarkdownHeadings(post.body)),
     getPublishedCommentsForPost(post.id),
     getRequestLocale(),
+    getSiteShell(),
   ])
 
   return (
@@ -54,6 +56,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
           <BlogPostInlineShell
             postId={post.id}
             publishedAt={post.publishedAt}
+            showDiffGutter={site.editorDiffGutter !== false}
             publishedContent={{
               title: post.title,
               description: post.description,

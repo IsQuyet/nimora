@@ -552,22 +552,29 @@ export function computeBlockGutterMarks(
       }
     } else {
       const pairCount = Math.min(removes.length, adds.length)
+      const unmatchedRemoves: string[] = []
       adds.forEach((addIdx, idx) => {
         if (idx < pairCount) {
           const oldBlock = removes[idx]
           const newBlock = currentBlocks[addIdx]
-          blockKinds[addIdx] =
-            canPairAsModifiedBlock(oldBlock, newBlock) ? 'modify' : 'add'
+          if (canPairAsModifiedBlock(oldBlock, newBlock)) {
+            blockKinds[addIdx] = 'modify'
+          } else {
+            blockKinds[addIdx] = 'add'
+            unmatchedRemoves.push(oldBlock.text || oldBlock.raw)
+          }
         } else {
           blockKinds[addIdx] = 'add'
         }
         curCursor = addIdx + 1
       })
-      if (removes.length > pairCount) {
+      for (let r = pairCount; r < removes.length; r += 1) {
+        unmatchedRemoves.push(removes[r].text || removes[r].raw)
+      }
+      if (unmatchedRemoves.length > 0) {
         const anchorIdx = adds[0] ?? curCursor
-        const remaining = removes.slice(pairCount).map(b => b.text || b.raw)
         const existing = deletedBeforeBlock.get(anchorIdx) ?? []
-        deletedBeforeBlock.set(anchorIdx, [...existing, ...remaining])
+        deletedBeforeBlock.set(anchorIdx, [...existing, ...unmatchedRemoves])
       }
     }
   }

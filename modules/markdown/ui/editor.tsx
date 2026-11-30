@@ -45,6 +45,7 @@ import { cn } from '@/lib/utils'
 import { SourceMarkdownEditor, type SourceMarkdownEditorHandle } from './editor-source'
 import { MARKDOWN_PROSE_CLASS } from './prose'
 import { HEADINGS_LAYOUT_EVENT } from './toc'
+import { diffGutterPluginKey, TiptapDiffGutter } from './tiptap-diff-gutter'
 import {
   AnchoredImage,
   DoubleDollarBlockMath,
@@ -80,6 +81,8 @@ type MarkdownEditorProps = {
   chromeless?: boolean
   viewMode?: EditorViewMode
   onViewModeChange?: (mode: EditorViewMode) => void
+  diffBaseline?: string | null
+  showDiffGutter?: boolean
   onRequestImage?: () => void
   onImageFiles?: (files: File[]) => void
   onReady?: () => void
@@ -147,6 +150,8 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     chromeless = false,
     viewMode: controlledViewMode,
     onViewModeChange,
+    diffBaseline = null,
+    showDiffGutter = true,
     onRequestImage,
     onImageFiles,
     onReady,
@@ -318,6 +323,10 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       FootnoteDefinition,
       AnchoredImage,
       HeadingAnchorIds,
+      TiptapDiffGutter.configure({
+        baseline: diffBaseline,
+        enabled: showDiffGutter,
+      }),
       Placeholder.configure({
         placeholder: t.editor.bodyPlaceholder,
       }),
@@ -536,6 +545,19 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     }
     window.dispatchEvent(new Event(HEADINGS_LAYOUT_EVENT))
   }, [editor, id, labelId, value, viewMode])
+
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return
+    try {
+      editor.view.dispatch(
+        editor.state.tr
+          .setMeta(diffGutterPluginKey, { baseline: diffBaseline, enabled: showDiffGutter })
+          .setMeta('addToHistory', false),
+      )
+    } catch {
+      // jsdom 未完成视图挂载时安全跳过
+    }
+  }, [editor, diffBaseline, showDiffGutter])
 
   useImperativeHandle(
     ref,
@@ -1019,6 +1041,8 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
           value={value}
           onChange={onChange}
           inline={isInline}
+          diffBaseline={diffBaseline}
+          showDiffGutter={showDiffGutter}
           onImageFiles={onImageFiles}
         />
       )}

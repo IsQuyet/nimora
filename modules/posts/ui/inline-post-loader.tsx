@@ -10,6 +10,7 @@ export type InlinePostLoaderProps = {
   initialDraft: DraftPost | null
   publishedAt: string
   publishedContent: PostContent
+  showDiffGutter?: boolean
   initialBodyMinHeight?: number
   initialScrollY?: number
   footerSlot?: ReactNode
@@ -21,6 +22,7 @@ export function InlinePostLoader({
   initialDraft,
   publishedAt,
   publishedContent,
+  showDiffGutter = true,
   initialBodyMinHeight,
   initialScrollY,
   footerSlot,
@@ -35,6 +37,7 @@ export function InlinePostLoader({
         surface="inline"
         publishedAt={publishedAt}
         publishedContent={publishedContent}
+        showDiffGutter={showDiffGutter}
         initialBodyMinHeight={initialBodyMinHeight}
         initialScrollY={initialScrollY}
         footerSlot={footerSlot}

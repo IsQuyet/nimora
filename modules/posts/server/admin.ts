@@ -28,6 +28,15 @@ export async function getAdminDraft(id: string) {
   return result.value
 }
 
+export async function getAdminDraftWithPublished(id: string) {
+  const result = await withAdminPostStore(async store => {
+    const [draft, published] = await Promise.all([store.getDraft(id), store.getPublishedPost(id)])
+    return draft ? { draft, published } : null
+  })
+  if (!result.authorized) redirect(routes.admin.login)
+  return result.value
+}
+
 export async function getAdminRevisionHistory(id: string, query: unknown = {}) {
   const result = await withAdminPostStore(store => {
     const parsed = revisionHistoryQuerySchema.safeParse(query)

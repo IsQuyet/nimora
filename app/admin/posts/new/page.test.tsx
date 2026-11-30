@@ -2,9 +2,10 @@ import { render } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import NewDraftPage from './page'
 
-const mocks = vi.hoisted(() => ({ requireAdminSession: vi.fn(), getAdminDraft: vi.fn(), editor: vi.fn() }))
+const mocks = vi.hoisted(() => ({ requireAdminSession: vi.fn(), getAdminDraft: vi.fn(), getSiteShell: vi.fn(), editor: vi.fn() }))
 vi.mock('@/modules/auth/server/auth', () => ({ requireAdminSession: mocks.requireAdminSession }))
 vi.mock('@/modules/posts/server/admin', () => ({ getAdminDraft: mocks.getAdminDraft }))
+vi.mock('@/modules/site/server/site', () => ({ getSiteShell: mocks.getSiteShell }))
 vi.mock('@/modules/posts/ui/post-editor', () => ({ PostEditor: mocks.editor }))
 const id = '264efa5a-5f48-4f4d-bbc3-56021a5f6342'
 
@@ -12,6 +13,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   mocks.requireAdminSession.mockResolvedValue({})
   mocks.getAdminDraft.mockResolvedValue(null)
+  mocks.getSiteShell.mockResolvedValue({ site: { name: 'Nimora', description: '' }, profileName: 'Nimora' })
   mocks.editor.mockReturnValue(null)
 })
 
@@ -29,7 +31,7 @@ describe('新稿入口身份', () => {
     mocks.getAdminDraft.mockResolvedValue(initial)
     render(await NewDraftPage({ searchParams: Promise.resolve({ draft: id }) }))
     expect(mocks.getAdminDraft).toHaveBeenCalledExactlyOnceWith(id)
-    expect(mocks.editor.mock.calls[0][0]).toEqual({ postId: id, initial })
+    expect(mocks.editor.mock.calls[0][0]).toEqual({ postId: id, initial, showDiffGutter: true })
   })
 
   it.each(['invalid', ['one', 'two']])('非法身份不静默换成另一篇新稿：%j', async draft => {

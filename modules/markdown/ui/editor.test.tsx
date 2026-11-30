@@ -332,4 +332,77 @@ describe('Markdown Tiptap WYSIWYG 编辑器', () => {
       expect(dom.querySelector('h3')?.id).toBe('子标题')
     })
   })
+
+  it('在 Visual 与 Source 模式下默认开启差异边栏标记，并支持通过 showDiffGutter={false} 关闭', async () => {
+    const baseline = ['# Title', '', 'Keep line', '', 'Removed line', '', 'Keep anchor', '', 'The quick brown fox'].join('\n')
+    const edited = ['# Title', '', 'Keep line', '', 'Keep anchor', '', 'The quick red fox', '', 'Added block'].join('\n')
+
+    const { rerender, container } = render(
+      <>
+        <label id="body-label">Body</label>
+        <MarkdownEditor
+          id="body"
+          labelId="body-label"
+          value={edited}
+          diffBaseline={baseline}
+          viewMode="visual"
+          onChange={() => {}}
+        />
+      </>,
+    )
+
+    const dom = await visualTextbox()
+    await waitFor(() => {
+      expect(dom.querySelector('[data-diff-gutter="modify"]')?.textContent).toContain('The quick red fox')
+      expect(dom.querySelector('[data-diff-gutter="add"]')?.textContent).toContain('Added block')
+      expect(dom.querySelector('[data-diff-gutter="delete"]')).not.toBeNull()
+    })
+
+    // 切换到源码模式也具备同行级红/黄/绿差异标记
+    rerender(
+      <>
+        <label id="body-label">Body</label>
+        <MarkdownEditor
+          id="body"
+          labelId="body-label"
+          value={edited}
+          diffBaseline={baseline}
+          viewMode="source"
+          onChange={() => {}}
+        />
+      </>,
+    )
+
+    await waitFor(() => {
+      const modifyText = Array.from(container.querySelectorAll('.cm-line[data-diff-gutter="modify"]'))
+        .map(node => node.textContent)
+        .join('\n')
+      const addText = Array.from(container.querySelectorAll('.cm-line[data-diff-gutter="add"]'))
+        .map(node => node.textContent)
+        .join('\n')
+      expect(modifyText).toContain('The quick red fox')
+      expect(addText).toContain('Added block')
+      expect(container.querySelectorAll('.cm-line[data-diff-delete="after"]').length).toBeGreaterThan(0)
+    })
+
+    // 关闭开关后两模式均不渲染标记
+    rerender(
+      <>
+        <label id="body-label">Body</label>
+        <MarkdownEditor
+          id="body"
+          labelId="body-label"
+          value={edited}
+          diffBaseline={baseline}
+          showDiffGutter={false}
+          viewMode="source"
+          onChange={() => {}}
+        />
+      </>,
+    )
+
+    await waitFor(() => {
+      expect(container.querySelectorAll('[data-diff-gutter], [data-diff-delete]')).toHaveLength(0)
+    })
+  })
 })

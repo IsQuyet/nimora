@@ -267,3 +267,82 @@
 .ProseMirror th.selectedCell {
   background: color-mix(in oklab, var(--foreground) 8%, transparent);
 }
+
+/* 可视化与源码编辑模式的 Git / VS Code 风格左侧差异边栏标记（不改变正文缩进与换行）。 */
+.ProseMirror > .nim-gutter-add:not(.is-editor-empty),
+.ProseMirror > .nim-gutter-modify:not(.is-editor-empty) {
+  position: relative;
+}
+
+.ProseMirror > .nim-gutter-add:not(.is-editor-empty)::before,
+.ProseMirror > .nim-gutter-modify:not(.is-editor-empty)::before {
+  content: '';
+  position: absolute;
+  left: -0.75rem;
+  top: 0.125rem;
+  bottom: 0.125rem;
+  width: 3px;
+  border-radius: 9999px;
+  pointer-events: none;
+}
+
+.ProseMirror > .nim-gutter-add:not(.is-editor-empty)::before {
+  background: var(--diff-add);
+}
+
+.ProseMirror > .nim-gutter-modify:not(.is-editor-empty)::before {
+  background: var(--diff-modify);
+}
+
+/* 公式块本身带横向滚动裁剪容器，改用内嵌左指示条以免伪元素被 overflow-x: auto 截断。 */
+.ProseMirror > div[data-type='block-math'].nim-gutter-add {
+  box-shadow: inset 3px 0 0 0 var(--diff-add);
+}
+
+.ProseMirror > div[data-type='block-math'].nim-gutter-modify {
+  box-shadow: inset 3px 0 0 0 var(--diff-modify);
+}
+
+.ProseMirror > .nim-gutter-delete-line {
+  display: block;
+  position: relative;
+  height: 0;
+  pointer-events: none;
+}
+
+.ProseMirror > .nim-gutter-delete-line::before {
+  content: '';
+  position: absolute;
+  left: -0.75rem;
+  top: -1px;
+  width: 0.625rem;
+  height: 3px;
+  border-radius: 9999px;
+  background: var(--destructive);
+}
+
+.cm-editor .cm-line {
+  position: relative;
+}
+
+.cm-editor .cm-line.cm-diff-add {
+  box-shadow: inset 3px 0 0 0 var(--diff-add);
+}
+
+.cm-editor .cm-line.cm-diff-modify {
+  box-shadow: inset 3px 0 0 0 var(--diff-modify);
+}
+
+.cm-editor .cm-line.cm-diff-delete-after {
+  background-image: linear-gradient(to right, var(--destructive), var(--destructive));
+  background-size: 0.75rem 2px;
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+}
+
+.cm-editor .cm-line.cm-diff-delete-before {
+  background-image: linear-gradient(to right, var(--destructive), var(--destructive));
+  background-size: 0.75rem 2px;
+  background-position: 0 0;
+  background-repeat: no-repeat;
+}

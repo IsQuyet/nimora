@@ -69,6 +69,7 @@ export type PostEditorProps = {
   surface?: 'admin' | 'inline'
   publishedAt?: string
   publishedContent?: PostContent | null
+  showDiffGutter?: boolean
   initialBodyMinHeight?: number
   initialScrollY?: number
   footerSlot?: ReactNode
@@ -114,6 +115,7 @@ export function PostEditor({
   surface = 'admin',
   publishedAt,
   publishedContent = null,
+  showDiffGutter = true,
   initialBodyMinHeight = 0,
   initialScrollY,
   footerSlot,
@@ -708,6 +710,8 @@ export function PostEditor({
                 chromeless
                 viewMode={viewMode}
                 onViewModeChange={setViewMode}
+                diffBaseline={publishedContent?.body ?? remote?.body ?? ''}
+                showDiffGutter={showDiffGutter}
                 onRequestImage={() => setImageDialogOpen(true)}
                 onReady={() => {
                   setEditorReady(true)

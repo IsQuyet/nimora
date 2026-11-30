@@ -8,6 +8,7 @@ import { requireAdminSession } from '@/modules/auth/server/auth'
 import { getAdminDraft } from '@/modules/posts/server/admin'
 import { postIdSchema } from '@/modules/posts/model'
 import { PostEditor } from '@/modules/posts/ui/post-editor'
+import { getSiteShell } from '@/modules/site/server/site'
 import { routes } from '@/lib/routes'
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -23,12 +24,12 @@ export default async function NewDraftPage({ searchParams }: {
   if (!identity.success) notFound()
   if (!identity.data) redirect(routes.admin.newDraft(randomUUID()))
   const id = identity.data
-  const initial = await getAdminDraft(id)
+  const [initial, { site }] = await Promise.all([getAdminDraft(id), getSiteShell()])
 
   return (
     <Canvas>
       <main>
-        <PostEditor key={id} postId={id} initial={initial} />
+        <PostEditor key={id} postId={id} initial={initial} showDiffGutter={site.editorDiffGutter !== false} />
       </main>
     </Canvas>
   )

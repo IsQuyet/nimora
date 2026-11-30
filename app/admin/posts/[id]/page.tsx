@@ -3,8 +3,9 @@ import { notFound } from 'next/navigation'
 import { Canvas } from '@/components/layout/canvas'
 import { getMessages } from '@/lib/i18n'
 import { getRequestLocale } from '@/lib/i18n/server'
-import { getAdminDraft } from '@/modules/posts/server/admin'
+import { getAdminDraftWithPublished } from '@/modules/posts/server/admin'
 import { PostEditor } from '@/modules/posts/ui/post-editor'
+import { getSiteShell } from '@/modules/site/server/site'
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getRequestLocale()
@@ -17,13 +18,19 @@ type EditDraftPageProps = {
 
 export default async function EditDraftPage({ params }: EditDraftPageProps) {
   const { id } = await params
-  const draft = await getAdminDraft(id)
-  if (!draft) notFound()
+  const [bundle, { site }] = await Promise.all([getAdminDraftWithPublished(id), getSiteShell()])
+  if (!bundle) notFound()
 
   return (
     <Canvas>
       <main>
-        <PostEditor key={draft.id} postId={draft.id} initial={draft} />
+        <PostEditor
+          key={bundle.draft.id}
+          postId={bundle.draft.id}
+          initial={bundle.draft}
+          publishedContent={bundle.published}
+          showDiffGutter={site.editorDiffGutter !== false}
+        />
       </main>
     </Canvas>
   )

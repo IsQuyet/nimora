@@ -22,6 +22,7 @@ type BlogPostInlineShellProps = {
   postId: string
   publishedAt: string
   publishedContent: PostContent
+  showDiffGutter?: boolean
   headings: MarkdownHeading[]
   articleSlot: ReactNode
   commentsSlot: ReactNode
@@ -54,6 +55,7 @@ export function BlogPostInlineShell({
   postId,
   publishedAt,
   publishedContent,
+  showDiffGutter = true,
   headings,
   articleSlot,
   commentsSlot,
@@ -107,6 +109,7 @@ export function BlogPostInlineShell({
         initialDraft={inlineState.draft}
         publishedAt={publishedAt}
         publishedContent={publishedContent}
+        showDiffGutter={showDiffGutter}
         initialBodyMinHeight={inlineState.bodyMinHeight}
         initialScrollY={inlineState.scrollY}
         onExitInline={() => setInlineState({ phase: 'reading' })}
