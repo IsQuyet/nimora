@@ -45,7 +45,12 @@ vi.mock('./version-comparison', () => ({
     </section>
   ),
 }))
+const historyAction = vi.hoisted(() => ({ list: vi.fn(), readSnapshot: vi.fn() }))
 vi.mock('../server/actions/comparison', () => ({ readPublishedPostAction: comparisonAction.read }))
+vi.mock('../server/actions/history', () => ({
+  listRevisionDrawerAction: historyAction.list,
+  readRevisionSnapshotAction: historyAction.readSnapshot,
+}))
 vi.mock('../server/actions/writing', () => ({ readDraftAction: vi.fn(), writeDraftAction: vi.fn(), inspectDraftOperationAction: vi.fn() }))
 
 class EditorBoundary extends Component<{ children: ReactNode; onError?: (error: Error) => void }, { failed: boolean }> {
@@ -102,6 +107,31 @@ beforeEach(() => {
   routing.replace.mockReset().mockImplementation((url: string) => window.history.replaceState(null, '', url))
   routing.push.mockReset()
   comparisonAction.read.mockReset().mockResolvedValue({ status: 'success', value: published })
+  historyAction.list.mockReset().mockResolvedValue({
+    status: 'success',
+    value: {
+      draft: initial,
+      published,
+      selectedRevision: initial,
+      revisions: [
+        {
+          id: 1,
+          postId: id,
+          title: initial.title,
+          createdAt: time,
+          source: 'create',
+          restoredFromRevisionId: null,
+        },
+      ],
+      page: 1,
+      pageCount: 1,
+      revisionCount: 1,
+    },
+  })
+  historyAction.readSnapshot.mockReset().mockResolvedValue({
+    status: 'success',
+    value: { ...initial, id: 1, postId: id, source: 'create', restoredFromRevisionId: null, body: '# Restored from drawer' },
+  })
   local.copies.clear()
   local.failure = false
   receipts.clear()
@@ -463,5 +493,69 @@ describe('明确保存与本机恢复编辑器', () => {
     fireEvent.change(body(), { target: { value: source } })
     expect(body().value).toBe(source)
     expect(write).not.toHaveBeenCalled()
+  })
+
+  it('就地编辑静默收纳本地草稿至底部抽屉，支持恢复本地草稿与载入服务端修订', async () => {
+    const source = copy('Quiet local copy')
+    local.copies.set(source.sessionId, source)
+
+    render(
+      <PostEditor
+        postId={id}
+        initial={initial}
+        transport={connection}
+        surface="inline"
+        publishedAt={time}
+        publishedContent={published}
+        onExitInline={() => {}}
+      />,
+    )
+
+    await ready()
+    // 就地编辑主栏不直接弹出大块恢复卡片
+    expect(screen.queryByRole('region', { name: 'Local recovery copies' })).toBeNull()
+    expect(body().value).toBe('# First body')
+
+    // 点开底部「Drafts & versions」抽屉后可见本地草稿与服务端修订
+    fireEvent.click(screen.getByRole('button', { name: /Drafts & versions/ }))
+    const localSection = await screen.findByRole('region', { name: 'Local drafts (this browser)' })
+    expect(within(localSection).getByText('Local draft')).toBeDefined()
+    fireEvent.click(within(localSection).getByRole('button', { name: 'Load draft' }))
+    await waitFor(() => expect(body().value).toBe('Quiet local copy'))
+
+    // 重新打开抽屉并载入服务端修订快照
+    fireEvent.click(screen.getByRole('button', { name: /Drafts & versions/ }))
+    const serverSection = await screen.findByRole('region', { name: 'Server revisions' })
+    fireEvent.click(within(serverSection).getByRole('button', { name: 'Load into editor' }))
+    await waitFor(() => expect(body().value).toBe('# Restored from drawer'))
+  })
+
+  it('就地编辑确认放弃修改退出后删除当前会话的本地临时副本', async () => {
+    const onExitInline = vi.fn()
+    render(
+      <PostEditor
+        postId={id}
+        initial={initial}
+        transport={connection}
+        surface="inline"
+        publishedAt={time}
+        publishedContent={published}
+        onExitInline={onExitInline}
+      />,
+    )
+
+    await ready()
+    fireEvent.change(body(), { target: { value: 'Temporary inline change' } })
+    await screen.findByText('Recovery copy saved on this browser.')
+    expect(local.copies.size).toBe(1)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Exit inline editor' }))
+    const dialog = await screen.findByRole('alertdialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Discard & exit' }))
+
+    await waitFor(() => {
+      expect(onExitInline).toHaveBeenCalledTimes(1)
+      expect(local.copies.size).toBe(0)
+    })
   })
 })

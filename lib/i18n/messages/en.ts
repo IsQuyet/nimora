@@ -504,8 +504,22 @@ export const enMessages = {
     stayOnPage: 'Stay on page',
     leavePageAction: 'Leave page',
     leaveInlineTitle: 'Leave inline editor?',
-    leaveInlineTail: 'Unsubmitted changes remain stored locally on this browser until you save a draft.',
+    leaveInlineTail: 'Unsubmitted changes from this session will be discarded upon leaving.',
+    discardAndExitInline: 'Discard & exit',
     keepEditing: 'Keep editing',
+    versionsDrawerBtn: 'Drafts & versions',
+    versionsDrawerTitle: 'Local drafts & server revisions',
+    versionsDrawerDesc: 'Inspect unsaved local browser drafts or load an earlier server revision into the editor.',
+    localDraftsSection: 'Local drafts (this browser)',
+    localDraftBadge: 'Local draft',
+    noLocalDrafts: 'No saved local recovery drafts for this post.',
+    loadLocalDraftBtn: 'Load draft',
+    serverRevisionsSection: 'Server revisions',
+    loadingRevisions: 'Loading server revisions…',
+    noServerRevisions: 'No server revisions saved yet.',
+    previewRevisionBtn: 'Preview',
+    applyRevisionBtn: 'Load into editor',
+    openFullHistoryPage: 'Open full revision comparison',
     comparisonSectionLabel: 'Rendered version comparison',
     publishedComparisonTitle: 'Published comparison',
     publishedRevisionSummary: (revId: number, pubId: number) =>
@@ -1336,7 +1350,21 @@ export type Messages = {
     leavePageAction: string
     leaveInlineTitle: string
     leaveInlineTail: string
+    discardAndExitInline: string
     keepEditing: string
+    versionsDrawerBtn: string
+    versionsDrawerTitle: string
+    versionsDrawerDesc: string
+    localDraftsSection: string
+    localDraftBadge: string
+    noLocalDrafts: string
+    loadLocalDraftBtn: string
+    serverRevisionsSection: string
+    loadingRevisions: string
+    noServerRevisions: string
+    previewRevisionBtn: string
+    applyRevisionBtn: string
+    openFullHistoryPage: string
     comparisonSectionLabel: string
     publishedComparisonTitle: string
     publishedRevisionSummary: (revId: number, pubId: number) => string

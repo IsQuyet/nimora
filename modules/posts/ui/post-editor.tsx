@@ -46,6 +46,7 @@ import { inspectDraftOperationAction, readDraftAction, writeDraftAction } from '
 import type { WritingTransport } from '../writing'
 import { PostImageDialog } from './post-image-dialog'
 import { PostMetadataDialog } from './post-metadata-dialog'
+import { PostVersionsDrawer } from './post-versions-drawer'
 import { StickyPostHeader } from './sticky-post-header'
 import { useWritingLeaveGuard } from './use-writing-leave-guard'
 import { useWritingSession } from './use-writing-session'
@@ -121,11 +122,17 @@ export function PostEditor({
   const [exitConfirmOpen, setExitConfirmOpen] = useState(false)
   const [metadataDialogOpen, setMetadataDialogOpen] = useState(false)
   const [imageDialogOpen, setImageDialogOpen] = useState(false)
+  const [versionsDrawerOpen, setVersionsDrawerOpen] = useState(false)
   const [viewMode, setViewMode] = useState<EditorViewMode>('visual')
   const [uploadingImage, setUploadingImage] = useState(false)
   const [imageUploadError, setImageUploadError] = useState<string | null>(null)
 
-  const { session, snapshot } = useWritingSession({ postId, initial, transport: connection })
+  const { session, snapshot } = useWritingSession({
+    postId,
+    initial,
+    transport: connection,
+    passiveRecovery: isInline,
+  })
   const { content, remote, candidates, feedback, lastConfirmed, pending } = snapshot
   const settledBody = useSettled(content.body, COMPARISON_SETTLE_MS)
   const headings = useMemo<MarkdownHeading[]>(() => {
@@ -338,6 +345,23 @@ export function PostEditor({
         <SlidersHorizontalIcon className="size-3" />
         <span className="hidden sm:inline">{t.posts.metadataToggle}</span>
       </Button>
+      <Button
+        type="button"
+        size="sm"
+        variant="ghost"
+        aria-label={t.posts.versionsDrawerBtn}
+        title={t.posts.versionsDrawerBtn}
+        onClick={() => setVersionsDrawerOpen(true)}
+        className="h-7 px-2 text-xs"
+      >
+        <HistoryIcon className="size-3" />
+        <span className="hidden sm:inline">{t.posts.versionsDrawerBtn}</span>
+        {candidates.length > 0 && (
+          <span className="rounded-full bg-muted px-1.5 text-[11px] font-medium text-foreground">
+            {candidates.length}
+          </span>
+        )}
+      </Button>
       {isInline && onExitInline && (
         <Button
           type="button"
@@ -378,6 +402,11 @@ export function PostEditor({
                 <Button type="submit" variant="default" name="intent" value="publish" disabled={blocked} aria-busy={snapshot.manualBusy}>{t.editor.publishBtn}</Button>
               </div>
               <div className="space-y-3">
+                {hasUnpublishedDraftChanges && (
+                  <p role="status" className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                    {t.posts.unpublishedDraftNotice}
+                  </p>
+                )}
                 <div aria-label={t.posts.savingStatusLabel} aria-live="polite" className="space-y-1 text-sm text-muted-foreground">
                   <p>{snapshot.localStatus === 'saved' ? t.posts.localSaved : snapshot.localStatus === 'saving' ? t.posts.localSaving : snapshot.localStatus === 'failed' ? t.posts.localFailed : t.posts.localIdle}</p>
                   <p>{serverLabel}</p>
@@ -515,11 +544,6 @@ export function PostEditor({
             )}
 
             <header ref={headerRef} className="mb-8 space-y-3">
-              {hasUnpublishedDraftChanges && (
-                <p role="status" className="rounded-lg border border-border bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground">
-                  {t.posts.unpublishedDraftNotice}
-                </p>
-              )}
               {(displayedDate || content.category) && (
                 <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                   {displayedDate && (
@@ -645,6 +669,17 @@ export function PostEditor({
         prepareInsertion={() => markdownEditorRef.current?.prepareImageInsertion() ?? null}
       />
 
+      <PostVersionsDrawer
+        open={versionsDrawerOpen}
+        onOpenChange={setVersionsDrawerOpen}
+        postId={snapshot.postId}
+        hasRemote={remote !== null}
+        localCopies={candidates}
+        onRecoverLocal={copy => { void session.recover(copy) }}
+        onDeleteLocal={sessionId => setPendingDeleteCopySessionId(sessionId)}
+        onLoadRevision={nextContent => editContent(nextContent)}
+      />
+
       <AlertDialog
         open={pendingNavigation !== null}
         onOpenChange={open => { if (!open) cancelNavigation() }}
@@ -708,10 +743,10 @@ export function PostEditor({
             <AlertDialogAction
               onClick={() => {
                 setExitConfirmOpen(false)
-                onExitInline?.()
+                void session.discardCurrent().then(() => onExitInline?.())
               }}
             >
-              {t.editor.exitInline}
+              {t.posts.discardAndExitInline}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

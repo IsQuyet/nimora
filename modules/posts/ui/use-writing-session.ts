@@ -8,7 +8,12 @@ import type { DraftPost } from '../model'
 import type { WritingTransport } from '../writing'
 import { WritingSessionsContext, type WritingBridgeSnapshot, type WritingSessionBridge } from './writing-sessions'
 
-type Options = { postId: string; initial: DraftPost | null; transport: WritingTransport }
+type Options = {
+  postId: string
+  initial: DraftPost | null
+  transport: WritingTransport
+  passiveRecovery?: boolean
+}
 
 function sessionBridge(options: Options, activate: () => void, release: () => void): WritingSessionBridge {
   const listeners = new Set<() => void>()
