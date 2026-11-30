@@ -4,7 +4,19 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEven
 import type { Route } from 'next'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowLeftIcon, Columns2Icon, DownloadIcon, ExternalLinkIcon, HistoryIcon, SlidersHorizontalIcon } from 'lucide-react'
+import {
+  ArrowLeftIcon,
+  ChevronLeftIcon,
+  Code2Icon,
+  Columns2Icon,
+  DownloadIcon,
+  ExternalLinkIcon,
+  HistoryIcon,
+  ImagePlusIcon,
+  PenLineIcon,
+  PlusIcon,
+  SlidersHorizontalIcon,
+} from 'lucide-react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -15,30 +27,29 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { PostMetadataForm } from './post-metadata-form'
-import { MarkdownComparison } from './version-comparison'
-import { extractMarkdownHeadings } from '@/modules/markdown/headings'
-import { MarkdownEditor, type MarkdownEditorHandle } from '@/modules/markdown/ui/editor'
-import { TableOfContents } from '@/modules/markdown/ui/toc'
-import { MarkdownImageUpload } from '@/modules/media/ui/image-upload'
-import { formatMarkdownImage, mediaImageFormats } from '@/modules/media/model'
-import { uploadMediaFile } from '@/modules/media/upload-client'
-import { samePostContent, type DraftPost, type PostContent, type PublishedPost } from '../model'
-import { publishedPostReadSchema } from '../comparison'
-import type { WritingTransport } from '../writing'
-import { readPublishedPostAction } from '../server/actions/comparison'
-import { inspectDraftOperationAction, readDraftAction, writeDraftAction } from '../server/actions/writing'
-import { useWritingSession } from './use-writing-session'
-import { useWritingLeaveGuard } from './use-writing-leave-guard'
-import { useSettled } from '@/hooks/useSettled'
 import { Panes } from '@/components/layout/panes'
 import { Button } from '@/components/ui/button'
-import { Input, Label, Textarea } from '@/components/primitives/field'
+import { Label, Textarea } from '@/components/primitives/field'
+import { useSettled } from '@/hooks/useSettled'
 import { formatDate, useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
-import { cn } from '@/lib/utils'
 import { publishLiveWritingContext } from '@/lib/writing-context-bridge'
-import type { MarkdownHeading } from '@/modules/markdown/headings'
+import { extractMarkdownHeadings, type MarkdownHeading } from '@/modules/markdown/headings'
+import { MarkdownEditor, type EditorViewMode, type MarkdownEditorHandle } from '@/modules/markdown/ui/editor'
+import { TableOfContents } from '@/modules/markdown/ui/toc'
+import { formatMarkdownImage, mediaImageFormats } from '@/modules/media/model'
+import { uploadMediaFile } from '@/modules/media/upload-client'
+import { publishedPostReadSchema } from '../comparison'
+import { isValidCoverImage, samePostContent, type DraftPost, type PostContent, type PublishedPost } from '../model'
+import { readPublishedPostAction } from '../server/actions/comparison'
+import { inspectDraftOperationAction, readDraftAction, writeDraftAction } from '../server/actions/writing'
+import type { WritingTransport } from '../writing'
+import { PostImageDialog } from './post-image-dialog'
+import { PostMetadataDialog } from './post-metadata-dialog'
+import { StickyPostHeader } from './sticky-post-header'
+import { useWritingLeaveGuard } from './use-writing-leave-guard'
+import { useWritingSession } from './use-writing-session'
+import { MarkdownComparison } from './version-comparison'
 
 export type PostEditorProps = {
   postId: string
@@ -47,6 +58,7 @@ export type PostEditorProps = {
   surface?: 'admin' | 'inline'
   publishedAt?: string
   publishedContent?: PostContent | null
+  footerSlot?: ReactNode
   onExitInline?: () => void
 }
 
@@ -88,15 +100,18 @@ export function PostEditor({
   surface = 'admin',
   publishedAt,
   publishedContent = null,
+  footerSlot,
   onExitInline,
 }: PostEditorProps) {
   const isInline = surface === 'inline'
   const { locale, t } = useI18n()
   const prefix = useId()
   const router = useRouter()
+  const headerRef = useRef<HTMLElement>(null)
   const markdownEditorRef = useRef<MarkdownEditorHandle>(null)
   const comparisonRef = useRef<HTMLDivElement>(null)
   const lastRefreshedRevisionRef = useRef<number | null>(initial?.revisionId ?? null)
+
   const [comparison, setComparison] = useState<PublishedPost | null>(null)
   const [comparisonOpen, setComparisonOpen] = useState(false)
   const [comparisonLoads, setComparisonLoads] = useState(0)
@@ -104,9 +119,12 @@ export function PostEditor({
   const [comparisonFeedback, setComparisonFeedback] = useState<ReturnType<typeof publishedPostReadSchema.parse> | null>(null)
   const [pendingDeleteCopySessionId, setPendingDeleteCopySessionId] = useState<string | null>(null)
   const [exitConfirmOpen, setExitConfirmOpen] = useState(false)
-  const [metadataOpen, setMetadataOpen] = useState(false)
+  const [metadataDialogOpen, setMetadataDialogOpen] = useState(false)
+  const [imageDialogOpen, setImageDialogOpen] = useState(false)
+  const [viewMode, setViewMode] = useState<EditorViewMode>('visual')
   const [uploadingImage, setUploadingImage] = useState(false)
   const [imageUploadError, setImageUploadError] = useState<string | null>(null)
+
   const { session, snapshot } = useWritingSession({ postId, initial, transport: connection })
   const { content, remote, candidates, feedback, lastConfirmed, pending } = snapshot
   const settledBody = useSettled(content.body, COMPARISON_SETTLE_MS)
@@ -116,7 +134,7 @@ export function PostEditor({
     }
     return extractMarkdownHeadings(settledBody)
   }, [settledBody])
-  // 被拦下的链接可以指向任何地址，这里按原地址继续导航。
+
   const navigate = useCallback((href: string) => router.push(href as Route, { scroll: false }), [router])
   const { pendingNavigation, cancelNavigation, confirmNavigation, leaveDescription } = useWritingLeaveGuard(snapshot.shouldWarn, navigate)
 
@@ -164,7 +182,6 @@ export function PostEditor({
     if (`${location.pathname}${location.search}` !== pathname) router.replace(pathname, { scroll: false })
   }, [isInline, router, snapshot.isNew, snapshot.postId])
 
-  // 对照排在编辑区之后。每次读取完成后把它带进视口。
   useEffect(() => {
     if (comparisonLoads > 0) comparisonRef.current?.scrollIntoView()
   }, [comparisonLoads])
@@ -258,15 +275,95 @@ export function PostEditor({
     disposed: t.posts.statusDisposed,
   }[snapshot.serverStatus]
 
+  const displayedDate = content.customPublishedAt ?? publishedAt ?? null
+  const showCover = Boolean(content.coverImage && isValidCoverImage(content.coverImage))
+
+  const headerControls = (
+    <div role="toolbar" aria-label={t.editor.toolbarLabel} className="flex flex-wrap items-center gap-1">
+      {viewMode === 'visual' && (
+        <Button
+          type="button"
+          size="icon-sm"
+          variant="ghost"
+          title={t.editor.insertBlock}
+          aria-label={t.editor.insertBlock}
+          onClick={() => markdownEditorRef.current?.toggleInsertMenu()}
+        >
+          <PlusIcon className="size-3.5" />
+        </Button>
+      )}
+      <Button
+        type="button"
+        size="icon-sm"
+        variant="ghost"
+        title={t.editor.imageBlock}
+        aria-label={t.editor.imageBlock}
+        onClick={() => setImageDialogOpen(true)}
+      >
+        <ImagePlusIcon className="size-3.5" />
+      </Button>
+      <Button
+        type="button"
+        size="sm"
+        variant={viewMode === 'visual' ? 'secondary' : 'ghost'}
+        onClick={() => setViewMode('visual')}
+        className="h-7 px-2 text-xs"
+      >
+        <PenLineIcon className="size-3" />
+        <span>{t.editor.modeVisual}</span>
+      </Button>
+      <Button
+        type="button"
+        size="sm"
+        variant={viewMode === 'source' ? 'secondary' : 'ghost'}
+        onClick={() => setViewMode('source')}
+        className="h-7 px-2 text-xs"
+      >
+        <Code2Icon className="size-3" />
+        <span>{t.editor.modeSource}</span>
+      </Button>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        onClick={() => setMetadataDialogOpen(true)}
+        className="h-7 px-2.5 text-xs"
+      >
+        <SlidersHorizontalIcon className="size-3" />
+        <span>{t.posts.metadataToggle}</span>
+      </Button>
+      {isInline && onExitInline && (
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          aria-label={t.editor.exitInline}
+          title={t.editor.exitInline}
+          onClick={handleRequestExitInline}
+          className="h-7 px-2 text-xs"
+        >
+          <ArrowLeftIcon className="size-3" />
+          <span className="hidden sm:inline">{t.editor.doneEditing}</span>
+        </Button>
+      )}
+    </div>
+  )
+
   return (
     <>
+      <StickyPostHeader
+        title={content.title}
+        headings={headings}
+        sentinelRef={headerRef}
+        actions={headerControls}
+      />
       <form aria-label={t.posts.draftFormLabel} method="post" onSubmit={handleSubmit}>
         <Panes
-          split={isInline ? 'reading' : 'workspace'}
+          split="reading"
           side={
             <div className="space-y-6">
-              {isInline && headings.length > 0 && (
-                <div className="hidden md:block md:border-b md:pb-6">
+              {headings.length > 0 && (
+                <div className="hidden md:block md:min-h-0 md:overflow-y-auto md:border-b md:pb-6">
                   <TableOfContents headings={headings} variant="sidebar" />
                 </div>
               )}
@@ -289,20 +386,12 @@ export function PostEditor({
               </div>
               <div className="flex flex-wrap gap-x-6 gap-y-3 border-t pt-6 md:flex-col md:items-start">
                 {isInline ? (
-                  <>
-                    {onExitInline && (
-                      <Button type="button" {...QUIET_BUTTON} onClick={handleRequestExitInline}>
-                        <ArrowLeftIcon />
-                        {t.editor.exitInline}
-                      </Button>
-                    )}
-                    <Button asChild {...QUIET_BUTTON}>
-                      <Link href={routes.admin.post(snapshot.postId)}>
-                        <ExternalLinkIcon />
-                        {t.editor.openAdminWorkspace}
-                      </Link>
-                    </Button>
-                  </>
+                  <Button asChild {...QUIET_BUTTON}>
+                    <Link href={routes.admin.post(snapshot.postId)}>
+                      <ExternalLinkIcon />
+                      {t.editor.openAdminWorkspace}
+                    </Link>
+                  </Button>
                 ) : (
                   <>
                     <Button type="button" {...QUIET_BUTTON} disabled={comparisonBusy} onClick={() => { void refreshComparison() }}>
@@ -325,11 +414,9 @@ export function PostEditor({
                         </Button>
                       </nav>
                     )}
-                    {headings.length > 0 && (
-                      <div className="hidden w-full pt-2 md:block">
-                        <TableOfContents headings={headings} variant="sidebar" />
-                      </div>
-                    )}
+                    <p className="w-full break-all font-mono text-xs text-muted-foreground/70">
+                      /blog/{snapshot.postId}
+                    </p>
                   </>
                 )}
               </div>
@@ -347,6 +434,15 @@ export function PostEditor({
           )}
         >
           <div className="max-w-160 space-y-6">
+            {!isInline && (
+              <Button asChild variant="quiet" size="text" className="flex w-fit gap-0.5">
+                <Link href={routes.admin.posts}>
+                  <ChevronLeftIcon className="-ml-1" />
+                  {t.posts.backToPosts}
+                </Link>
+              </Button>
+            )}
+
             {snapshot.recoveryRequired && (
               <section aria-label={t.posts.localRecoveryTitle} className="space-y-4 rounded-lg border border-border p-4">
                 <h2 className="font-medium">{t.posts.localRecoveryTitle}</h2>
@@ -412,91 +508,106 @@ export function PostEditor({
               </section>
             )}
 
-            <header className={cn('space-y-3', isInline && 'border-b border-border/60 pb-6')}>
+            <header ref={headerRef} className="mb-8 space-y-3">
               {hasUnpublishedDraftChanges && (
                 <p role="status" className="rounded-lg border border-border bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground">
                   {t.posts.unpublishedDraftNotice}
                 </p>
               )}
-              <div>
-                <Label htmlFor={`${prefix}-title`} className={cn(isInline ? 'sr-only' : 'text-xs text-muted-foreground')}>
-                  {t.editor.titleLabel}
-                </Label>
-                <Input
-                  id={`${prefix}-title`}
-                  name="title"
-                  placeholder={t.editor.titlePlaceholder}
-                  value={content.title}
-                  onChange={event => edit('title', event.target.value)}
-                  className="h-auto rounded-none border-0 border-b border-transparent bg-transparent px-0 py-1 text-2xl font-medium shadow-none focus-visible:border-border focus-visible:ring-0 md:text-2xl"
-                />
-              </div>
-              {isInline && (
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  {publishedAt ? (
-                    <time dateTime={publishedAt} className="text-sm text-muted-foreground">
-                      {formatDate(publishedAt, locale, 'long')}
+              {(displayedDate || content.category) && (
+                <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                  {displayedDate && (
+                    <time dateTime={displayedDate}>
+                      {formatDate(displayedDate, locale, 'long')}
                     </time>
-                  ) : <span />}
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={metadataOpen ? 'secondary' : 'outline'}
-                    aria-expanded={metadataOpen}
-                    onClick={() => setMetadataOpen(open => !open)}
-                  >
-                    <SlidersHorizontalIcon className="size-3.5" />
-                    {t.posts.metadataToggle}
-                  </Button>
+                  )}
+                  {displayedDate && content.category && <span aria-hidden="true">·</span>}
+                  {content.category && (
+                    <button
+                      type="button"
+                      onClick={() => setMetadataDialogOpen(true)}
+                      className="rounded-full border border-border px-2.5 py-0.5 text-xs text-foreground transition-colors hover:bg-muted"
+                    >
+                      {content.category}
+                    </button>
+                  )}
                 </div>
               )}
-              <div>
-                <Label htmlFor={`${prefix}-description`} className={cn(isInline ? 'sr-only' : 'text-xs text-muted-foreground')}>
-                  {t.editor.descriptionLabel}
-                </Label>
-                <Textarea
-                  id={`${prefix}-description`}
-                  name="description"
-                  rows={2}
-                  placeholder={t.editor.descriptionPlaceholder}
-                  value={content.description}
-                  onChange={event => edit('description', event.target.value)}
-                  className="min-h-0 resize-none rounded-none border-0 border-b border-transparent bg-transparent px-0 py-1 text-base text-muted-foreground shadow-none focus-visible:border-border focus-visible:ring-0 md:text-sm"
-                />
+
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <Label htmlFor={`${prefix}-title`} className="sr-only">
+                    {t.editor.titleLabel}
+                  </Label>
+                  <Textarea
+                    id={`${prefix}-title`}
+                    name="title"
+                    rows={1}
+                    placeholder={t.editor.titlePlaceholder}
+                    value={content.title}
+                    onChange={event => edit('title', event.target.value)}
+                    className="field-sizing-content min-h-0 w-full resize-none rounded-none border-0 bg-transparent px-0 py-0 text-2xl leading-snug font-medium shadow-none focus-visible:ring-0 md:text-2xl"
+                  />
+                </div>
+                <div className="shrink-0 pt-0.5">{headerControls}</div>
               </div>
+
+              {content.tags.length > 0 && (
+                <ul className="flex flex-wrap gap-1.5">
+                  {content.tags.map(tag => (
+                    <li key={tag}>
+                      <button
+                        type="button"
+                        onClick={() => setMetadataDialogOpen(true)}
+                        className="rounded-full bg-muted px-2.5 py-0.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
+                      >
+                        #{tag}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {showCover && (
+                <button
+                  type="button"
+                  onClick={() => setMetadataDialogOpen(true)}
+                  aria-label={t.posts.coverImageLabel}
+                  className="mt-2 block w-full overflow-hidden rounded-xl border border-border bg-muted text-left transition-opacity hover:opacity-95"
+                >
+                  <img
+                    src={content.coverImage}
+                    alt={content.title}
+                    className="max-h-96 w-full object-cover"
+                  />
+                </button>
+              )}
             </header>
 
-            {(!isInline || metadataOpen) && (
-              <PostMetadataForm
-                compact={isInline}
-                prefix={prefix}
-                value={content}
-                onChange={editContent}
-              />
-            )}
-
-            {isInline && headings.length > 0 && (
+            {headings.length > 0 && (
               <div className="md:hidden">
                 <TableOfContents headings={headings} variant="inline" />
               </div>
             )}
 
             <div className="space-y-3">
-              <div className="space-y-2">
-                <Label id={`${prefix}-body-label`} htmlFor={`${prefix}-body`} className={cn(isInline ? 'sr-only' : 'text-xs text-muted-foreground')}>
-                  {t.editor.bodyLabel}
-                </Label>
-                <MarkdownEditor
-                  key={`editor:${snapshot.postId}`}
-                  ref={markdownEditorRef}
-                  id={`${prefix}-body`}
-                  labelId={`${prefix}-body-label`}
-                  variant={isInline ? 'inline' : 'card'}
-                  value={content.body}
-                  onChange={value => edit('body', value)}
-                  onImageFiles={files => void handleImageFiles(files)}
-                />
-              </div>
+              <Label id={`${prefix}-body-label`} htmlFor={`${prefix}-body`} className="sr-only">
+                {t.editor.bodyLabel}
+              </Label>
+              <MarkdownEditor
+                key={`editor:${snapshot.postId}`}
+                ref={markdownEditorRef}
+                id={`${prefix}-body`}
+                labelId={`${prefix}-body-label`}
+                variant="inline"
+                chromeless
+                viewMode={viewMode}
+                onViewModeChange={setViewMode}
+                onRequestImage={() => setImageDialogOpen(true)}
+                value={content.body}
+                onChange={value => edit('body', value)}
+                onImageFiles={files => void handleImageFiles(files)}
+              />
               {uploadingImage && (
                 <p role="status" className="text-xs text-muted-foreground">
                   {t.editor.uploadingImage}
@@ -507,14 +618,27 @@ export function PostEditor({
                   {imageUploadError}
                 </p>
               )}
-              <MarkdownImageUpload
-                key={`upload:${snapshot.postId}`}
-                prepareInsertion={() => markdownEditorRef.current?.prepareImageInsertion() ?? null}
-              />
             </div>
+
+            {footerSlot}
           </div>
         </Panes>
       </form>
+
+      <PostMetadataDialog
+        open={metadataDialogOpen}
+        onOpenChange={setMetadataDialogOpen}
+        prefix={prefix}
+        value={content}
+        onChange={editContent}
+      />
+
+      <PostImageDialog
+        open={imageDialogOpen}
+        onOpenChange={setImageDialogOpen}
+        prepareInsertion={() => markdownEditorRef.current?.prepareImageInsertion() ?? null}
+      />
+
       <AlertDialog
         open={pendingNavigation !== null}
         onOpenChange={open => { if (!open) cancelNavigation() }}
@@ -536,6 +660,7 @@ export function PostEditor({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
       <AlertDialog
         open={Boolean(pendingDeleteCopySessionId)}
         onOpenChange={open => { if (!open) setPendingDeleteCopySessionId(null) }}
@@ -560,6 +685,7 @@ export function PostEditor({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
       <AlertDialog
         open={exitConfirmOpen}
         onOpenChange={open => { if (!open) setExitConfirmOpen(false) }}

@@ -93,11 +93,9 @@ function HeadingList({
   )
 }
 
-/** 文章目录：宽屏停靠在阅读辅栏随滚动高亮当前章节，窄屏折叠在正文上方。 */
-export function TableOfContents({ headings, variant }: TableOfContentsProps) {
-  const { t } = useI18n()
+/** 监听页面滚动并返回当前视口激活的标题 id，可供侧边目录与单行吸顶条共用。 */
+export function useActiveHeadingId(headings: MarkdownHeading[]): [string | null, (id: string) => void] {
   const [activeId, setActiveId] = useState<string | null>(() => headings[0]?.id ?? null)
-  const detailsRef = useRef<HTMLDetailsElement>(null)
 
   useEffect(() => {
     if (headings.length === 0) return
@@ -125,6 +123,15 @@ export function TableOfContents({ headings, variant }: TableOfContentsProps) {
       window.removeEventListener('hashchange', schedule)
     }
   }, [headings])
+
+  return [activeId, setActiveId]
+}
+
+/** 文章目录：宽屏停靠在阅读辅栏随滚动高亮当前章节，窄屏折叠在正文上方。 */
+export function TableOfContents({ headings, variant }: TableOfContentsProps) {
+  const { t } = useI18n()
+  const [activeId, setActiveId] = useActiveHeadingId(headings)
+  const detailsRef = useRef<HTMLDetailsElement>(null)
 
   if (headings.length === 0) return null
 

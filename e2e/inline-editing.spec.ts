@@ -27,14 +27,23 @@ test('管理员在文章阅读页直接就地编辑并发布更新，且全站 A
   await signIn(page, runtime.origin)
   await page.goto(`${runtime.origin}/blog/${post.id}`)
 
+  // 阅读态主栏边界基准（评论区始终留在主栏内）
+  const readingMainBox = await page.locator('[data-pane="main"]').boundingBox()
+
   await page.getByRole('button', { name: 'Edit inline', exact: true }).click()
   await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Inline Read Title')
+  const editingMainBox = await page.locator('[data-pane="main"]').boundingBox()
+  expect(editingMainBox?.x).toBe(readingMainBox?.x)
+  expect(editingMainBox?.width).toBe(readingMainBox?.width)
+  await expect(page.locator('[data-pane="main"]').getByRole('heading', { name: 'Comments' })).toBeVisible()
 
   await page.getByLabel('Title', { exact: true }).fill('Updated Inline Title')
   await page.getByRole('button', { name: 'Metadata', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: 'Metadata' })).toBeVisible()
   await page.getByLabel('Category', { exact: true }).fill('Engineering')
   await page.getByLabel('Tags', { exact: true }).fill('tiptap')
   await page.getByLabel('Tags', { exact: true }).press('Enter')
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
   const body = page.getByRole('textbox', { name: 'Body', exact: true })
   await body.click()
   await body.press('ControlOrMeta+End')

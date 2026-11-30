@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import EditDraftPage from './page'
 
@@ -19,7 +19,7 @@ beforeEach(() => {
 describe('明确保存的草稿编辑页面', () => {
   it('读取当前草稿，把身份和修订基线交给编辑器', async () => {
     render(await EditDraftPage({ params: Promise.resolve({ id }) }))
-    expect(screen.getByRole('heading', { name: 'Edit draft' })).toBeDefined()
+    expect(mocks.getAdminDraft).toHaveBeenCalledExactlyOnceWith(id)
     expect(mocks.editor.mock.calls[0][0]).toEqual({ postId: id, initial: draft })
   })
 

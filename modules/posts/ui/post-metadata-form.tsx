@@ -3,7 +3,7 @@
 import { useState, type ChangeEvent, type KeyboardEvent } from 'react'
 import { ImagePlusIcon, RotateCcwIcon, XIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input, Label } from '@/components/primitives/field'
+import { Input, Label, Textarea } from '@/components/primitives/field'
 import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import { cn } from '@/lib/utils'
@@ -16,7 +16,6 @@ type PostMetadataFormProps = {
   prefix: string
   value: PostContent
   onChange: (patch: Partial<PostContent>) => void
-  compact?: boolean
 }
 
 const ALLOWED_COVER_MIME = new Set<string>(mediaImageFormats.map(item => item.mediaType))
@@ -39,7 +38,7 @@ function fromDatetimeLocalValue(raw: string): string | null {
   return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString()
 }
 
-export function PostMetadataForm({ prefix, value, onChange, compact = false }: PostMetadataFormProps) {
+export function PostMetadataForm({ prefix, value, onChange }: PostMetadataFormProps) {
   const { t } = useI18n()
   const [tagDraft, setTagDraft] = useState('')
   const [pickerOpen, setPickerOpen] = useState(false)
@@ -121,13 +120,21 @@ export function PostMetadataForm({ prefix, value, onChange, compact = false }: P
   const showPreview = Boolean(value.coverImage && isValidCoverImage(value.coverImage))
 
   return (
-    <section
-      aria-label={t.posts.metadataHeading}
-      className={cn(
-        'rounded-xl border border-border/80 bg-muted/20 p-4',
-        compact ? 'space-y-4' : 'space-y-4',
-      )}
-    >
+    <div className="space-y-4">
+      <div className="space-y-1.5">
+        <Label htmlFor={`${prefix}-description`} className="text-xs text-muted-foreground">
+          {t.editor.descriptionLabel}
+        </Label>
+        <Textarea
+          id={`${prefix}-description`}
+          name="description"
+          rows={2}
+          value={value.description}
+          onChange={event => onChange({ description: event.target.value })}
+          placeholder={t.editor.descriptionPlaceholder}
+        />
+      </div>
+
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor={`${prefix}-category`} className="text-xs text-muted-foreground">
@@ -288,6 +295,6 @@ export function PostMetadataForm({ prefix, value, onChange, compact = false }: P
           </div>
         )}
       </div>
-    </section>
+    </div>
   )
 }

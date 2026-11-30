@@ -57,7 +57,7 @@ import {
   type TiptapSlashCommandItem,
 } from './tiptap-slash-menu'
 
-type EditorViewMode = 'visual' | 'source'
+export type EditorViewMode = 'visual' | 'source'
 
 type MathEditTarget = {
   kind: 'inlineMath' | 'blockMath'
@@ -71,6 +71,10 @@ type MarkdownEditorProps = {
   value: string
   onChange: (value: string) => void
   variant?: 'card' | 'inline'
+  chromeless?: boolean
+  viewMode?: EditorViewMode
+  onViewModeChange?: (mode: EditorViewMode) => void
+  onRequestImage?: () => void
   onImageFiles?: (files: File[]) => void
   toolbarSlot?: ReactNode
   statusSlot?: ReactNode
@@ -84,6 +88,7 @@ export type MarkdownImageInsertion = {
 export type MarkdownEditorHandle = {
   prepareImageInsertion: () => MarkdownImageInsertion | null
   focus: () => void
+  toggleInsertMenu: () => void
 }
 
 function extractImageFiles(dataTransfer: DataTransfer | null | undefined): File[] {
@@ -106,7 +111,20 @@ function parseMarkdownImageToken(markdown: string): { src: string; alt: string }
  * 与全站 `MarkdownProse` 共用同一套 `.prose`、Shiki 与 KaTeX 渲染体系，实现“所见即所得”且库内仍保留纯净 UTF-8 Markdown。
  */
 export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorProps>(function MarkdownEditor(
-  { id, labelId, value, onChange, variant = 'card', onImageFiles, toolbarSlot, statusSlot },
+  {
+    id,
+    labelId,
+    value,
+    onChange,
+    variant = 'card',
+    chromeless = false,
+    viewMode: controlledViewMode,
+    onViewModeChange,
+    onRequestImage,
+    onImageFiles,
+    toolbarSlot,
+    statusSlot,
+  },
   ref,
 ) {
   const { t } = useI18n()
@@ -114,6 +132,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
   const sourceEditorRef = useRef<SourceMarkdownEditorHandle>(null)
   const onChangeRef = useRef(onChange)
   const onImageFilesRef = useRef(onImageFiles)
+  const onRequestImageRef = useRef(onRequestImage)
   const lastEmittedMarkdownRef = useRef(value)
   const anchorCounterRef = useRef(0)
   const isUnmountedRef = useRef(false)
@@ -125,7 +144,15 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     }
   }, [])
 
-  const [viewMode, setViewMode] = useState<EditorViewMode>('visual')
+  const [internalViewMode, setInternalViewMode] = useState<EditorViewMode>('visual')
+  const viewMode = controlledViewMode ?? internalViewMode
+  const setViewMode = useCallback(
+    (next: EditorViewMode) => {
+      if (controlledViewMode === undefined) setInternalViewMode(next)
+      onViewModeChange?.(next)
+    },
+    [controlledViewMode, onViewModeChange],
+  )
   const [slashState, setSlashState] = useState<{
     from: number
     to: number
@@ -139,6 +166,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
   const [linkHref, setLinkHref] = useState('')
   const [mathTarget, setMathTarget] = useState<MathEditTarget | null>(null)
   const [inTable, setInTable] = useState(false)
+  const [needsTrailingSpace, setNeedsTrailingSpace] = useState(false)
 
   const slashStateRef = useRef(slashState)
   const slashIndexRef = useRef(slashIndex)
@@ -159,7 +187,17 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     onImageFilesRef.current = onImageFiles
   }, [onImageFiles])
 
-  const allSlashCommands = useMemo(() => buildTiptapSlashCommands(t), [t])
+  useEffect(() => {
+    onRequestImageRef.current = onRequestImage
+  }, [onRequestImage])
+
+  const allSlashCommands = useMemo(
+    () =>
+      buildTiptapSlashCommands(t, {
+        onInsertImage: onRequestImage ? () => onRequestImageRef.current?.() : undefined,
+      }),
+    [onRequestImage, t],
+  )
   const filteredSlashCommands = useMemo(() => {
     if (manualInsertOpen && !slashState) return allSlashCommands
     if (!slashState) return []
@@ -313,6 +351,8 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
   const refreshEditorUi = useCallback(() => {
     if (!editor || editor.isDestroyed) return
     setInTable(editor.isActive('table'))
+    const lastChild = editor.state.doc.lastChild
+    setNeedsTrailingSpace(Boolean(lastChild && lastChild.type.name !== 'paragraph'))
 
     const match = getTiptapSlashMatch(editor.state)
     const host = containerRef.current
@@ -328,7 +368,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       coords = null
     }
     const box = host.getBoundingClientRect()
-    const top = coords ? Math.max(44, coords.bottom - box.top + 6) : 52
+    const top = coords ? Math.max(8, coords.bottom - box.top + 6) : 16
     const left = coords ? Math.max(8, Math.min(coords.left - box.left, Math.max(8, box.width - 256))) : 12
     setSlashState({
       from: match.from,
@@ -385,6 +425,11 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         } else {
           editor?.commands.focus()
         }
+      },
+      toggleInsertMenu() {
+        if (viewMode !== 'visual') setViewMode('visual')
+        setSlashState(null)
+        setManualInsertOpen(open => !open)
       },
       prepareImageInsertion() {
         if (viewMode === 'source') {
@@ -453,7 +498,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         }
       },
     }),
-    [editor, viewMode],
+    [editor, setViewMode, viewMode],
   )
 
   function applySlashItem(item: TiptapSlashCommandItem) {
@@ -517,8 +562,19 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     setMathTarget(null)
   }
 
-  const isInline = variant === 'inline'
+  const isInline = variant === 'inline' || chromeless
   const showSlashMenu = (slashState !== null || manualInsertOpen) && filteredSlashCommands.length > 0 && viewMode === 'visual'
+
+  function appendTrailingParagraph() {
+    if (!editor || editor.isDestroyed) return
+    const endPos = editor.state.doc.content.size
+    editor
+      .chain()
+      .focus()
+      .insertContentAt(endPos, { type: 'paragraph' })
+      .setTextSelection(endPos + 1)
+      .run()
+  }
 
   return (
     <div
@@ -530,68 +586,70 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
           : 'rounded-xl border border-border bg-transparent focus-within:ring-2 focus-within:ring-ring/40',
       )}
     >
-      <div
-        role="toolbar"
-        aria-label={t.editor.toolbarLabel}
-        className={cn(
-          'sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 bg-background/95 py-1.5 backdrop-blur-sm',
-          isInline ? 'mb-4 border-b border-border/80' : 'rounded-t-xl border-b border-border px-3',
-        )}
-      >
-        <div className="flex flex-wrap items-center gap-1.5">
-          {viewMode === 'visual' && (
+      {!chromeless && (
+        <div
+          role="toolbar"
+          aria-label={t.editor.toolbarLabel}
+          className={cn(
+            'sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 bg-background/95 py-1.5 backdrop-blur-sm',
+            isInline ? 'mb-4 border-b border-border/80' : 'rounded-t-xl border-b border-border px-3',
+          )}
+        >
+          <div className="flex flex-wrap items-center gap-1.5">
+            {viewMode === 'visual' && (
+              <Button
+                type="button"
+                size="sm"
+                variant={manualInsertOpen ? 'secondary' : 'ghost'}
+                onClick={() => {
+                  setSlashState(null)
+                  setManualInsertOpen(open => !open)
+                }}
+                aria-expanded={manualInsertOpen}
+              >
+                <PlusIcon className="size-3.5" />
+                {t.editor.insertBlock}
+              </Button>
+            )}
+
+            {toolbarSlot && (
+              <>
+                {viewMode === 'visual' && <span aria-hidden="true" className="mx-0.5 h-4 w-px bg-border" />}
+                {toolbarSlot}
+              </>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1">
             <Button
               type="button"
               size="sm"
-              variant={manualInsertOpen ? 'secondary' : 'ghost'}
+              variant={viewMode === 'visual' ? 'secondary' : 'ghost'}
+              onClick={() => {
+                setManualInsertOpen(false)
+                setViewMode('visual')
+              }}
+            >
+              <PenLineIcon className="size-3.5" />
+              {t.editor.modeVisual}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={viewMode === 'source' ? 'secondary' : 'ghost'}
               onClick={() => {
                 setSlashState(null)
-                setManualInsertOpen(open => !open)
+                setManualInsertOpen(false)
+                setMathTarget(null)
+                setViewMode('source')
               }}
-              aria-expanded={manualInsertOpen}
             >
-              <PlusIcon className="size-3.5" />
-              {t.editor.insertBlock}
+              <Code2Icon className="size-3.5" />
+              {t.editor.modeSource}
             </Button>
-          )}
-
-          {toolbarSlot && (
-            <>
-              {viewMode === 'visual' && <span aria-hidden="true" className="mx-0.5 h-4 w-px bg-border" />}
-              {toolbarSlot}
-            </>
-          )}
+          </div>
         </div>
-
-        <div className="flex items-center gap-1">
-          <Button
-            type="button"
-            size="sm"
-            variant={viewMode === 'visual' ? 'secondary' : 'ghost'}
-            onClick={() => {
-              setManualInsertOpen(false)
-              setViewMode('visual')
-            }}
-          >
-            <PenLineIcon className="size-3.5" />
-            {t.editor.modeVisual}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={viewMode === 'source' ? 'secondary' : 'ghost'}
-            onClick={() => {
-              setSlashState(null)
-              setManualInsertOpen(false)
-              setMathTarget(null)
-              setViewMode('source')
-            }}
-          >
-            <Code2Icon className="size-3.5" />
-            {t.editor.modeSource}
-          </Button>
-        </div>
-      </div>
+      )}
 
       {viewMode === 'visual' && inTable && editor && (
         <div className="mb-3 flex flex-wrap items-center gap-1 rounded-lg border border-border bg-muted/40 px-2.5 py-1.5 text-xs">
@@ -803,6 +861,15 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
 
       <div className={cn(viewMode !== 'visual' && 'hidden', !isInline && 'px-4 py-4')}>
         <EditorContent editor={editor} />
+        {needsTrailingSpace && (
+          <button
+            type="button"
+            onClick={appendTrailingParagraph}
+            className="mt-2 block w-full py-2 text-left text-xs text-muted-foreground/70 transition-colors hover:text-muted-foreground"
+          >
+            {t.editor.continueWriting}
+          </button>
+        )}
       </div>
 
       {viewMode === 'source' && (
@@ -824,7 +891,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
           style={
             slashState
               ? { top: slashState.top, left: slashState.left }
-              : { top: 44, left: 8 }
+              : { top: chromeless ? 4 : 44, left: 0 }
           }
           className="absolute z-30 max-h-72 w-64 overflow-y-auto rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-lg"
         >
@@ -850,11 +917,11 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         </div>
       )}
 
-      {statusSlot ?? (
+      {statusSlot ?? (!chromeless && (
         <p className={cn('text-xs text-muted-foreground', isInline ? 'pt-3' : 'border-t border-border/60 px-3 py-2')}>
           {t.editor.slashHint}
         </p>
-      )}
+      ))}
     </div>
   )
 })

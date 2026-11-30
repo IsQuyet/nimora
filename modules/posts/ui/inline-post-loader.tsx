@@ -1,5 +1,6 @@
 'use client'
 
+import type { ReactNode } from 'react'
 import type { DraftPost, PostContent } from '../model'
 import { PostEditor } from './post-editor'
 import { WritingSessionsProvider } from './writing-sessions'
@@ -9,6 +10,7 @@ export type InlinePostLoaderProps = {
   initialDraft: DraftPost | null
   publishedAt: string
   publishedContent: PostContent
+  footerSlot?: ReactNode
   onExitInline: () => void
 }
 
@@ -17,6 +19,7 @@ export function InlinePostLoader({
   initialDraft,
   publishedAt,
   publishedContent,
+  footerSlot,
   onExitInline,
 }: InlinePostLoaderProps) {
   return (
@@ -28,6 +31,7 @@ export function InlinePostLoader({
         surface="inline"
         publishedAt={publishedAt}
         publishedContent={publishedContent}
+        footerSlot={footerSlot}
         onExitInline={onExitInline}
       />
     </WritingSessionsProvider>

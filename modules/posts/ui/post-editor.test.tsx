@@ -372,7 +372,7 @@ describe('明确保存与本机恢复编辑器', () => {
   })
 
   it('站内离开使用AlertDialog，取消保留输入、确认恢复目标导航，刷新仍受原生保护', async () => {
-    render(<div onClick={event => event.preventDefault()}><a href="/admin">Back to posts</a><a href="/admin/login" target="_blank" rel="noopener noreferrer">New tab login</a><PostEditor postId={id} initial={initial} transport={connection} /></div>)
+    render(<div onClick={event => event.preventDefault()}><a href="/admin">Admin home</a><a href="/admin/login" target="_blank" rel="noopener noreferrer">New tab login</a><PostEditor postId={id} initial={initial} transport={connection} /></div>)
     await ready()
     fireEvent.change(body(), { target: { value: 'Unsaved text' } })
     const nativeConfirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
@@ -380,7 +380,7 @@ describe('明确保存与本机恢复编辑器', () => {
     fireEvent.click(screen.getByRole('link', { name: 'New tab login' }))
     expect(nativeConfirm).not.toHaveBeenCalled()
 
-    fireEvent.click(screen.getByRole('link', { name: 'Back to posts' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Admin home' }))
     let dialog = await screen.findByRole('alertdialog')
     expect(within(dialog).getByText(/changes have not been submitted to the server/)).toBeDefined()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Stay on page' }))
@@ -388,7 +388,7 @@ describe('明确保存与本机恢复编辑器', () => {
     expect(body().value).toBe('Unsaved text')
     expect(routing.push).not.toHaveBeenCalled()
 
-    fireEvent.click(screen.getByRole('link', { name: 'Back to posts' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Admin home' }))
     dialog = await screen.findByRole('alertdialog')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Leave page' }))
     expect(routing.push).toHaveBeenCalledExactlyOnceWith('http://localhost:3000/admin', { scroll: false })
@@ -403,7 +403,9 @@ describe('明确保存与本机恢复编辑器', () => {
     render(<PostEditor postId={id} initial={initial} transport={connection} />)
     await ready()
     fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Local title' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Metadata' }))
     fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'Local summary' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
     fireEvent.change(body(), { target: { value: 'Local body' } })
     fireEvent.click(screen.getByRole('button', { name: 'Compare with published' }))
 

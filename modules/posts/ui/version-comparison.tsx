@@ -27,8 +27,14 @@ function VersionPanel({
   title,
   description,
   body,
+  category,
+  tags,
+  coverImage,
+  customPublishedAt,
 }: ComparedVersion) {
-  const { t } = useI18n()
+  const { t, formatDate } = useI18n()
+  const hasMetadata = Boolean(category || (tags && tags.length > 0) || coverImage || customPublishedAt)
+
   return (
     <article aria-label={label} className="min-w-0 space-y-4 rounded-lg border border-border p-4">
       <header className="space-y-1 border-b border-border pb-3">
@@ -46,6 +52,37 @@ function VersionPanel({
         <h4 className="text-xs font-medium text-muted-foreground">{t.posts.fieldSummary}</h4>
         {description ? <p>{description}</p> : <p className="text-muted-foreground">{t.posts.noSummary}</p>}
       </section>
+      {hasMetadata && (
+        <section aria-label={t.posts.metadataHeading} className="space-y-1.5 text-xs">
+          <h4 className="font-medium text-muted-foreground">{t.posts.metadataHeading}</h4>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+            {category && (
+              <>
+                <dt className="text-muted-foreground">{t.posts.fieldCategory}</dt>
+                <dd>{category}</dd>
+              </>
+            )}
+            {tags && tags.length > 0 && (
+              <>
+                <dt className="text-muted-foreground">{t.posts.fieldTags}</dt>
+                <dd>{tags.map(tag => `#${tag}`).join(' ')}</dd>
+              </>
+            )}
+            {coverImage && (
+              <>
+                <dt className="text-muted-foreground">{t.posts.fieldCover}</dt>
+                <dd className="truncate font-mono">{coverImage}</dd>
+              </>
+            )}
+            {customPublishedAt && (
+              <>
+                <dt className="text-muted-foreground">{t.posts.fieldPublishTime}</dt>
+                <dd>{formatDate(customPublishedAt, 'long')}</dd>
+              </>
+            )}
+          </dl>
+        </section>
+      )}
       <section aria-label={t.posts.panelBodySuffix(label)} className="space-y-1">
         <h4 className="text-xs font-medium text-muted-foreground">{t.posts.fieldBody}</h4>
         <MarkdownProse className="max-w-none">
