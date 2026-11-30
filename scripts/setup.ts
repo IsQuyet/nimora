@@ -12,7 +12,7 @@ async function setup() {
   const platform = resolvePlatformEnvironment()
   if (!isDatabaseConfigured()) {
     console.log(
-      `检测到 ${platform.deployMode}（${platform.providerLabel}）环境尚未配置 DATABASE_URL，已跳过数据库建表与示例数据初始化；配置后请触发重新部署。`,
+      `[setup] Skipped database initialization (mode=${platform.deployMode}, provider=${platform.providerLabel}, reason=DATABASE_URL_unset)`,
     )
     return
   }
@@ -22,13 +22,15 @@ async function setup() {
   initializeAuthSecret()
   const seed = await withDatabase(database => bootstrapDatabaseSeed(database), target)
 
-  console.log(`数据库已初始化（${platform.deployMode} / ${platform.providerLabel}）：${describeDatabaseTarget(target)}`)
+  console.log(
+    `[setup] Database ready (mode=${platform.deployMode}, provider=${platform.providerLabel}, target=${describeDatabaseTarget(target, { verbose: !production })})`,
+  )
   if (seed.coreSeeded || seed.gallerySeeded) {
-    console.log(`已写入初始示例数据：文章 ${seed.importedPosts} 篇，画廊 ${seed.importedGallery} 张。`)
+    console.log(`[setup] Seeded initial content (posts=${seed.importedPosts}, gallery=${seed.importedGallery})`)
   }
 }
 
 setup().catch(error => {
-  console.error('初始化失败。', error)
+  console.error('[setup] Database initialization failed:', error)
   process.exitCode = 1
 })

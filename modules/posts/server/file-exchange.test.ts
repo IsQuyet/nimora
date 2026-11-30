@@ -274,7 +274,7 @@ describe('文件 CLI 与隔离数据库', () => {
     const result = await runCli(args, { databasePath: missingDatabase })
     expect(result.code).not.toBe(0)
     expect(result.stdout).toBe('')
-    expect(result.stderr).not.toMatch(/Cannot open database|unable to open database|数据库尚未初始化/i)
+    expect(result.stderr).not.toMatch(/Cannot open database|unable to open database|Database is not initialized/i)
     expect(existsSync(missingDatabase)).toBe(false)
     expect((await snapshot()).posts).toEqual([])
   }, 15_000)

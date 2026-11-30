@@ -9,10 +9,10 @@ const posts = readBlogMarkdownDirectory()
 
 withDatabase(database => importPublishedPosts(database, posts))
   .then(({ imported, skipped }) => {
-    console.log(`文章导入完成：新增 ${imported} 篇，跳过已有 ${skipped} 篇。`)
+    console.log(`[posts:import] Completed (imported=${imported}, skipped=${skipped})`)
   })
   .catch(error => {
-    console.error('文章导入失败。', error)
+    console.error('[posts:import] Failed to import posts:', error)
     process.exitCode = 1
   })
   .finally(() => closeDatabaseConnections())
