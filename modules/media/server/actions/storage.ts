@@ -30,7 +30,7 @@ export async function saveMediaStorageSettingsAction(
     withAdminMediaConfigDatabase,
     {
       unauthorizedMessage: t.comments.adminRequired,
-      errorLog: '保存媒体存储配置失败。',
+      errorLog: '[media:storage] Failed to save media storage settings:',
       errorMessage: t.common.tryAgain,
     },
     async database => {

@@ -30,7 +30,7 @@ export async function listReadyMediaAction(): Promise<ListReadyMediaResult> {
     withAdminMediaDatabase,
     {
       unauthorizedMessage: t.comments.adminRequired,
-      errorLog: '读取媒体图片列表失败。',
+      errorLog: '[media:list] Failed to list ready media assets:',
       errorMessage: t.common.tryAgain,
     },
     async database => {
