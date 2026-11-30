@@ -3,7 +3,8 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowDownIcon, ArrowUpIcon, PlusIcon, Trash2Icon } from 'lucide-react'
+import { ArrowDownIcon, ArrowUpIcon, ExternalLinkIcon, Loader2Icon, PlusIcon, SaveIcon, Trash2Icon } from 'lucide-react'
+import { MagneticButton } from '@/components/motion/magnetic-button'
 import { Button } from '@/components/ui/button'
 import { Input, Label } from '@/components/primitives/field'
 import { useI18n } from '@/lib/i18n'
@@ -157,7 +158,7 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
               <h2 id={`home-section-${section.sectionKey}`} className="text-lg font-medium">
                 {sectionTitles[section.sectionKey]}
               </h2>
-              <label className="flex cursor-pointer items-center gap-2 text-sm text-muted-foreground">
+              <label className="flex cursor-pointer select-none items-center gap-2 text-sm text-muted-foreground">
                 <input
                   type="checkbox"
                   checked={section.visible}
@@ -275,7 +276,7 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
                   </div>
 
                   <div className="flex shrink-0 items-center gap-1.5">
-                    <label className="mr-2 flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground">
+                    <label className="mr-2 flex cursor-pointer select-none items-center gap-1.5 text-sm text-muted-foreground">
                       <input
                         type="checkbox"
                         checked={item.visible}
@@ -402,11 +403,15 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
 
         <div className="flex flex-wrap items-center gap-3">
           <Button asChild variant="outline">
-            <Link href={routes.home}>{t.homeAdmin.viewHomepage}</Link>
+            <Link href={routes.home}>
+              <ExternalLinkIcon />
+              {t.homeAdmin.viewHomepage}
+            </Link>
           </Button>
-          <Button type="button" disabled={saving} onClick={() => { void handleSave() }}>
+          <MagneticButton type="button" disabled={saving} onClick={() => { void handleSave() }}>
+            {saving ? <Loader2Icon className="animate-spin" /> : <SaveIcon />}
             {saving ? t.homeAdmin.savingBtn : t.homeAdmin.saveHomepageBtn}
-          </Button>
+          </MagneticButton>
         </div>
       </div>
     </div>

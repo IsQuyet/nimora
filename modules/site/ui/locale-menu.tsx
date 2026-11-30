@@ -2,7 +2,7 @@
 
 import { useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { LanguagesIcon } from 'lucide-react'
+import { GlobeIcon, LanguagesIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -42,9 +42,13 @@ export function LocaleMenu() {
       </DropdownMenuTrigger>
       <DropdownMenuContent>
         <DropdownMenuRadioGroup value={preference} onValueChange={handleSelect}>
-          <DropdownMenuRadioItem value="auto">{t.nav.localeAuto}</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="auto">
+            <GlobeIcon />
+            {t.nav.localeAuto}
+          </DropdownMenuRadioItem>
           {SUPPORTED_LOCALES.map(code => (
             <DropdownMenuRadioItem key={code} value={code}>
+              <LanguagesIcon />
               {LOCALE_META[code].nativeLabel}
             </DropdownMenuRadioItem>
           ))}

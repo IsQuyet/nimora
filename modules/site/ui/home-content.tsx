@@ -1,8 +1,9 @@
 'use client'
 import { motion } from 'motion/react'
-import { XIcon } from 'lucide-react'
+import { ArrowRightIcon, ArrowUpRightIcon, MailIcon, XIcon } from 'lucide-react'
 import { Spotlight } from '@/components/motion/spotlight'
 import { Magnetic } from '@/components/motion/magnetic'
+import { MagneticButton } from '@/components/motion/magnetic-button'
 import {
   MorphingDialog,
   MorphingDialogTrigger,
@@ -69,7 +70,7 @@ function ProjectVideo({ src }: ProjectVideoProps) {
           />
         </MorphingDialogContent>
         <MorphingDialogClose
-          className="fixed top-6 right-6 h-fit w-fit rounded-full bg-background p-1"
+          className="fixed top-6 right-6 bg-background/90 shadow-sm"
           variants={{
             initial: { opacity: 0 },
             animate: {
@@ -79,7 +80,7 @@ function ProjectVideo({ src }: ProjectVideoProps) {
             exit: { opacity: 0, transition: { duration: 0 } },
           }}
         >
-          <XIcon className="h-5 w-5 text-muted-foreground" />
+          <XIcon className="size-5" />
         </MorphingDialogClose>
       </MorphingDialogContainer>
     </MorphingDialog>
@@ -94,27 +95,18 @@ function MagneticSocialLink({
   link: string
 }) {
   return (
-    <Magnetic springOptions={{ bounce: 0 }} intensity={0.3}>
+    <Magnetic springOptions={{ bounce: 0 }} intensity={0.28}>
       <a
         href={link}
-        className="group relative inline-flex shrink-0 items-center gap-[1px] rounded-full bg-secondary px-2.5 py-1 text-sm text-secondary-foreground transition-colors duration-200 hover:bg-primary hover:text-primary-foreground"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="group relative inline-flex h-9 shrink-0 select-none items-center gap-1.5 rounded-full bg-secondary px-3.5 text-sm font-medium text-secondary-foreground transition-colors duration-200 outline-offset-2 outline-ring hover:bg-primary hover:text-primary-foreground focus-visible:outline-2"
       >
-        {children}
-        <svg
-          width="15"
-          height="15"
-          viewBox="0 0 15 15"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-          className="h-3 w-3"
-        >
-          <path
-            d="M3.64645 11.3536C3.45118 11.1583 3.45118 10.8417 3.64645 10.6465L10.2929 4L6 4C5.72386 4 5.5 3.77614 5.5 3.5C5.5 3.22386 5.72386 3 6 3L11.5 3C11.6326 3 11.7598 3.05268 11.8536 3.14645C11.9473 3.24022 12 3.36739 12 3.5L12 9.00001C12 9.27615 11.7761 9.50001 11.5 9.50001C11.2239 9.50001 11 9.27615 11 9.00001V4.70711L4.35355 11.3536C4.15829 11.5488 3.84171 11.5488 3.64645 11.3536Z"
-            fill="currentColor"
-            fillRule="evenodd"
-            clipRule="evenodd"
-          ></path>
-        </svg>
+        <span>{children}</span>
+        <ArrowUpRightIcon
+          className="size-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+          aria-hidden="true"
+        />
       </a>
     </Magnetic>
   )
@@ -166,9 +158,12 @@ export function HomeContent({ data }: HomeContentProps) {
               </MagneticSocialLink>
             ))}
             {profile.email && (
-              <a className="text-sm text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground" href={`mailto:${profile.email}`}>
-                {profile.email}
-              </a>
+              <MagneticButton asChild variant="outline" size="default">
+                <a href={`mailto:${profile.email}`}>
+                  <MailIcon aria-hidden="true" />
+                  <span>{profile.email}</span>
+                </a>
+              </MagneticButton>
             )}
           </div>
         )}
@@ -178,9 +173,12 @@ export function HomeContent({ data }: HomeContentProps) {
         <Section className="col-span-full md:col-span-5">
           <SectionHeading
             action={
-              <Link href={routes.blog} className="text-sm text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground">
-                {t.blog.allPosts}
-              </Link>
+              <MagneticButton asChild variant="quiet" size="sm">
+                <Link href={routes.blog}>
+                  <span>{t.blog.allPosts}</span>
+                  <ArrowRightIcon aria-hidden="true" />
+                </Link>
+              </MagneticButton>
             }
           >
             {writing.section.title}
@@ -189,7 +187,8 @@ export function HomeContent({ data }: HomeContentProps) {
             <div className="flex flex-col">
               <AnimatedBackground
                 enableHover
-                className="h-full w-full rounded-lg bg-accent"
+                fullWidth
+                className="h-full w-full rounded-xl bg-accent"
                 transition={{
                   type: 'spring',
                   bounce: 0,
@@ -199,12 +198,12 @@ export function HomeContent({ data }: HomeContentProps) {
                 {writing.posts.map((post) => (
                   <Link
                     key={post.id}
-                    className="-mx-3 rounded-xl px-3 py-3"
+                    className="-mx-3 select-none rounded-xl px-3 py-3 outline-offset-2 outline-ring focus-visible:outline-2"
                     href={routes.post(post.id)}
                     data-id={post.id}
                   >
                     <div className="flex flex-col space-y-1">
-                      <h3 className="font-medium">{post.title}</h3>
+                      <h3 className="font-medium text-foreground">{post.title}</h3>
                       <p className="line-clamp-2 text-sm text-muted-foreground">{post.description}</p>
                     </div>
                   </Link>
@@ -223,9 +222,12 @@ export function HomeContent({ data }: HomeContentProps) {
             <Section key="gallery" className="col-span-full">
               <SectionHeading
                 action={
-                  <Link href={routes.gallery} className="text-sm text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground">
-                    {t.gallery.allPhotos}
-                  </Link>
+                  <MagneticButton asChild variant="quiet" size="sm">
+                    <Link href={routes.gallery}>
+                      <span>{t.gallery.allPhotos}</span>
+                      <ArrowRightIcon aria-hidden="true" />
+                    </Link>
+                  </MagneticButton>
                 }
               >
                 {entry.section.title}
@@ -239,27 +241,50 @@ export function HomeContent({ data }: HomeContentProps) {
           return (
             <Section key="projects" className="col-span-full">
               <SectionHeading>{entry.section.title}</SectionHeading>
-              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3">
-                {entry.items.map((project) => (
-                  <div key={project.id} className="space-y-2">
-                    {project.video && (
-                      <div className="relative rounded-2xl bg-muted/40 p-1 ring-1 ring-border/50 ring-inset">
-                        <ProjectVideo src={project.video} />
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
+                <AnimatedBackground
+                  enableHover
+                  fullWidth
+                  className="h-full w-full rounded-2xl bg-accent"
+                  transition={{
+                    type: 'spring',
+                    bounce: 0,
+                    duration: 0.2,
+                  }}
+                >
+                  {entry.items.map((project) => (
+                    <div
+                      key={project.id}
+                      data-id={project.id}
+                      className="group relative -m-2 flex h-full flex-col rounded-2xl p-2"
+                    >
+                      <div className="flex h-full flex-col gap-3">
+                        {project.video && (
+                          <div className="relative z-10 rounded-xl bg-muted/40 p-1 ring-1 ring-border/50 ring-inset">
+                            <ProjectVideo src={project.video} />
+                          </div>
+                        )}
+                        <div className="flex flex-1 flex-col space-y-1 px-1">
+                          <a
+                            className="inline-flex items-center gap-1 font-medium text-foreground outline-none after:absolute after:inset-0 after:rounded-2xl after:content-[''] focus-visible:underline"
+                            href={project.link}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <span>{project.name}</span>
+                            <ArrowUpRightIcon
+                              className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-foreground"
+                              aria-hidden="true"
+                            />
+                          </a>
+                          <p className="text-sm leading-relaxed text-muted-foreground">
+                            {project.description}
+                          </p>
+                        </div>
                       </div>
-                    )}
-                    <div className="px-1">
-                      <a
-                        className="group relative inline-block font-medium text-foreground"
-                        href={project.link}
-                        target="_blank"
-                      >
-                        {project.name}
-                        <span className="absolute bottom-0.5 left-0 block h-[1px] w-full max-w-0 bg-foreground transition-all duration-200 group-hover:max-w-full"></span>
-                      </a>
-                      <p className="text-muted-foreground">{project.description}</p>
                     </div>
-                  </div>
-                ))}
+                  ))}
+                </AnimatedBackground>
               </div>
             </Section>
           )
@@ -271,7 +296,7 @@ export function HomeContent({ data }: HomeContentProps) {
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               {entry.items.map((job) => (
                 <a
-                  className="relative overflow-hidden rounded-2xl bg-border p-[1px]"
+                  className="group relative overflow-hidden rounded-2xl bg-border p-[1px] outline-offset-2 outline-ring focus-visible:outline-2"
                   href={job.link}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -284,8 +309,14 @@ export function HomeContent({ data }: HomeContentProps) {
                   <div className="relative h-full w-full rounded-[15px] bg-background p-4">
                     <div className="relative flex w-full flex-row justify-between gap-4">
                       <div>
-                        <h3 className="font-medium">{job.title}</h3>
-                        <p className="text-muted-foreground">{job.company}</p>
+                        <h3 className="inline-flex items-center gap-1 font-medium text-foreground">
+                          <span>{job.title}</span>
+                          <ArrowUpRightIcon
+                            className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-foreground"
+                            aria-hidden="true"
+                          />
+                        </h3>
+                        <p className="text-sm text-muted-foreground">{job.company}</p>
                       </div>
                       <p className="shrink-0 text-sm text-muted-foreground">
                         {job.start} - {job.end}
