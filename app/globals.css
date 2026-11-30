@@ -19,6 +19,7 @@
   overlay                       对话框背后的遮罩
 */
 :root {
+  --radius: 0.625rem;
   --background: var(--color-white);
   --foreground: var(--color-zinc-950);
   --card: var(--color-white);
@@ -161,6 +162,11 @@
   ::backdrop,
   ::file-selector-button {
     border-color: var(--border);
+  }
+
+  ::selection {
+    background-color: var(--primary);
+    color: var(--primary-foreground);
   }
 }
 
