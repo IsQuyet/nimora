@@ -3,9 +3,17 @@
 import { useRef, useState, type ChangeEvent } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowDownIcon, ArrowUpIcon, DownloadIcon, Loader2Icon, PlusIcon, SaveIcon, Trash2Icon, UploadIcon } from 'lucide-react'
+import { ArrowDownIcon, ArrowUpIcon, DownloadIcon, GlobeIcon, Loader2Icon, PlusIcon, SaveIcon, Trash2Icon, UploadIcon } from 'lucide-react'
 import { GitHubBrandIcon } from '@/components/icons/brand-icons'
+import { LocaleFlagIcon } from '@/components/icons/locale-icons'
 import { MagneticButton } from '@/components/motion/magnetic-button'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -301,11 +309,10 @@ export function SiteAdmin({
           </div>
           <div className="space-y-2 md:col-span-2">
             <Label htmlFor="site-default-locale">{t.siteSettings.defaultLocaleLabel}</Label>
-            <select
-              id="site-default-locale"
+            <Select
               value={config.site.defaultLocale ?? 'auto'}
-              onChange={event => {
-                const value = event.target.value as LocalePreference
+              onValueChange={nextValue => {
+                const value = nextValue as LocalePreference
                 updateConfig(current => ({
                   ...current,
                   site: {
@@ -314,15 +321,23 @@ export function SiteAdmin({
                   },
                 }))
               }}
-              className="flex h-10 w-full max-w-xs rounded-lg border border-input bg-background px-3 py-2 text-sm outline-offset-2 outline-ring focus-visible:outline-2"
             >
-              <option value="auto">{t.nav.localeAuto}</option>
-              {SUPPORTED_LOCALES.map(code => (
-                <option key={code} value={code}>
-                  {LOCALE_META[code].nativeLabel}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger id="site-default-locale" className="w-full max-w-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="auto">
+                  <GlobeIcon aria-hidden="true" />
+                  {t.nav.localeAuto}
+                </SelectItem>
+                {SUPPORTED_LOCALES.map(code => (
+                  <SelectItem key={code} value={code}>
+                    <LocaleFlagIcon locale={code} />
+                    {LOCALE_META[code].nativeLabel}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <p className="text-sm text-muted-foreground">{t.siteSettings.defaultLocaleHint}</p>
           </div>
         </div>
