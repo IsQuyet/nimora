@@ -1,14 +1,20 @@
 'use client'
 
 import { useRef, useState, type ComponentType, type ReactNode } from 'react'
+import { ListTreeIcon } from 'lucide-react'
+import { MobileDock, MobileDockButton, MobileDockDivider } from '@/components/layout/mobile-dock'
 import { Panes } from '@/components/layout/panes'
 import { formatDate, useI18n } from '@/lib/i18n'
 import type { MarkdownHeading } from '@/modules/markdown/headings'
-import { TableOfContents } from '@/modules/markdown/ui/toc'
+import { TableOfContents, TableOfContentsDrawer } from '@/modules/markdown/ui/toc'
 import type { DraftPost, PostContent } from '../model'
 import { readDraftAction } from '../server/actions/writing'
 import type { InlinePostLoaderProps } from './inline-post-loader'
-import { InlineEditHeaderButton, PostActions } from './post-actions'
+import {
+  InlineEditDockButton,
+  InlineEditHeaderButton,
+  PostActions,
+} from './post-actions'
 import { StickyPostHeader } from './sticky-post-header'
 
 type BlogPostInlineShellProps = {
@@ -18,6 +24,10 @@ type BlogPostInlineShellProps = {
   headings: MarkdownHeading[]
   articleSlot: ReactNode
   commentsSlot: ReactNode
+  /** 桌面端右侧辅栏中的额外操作入口（如评论抽屉触发器）。 */
+  commentActionSlot?: ReactNode
+  /** 移动端底部 Dock 中的评论入口按钮。 */
+  commentDockSlot?: ReactNode
 }
 
 type InlineLoaderComponent = ComponentType<InlinePostLoaderProps>
@@ -29,9 +39,9 @@ type InlinePhaseState =
 
 /**
  * 文章公开阅读与管理员就地编辑无缝切换外壳：
- * - 阅读态与编辑态共享完全一致的 `Panes split="reading"` 两栏架构与头部视觉层级，评论区始终留在主栏；
- * - 向下滚动越过标题时显示单行 VS Code Sticky 风格上下文条，保留标题、当前章节与快捷编辑按钮；
- * - 管理员点击「就地编辑」时在原阅读态保持显示的前提下按需加载编辑器与草稿，随后原地接管并锁定滚动条高度。
+ * - 阅读态与编辑态共享完全一致的 `Panes split="reading"` 两栏架构与头部视觉层级；
+ * - 就地编辑触发按钮置入顶部元数据行右侧，`<h1>` 永远占据 100% 宽度，消除异步鉴权引起的标题换行与布局抖动；
+ * - 向下滚动越过标题时显示单行 VS Code Sticky 上下文条，移动端点击章节与底部 Dock 均可唤起右侧目录/评论抽屉。
  */
 export function BlogPostInlineShell({
   postId,
@@ -40,12 +50,15 @@ export function BlogPostInlineShell({
   headings,
   articleSlot,
   commentsSlot,
+  commentActionSlot,
+  commentDockSlot,
 }: BlogPostInlineShellProps) {
   const { locale, t } = useI18n()
   const headerRef = useRef<HTMLElement>(null)
   const savedScrollYRef = useRef(0)
   const [inlineState, setInlineState] = useState<InlinePhaseState>({ phase: 'reading' })
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [tocDrawerOpen, setTocDrawerOpen] = useState(false)
 
   async function enterInlineEdit() {
     if (inlineState.phase === 'loading') return
@@ -84,7 +97,6 @@ export function BlogPostInlineShell({
         initialDraft={inlineState.draft}
         publishedAt={publishedAt}
         publishedContent={publishedContent}
-        footerSlot={commentsSlot}
         onExitInline={() => setInlineState({ phase: 'reading' })}
       />
     )
@@ -104,6 +116,7 @@ export function BlogPostInlineShell({
         headings={headings}
         sentinelRef={headerRef}
         actions={editButton}
+        onChapterClick={headings.length > 0 ? () => setTocDrawerOpen(true) : undefined}
       />
       <Panes
         split="reading"
@@ -115,61 +128,93 @@ export function BlogPostInlineShell({
               </div>
             )}
             <div className={headings.length > 0 ? 'shrink-0 md:border-t md:pt-6' : 'shrink-0'}>
-              <PostActions postId={postId} />
+              <PostActions postId={postId} extraActions={commentActionSlot} />
             </div>
           </>
         }
       >
         <header ref={headerRef} className="mb-8 max-w-160 space-y-3">
-          <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-            <time dateTime={publishedAt}>
-              {formatDate(publishedAt, locale, 'long')}
-            </time>
-            {publishedContent.category && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="rounded-full border border-border px-2.5 py-0.5 text-xs text-foreground">
-                  {publishedContent.category}
-                </span>
-              </>
-            )}
+          <div className="flex min-h-8 flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-2">
+              <time dateTime={publishedAt}>
+                {formatDate(publishedAt, locale, 'long')}
+              </time>
+              {publishedContent.category && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="rounded-full border border-border px-2.5 py-0.5 text-xs text-foreground">
+                    {publishedContent.category}
+                  </span>
+                </>
+              )}
+            </div>
+            <div className="shrink-0">{editButton}</div>
           </div>
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <h1 className="min-w-0 flex-1 text-2xl font-medium leading-snug">
-              {publishedContent.title}
-            </h1>
-            <div className="shrink-0 pt-0.5">{editButton}</div>
-          </div>
+
+          <h1 className="text-2xl font-medium leading-snug">
+            {publishedContent.title}
+          </h1>
+
           {publishedContent.tags.length > 0 && (
             <ul className="flex flex-wrap gap-1.5">
               {publishedContent.tags.map(tag => (
-                <li key={tag} className="rounded-full bg-muted px-2.5 py-0.5 text-xs text-muted-foreground">
+                <li
+                  key={tag}
+                  className="rounded-full bg-muted px-2.5 py-0.5 text-xs text-muted-foreground"
+                >
                   #{tag}
                 </li>
               ))}
             </ul>
           )}
+          {publishedContent.description && (
+            <p className="text-muted-foreground">{publishedContent.description}</p>
+          )}
           {publishedContent.coverImage && (
-            <img
-              src={publishedContent.coverImage}
-              alt={publishedContent.title}
-              className="mt-2 max-h-96 w-full rounded-xl border border-border bg-muted object-cover"
-            />
+            <div className="mt-2 overflow-hidden rounded-xl border border-border bg-muted">
+              <img
+                src={publishedContent.coverImage}
+                alt={publishedContent.title}
+                className="max-h-96 w-full object-cover"
+              />
+            </div>
           )}
           {loadError && (
-            <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+            <p role="alert" className="text-sm text-destructive">
               {loadError}
             </p>
           )}
         </header>
-        {headings.length > 0 && (
-          <div className="mb-8 max-w-160 md:hidden">
-            <TableOfContents headings={headings} variant="inline" />
-          </div>
-        )}
+
         {articleSlot}
         {commentsSlot}
       </Panes>
+
+      {headings.length > 0 && (
+        <TableOfContentsDrawer
+          headings={headings}
+          open={tocDrawerOpen}
+          onOpenChange={setTocDrawerOpen}
+        />
+      )}
+
+      {(headings.length > 0 || commentDockSlot) && (
+        <MobileDock label={t.blog.pageDockLabel}>
+          {headings.length > 0 && (
+            <MobileDockButton
+              icon={<ListTreeIcon />}
+              label={t.blog.contentsShort}
+              onClick={() => setTocDrawerOpen(true)}
+            />
+          )}
+          {headings.length > 0 && commentDockSlot && <MobileDockDivider />}
+          {commentDockSlot}
+          <InlineEditDockButton
+            loading={inlineState.phase === 'loading'}
+            onClick={() => void enterInlineEdit()}
+          />
+        </MobileDock>
+      )}
     </>
   )
 }

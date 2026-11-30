@@ -1,8 +1,9 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { LinkIcon, PenLineIcon, PencilIcon } from 'lucide-react'
+import { MobileDockButton } from '@/components/layout/mobile-dock'
 import { Button } from '@/components/ui/button'
 import { TextMorph } from '@/components/motion/text-morph'
 import { useI18n } from '@/lib/i18n'
@@ -41,7 +42,7 @@ function CopyLink() {
 }
 
 /**
- * 文章头部显眼位置的管理员就地编辑入口：普通访客完全不可见。
+ * 文章头部元数据行右侧的管理员就地编辑入口：普通访客完全不可见。
  */
 export function InlineEditHeaderButton({
   loading,
@@ -70,14 +71,47 @@ export function InlineEditHeaderButton({
   )
 }
 
+/**
+ * 移动端底部 Dock 中的管理员就地编辑快捷键：普通访客不渲染。
+ */
+export function InlineEditDockButton({
+  loading,
+  onClick,
+}: {
+  loading?: boolean
+  onClick: () => void
+}) {
+  const { t } = useI18n()
+  const session = authClient.useSession()
+  const isAdmin = isAdminViewer(session.data as ViewerSessionShape | null | undefined)
+  if (!isAdmin) return null
+
+  return (
+    <MobileDockButton
+      icon={<PenLineIcon />}
+      label={loading ? t.editor.loadingInlineEditor : t.editor.editInline}
+      iconOnly
+      disabled={loading}
+      onClick={onClick}
+    />
+  )
+}
+
 /** 针对当前文章的侧栏操作。编辑入口只在已登录管理员的浏览器里出现。 */
-export function PostActions({ postId }: { postId: string }) {
+export function PostActions({
+  postId,
+  extraActions,
+}: {
+  postId: string
+  extraActions?: ReactNode
+}) {
   const { t } = useI18n()
   const session = authClient.useSession()
   const isAdmin = isAdminViewer(session.data as ViewerSessionShape | null | undefined)
 
   return (
     <div className="flex flex-wrap gap-x-6 gap-y-3 md:flex-col md:items-start">
+      {extraActions}
       <CopyLink />
       {isAdmin && (
         <Button asChild variant="quiet" size="text">

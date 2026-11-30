@@ -76,6 +76,15 @@ export const enMessages = {
     allPosts: 'All posts',
     editThisPost: 'Edit this post',
     tableOfContents: 'On this page',
+    contentsShort: 'Contents',
+    openTocDrawer: 'Open table of contents',
+    pageDockLabel: 'Article quick actions',
+    commentsCountLabel: (count: number) => `${count} ${count === 1 ? 'comment' : 'comments'}`,
+    discussionSummary: (count: number) =>
+      count === 0
+        ? 'Discussion · No curated comments yet'
+        : `Discussion · ${count} ${count === 1 ? 'comment' : 'comments'}`,
+    openCommentsDrawer: 'View & comment',
     noPublishedPosts: 'No published posts yet.',
   },
   gallery: {
@@ -606,6 +615,27 @@ export const enMessages = {
     publishTimeReset: 'Use publish time',
     unpublishedDraftNotice: 'Editing latest draft (contains unpublished changes compared with the live post).',
     loadingInlineError: 'Could not load the inline editor.',
+    diffViewMode: 'Diff',
+    renderedViewMode: 'Rendered',
+    viewModeLabel: 'Comparison view',
+    diffMetadataSection: 'Metadata changes',
+    diffNoBodyChanges: 'Body Markdown is identical.',
+    diffSummaryCounts: (added: number, removed: number, modified: number) =>
+      `+${added} · -${removed} · ~${modified}`,
+    diffFoldedBlocks: (count: number) =>
+      `Show ${count} unchanged ${count === 1 ? 'block' : 'blocks'}`,
+    diffCollapseFolded: 'Collapse unchanged context',
+    diffBlockAdded: 'Added',
+    diffBlockRemoved: 'Removed',
+    diffBlockModified: 'Modified',
+    diffRawFallback: 'Raw',
+    diffVisualMode: 'Diff',
+    editorDockLabel: 'Editor quick actions',
+    quickSaveBtn: 'Save',
+    quickInsertBtn: 'Insert',
+    historyDockLabel: 'Revision quick actions',
+    openRevisionsDrawer: 'Revisions',
+    revisionsDrawerDesc: 'Select any revision snapshot to compare or restore into the current draft.',
   },
   searchPage: {
     title: 'Search',
@@ -951,7 +981,19 @@ export type Messages = {
   common: { [K in keyof typeof enMessages.common]: string }
   nav: { [K in keyof typeof enMessages.nav]: string }
   admin: { [K in keyof typeof enMessages.admin]: string }
-  blog: { [K in keyof typeof enMessages.blog]: string }
+  blog: {
+    title: string
+    allPosts: string
+    editThisPost: string
+    tableOfContents: string
+    contentsShort: string
+    openTocDrawer: string
+    pageDockLabel: string
+    commentsCountLabel: (count: number) => string
+    discussionSummary: (count: number) => string
+    openCommentsDrawer: string
+    noPublishedPosts: string
+  }
   gallery: {
     title: string
     allPhotos: string
@@ -1445,6 +1487,25 @@ export type Messages = {
     publishTimeReset: string
     unpublishedDraftNotice: string
     loadingInlineError: string
+    diffViewMode: string
+    renderedViewMode: string
+    viewModeLabel: string
+    diffMetadataSection: string
+    diffNoBodyChanges: string
+    diffSummaryCounts: (added: number, removed: number, modified: number) => string
+    diffFoldedBlocks: (count: number) => string
+    diffCollapseFolded: string
+    diffBlockAdded: string
+    diffBlockRemoved: string
+    diffBlockModified: string
+    diffRawFallback: string
+    diffVisualMode: string
+    editorDockLabel: string
+    quickSaveBtn: string
+    quickInsertBtn: string
+    historyDockLabel: string
+    openRevisionsDrawer: string
+    revisionsDrawerDesc: string
   }
   searchPage: {
     title: string

@@ -15,6 +15,7 @@ import {
   ExternalLinkIcon,
   HistoryIcon,
   ImagePlusIcon,
+  ListTreeIcon,
   Loader2Icon,
   PencilIcon,
   PenLineIcon,
@@ -38,6 +39,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { MagneticButton } from '@/components/motion/magnetic-button'
+import { MobileDock, MobileDockButton, MobileDockDivider } from '@/components/layout/mobile-dock'
 import { Panes } from '@/components/layout/panes'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/primitives/field'
@@ -48,7 +50,7 @@ import { cn } from '@/lib/utils'
 import { publishLiveWritingContext } from '@/lib/writing-context-bridge'
 import { extractMarkdownHeadings, type MarkdownHeading } from '@/modules/markdown/headings'
 import { MarkdownEditor, type EditorViewMode, type MarkdownEditorHandle } from '@/modules/markdown/ui/editor'
-import { TableOfContents } from '@/modules/markdown/ui/toc'
+import { TableOfContents, TableOfContentsDrawer } from '@/modules/markdown/ui/toc'
 import { formatMarkdownImage, mediaImageFormats } from '@/modules/media/model'
 import { uploadMediaFile } from '@/modules/media/upload-client'
 import { publishedPostReadSchema } from '../comparison'
@@ -135,6 +137,7 @@ export function PostEditor({
   const [metadataDialogOpen, setMetadataDialogOpen] = useState(false)
   const [imageDialogOpen, setImageDialogOpen] = useState(false)
   const [versionsDrawerOpen, setVersionsDrawerOpen] = useState(false)
+  const [tocDrawerOpen, setTocDrawerOpen] = useState(false)
   const [viewMode, setViewMode] = useState<EditorViewMode>('visual')
   const [uploadingImage, setUploadingImage] = useState(false)
   const [imageUploadError, setImageUploadError] = useState<string | null>(null)
@@ -405,8 +408,9 @@ export function PostEditor({
         headings={headings}
         sentinelRef={headerRef}
         actions={headerControls}
+        onChapterClick={headings.length > 0 ? () => setTocDrawerOpen(true) : undefined}
       />
-      <form aria-label={t.posts.draftFormLabel} method="post" onSubmit={handleSubmit}>
+      <form id={`${prefix}-form`} aria-label={t.posts.draftFormLabel} method="post" onSubmit={handleSubmit}>
         <Panes
           split="reading"
           side={
@@ -678,12 +682,6 @@ export function PostEditor({
               </div>
             </header>
 
-            {headings.length > 0 && (
-              <div className="md:hidden">
-                <TableOfContents headings={headings} variant="inline" />
-              </div>
-            )}
-
             <div className="space-y-3">
               <Label id={`${prefix}-body-label`} htmlFor={`${prefix}-body`} className="sr-only">
                 {t.editor.bodyLabel}
@@ -732,6 +730,52 @@ export function PostEditor({
         onOpenChange={setImageDialogOpen}
         prepareInsertion={() => markdownEditorRef.current?.prepareImageInsertion() ?? null}
       />
+
+      {headings.length > 0 && (
+        <TableOfContentsDrawer
+          headings={headings}
+          open={tocDrawerOpen}
+          onOpenChange={setTocDrawerOpen}
+        />
+      )}
+
+      <MobileDock
+        label={t.posts.editorDockLabel}
+        hideOnInputFocus={false}
+        hideOnScrollDown={false}
+      >
+        {viewMode === 'visual' && (
+          <MobileDockButton
+            icon={<PlusIcon />}
+            label={t.posts.quickInsertBtn}
+            onClick={event => markdownEditorRef.current?.toggleInsertMenu(event.currentTarget)}
+          />
+        )}
+        {headings.length > 0 && (
+          <MobileDockButton
+            icon={<ListTreeIcon />}
+            label={t.blog.contentsShort}
+            onClick={() => setTocDrawerOpen(true)}
+          />
+        )}
+        <MobileDockButton
+          icon={<HistoryIcon />}
+          label={t.posts.openRevisionsDrawer}
+          badge={candidates.length > 0 ? candidates.length : undefined}
+          onClick={() => setVersionsDrawerOpen(true)}
+        />
+        <MobileDockDivider />
+        <MobileDockButton
+          type="submit"
+          form={`${prefix}-form`}
+          name="intent"
+          value="save"
+          tone="primary"
+          disabled={blocked}
+          icon={snapshot.manualBusy ? <Loader2Icon className="animate-spin" /> : <SaveIcon />}
+          label={t.posts.quickSaveBtn}
+        />
+      </MobileDock>
 
       <PostVersionsDrawer
         open={versionsDrawerOpen}

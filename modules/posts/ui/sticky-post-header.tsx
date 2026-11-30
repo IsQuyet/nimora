@@ -10,6 +10,8 @@ type StickyPostHeaderProps = {
   headings: MarkdownHeading[]
   sentinelRef: RefObject<HTMLElement | null>
   actions?: ReactNode
+  /** 移动端点击当前章节名时打开右侧目录抽屉。 */
+  onChapterClick?: () => void
 }
 
 /**
@@ -17,7 +19,13 @@ type StickyPostHeaderProps = {
  * - 当原文章标题仍在视口内时完全隐藏，零额外垂直占用；
  * - 向下滚动越过标题区后，在全站顶栏正下方固定展示单行「文章标题 / 当前章节」与高频操作，不推挤正文排版。
  */
-export function StickyPostHeader({ title, headings, sentinelRef, actions }: StickyPostHeaderProps) {
+export function StickyPostHeader({
+  title,
+  headings,
+  sentinelRef,
+  actions,
+  onChapterClick,
+}: StickyPostHeaderProps) {
   const { t } = useI18n()
   const [visible, setVisible] = useState(false)
   const [activeId] = useActiveHeadingId(headings, { fallbackToFirst: false })
@@ -66,9 +74,20 @@ export function StickyPostHeader({ title, headings, sentinelRef, actions }: Stic
               {activeHeading && (
                 <>
                   <span aria-hidden="true" className="shrink-0 text-muted-foreground">/</span>
-                  <span className="min-w-0 flex-1 truncate text-muted-foreground">
-                    {activeHeading.text}
-                  </span>
+                  {onChapterClick ? (
+                    <button
+                      type="button"
+                      onClick={onChapterClick}
+                      aria-label={`${t.blog.openTocDrawer}: ${activeHeading.text}`}
+                      className="min-w-0 flex-1 cursor-pointer truncate text-left text-muted-foreground transition-colors hover:text-foreground md:pointer-events-none md:cursor-default"
+                    >
+                      {activeHeading.text}
+                    </button>
+                  ) : (
+                    <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                      {activeHeading.text}
+                    </span>
+                  )}
                 </>
               )}
             </div>
