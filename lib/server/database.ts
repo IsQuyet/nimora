@@ -29,7 +29,7 @@ async function createConnection(target: string): Promise<ManagedDatabase> {
     const pool = new Pool({ connectionString: target })
     let closed = false
     pool.on('error', error => {
-      if (!closed) console.error('PostgreSQL 连接池连接异常。', error)
+      if (!closed) console.error('[db] PostgreSQL connection pool error:', error)
     })
     const database = drizzlePg(pool) as unknown as AppDatabase
     return Object.assign(database, {
@@ -42,7 +42,7 @@ async function createConnection(target: string): Promise<ManagedDatabase> {
   }
 
   if (!existsSync(join(/* turbopackIgnore: true */ target, 'PG_VERSION'))) {
-    throw new Error(`数据库尚未初始化：${target}`)
+    throw new Error('[db] Database is not initialized (PGlite).')
   }
 
   const client = await PGlite.create(/* turbopackIgnore: true */ target)

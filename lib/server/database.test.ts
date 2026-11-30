@@ -58,7 +58,7 @@ afterEach(async () => {
 
 describe('PostgreSQL 数据库初始化与迁移', () => {
   it('未初始化的本地目录在打开时明确失败且不偷偷建库', async () => {
-    await expect(openDatabase(target)).rejects.toThrow('数据库尚未初始化')
+    await expect(openDatabase(target)).rejects.toThrow('[db] Database is not initialized')
     expect(existsSync(target)).toBe(false)
   })
 
