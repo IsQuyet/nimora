@@ -1,7 +1,7 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MarkdownHeading } from '../headings'
-import { TableOfContents } from './toc'
+import { TableOfContents, TableOfContentsDrawer } from './toc'
 
 const headings: MarkdownHeading[] = [
   { id: 'intro', text: 'Introduction', depth: 2 },
@@ -26,6 +26,7 @@ describe('TableOfContents', () => {
   })
 
   afterEach(() => {
+    cleanup()
     document.body.innerHTML = ''
   })
 
@@ -106,5 +107,24 @@ describe('TableOfContents', () => {
     // 所有隐藏节点都被跳过后，目录回退到首个章节而不是误落到最后一个
     expect(links[0].getAttribute('aria-current')).toBe('location')
     expect(links[2].getAttribute('aria-current')).toBeNull()
+  })
+
+  it('右侧目录抽屉点击章节后自动收起并滚动定位', () => {
+    const scrollSpy = vi.fn()
+    document.getElementById('summary')!.scrollIntoView = scrollSpy
+    const onOpenChange = vi.fn()
+
+    render(
+      <TableOfContentsDrawer
+        headings={headings}
+        open={true}
+        onOpenChange={onOpenChange}
+      />,
+    )
+
+    const summaryLink = screen.getByRole('link', { name: 'Summary' })
+    fireEvent.click(summaryLink)
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(scrollSpy).toHaveBeenCalledTimes(1)
   })
 })

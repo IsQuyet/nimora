@@ -1,7 +1,13 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { ChevronDownIcon } from 'lucide-react'
+import {
+  Sheet,
+  SheetContent,
+  SheetTitle,
+  SheetTrigger,
+} from '@/components/ui/sheet'
 import { useI18n } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import type { MarkdownHeading } from '../headings'
@@ -184,5 +190,62 @@ export function TableOfContents({ headings, variant }: TableOfContentsProps) {
         onSelect={id => setActiveId(id)}
       />
     </nav>
+  )
+}
+
+type TableOfContentsDrawerProps = {
+  headings: MarkdownHeading[]
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  trigger?: ReactNode
+}
+
+/**
+ * 移动端右侧文章目录抽屉：由 Dock 或吸顶章节栏按需打开，选中章节后自动收起并滚动定位。
+ */
+export function TableOfContentsDrawer({
+  headings,
+  open,
+  onOpenChange,
+  trigger,
+}: TableOfContentsDrawerProps) {
+  const { t } = useI18n()
+  const [activeId, setActiveId] = useActiveHeadingId(headings)
+
+  if (headings.length === 0) return null
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      {trigger && <SheetTrigger asChild>{trigger}</SheetTrigger>}
+      <SheetContent
+        side="right"
+        aria-describedby={undefined}
+        className="w-[min(86vw,22rem)] gap-0 p-0"
+      >
+        <div className="border-b border-border px-4 py-3.5 pr-12">
+          <SheetTitle className="text-sm font-medium">
+            {t.blog.tableOfContents}
+          </SheetTitle>
+        </div>
+        <nav
+          aria-label={t.blog.tableOfContents}
+          className="flex-1 overflow-y-auto px-4 py-4"
+        >
+          <HeadingList
+            headings={headings}
+            activeId={activeId}
+            onSelect={id => {
+              setActiveId(id)
+              onOpenChange(false)
+              window.requestAnimationFrame(() => {
+                document
+                  .getElementById(id)
+                  ?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+              })
+            }}
+          />
+        </nav>
+      </SheetContent>
+    </Sheet>
   )
 }
