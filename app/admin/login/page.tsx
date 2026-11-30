@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
+import { HomeIcon } from 'lucide-react'
 import { Focus } from '@/components/layout/canvas'
 import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
@@ -72,7 +73,10 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           <div className="flex flex-wrap items-center gap-3">
             <AuthButton action="sign-out" label={t.common.signOut} />
             <Button asChild variant="ghost">
-              <Link href={routes.home}>{t.admin.backToHome}</Link>
+              <Link href={routes.home}>
+                <HomeIcon aria-hidden="true" />
+                <span>{t.admin.backToHome}</span>
+              </Link>
             </Button>
           </div>
         </main>

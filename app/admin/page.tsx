@@ -1,6 +1,8 @@
 import Link from 'next/link'
+import { BookOpenIcon, FilePlusIcon, MessageSquareIcon, Settings2Icon } from 'lucide-react'
 import { Canvas } from '@/components/layout/canvas'
 import { PageHeader } from '@/components/layout/page-header'
+import { MagneticButton } from '@/components/motion/magnetic-button'
 import { Button } from '@/components/ui/button'
 import { formatDate, getMessages } from '@/lib/i18n'
 import { getRequestLocale } from '@/lib/i18n/server'
@@ -26,17 +28,29 @@ export default async function AdminOverviewPage() {
           description={<p>Content inventory, storage &amp; AI readiness, and recent workspace activity.</p>}
           actions={
             <>
-              <Button asChild variant="default">
-                <Link href={routes.admin.newPost}>{t.admin.newDraft}</Link>
+              <MagneticButton asChild variant="default">
+                <Link href={routes.admin.newPost}>
+                  <FilePlusIcon aria-hidden="true" />
+                  <span>{t.admin.newDraft}</span>
+                </Link>
+              </MagneticButton>
+              <Button asChild variant="outline">
+                <Link href={routes.admin.comments}>
+                  <MessageSquareIcon aria-hidden="true" />
+                  <span>{t.admin.comments}</span>
+                </Link>
               </Button>
               <Button asChild variant="outline">
-                <Link href={routes.admin.comments}>{t.admin.comments}</Link>
-              </Button>
-              <Button asChild variant="outline">
-                <Link href={routes.admin.settingsSite}>{t.admin.settings}</Link>
+                <Link href={routes.admin.settingsSite}>
+                  <Settings2Icon aria-hidden="true" />
+                  <span>{t.admin.settings}</span>
+                </Link>
               </Button>
               <Button asChild variant="ghost">
-                <Link href={routes.admin.guide}>{t.admin.guide}</Link>
+                <Link href={routes.admin.guide}>
+                  <BookOpenIcon aria-hidden="true" />
+                  <span>{t.admin.guide}</span>
+                </Link>
               </Button>
             </>
           }
@@ -112,10 +126,13 @@ export default async function AdminOverviewPage() {
             {posts.length > 0 ? (
               <ul className="divide-y">
                 {posts.slice(0, 5).map(post => (
-                  <li key={post.id} className="flex items-baseline justify-between gap-4 py-2.5 text-sm">
+                  <li
+                    key={post.id}
+                    className="relative -mx-2 flex items-baseline justify-between gap-4 rounded-lg px-2 py-2.5 text-sm transition-colors hover:bg-accent/60 has-focus-visible:bg-accent/60"
+                  >
                     <Link
                       href={routes.admin.post(post.id)}
-                      className="min-w-0 truncate font-medium hover:text-muted-foreground"
+                      className="min-w-0 truncate font-medium text-foreground outline-none after:absolute after:inset-0 after:rounded-lg after:content-[''] focus-visible:underline"
                     >
                       {post.title}
                     </Link>

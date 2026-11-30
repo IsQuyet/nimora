@@ -107,13 +107,16 @@ export default async function RevisionHistoryPage({ params, searchParams }: Revi
                     return (
                       <li
                         key={revision.id}
-                        className={cn('-ml-px space-y-1 border-l-2 py-2.5 pl-4', selected ? 'border-foreground' : 'border-transparent')}
+                        className={cn(
+                          'relative -ml-px space-y-1 rounded-r-xl border-l-2 py-2.5 pr-3 pl-4 transition-colors hover:bg-accent/50 has-focus-visible:bg-accent/50',
+                          selected ? 'border-foreground bg-accent/40' : 'border-transparent',
+                        )}
                       >
                         <Link
                           href={routes.admin.postRevision(id, { page, revisionId: revision.id })}
                           aria-current={selected ? 'true' : undefined}
                           className={cn(
-                            'block w-fit font-medium transition-colors hover:text-foreground',
+                            'block font-medium outline-none transition-colors after:absolute after:inset-0 after:rounded-r-xl after:content-[""] hover:text-foreground focus-visible:underline',
                             selected ? 'text-foreground' : 'text-muted-foreground',
                           )}
                         >

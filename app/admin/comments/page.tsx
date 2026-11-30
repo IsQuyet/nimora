@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
+import { ArrowLeftIcon } from 'lucide-react'
 import { Canvas } from '@/components/layout/canvas'
 import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
@@ -32,7 +33,10 @@ export default async function AdminCommentsPage() {
           description={<p>{t.description}</p>}
           actions={
             <Button asChild variant="outline">
-              <Link href={routes.admin.posts}>{t.backToPosts}</Link>
+              <Link href={routes.admin.posts}>
+                <ArrowLeftIcon aria-hidden="true" />
+                <span>{t.backToPosts}</span>
+              </Link>
             </Button>
           }
         />
