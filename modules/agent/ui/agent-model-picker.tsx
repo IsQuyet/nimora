@@ -67,7 +67,7 @@ export function AgentModelPicker({
   if (!configured) {
     return (
       <span className="inline-flex items-center gap-1.5 px-2 text-sm text-muted-foreground">
-        <SparklesIcon className="size-3.5" />
+        <SparklesIcon className="size-4" />
         <span>{t.agent.unconfiguredModel}</span>
       </span>
     )
@@ -94,9 +94,9 @@ export function AgentModelPicker({
           tooltip={t.agent.selectModel}
           className="max-w-44 gap-1.5 text-sm"
         >
-          <SparklesIcon className="size-3.5 shrink-0" />
-          <span className="truncate font-mono text-xs sm:text-sm">{activeLabel}</span>
-          <ChevronDownIcon className="size-3.5 shrink-0 opacity-70" />
+          <SparklesIcon className="size-4 shrink-0" />
+          <span className="truncate font-mono text-sm">{activeLabel}</span>
+          <ChevronDownIcon className="size-4 shrink-0 opacity-70" />
         </PromptInputButton>
       </ModelSelectorTrigger>
       <ModelSelectorContent title={t.agent.selectModel}>
@@ -118,6 +118,7 @@ export function AgentModelPicker({
                   key={option.id}
                   value={`${option.label} ${option.modelId} ${option.providerName}`}
                   onSelect={() => handleChoose(option.id)}
+                  className={active ? 'border border-border bg-accent/40 font-medium' : undefined}
                 >
                   <div className="min-w-0 flex-1">
                     <ModelSelectorName className="truncate font-mono text-sm">

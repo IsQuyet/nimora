@@ -13,6 +13,7 @@ import {
 import {
   BotIcon,
   CheckCircle2Icon,
+  CheckIcon,
   FileTextIcon,
   HistoryIcon,
   Loader2Icon,
@@ -270,6 +271,7 @@ function ToolCallCard({
               disabled={disabled}
               onClick={() => onApprovalResponse({ id: part.approval.id, approved: true })}
             >
+              <CheckIcon />
               {t.agent.approveSaveDraft}
             </Button>
             <Button
@@ -285,6 +287,7 @@ function ToolCallCard({
                 })
               }
             >
+              <XIcon />
               {t.agent.deny}
             </Button>
           </div>
@@ -675,15 +678,18 @@ function AgentWorkspaceInner({
                   <li
                     key={item.id}
                     className={cn(
-                      'group flex items-center gap-1 rounded-lg border px-2.5 py-2 text-sm transition-colors',
-                      selected ? 'bg-muted/70 text-foreground' : 'border-transparent hover:bg-muted/40',
+                      'group flex items-center gap-1 rounded-lg border pr-1 text-sm transition-colors',
+                      selected
+                        ? 'border-border bg-accent text-foreground'
+                        : 'border-transparent hover:bg-accent/50',
                     )}
                   >
                     <button
                       type="button"
+                      aria-current={selected ? 'true' : undefined}
                       disabled={isBusy || loadingConversation}
                       onClick={() => void selectConversation(item.id)}
-                      className="min-w-0 flex-1 text-left"
+                      className="min-w-0 flex-1 cursor-pointer select-none rounded-lg px-2.5 py-2 text-left outline-offset-2 outline-ring focus-visible:outline-2"
                     >
                       <p className="truncate font-medium">{item.title}</p>
                       <p className="mt-0.5 text-xs text-muted-foreground">
@@ -695,7 +701,7 @@ function AgentWorkspaceInner({
                       aria-label={t.agent.deleteConversation(item.title)}
                       disabled={isBusy || deletingConversationId === item.id}
                       onClick={() => setPendingDeleteConversation({ id: item.id, title: item.title })}
-                      className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-70 transition-all hover:bg-muted hover:text-destructive hover:opacity-100"
+                      className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground opacity-70 transition-all outline-offset-2 outline-ring hover:bg-muted hover:text-destructive hover:opacity-100 focus-visible:outline-2"
                     >
                       <Trash2Icon className="size-4" />
                     </button>
@@ -772,18 +778,28 @@ function AgentWorkspaceInner({
                   <DropdownMenuLabel>{t.agent.recentConversations}</DropdownMenuLabel>
                   <DropdownMenuSeparator />
                   {conversations.length > 0 ? (
-                    conversations.slice(0, 12).map(item => (
-                      <DropdownMenuItem
-                        key={item.id}
-                        onSelect={() => void selectConversation(item.id)}
-                        className="flex items-center justify-between gap-2"
-                      >
-                        <span className="min-w-0 truncate">{item.title}</span>
-                        <span className="shrink-0 text-xs text-muted-foreground">
-                          {item.messageCount}
-                        </span>
-                      </DropdownMenuItem>
-                    ))
+                    conversations.slice(0, 12).map(item => {
+                      const selected = item.id === activeConversationId
+                      return (
+                        <DropdownMenuItem
+                          key={item.id}
+                          data-active={selected ? 'true' : undefined}
+                          onSelect={() => void selectConversation(item.id)}
+                          className="flex items-center justify-between gap-2"
+                        >
+                          <span className="flex min-w-0 items-center gap-2">
+                            <CheckIcon
+                              className={cn('size-4 shrink-0', selected ? 'opacity-100' : 'opacity-0')}
+                              aria-hidden="true"
+                            />
+                            <span className="truncate">{item.title}</span>
+                          </span>
+                          <span className="shrink-0 text-xs text-muted-foreground">
+                            {item.messageCount}
+                          </span>
+                        </DropdownMenuItem>
+                      )
+                    })
                   ) : (
                     <p className="px-2.5 py-2 text-xs text-muted-foreground">{t.agent.noSavedConversations}</p>
                   )}

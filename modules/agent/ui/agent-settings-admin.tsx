@@ -174,20 +174,27 @@ function DiscoveredModelList({
         </Button>
       </div>
       <div className="grid max-h-48 grid-cols-1 gap-1.5 overflow-y-auto sm:grid-cols-2">
-        {models.map(modelId => (
-          <label
-            key={modelId}
-            className="flex cursor-pointer items-center gap-2 rounded-lg border bg-background px-2.5 py-2 text-xs"
-          >
-            <input
-              type="checkbox"
-              checked={selected.has(modelId)}
-              onChange={() => onToggle(modelId)}
-              className="size-3.5 accent-primary"
-            />
-            <span className="truncate font-mono">{modelId}</span>
-          </label>
-        ))}
+        {models.map(modelId => {
+          const checked = selected.has(modelId)
+          return (
+            <label
+              key={modelId}
+              className={
+                checked
+                  ? 'flex cursor-pointer select-none items-center gap-2 rounded-lg border border-foreground bg-accent/30 px-2.5 py-2 text-sm ring-1 ring-foreground transition-colors'
+                  : 'flex cursor-pointer select-none items-center gap-2 rounded-lg border bg-background px-2.5 py-2 text-sm transition-colors hover:border-foreground/50'
+              }
+            >
+              <input
+                type="checkbox"
+                checked={checked}
+                onChange={() => onToggle(modelId)}
+                className="size-4 accent-primary"
+              />
+              <span className="truncate font-mono text-xs sm:text-sm">{modelId}</span>
+            </label>
+          )
+        })}
       </div>
     </div>
   )
