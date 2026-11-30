@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { PostRevisionHistory } from '@/modules/posts/history'
+import type { PostRevisionHistory, PostRevisionSummary } from '@/modules/posts/history'
 import type { PostRevision } from '@/modules/posts/model'
+import { countBodyCharacters } from '@/lib/text-diff'
 import RevisionHistoryPage from './page'
 
 const mocks = vi.hoisted(() => ({
@@ -30,6 +31,15 @@ function createHistory(): PostRevisionHistory {
     body: '# Selected snapshot\n\n| Name | Value |\n| --- | --- |\n| Selected | 1 |', ...emptyMeta,
     createdAt: '2026-11-13T01:00:00.000Z', source: 'restore', restoredFromRevisionId: 4,
   }
+  const toSummary = (revision: PostRevision): PostRevisionSummary => ({
+    id: revision.id,
+    postId: revision.postId,
+    title: revision.title,
+    createdAt: revision.createdAt,
+    source: revision.source,
+    restoredFromRevisionId: revision.restoredFromRevisionId,
+    charCount: countBodyCharacters(revision.body),
+  })
   return {
     draft: {
       id, revisionId: draftRevision.id, title: draftRevision.title,
@@ -42,7 +52,7 @@ function createHistory(): PostRevisionHistory {
       createdAt: '2026-11-01T00:00:00.000Z', publishedAt: '2026-11-15T02:00:00.000Z',
     },
     selectedRevision,
-    revisions: [publishedRevision, draftRevision, selectedRevision],
+    revisions: [publishedRevision, draftRevision, selectedRevision].map(toSummary),
     page: 2, pageCount: 3, revisionCount: 45,
   }
 }

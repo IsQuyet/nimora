@@ -124,6 +124,7 @@ beforeEach(() => {
           createdAt: time,
           source: 'create',
           restoredFromRevisionId: null,
+          charCount: 10,
         },
       ],
       page: 1,

@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
+  computeBlockGutterMarks,
+  computeGitHubSourceDiff,
   computeLineDiff,
   computeMarkdownBlockDiff,
+  computeSourceLineGutter,
   computeWordDiff,
+  countBodyCharacters,
   splitMarkdownBlocks,
 } from './text-diff'
 
@@ -138,5 +142,45 @@ describe('computeMarkdownBlockDiff', () => {
     expect(result.modifiedBlocks).toBe(0)
     expect(result.removedBlocks).toBe(1)
     expect(result.addedBlocks).toBe(1)
+  })
+})
+
+describe('GitHub source diff & gutter helpers', () => {
+  it('builds split rows with pure-left removals, pure-right additions, and folded unchanged hunks', () => {
+    const before = Array.from({ length: 12 }, (_, idx) => `line ${idx + 1}`).join('\n')
+    const lines = before.split('\n')
+    lines[1] = 'line 2 edited'
+    lines[10] = 'line 11 edited'
+    const after = lines.join('\n')
+
+    const result = computeGitHubSourceDiff(before, after, 1)
+    expect(result.hasChanges).toBe(true)
+    expect(result.addedLines).toBe(2)
+    expect(result.removedLines).toBe(2)
+    expect(result.hunks.some(h => h.kind === 'folded')).toBe(true)
+
+    const firstChange = result.hunks.find(h => h.kind === 'change')!
+    expect(firstChange.kind).toBe('change')
+    if (firstChange.kind === 'change') {
+      const changeRow = firstChange.rows.find(r => r.kind === 'change')!
+      expect(changeRow.leftKind).toBe('remove')
+      expect(changeRow.rightKind).toBe('add')
+    }
+  })
+
+  it('computes line gutter marks and block gutter marks cleanly', () => {
+    expect(countBodyCharacters('Hello 世界 \n\t !')).toBe(8)
+
+    const lineGutter = computeSourceLineGutter('a\nb\nc\nd', 'a\nb2\ne\nd')
+    expect(lineGutter.lineKinds.get(2)).toBe('modify')
+    expect(lineGutter.lineKinds.get(3)).toBe('modify')
+
+    const pureDel = computeSourceLineGutter('a\nb\nc', 'a\nc')
+    expect(pureDel.deletedAfterLine.get(1)).toBe(1)
+
+    const beforeBlocks = splitMarkdownBlocks('Keep me unchanged.\n\nOld text here.\n\nDelete me')
+    const afterBlocks = splitMarkdownBlocks('Keep me unchanged.\n\nOld text edited here.\n\nAdded block')
+    const blockGutter = computeBlockGutterMarks(beforeBlocks, afterBlocks)
+    expect(blockGutter.blockKinds).toEqual(['equal', 'modify', 'add'])
   })
 })

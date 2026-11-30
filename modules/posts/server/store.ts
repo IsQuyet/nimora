@@ -113,6 +113,14 @@ export function createPostStore(database: AppDatabase): PostStore {
         eq(postRevisions.postId, id), eq(postRevisions.id, query.revisionId ?? draft.revisionId),
       )).limit(1)
       if (!selectedRevision) return null
+      let baseRevision: PostRevision | null | undefined
+      if (query.baseRevisionId !== undefined) {
+        const [foundBase] = await transaction.select().from(postRevisions).where(and(
+          eq(postRevisions.postId, id), eq(postRevisions.id, query.baseRevisionId),
+        )).limit(1)
+        if (!foundBase) return null
+        baseRevision = foundBase
+      }
       const revisions = await transaction.select({
         id: postRevisions.id,
         postId: postRevisions.postId,
@@ -120,6 +128,7 @@ export function createPostStore(database: AppDatabase): PostStore {
         createdAt: postRevisions.createdAt,
         source: postRevisions.source,
         restoredFromRevisionId: postRevisions.restoredFromRevisionId,
+        charCount: sql<number>`char_length(regexp_replace(${postRevisions.body}, '\\s+', '', 'g'))`.mapWith(Number),
       }).from(postRevisions).where(eq(postRevisions.postId, id))
         .orderBy(desc(postRevisions.createdAt), desc(postRevisions.id))
         .limit(REVISION_PAGE_SIZE).offset((query.page - 1) * REVISION_PAGE_SIZE)
@@ -127,6 +136,7 @@ export function createPostStore(database: AppDatabase): PostStore {
         draft,
         published: await getPublishedPost(transaction, id),
         selectedRevision,
+        ...(baseRevision ? { baseRevision } : {}),
         revisions,
         page: query.page,
         pageCount,

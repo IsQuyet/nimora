@@ -5,12 +5,17 @@ import { revisionIdSchema, type DraftPost, type PostRevision, type PublishedPost
 export type PostRevisionSummary = Pick<
   PostRevision,
   'id' | 'postId' | 'title' | 'createdAt' | 'source' | 'restoredFromRevisionId'
->
+> & {
+  /** 正文去空白后的 Unicode 字符数（SQL 与客户端 `countBodyCharacters` 保持同一口径）。 */
+  charCount: number
+}
 
 export type PostRevisionHistory = {
   draft: DraftPost
   published: PublishedPost | null
   selectedRevision: PostRevision
+  /** 工作台显式指定用于对比的基线修订（可选，默认回退已发布版本或上一版）。 */
+  baseRevision?: PostRevision | null
   revisions: PostRevisionSummary[]
   page: number
   pageCount: number
@@ -31,6 +36,7 @@ const revisionQueryNumber = z.string().regex(/^[1-9][0-9]*$/).transform(Number).
 export const revisionHistoryQuerySchema = z.object({
   page: revisionQueryNumber.default(1),
   revisionId: revisionQueryNumber.optional(),
+  baseRevisionId: revisionQueryNumber.optional(),
 })
 
 export type RevisionHistoryQuery = z.infer<typeof revisionHistoryQuerySchema>

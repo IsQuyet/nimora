@@ -1,8 +1,9 @@
 /**
  * 公共文本与 Markdown 块级 Diff 引擎：
- * - 逐行 LCS Diff（供 AI 修订预览与文本对比）
- * - 行内词/字符级 Diff（供段落、标题与元数据变更高亮）
- * - Markdown 语义块拆分与块级 LCS Diff + 未变更上下文折叠（供文章版本对比）
+ * - 逐行 LCS Diff（供 AI 修订预览、源码 Diff 与编辑器装订线）
+ * - GitHub 风格分栏/合并源码 Diff（左侧基线仅删、右侧目标仅增、移动端先删后增、未变更上下文折叠）
+ * - 编辑器块级与行级 Gutter 变更标记计算
+ * - 行内词/字符级 Diff 与 Markdown 语义块拆分 + 块级对比
  */
 
 export type DiffLine = {
@@ -83,6 +84,53 @@ export type MarkdownBlockDiffResult = {
   truncated?: boolean
 }
 
+export type SplitDiffRow = {
+  kind: 'context' | 'change'
+  leftLine?: number
+  leftText?: string
+  leftKind: 'context' | 'remove' | 'empty'
+  rightLine?: number
+  rightText?: string
+  rightKind: 'context' | 'add' | 'empty'
+}
+
+export type SourceDiffHunk =
+  | {
+      kind: 'folded'
+      id: string
+      count: number
+      rows: SplitDiffRow[]
+      unifiedLines: DiffLine[]
+    }
+  | {
+      kind: 'change'
+      id: string
+      hunkIndex: number
+      rows: SplitDiffRow[]
+      unifiedLines: DiffLine[]
+    }
+
+export type GitHubSourceDiffResult = {
+  hunks: SourceDiffHunk[]
+  addedLines: number
+  removedLines: number
+  hasChanges: boolean
+  truncated?: boolean
+}
+
+export type SourceLineGutterResult = {
+  /** 1-based line numbers in current text */
+  lineKinds: Map<number, 'add' | 'modify'>
+  /** 0-based gap after line `n` (`0` = before first line) -> count of deleted baseline lines */
+  deletedAfterLine: Map<number, number>
+}
+
+export type BlockGutterResult = {
+  blockKinds: Array<'equal' | 'add' | 'modify'>
+  /** index `0..currentBlocks.length` (`currentBlocks.length` = after last block) -> deleted raw previews */
+  deletedBeforeBlock: Map<number, string[]>
+}
+
 type LcsOp =
   | { kind: 'context'; oldIndex: number; newIndex: number }
   | { kind: 'remove'; oldIndex: number }
@@ -96,6 +144,14 @@ const INLINE_PAIRABLE_KINDS = new Set<MarkdownBlockKind>([
   'blockquote',
   'list',
 ])
+
+/**
+ * 统计正文非空白字符数，与 PostgreSQL 端的字数统计口径保持一致。
+ */
+export function countBodyCharacters(body: string): number {
+  if (!body) return 0
+  return body.replace(/\s+/gu, '').length
+}
 
 function computeLcsOps<T>(
   oldItems: readonly T[],
@@ -226,6 +282,297 @@ export function computeLineDiff(before: string, after: string): LineDiffResult {
   }
 
   return { lines, added, removed, hasChanges: added > 0 || removed > 0 }
+}
+
+function buildSplitRowsFromUnified(lines: readonly DiffLine[]): SplitDiffRow[] {
+  const rows: SplitDiffRow[] = []
+  let idx = 0
+
+  while (idx < lines.length) {
+    const line = lines[idx]
+    if (line.kind === 'context') {
+      rows.push({
+        kind: 'context',
+        leftLine: line.oldLine,
+        leftText: line.text,
+        leftKind: 'context',
+        rightLine: line.newLine,
+        rightText: line.text,
+        rightKind: 'context',
+      })
+      idx += 1
+      continue
+    }
+
+    const removes: DiffLine[] = []
+    const adds: DiffLine[] = []
+    while (idx < lines.length && lines[idx].kind !== 'context') {
+      if (lines[idx].kind === 'remove') removes.push(lines[idx])
+      else adds.push(lines[idx])
+      idx += 1
+    }
+
+    const rowCount = Math.max(removes.length, adds.length)
+    for (let k = 0; k < rowCount; k += 1) {
+      const rem = removes[k]
+      const add = adds[k]
+      rows.push({
+        kind: 'change',
+        leftLine: rem?.oldLine,
+        leftText: rem?.text,
+        leftKind: rem ? 'remove' : 'empty',
+        rightLine: add?.newLine,
+        rightText: add?.text,
+        rightKind: add ? 'add' : 'empty',
+      })
+    }
+  }
+
+  return rows
+}
+
+/**
+ * 构建 GitHub 风格源码 Diff Hunk：
+ * - 桌面双栏：`rows` 左侧仅含基线删除行，右侧仅含新增行，对齐互补空位；
+ * - 移动单栏：`unifiedLines` 先删后增；
+ * - 超出前后 `contextLines` 范围的连续未变更行折叠为可展开 Hunk。
+ */
+export function computeGitHubSourceDiff(
+  before: string,
+  after: string,
+  contextLines = 3,
+): GitHubSourceDiffResult {
+  const lineResult = computeLineDiff(before, after)
+  if (!lineResult.hasChanges) {
+    const rows = buildSplitRowsFromUnified(lineResult.lines)
+    return {
+      hunks:
+        rows.length > 0
+          ? [
+              {
+                kind: 'folded',
+                id: 'fold-all',
+                count: rows.length,
+                rows,
+                unifiedLines: lineResult.lines,
+              },
+            ]
+          : [],
+      addedLines: 0,
+      removedLines: 0,
+      hasChanges: false,
+      truncated: lineResult.truncated,
+    }
+  }
+
+  const lines = lineResult.lines
+  const safeContext = Math.max(0, Math.floor(contextLines))
+  const keep = new Array<boolean>(lines.length).fill(false)
+
+  for (let i = 0; i < lines.length; i += 1) {
+    if (lines[i].kind !== 'context') {
+      const start = Math.max(0, i - safeContext)
+      const end = Math.min(lines.length - 1, i + safeContext)
+      for (let k = start; k <= end; k += 1) keep[k] = true
+    }
+  }
+
+  const hunks: SourceDiffHunk[] = []
+  let foldSeq = 0
+  let changeSeq = 0
+  let i = 0
+
+  while (i < lines.length) {
+    if (!keep[i]) {
+      const hidden: DiffLine[] = []
+      while (i < lines.length && !keep[i]) {
+        hidden.push(lines[i])
+        i += 1
+      }
+      // 仅剩 1~2 行不值得折叠，直接合并到可读上下文中
+      if (hidden.length <= 2) {
+        const last = hunks[hunks.length - 1]
+        if (last && last.kind === 'change') {
+          last.unifiedLines.push(...hidden)
+          last.rows.push(...buildSplitRowsFromUnified(hidden))
+        } else {
+          hunks.push({
+            kind: 'change',
+            id: `hunk-${changeSeq}`,
+            hunkIndex: changeSeq,
+            rows: buildSplitRowsFromUnified(hidden),
+            unifiedLines: [...hidden],
+          })
+          changeSeq += 1
+        }
+      } else {
+        foldSeq += 1
+        hunks.push({
+          kind: 'folded',
+          id: `fold-${foldSeq}`,
+          count: hidden.length,
+          rows: buildSplitRowsFromUnified(hidden),
+          unifiedLines: hidden,
+        })
+      }
+      continue
+    }
+
+    const visibleLines: DiffLine[] = []
+    while (i < lines.length && keep[i]) {
+      visibleLines.push(lines[i])
+      i += 1
+    }
+    const idx = changeSeq
+    changeSeq += 1
+    hunks.push({
+      kind: 'change',
+      id: `hunk-${idx}`,
+      hunkIndex: idx,
+      rows: buildSplitRowsFromUnified(visibleLines),
+      unifiedLines: visibleLines,
+    })
+  }
+
+  return {
+    hunks,
+    addedLines: lineResult.added,
+    removedLines: lineResult.removed,
+    hasChanges: true,
+    truncated: lineResult.truncated,
+  }
+}
+
+/**
+ * 计算源码编辑器的左侧装订线标记（新增绿 / 修改黄 / 删除红点）。
+ */
+export function computeSourceLineGutter(
+  baseline: string,
+  current: string,
+): SourceLineGutterResult {
+  const lineKinds = new Map<number, 'add' | 'modify'>()
+  const deletedAfterLine = new Map<number, number>()
+  if (baseline === current) return { lineKinds, deletedAfterLine }
+
+  const lineResult = computeLineDiff(baseline, current)
+  const lines = lineResult.lines
+  let lastNewLine = 0
+  let i = 0
+
+  while (i < lines.length) {
+    const line = lines[i]
+    if (line.kind === 'context') {
+      if (line.newLine) lastNewLine = line.newLine
+      i += 1
+      continue
+    }
+
+    const removes: DiffLine[] = []
+    const adds: DiffLine[] = []
+    while (i < lines.length && lines[i].kind !== 'context') {
+      if (lines[i].kind === 'remove') removes.push(lines[i])
+      else adds.push(lines[i])
+      i += 1
+    }
+
+    if (adds.length === 0 && removes.length > 0) {
+      deletedAfterLine.set(
+        lastNewLine,
+        (deletedAfterLine.get(lastNewLine) ?? 0) + removes.length,
+      )
+    } else if (removes.length === 0 && adds.length > 0) {
+      for (const a of adds) {
+        if (a.newLine) {
+          lineKinds.set(a.newLine, 'add')
+          lastNewLine = a.newLine
+        }
+      }
+    } else {
+      const modifiedCount = Math.min(removes.length, adds.length)
+      adds.forEach((a, idx) => {
+        if (a.newLine) {
+          lineKinds.set(a.newLine, idx < modifiedCount ? 'modify' : 'add')
+          lastNewLine = a.newLine
+        }
+      })
+    }
+  }
+
+  return { lineKinds, deletedAfterLine }
+}
+
+/**
+ * 计算所见即所得编辑器的块级装订线标记（新增绿 / 修改黄 / 删除标记）。
+ */
+export function computeBlockGutterMarks(
+  baselineBlocks: readonly MarkdownBlock[],
+  currentBlocks: readonly MarkdownBlock[],
+): BlockGutterResult {
+  const blockKinds = new Array<'equal' | 'add' | 'modify'>(currentBlocks.length).fill('equal')
+  const deletedBeforeBlock = new Map<number, string[]>()
+
+  const ops = computeLcsOps(
+    baselineBlocks,
+    currentBlocks,
+    (a, b) => a.kind === b.kind && a.raw === b.raw,
+    MAX_DIFF_MATRIX_CELLS,
+  )
+  if (!ops) return { blockKinds, deletedBeforeBlock }
+
+  let i = 0
+  let curCursor = 0
+
+  while (i < ops.length) {
+    const op = ops[i]
+    if (op.kind === 'context') {
+      curCursor = op.newIndex + 1
+      i += 1
+      continue
+    }
+
+    const removes: MarkdownBlock[] = []
+    const adds: number[] = []
+    while (i < ops.length && ops[i].kind !== 'context') {
+      const currentOp = ops[i]
+      if (currentOp.kind === 'remove') removes.push(baselineBlocks[currentOp.oldIndex])
+      else if (currentOp.kind === 'add') adds.push(currentOp.newIndex)
+      i += 1
+    }
+
+    if (adds.length === 0 && removes.length > 0) {
+      const existing = deletedBeforeBlock.get(curCursor) ?? []
+      deletedBeforeBlock.set(curCursor, [
+        ...existing,
+        ...removes.map(b => b.text || b.raw),
+      ])
+    } else if (removes.length === 0 && adds.length > 0) {
+      for (const addIdx of adds) {
+        blockKinds[addIdx] = 'add'
+        curCursor = addIdx + 1
+      }
+    } else {
+      const pairCount = Math.min(removes.length, adds.length)
+      adds.forEach((addIdx, idx) => {
+        if (idx < pairCount) {
+          const oldBlock = removes[idx]
+          const newBlock = currentBlocks[addIdx]
+          blockKinds[addIdx] =
+            canPairAsModifiedBlock(oldBlock, newBlock) ? 'modify' : 'add'
+        } else {
+          blockKinds[addIdx] = 'add'
+        }
+        curCursor = addIdx + 1
+      })
+      if (removes.length > pairCount) {
+        const anchorIdx = adds[0] ?? curCursor
+        const remaining = removes.slice(pairCount).map(b => b.text || b.raw)
+        const existing = deletedBeforeBlock.get(anchorIdx) ?? []
+        deletedBeforeBlock.set(anchorIdx, [...existing, ...remaining])
+      }
+    }
+  }
+
+  return { blockKinds, deletedBeforeBlock }
 }
 
 /**

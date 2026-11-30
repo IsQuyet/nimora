@@ -4,10 +4,11 @@ import { restoreRevisionSchema, revisionHistoryQuerySchema } from './history'
 describe('修订历史契约', () => {
   it('历史查询将规范数字字符串解析为修订与页码，不接受歧义数组或非整数', () => {
     expect(revisionHistoryQuerySchema.parse({})).toEqual({ page: 1 })
-    expect(revisionHistoryQuerySchema.parse({ page: '2', revisionId: '3' })).toEqual({ page: 2, revisionId: 3 })
+    expect(revisionHistoryQuerySchema.parse({ page: '2', revisionId: '3', baseRevisionId: '1' })).toEqual({ page: 2, revisionId: 3, baseRevisionId: 1 })
     for (const value of ['', '0', '-1', '1.5', '1e3', '9007199254740992', ['1']]) {
       expect(revisionHistoryQuerySchema.safeParse({ page: value }).success).toBe(false)
       expect(revisionHistoryQuerySchema.safeParse({ revisionId: value }).success).toBe(false)
+      expect(revisionHistoryQuerySchema.safeParse({ baseRevisionId: value }).success).toBe(false)
     }
   })
 

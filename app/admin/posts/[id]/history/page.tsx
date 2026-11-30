@@ -51,7 +51,7 @@ const pageLinkClassName = 'underline underline-offset-4 transition-colors hover:
 
 /** 一条修订的编号、时间、来源，以及它与草稿、发布版的关系。 */
 function RevisionFacts({ revision, history, locale, className }: {
-  revision: PostRevisionSummary
+  revision: Omit<PostRevisionSummary, 'charCount'> & { charCount?: number }
   history: PostRevisionHistory
   locale: Locale
   className: string

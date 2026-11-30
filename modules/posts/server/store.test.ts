@@ -5,6 +5,7 @@ import { eq, sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { initializeDatabase, openDatabase, type ManagedDatabase } from '@/lib/server/database'
+import { countBodyCharacters } from '@/lib/text-diff'
 import { startSharedTestDatabase, type SharedTestDatabase } from '@/test/pglite-db'
 import { createPostStore, importPublishedPosts, type PostStore } from './store'
 import { createWritingStore } from './writing-store'
@@ -367,6 +368,11 @@ describe('修订历史读取', () => {
     expect(second.revisions).toHaveLength(5)
     expect(second.selectedRevision.id).toBe(draft.revisionId)
     expect(new Set([...first.revisions, ...second.revisions].map(revision => revision.id)).size).toBe(25)
+    const originalSummary = [...first.revisions, ...second.revisions].find(revision => revision.id === original.revisionId)
+    expect(originalSummary?.charCount).toBe(countBodyCharacters(content.body))
+    expect(first.revisions[0]?.charCount).toBe(countBodyCharacters('# Revision 23'))
+    const withBase = await store.getRevisionHistory(draft.id, { page: 1, revisionId: draft.revisionId, baseRevisionId: original.revisionId })
+    expect(withBase?.baseRevision).toMatchObject({ id: original.revisionId, body: content.body })
     expect(await store.getRevisionHistory(draft.id, { page: 3 })).toBeNull()
   })
 
@@ -375,6 +381,7 @@ describe('修订历史读取', () => {
     const another = await createTestDraft(writer, { ...content, title: 'Another' })
     expect(await store.getRevisionHistory('missing')).toBeNull()
     expect(await store.getRevisionHistory(draft.id, { page: 1, revisionId: another.revisionId })).toBeNull()
+    expect(await store.getRevisionHistory(draft.id, { page: 1, baseRevisionId: another.revisionId })).toBeNull()
     expect(await store.getRevisionHistory(draft.id, { page: 0 })).toBeNull()
     expect(await store.getRevisionHistory(draft.id, { page: 1.5 })).toBeNull()
   })
