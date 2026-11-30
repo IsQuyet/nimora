@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import dynamic from 'next/dynamic'
 import CodeBlock from '@tiptap/extension-code-block'
 import { Plugin, PluginKey, type EditorState } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
@@ -11,7 +12,11 @@ import {
   tokenizeMarkdownCode,
   type CodeHighlightToken,
 } from '../highlighter'
-import { MermaidDiagram } from './mermaid-diagram'
+
+const LazyMermaidDiagram = dynamic(
+  () => import('./mermaid-diagram').then(module => module.MermaidDiagram),
+  { ssr: false },
+)
 
 const MAX_HIGHLIGHT_CHARS = 20_000
 const MAX_HIGHLIGHT_LINES = 400
@@ -155,7 +160,7 @@ function ShikiCodeBlockNodeView({ node, updateAttributes, editor }: NodeViewProp
             }}
             className="cursor-pointer [&>figure]:my-0 [&>figure]:border-0"
           >
-            <MermaidDiagram
+            <LazyMermaidDiagram
               source={source}
               fallback={<pre className="overflow-x-auto bg-code p-4 font-mono text-sm text-code-foreground"><code>{source}</code></pre>}
             />
