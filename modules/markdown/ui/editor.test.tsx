@@ -64,6 +64,8 @@ describe('Markdown Tiptap WYSIWYG 编辑器', () => {
     })
 
     expect(dom.className).toContain('prose')
+    expect(dom.className).toContain('prose-h2:text-xl')
+    expect(dom.className).toContain('prose-h3:text-lg')
     expect(dom.querySelector('strong')?.textContent).toBe('bold')
     expect(dom.querySelector('em')?.textContent).toBe('italic')
     expect(dom.querySelector('s')?.textContent).toBe('removed')
@@ -236,6 +238,45 @@ describe('Markdown Tiptap WYSIWYG 编辑器', () => {
       },
     })
     expect(onImageFiles).toHaveBeenCalledWith([imgFile])
+  })
+
+  it('点击滚动后位于页面任意高度的插入块按钮时，菜单使用视口坐标紧贴按钮展开', async () => {
+    const editorRef = createRef<MarkdownEditorHandle>()
+    render(
+      <>
+        <label id="body-label">Body</label>
+        <MarkdownEditor
+          ref={editorRef}
+          id="body"
+          labelId="body-label"
+          variant="inline"
+          chromeless
+          value="Scrolled body"
+          onChange={() => {}}
+        />
+      </>,
+    )
+
+    await visualTextbox()
+    const anchor = document.createElement('button')
+    anchor.getBoundingClientRect = () =>
+      ({
+        top: 420,
+        bottom: 452,
+        left: 120,
+        right: 152,
+        width: 32,
+        height: 32,
+        x: 120,
+        y: 420,
+        toJSON: () => ({}),
+      }) as DOMRect
+
+    act(() => editorRef.current?.toggleInsertMenu(anchor))
+    const listbox = await screen.findByRole('listbox', { name: 'Insert Markdown block' })
+    expect(listbox.className).toContain('fixed')
+    expect(listbox.style.top).toBe('458px')
+    expect(listbox.style.left).toBe('120px')
   })
 
   it('无框 chromeless 模式隐藏独立横栏并通过 ref 唤起插图与块命令菜单', async () => {

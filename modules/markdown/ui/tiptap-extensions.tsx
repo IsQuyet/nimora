@@ -34,7 +34,7 @@ function GithubAlertNodeView({ node, updateAttributes, editor }: NodeViewProps) 
       className={`markdown-alert markdown-alert-${alertType}`}
     >
       <div contentEditable={false} className="markdown-alert-title select-none">
-        <Icon className="size-4 shrink-0" />
+        <Icon className="size-3.5 shrink-0" />
         {editor.isEditable ? (
           <select
             aria-label="Alert type"
@@ -52,7 +52,7 @@ function GithubAlertNodeView({ node, updateAttributes, editor }: NodeViewProps) 
           <span>{ALERT_TITLES[alertType]}</span>
         )}
       </div>
-      <NodeViewContent className="[&>p:first-child]:mt-0 [&>p:last-child]:mb-0" />
+      <NodeViewContent className="[&_p:first-child]:mt-0 [&_p:last-child]:mb-0" />
     </NodeViewWrapper>
   )
 }

@@ -43,6 +43,7 @@ import { Input } from '@/components/ui/input'
 import { useI18n } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { SourceMarkdownEditor, type SourceMarkdownEditorHandle } from './editor-source'
+import { MARKDOWN_PROSE_CLASS } from './prose'
 import { HEADINGS_LAYOUT_EVENT } from './toc'
 import {
   AnchoredImage,
@@ -93,7 +94,27 @@ export type MarkdownImageInsertion = {
 export type MarkdownEditorHandle = {
   prepareImageInsertion: () => MarkdownImageInsertion | null
   focus: () => void
-  toggleInsertMenu: () => void
+  toggleInsertMenu: (anchorEl?: HTMLElement | null) => void
+}
+
+const INSERT_MENU_WIDTH = 256
+const INSERT_MENU_MAX_HEIGHT = 288
+
+function computeViewportMenuPosition(anchor: { left: number; top: number; bottom: number }): {
+  top: number
+  left: number
+} {
+  const vw = typeof window !== 'undefined' ? window.innerWidth : 1024
+  const vh = typeof window !== 'undefined' ? window.innerHeight : 768
+  const left = Math.max(12, Math.min(anchor.left, Math.max(12, vw - INSERT_MENU_WIDTH - 12)))
+  const preferBelow = anchor.bottom + 6
+  const fitsBelow = preferBelow + INSERT_MENU_MAX_HEIGHT <= vh - 12
+  const flipAbove = anchor.top - INSERT_MENU_MAX_HEIGHT - 6
+  const top =
+    fitsBelow || flipAbove < 12
+      ? Math.max(12, Math.min(preferBelow, Math.max(12, vh - INSERT_MENU_MAX_HEIGHT - 12)))
+      : flipAbove
+  return { top, left }
 }
 
 function extractImageFiles(dataTransfer: DataTransfer | null | undefined): File[] {
@@ -166,13 +187,16 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     left: number
   } | null>(null)
   const [slashIndex, setSlashIndex] = useState(0)
-  const [manualInsertOpen, setManualInsertOpen] = useState(false)
+  const [manualInsertPos, setManualInsertPos] = useState<{ top: number; left: number } | null>(null)
+  const manualInsertOpen = manualInsertPos !== null
   const [linkInputOpen, setLinkInputOpen] = useState(false)
   const [linkHref, setLinkHref] = useState('')
   const [mathTarget, setMathTarget] = useState<MathEditTarget | null>(null)
   const [inTable, setInTable] = useState(false)
   const [needsTrailingSpace, setNeedsTrailingSpace] = useState(false)
 
+  const slashMenuRef = useRef<HTMLDivElement>(null)
+  const insertAnchorRef = useRef<HTMLElement | null>(null)
   const slashStateRef = useRef(slashState)
   const slashIndexRef = useRef(slashIndex)
 
@@ -299,7 +323,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         'aria-labelledby': labelId,
         'aria-multiline': 'true',
         spellcheck: 'true',
-        class: 'prose prose-neutral dark:prose-invert max-w-none outline-none min-h-80',
+        class: cn(MARKDOWN_PROSE_CLASS, 'outline-none min-h-80'),
       },
       handlePaste: (_view, event) => {
         const images = extractImageFiles(event.clipboardData)
@@ -354,6 +378,85 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     },
   })
 
+  const resolveManualInsertPosition = useCallback((anchorEl?: HTMLElement | null) => {
+    if (anchorEl) {
+      const rect = anchorEl.getBoundingClientRect()
+      return computeViewportMenuPosition({
+        left: rect.left,
+        top: rect.top,
+        bottom: rect.bottom,
+      })
+    }
+
+    if (editor && !editor.isDestroyed) {
+      try {
+        const coords = editor.view.coordsAtPos(editor.state.selection.from)
+        const vh = typeof window !== 'undefined' ? window.innerHeight : 768
+        if (coords.bottom >= 0 && coords.top <= vh) {
+          return computeViewportMenuPosition(coords)
+        }
+      } catch {
+        // 光标坐标不可用时回退宿主顶部位置。
+      }
+    }
+
+    const host = containerRef.current
+    if (host) {
+      const rect = host.getBoundingClientRect()
+      return computeViewportMenuPosition({
+        left: rect.left,
+        top: Math.max(64, rect.top),
+        bottom: Math.max(64, rect.top) + 32,
+      })
+    }
+    return { top: 72, left: 16 }
+  }, [editor])
+
+  const openOrToggleInsertMenu = useCallback(
+    (anchorEl?: HTMLElement | null) => {
+      insertAnchorRef.current = anchorEl ?? null
+      setSlashState(null)
+      setManualInsertPos(prev => (prev ? null : resolveManualInsertPosition(anchorEl)))
+    },
+    [resolveManualInsertPosition],
+  )
+
+  useEffect(() => {
+    if (!manualInsertOpen && !slashState) return
+
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null
+      if (!target) return
+      if (slashMenuRef.current?.contains(target)) return
+      if (insertAnchorRef.current?.contains(target)) return
+      setManualInsertPos(null)
+      setSlashState(null)
+    }
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && manualInsertOpen) {
+        event.preventDefault()
+        setManualInsertPos(null)
+      }
+    }
+
+    const onScroll = (event: Event) => {
+      const target = event.target as Node | null
+      if (target && slashMenuRef.current?.contains(target)) return
+      setManualInsertPos(null)
+      if (slashStateRef.current) setSlashState(null)
+    }
+
+    window.addEventListener('pointerdown', onPointerDown)
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('scroll', onScroll, true)
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown)
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('scroll', onScroll, true)
+    }
+  }, [manualInsertOpen, slashState])
+
   const refreshEditorUi = useCallback(() => {
     if (!editor || editor.isDestroyed) return
     setInTable(editor.isActive('table'))
@@ -366,22 +469,26 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       setSlashState(null)
       return
     }
-    setManualInsertOpen(false)
-    let coords: { left: number; bottom: number } | null = null
+    setManualInsertPos(null)
+    let coords: { left: number; top: number; bottom: number } | null = null
     try {
       coords = editor.view.coordsAtPos(match.to)
     } catch {
       coords = null
     }
-    const box = host.getBoundingClientRect()
-    const top = coords ? Math.max(8, coords.bottom - box.top + 6) : 16
-    const left = coords ? Math.max(8, Math.min(coords.left - box.left, Math.max(8, box.width - 256))) : 12
+    const pos = coords
+      ? computeViewportMenuPosition(coords)
+      : computeViewportMenuPosition({
+          left: host.getBoundingClientRect().left + 12,
+          top: 72,
+          bottom: 96,
+        })
     setSlashState({
       from: match.from,
       to: match.to,
       query: match.query,
-      top,
-      left,
+      top: pos.top,
+      left: pos.left,
     })
   }, [editor])
 
@@ -433,10 +540,9 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
           editor?.commands.focus()
         }
       },
-      toggleInsertMenu() {
+      toggleInsertMenu(anchorEl?: HTMLElement | null) {
         if (viewMode !== 'visual') setViewMode('visual')
-        setSlashState(null)
-        setManualInsertOpen(open => !open)
+        openOrToggleInsertMenu(anchorEl)
       },
       prepareImageInsertion() {
         if (viewMode === 'source') {
@@ -505,7 +611,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         }
       },
     }),
-    [editor, setViewMode, viewMode],
+    [editor, openOrToggleInsertMenu, setViewMode, viewMode],
   )
 
   function applySlashItem(item: TiptapSlashCommandItem) {
@@ -514,7 +620,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     const active = slashState
     item.execute(editor, active ? { from: active.from, to: active.to } : undefined)
     setSlashState(null)
-    setManualInsertOpen(false)
+    setManualInsertPos(null)
   }
 
   function applyLinkFromBubble() {
@@ -609,10 +715,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
                 size="sm"
                 variant="ghost"
                 aria-pressed={manualInsertOpen}
-                onClick={() => {
-                  setSlashState(null)
-                  setManualInsertOpen(open => !open)
-                }}
+                onClick={event => openOrToggleInsertMenu(event.currentTarget)}
                 aria-expanded={manualInsertOpen}
               >
                 <PlusIcon />
@@ -628,16 +731,17 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
             )}
           </div>
 
-          <div className="flex items-center gap-1">
+          <div className="inline-flex items-center rounded-full border border-border bg-muted/40 p-0.5">
             <Button
               type="button"
               size="sm"
               variant={viewMode === 'visual' ? 'default' : 'ghost'}
               aria-pressed={viewMode === 'visual'}
               onClick={() => {
-                setManualInsertOpen(false)
+                setManualInsertPos(null)
                 setViewMode('visual')
               }}
+              className="h-7 px-2.5"
             >
               <PenLineIcon />
               {t.editor.modeVisual}
@@ -649,10 +753,11 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
               aria-pressed={viewMode === 'source'}
               onClick={() => {
                 setSlashState(null)
-                setManualInsertOpen(false)
+                setManualInsertPos(null)
                 setMathTarget(null)
                 setViewMode('source')
               }}
+              className="h-7 px-2.5"
             >
               <Code2Icon />
               {t.editor.modeSource}
@@ -911,14 +1016,14 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
 
       {showSlashMenu && (
         <div
+          ref={slashMenuRef}
           role="listbox"
           aria-label={t.editor.slashMenuLabel}
-          style={
-            slashState
-              ? { top: slashState.top, left: slashState.left }
-              : { top: chromeless ? 4 : 44, left: 0 }
-          }
-          className="absolute z-30 max-h-72 w-64 overflow-y-auto rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-lg"
+          style={{
+            top: slashState ? slashState.top : (manualInsertPos?.top ?? 72),
+            left: slashState ? slashState.left : (manualInsertPos?.left ?? 16),
+          }}
+          className="fixed z-50 max-h-72 w-64 overflow-y-auto rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-lg"
         >
           {filteredSlashCommands.map((item, idx) => (
             <button
