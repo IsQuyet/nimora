@@ -20,6 +20,7 @@ import {
   MessageSquarePlusIcon,
   PaperclipIcon,
   ShieldAlertIcon,
+  SparklesIcon,
   Trash2Icon,
   WrenchIcon,
   XCircleIcon,
@@ -874,7 +875,8 @@ function AgentWorkspaceInner({
                       className="h-auto max-w-full shrink justify-start rounded-2xl whitespace-normal break-words py-2 text-left leading-snug"
                       onClick={() => void submitPrompt(suggestion, [])}
                     >
-                      {suggestion}
+                      <SparklesIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                      <span>{suggestion}</span>
                     </Button>
                   ))}
                 </div>

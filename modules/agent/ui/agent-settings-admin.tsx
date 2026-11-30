@@ -5,15 +5,21 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
   CheckCircle2Icon,
+  DownloadIcon,
   ExternalLinkIcon,
   Loader2Icon,
   PencilIcon,
   PlugZapIcon,
   PlusIcon,
   SaveIcon,
+  ShieldBanIcon,
+  ShieldCheckIcon,
+  SparklesIcon,
   StarIcon,
   Trash2Icon,
+  XIcon,
 } from 'lucide-react'
+import { AnthropicBrandIcon, GoogleGeminiBrandIcon } from '@/components/icons/brand-icons'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -170,6 +176,7 @@ function DiscoveredModelList({
           disabled={importing || disabledImport || selected.size === 0}
           onClick={onImport}
         >
+          {importing ? <Loader2Icon className="animate-spin" /> : <DownloadIcon />}
           {importing ? t.agentSettings.importingModels : t.agentSettings.importSelectedCount(selected.size)}
         </Button>
       </div>
@@ -735,6 +742,13 @@ export function AgentSettingsAdmin({
               <div key={slot.key} className="space-y-3 rounded-2xl border p-4">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
+                    {slot.key === 'anthropic' ? (
+                      <AnthropicBrandIcon className="size-4 shrink-0" aria-hidden="true" />
+                    ) : slot.key === 'google' ? (
+                      <GoogleGeminiBrandIcon className="size-4 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <SparklesIcon className="size-4 shrink-0" aria-hidden="true" />
+                    )}
                     <span className="font-medium">{slot.name}</span>
                     {existing && (
                       <span className="rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground">
@@ -750,7 +764,7 @@ export function AgentSettingsAdmin({
                     className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
                   >
                     <span>{t.agentSettings.apiKeysLink}</span>
-                    <ExternalLinkIcon className="size-3" />
+                    <ExternalLinkIcon className="size-3.5" />
                   </a>
                 </div>
 
@@ -793,7 +807,7 @@ export function AgentSettingsAdmin({
                     disabled={fetching || saving || !canFetch}
                     onClick={() => void handleFetchOfficial(slot)}
                   >
-                    {fetching ? <Loader2Icon className="size-3.5 animate-spin" /> : <PlugZapIcon className="size-3.5" />}
+                    {fetching ? <Loader2Icon className="animate-spin" /> : <PlugZapIcon />}
                     {t.agentSettings.fetchModels}
                   </Button>
                   <Button
@@ -802,7 +816,7 @@ export function AgentSettingsAdmin({
                     disabled={saving || fetching || !canSave}
                     onClick={() => void handleSaveOfficial(slot)}
                   >
-                    {saving ? <Loader2Icon className="size-3.5 animate-spin" /> : <SaveIcon className="size-3.5" />}
+                    {saving ? <Loader2Icon className="animate-spin" /> : <SaveIcon />}
                     {t.agentSettings.saveProviderBtn}
                   </Button>
                   {existing && (
@@ -814,7 +828,7 @@ export function AgentSettingsAdmin({
                       disabled={busyKey === `delete-provider-${existing.id}`}
                       onClick={() => setPendingDeleteProvider(existing)}
                     >
-                      <Trash2Icon className="size-4" />
+                      <Trash2Icon />
                     </Button>
                   )}
                 </div>
@@ -920,6 +934,7 @@ export function AgentSettingsAdmin({
                 size="sm"
                 onClick={() => setShowCustomForm(false)}
               >
+                <XIcon />
                 {t.agentSettings.close}
               </Button>
             </div>
@@ -1356,6 +1371,7 @@ export function AgentSettingsAdmin({
                         : setPendingBlockUser(item)
                     }
                   >
+                    {item.status === 'blocked' ? <ShieldCheckIcon /> : <ShieldBanIcon />}
                     {item.status === 'blocked' ? t.agentSettings.unblockUserBtn : t.agentSettings.blockUserBtn}
                   </Button>
                 )}
