@@ -98,7 +98,17 @@ function MorphingDialogTrigger({
   style,
   triggerRef,
 }: MorphingDialogTriggerProps) {
-  const { setIsOpen, isOpen, uniqueId } = useMorphingDialog()
+  const { setIsOpen, isOpen, uniqueId, triggerRef: contextTriggerRef } = useMorphingDialog()
+
+  const setTriggerRefs = useCallback(
+    (node: HTMLDivElement | null) => {
+      contextTriggerRef.current = node!
+      if (triggerRef) {
+        triggerRef.current = node!
+      }
+    },
+    [contextTriggerRef, triggerRef],
+  )
 
   const handleClick = useCallback(() => {
     setIsOpen(!isOpen)
@@ -116,13 +126,17 @@ function MorphingDialogTrigger({
 
   return (
     <motion.div
-      ref={triggerRef}
+      ref={setTriggerRefs}
       layoutId={`dialog-${uniqueId}`}
-      className={cn('relative cursor-pointer', className)}
+      className={cn(
+        'relative cursor-pointer rounded-xl outline-offset-2 outline-ring focus-visible:outline-2',
+        className,
+      )}
       onClick={handleClick}
       onKeyDown={handleKeyDown}
       style={style}
       role="button"
+      tabIndex={0}
       aria-haspopup="dialog"
       aria-expanded={isOpen}
       aria-controls={`motion-ui-morphing-dialog-content-${uniqueId}`}
@@ -395,7 +409,10 @@ function MorphingDialogClose({
       type="button"
       aria-label="Close dialog"
       key={`dialog-close-${uniqueId}`}
-      className={cn('absolute top-6 right-6', className)}
+      className={cn(
+        'absolute top-6 right-6 inline-flex size-9 cursor-pointer select-none items-center justify-center rounded-full text-muted-foreground transition-colors outline-offset-2 outline-ring hover:bg-accent hover:text-foreground focus-visible:outline-2',
+        className,
+      )}
       initial="initial"
       animate="animate"
       exit="exit"
