@@ -55,7 +55,7 @@ export async function saveGalleryItemAction(input: SaveGalleryItemInput): Promis
     withAdminGalleryStore,
     {
       unauthorizedMessage: 'Sign in to manage gallery photos.',
-      errorLog: '保存画廊作品失败。',
+      errorLog: '[gallery:save] Failed to save gallery item:',
       errorMessage: 'Could not save this gallery item. Please try again.',
     },
     async store => {
@@ -84,7 +84,7 @@ export async function setGalleryStatusAction(
     withAdminGalleryStore,
     {
       unauthorizedMessage: 'Sign in to manage gallery photos.',
-      errorLog: '更新画廊发布状态失败。',
+      errorLog: '[gallery:status] Failed to update gallery publish status:',
       errorMessage: 'Could not update the publish status. Please try again.',
     },
     async store => {
@@ -109,7 +109,7 @@ export async function deleteGalleryItemAction(id: unknown): Promise<DeleteGaller
     withAdminGalleryStore,
     {
       unauthorizedMessage: 'Sign in to remove gallery photos.',
-      errorLog: '删除画廊作品失败。',
+      errorLog: '[gallery:delete] Failed to delete gallery item:',
       errorMessage: 'Could not delete this gallery item. Please try again.',
     },
     async store => {
