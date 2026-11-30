@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { CheckIcon, ChevronDownIcon, SparklesIcon } from 'lucide-react'
+import { AiModelBrandIcon } from '@/components/icons/brand-icons'
 import {
   ModelSelector,
   ModelSelectorContent,
@@ -73,10 +74,9 @@ export function AgentModelPicker({
     )
   }
 
-  const activeLabel =
-    options.find(item => item.modelId === selectedModel || item.id === selectedModel)?.label ||
-    selectedModel ||
-    defaultModel
+  const activeOption =
+    options.find(item => item.modelId === selectedModel || item.id === selectedModel) ?? options[0]
+  const activeLabel = activeOption?.label || selectedModel || defaultModel
 
   return (
     <ModelSelector
@@ -94,7 +94,11 @@ export function AgentModelPicker({
           tooltip={t.agent.selectModel}
           className="max-w-44 gap-1.5 text-sm"
         >
-          <SparklesIcon className="size-4 shrink-0" />
+          <AiModelBrandIcon
+            label={activeOption ? `${activeOption.providerName} ${activeOption.modelId} ${activeOption.label}` : activeLabel}
+            protocol={activeOption?.protocol}
+            className="size-4 shrink-0"
+          />
           <span className="truncate font-mono text-sm">{activeLabel}</span>
           <ChevronDownIcon className="size-4 shrink-0 opacity-70" />
         </PromptInputButton>
@@ -120,6 +124,11 @@ export function AgentModelPicker({
                   onSelect={() => handleChoose(option.id)}
                   className={active ? 'border border-border bg-accent/40 font-medium' : undefined}
                 >
+                  <AiModelBrandIcon
+                    label={`${option.providerName} ${option.modelId} ${option.label}`}
+                    protocol={option.protocol}
+                    className="size-4 shrink-0 text-muted-foreground"
+                  />
                   <div className="min-w-0 flex-1">
                     <ModelSelectorName className="truncate font-mono text-sm">
                       {option.label}

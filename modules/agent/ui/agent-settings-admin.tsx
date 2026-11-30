@@ -14,12 +14,11 @@ import {
   SaveIcon,
   ShieldBanIcon,
   ShieldCheckIcon,
-  SparklesIcon,
   StarIcon,
   Trash2Icon,
   XIcon,
 } from 'lucide-react'
-import { AnthropicBrandIcon, GitHubBrandIcon, GoogleGeminiBrandIcon } from '@/components/icons/brand-icons'
+import { AiModelBrandIcon, GitHubBrandIcon } from '@/components/icons/brand-icons'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -745,13 +744,7 @@ export function AgentSettingsAdmin({
               <div key={slot.key} className="space-y-3 rounded-2xl border p-4">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    {slot.key === 'anthropic' ? (
-                      <AnthropicBrandIcon className="size-4 shrink-0" aria-hidden="true" />
-                    ) : slot.key === 'google' ? (
-                      <GoogleGeminiBrandIcon className="size-4 shrink-0" aria-hidden="true" />
-                    ) : (
-                      <SparklesIcon className="size-4 shrink-0" aria-hidden="true" />
-                    )}
+                    <AiModelBrandIcon label={slot.name} protocol={slot.protocol} className="size-4 shrink-0" />
                     <span className="font-medium">{slot.name}</span>
                     {existing && (
                       <span className="rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground">
@@ -883,6 +876,11 @@ export function AgentSettingsAdmin({
               <li key={provider.id} className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
+                    <AiModelBrandIcon
+                      label={provider.name}
+                      protocol={provider.protocol}
+                      className="size-4 shrink-0 text-muted-foreground"
+                    />
                     <span className="font-medium">{provider.name}</span>
                     <code className="rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
                       {PROTOCOL_LABELS[provider.protocol]}
@@ -1151,6 +1149,11 @@ export function AgentSettingsAdmin({
               <li key={model.id} className="flex flex-wrap items-center justify-between gap-4 px-5 py-3.5 text-sm">
                 <div className="min-w-0 space-y-0.5">
                   <div className="flex flex-wrap items-center gap-2">
+                    <AiModelBrandIcon
+                      label={`${model.providerName} ${model.modelId} ${model.label}`}
+                      protocol={model.protocol}
+                      className="size-4 shrink-0 text-muted-foreground"
+                    />
                     <span className="font-medium">{model.label}</span>
                     {model.label !== model.modelId && (
                       <code className="rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
