@@ -45,7 +45,7 @@ function HitCard({
         )}
       >
         <div className="aspect-[4/3] w-16 shrink-0 overflow-hidden rounded-md border bg-muted">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
+          { }
           <img
             src={routes.media(hit.mediaId)}
             alt={hit.title}

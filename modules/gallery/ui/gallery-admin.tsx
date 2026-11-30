@@ -234,7 +234,7 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
           <div className="space-y-4 md:col-span-5">
             <div className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-lg border bg-muted">
               {selectedMedia ? (
-                // eslint-disable-next-line @next/next/no-img-element
+                 
                 <img
                   src={routes.media(selectedMedia.id)}
                   alt={selectedMedia.originalName}
@@ -373,7 +373,7 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
               return (
                 <li key={item.id} className="flex flex-col gap-3 rounded-xl border border-border p-4">
                   <div className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-lg bg-muted">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    { }
                     <img
                       src={routes.media(item.mediaId)}
                       alt={item.title}

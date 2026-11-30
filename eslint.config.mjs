@@ -86,5 +86,11 @@ export default defineConfig([
   prettier,
   ...boundaries,
   semanticColors,
+  {
+    // 站内存在任意外链封面、Markdown 配图及智能体 blob:/data: 附件预览，不强制统一改用 Next <Image />。
+    rules: {
+      '@next/next/no-img-element': 'off',
+    },
+  },
   globalIgnores(['.next/**', 'out/**', 'build/**', 'next-env.d.ts', 'playwright-report/**', 'test-results/**']),
 ])

@@ -23,7 +23,7 @@ function AgentMarkdownImage({ src, alt }: ComponentPropsWithoutRef<'img'>) {
     return (
       <span className="not-prose my-2 flex w-fit flex-col gap-1">
         <a href={source} target="_blank" rel="noopener noreferrer" className="block w-fit">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
+          { }
           <img
             src={source}
             alt={alt ?? ''}

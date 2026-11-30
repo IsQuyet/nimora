@@ -110,7 +110,7 @@ export function MediaLibrary({ items }: { items: SiteMediaItem[] }) {
               <div className="flex aspect-video items-center justify-center overflow-hidden rounded-md bg-muted">
                 {asset.state === 'ready' ? (
                   // 私有媒体鉴权依赖浏览器 Cookie，不能走服务端图片代理。
-                  // eslint-disable-next-line @next/next/no-img-element
+                   
                   <img
                     src={routes.media(asset.id)}
                     alt={asset.originalName}
