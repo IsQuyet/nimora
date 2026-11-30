@@ -21,7 +21,7 @@
 | [`ui/button.tsx`](./ui/button.tsx) | shadcn `button`（`2bdd25c` 引入、`be5194c` 更新） | 改为站点胶囊圆角 `rounded-full`；新增 `quiet` 变体与 `icon-sm` / `text` 尺寸；默认使用语义色角色 |
 | [`ui/alert-dialog.tsx`](./ui/alert-dialog.tsx) | shadcn `alert-dialog`（`2bdd25c` 引入、`be5194c` 更新） | 遮罩改用 `bg-overlay`，弹窗改用 `bg-popover` / 语义变量 |
 | [`ui/dropdown-menu.tsx`](./ui/dropdown-menu.tsx) | shadcn `dropdown-menu`（`9fcf23c` 引入） | 精简对齐站点主题与管理员菜单所需导出，使用语义色变量 |
-| [`ui/sheet.tsx`](./ui/sheet.tsx) | shadcn `sheet`（`9fcf23c` 引入） | 支持 `side: 'left' | 'right'`，适配桌面与移动端抽屉宽度及 `bg-popover` / `bg-overlay` |
+| [`ui/sheet.tsx`](./ui/sheet.tsx) | shadcn `sheet`（`9fcf23c` 引入） | 支持 `side: 'left' | 'right' | 'bottom'`，适配桌面、移动端侧边与底部抽屉以及 `bg-popover` / `bg-overlay` |
 | [`ui/dialog.tsx`](./ui/dialog.tsx) | shadcn `dialog`（随 `@ai-elements/model-selector` 引入） | 遮罩改用语义变量 `bg-overlay`（替代 `bg-black/50`），`cn` 导入统一收口为 `@/lib/utils` |
 | 其余原版 shadcn 原语 | `button-group`、`collapsible`、`command`、`hover-card`、`input`、`input-group`、`select`、`separator`、`spinner`、`textarea`、`tooltip` | 保持上游原版行为；`cn` 导入统一改为 `@/lib/utils` |
 

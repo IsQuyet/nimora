@@ -1,0 +1,340 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import { ExternalLinkIcon, FileTextIcon, HistoryIcon, Trash2Icon } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+} from '@/components/ui/sheet'
+import { formatDate, useI18n } from '@/lib/i18n'
+import { routes } from '@/lib/routes'
+import type { PostRevisionHistory, PostRevisionSummary } from '../history'
+import type { PostContent, PostRevision } from '../model'
+import {
+  listRevisionDrawerAction,
+  readRevisionSnapshotAction,
+} from '../server/actions/history'
+import type { RecoveryCopy } from '../writing'
+
+type PostVersionsDrawerProps = {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  postId: string
+  hasRemote: boolean
+  localCopies: readonly RecoveryCopy[]
+  onRecoverLocal: (copy: RecoveryCopy) => void
+  onDeleteLocal: (sessionId: string) => void
+  onLoadRevision: (content: PostContent) => void
+}
+
+function contentFromRevision(revision: PostRevision): PostContent {
+  return {
+    title: revision.title,
+    description: revision.description,
+    body: revision.body,
+    category: revision.category,
+    tags: [...revision.tags],
+    coverImage: revision.coverImage,
+    customPublishedAt: revision.customPublishedAt,
+  }
+}
+
+export function PostVersionsDrawer({
+  open,
+  onOpenChange,
+  postId,
+  hasRemote,
+  localCopies,
+  onRecoverLocal,
+  onDeleteLocal,
+  onLoadRevision,
+}: PostVersionsDrawerProps) {
+  const { locale, t } = useI18n()
+  const [history, setHistory] = useState<PostRevisionHistory | null>(null)
+  const [loadingList, setLoadingList] = useState(false)
+  const [listError, setListError] = useState<string | null>(null)
+  const [snapshots, setSnapshots] = useState<Record<number, PostRevision>>({})
+  const [expandedRevisionId, setExpandedRevisionId] = useState<number | null>(null)
+  const [busyRevisionId, setBusyRevisionId] = useState<number | null>(null)
+  const [revisionError, setRevisionError] = useState<string | null>(null)
+
+  const sourceLabels: Record<PostRevisionSummary['source'], string> = {
+    create: t.posts.sourceCreate,
+    save: t.posts.sourceSave,
+    publish: t.posts.sourcePublish,
+    import: t.posts.sourceImport,
+    restore: t.posts.sourceRestore,
+    migration: t.posts.sourceMigration,
+  }
+
+  useEffect(() => {
+    if (!open || !hasRemote) return
+    let active = true
+    void Promise.resolve().then(async () => {
+      if (!active) return
+      setLoadingList(true)
+      setListError(null)
+      try {
+        const result = await listRevisionDrawerAction(postId)
+        if (!active) return
+        if (result.status === 'success') {
+          setHistory(result.value)
+        } else {
+          setListError(result.message)
+        }
+      } catch {
+        if (active) setListError(t.posts.loadPublishedError)
+      } finally {
+        if (active) setLoadingList(false)
+      }
+    })
+    return () => {
+      active = false
+    }
+  }, [hasRemote, open, postId, t.posts.loadPublishedError])
+
+  async function ensureSnapshot(revisionId: number): Promise<PostRevision | null> {
+    const cached = snapshots[revisionId]
+    if (cached) return cached
+
+    setBusyRevisionId(revisionId)
+    setRevisionError(null)
+    try {
+      const result = await readRevisionSnapshotAction(postId, revisionId)
+      if (result.status !== 'success') {
+        setRevisionError(result.message)
+        return null
+      }
+      setSnapshots(prev => ({ ...prev, [revisionId]: result.value }))
+      return result.value
+    } catch {
+      setRevisionError(t.posts.loadPublishedError)
+      return null
+    } finally {
+      setBusyRevisionId(null)
+    }
+  }
+
+  async function handleTogglePreview(revisionId: number) {
+    if (expandedRevisionId === revisionId) {
+      setExpandedRevisionId(null)
+      return
+    }
+    const snapshot = await ensureSnapshot(revisionId)
+    if (snapshot) {
+      setExpandedRevisionId(revisionId)
+    }
+  }
+
+  async function handleApplyRevision(revisionId: number) {
+    const snapshot = await ensureSnapshot(revisionId)
+    if (!snapshot) return
+    onLoadRevision(contentFromRevision(snapshot))
+    onOpenChange(false)
+  }
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent side="bottom" className="px-4 py-5 sm:px-6">
+        <div className="mx-auto flex min-h-0 w-full max-w-2xl flex-col gap-4">
+          <div className="space-y-1 pr-8">
+            <SheetTitle className="h-auto px-0 text-base">
+              {t.posts.versionsDrawerTitle}
+            </SheetTitle>
+            <SheetDescription className="text-xs text-muted-foreground">
+              {t.posts.versionsDrawerDesc}
+            </SheetDescription>
+          </div>
+
+          <div className="min-h-0 flex-1 space-y-6 overflow-y-auto pr-1">
+            <section aria-label={t.posts.localDraftsSection} className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                  <FileTextIcon className="size-3.5" />
+                  <span>{t.posts.localDraftsSection}</span>
+                </h3>
+              </div>
+              {localCopies.length === 0 ? (
+                <p className="rounded-lg border border-dashed border-border px-3 py-2.5 text-xs text-muted-foreground">
+                  {t.posts.noLocalDrafts}
+                </p>
+              ) : (
+                <ul className="space-y-2.5">
+                  {localCopies.map(copy => (
+                    <li
+                      key={copy.sessionId}
+                      className="space-y-2.5 rounded-lg border border-border bg-background/60 p-3"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-foreground">
+                              {t.posts.localDraftBadge}
+                            </span>
+                            <span className="text-sm font-medium text-foreground">
+                              {copy.content.title || t.posts.untitledDraft}
+                            </span>
+                          </div>
+                          <p className="text-xs text-muted-foreground">
+                            <time dateTime={copy.updatedAt}>
+                              {formatDate(copy.updatedAt, locale, 'short')}
+                            </time>
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-7 px-2.5 text-xs"
+                            onClick={() => {
+                              onRecoverLocal(copy)
+                              onOpenChange(false)
+                            }}
+                          >
+                            {t.posts.loadLocalDraftBtn}
+                          </Button>
+                          <Button
+                            type="button"
+                            size="icon-sm"
+                            variant="ghost"
+                            aria-label={t.posts.deleteLocalCopy}
+                            title={t.posts.deleteLocalCopy}
+                            onClick={() => onDeleteLocal(copy.sessionId)}
+                          >
+                            <Trash2Icon className="size-3.5 text-muted-foreground" />
+                          </Button>
+                        </div>
+                      </div>
+                      <details>
+                        <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground">
+                          {t.posts.reviewLocalText}
+                        </summary>
+                        <pre className="mt-2 max-h-36 overflow-auto whitespace-pre-wrap rounded-md border border-border bg-muted/40 p-2.5 text-xs">
+                          {copy.content.body || t.posts.noBody}
+                        </pre>
+                      </details>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            <section aria-label={t.posts.serverRevisionsSection} className="space-y-3 border-t border-border pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                  <HistoryIcon className="size-3.5" />
+                  <span>{t.posts.serverRevisionsSection}</span>
+                </h3>
+                {hasRemote && (
+                  <a
+                    href={routes.admin.postHistory(postId)}
+                    className="inline-flex items-center gap-1 text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
+                  >
+                    <span>{t.posts.openFullHistoryPage}</span>
+                    <ExternalLinkIcon className="size-3" />
+                  </a>
+                )}
+              </div>
+
+              {!hasRemote ? (
+                <p className="rounded-lg border border-dashed border-border px-3 py-2.5 text-xs text-muted-foreground">
+                  {t.posts.noServerRevisions}
+                </p>
+              ) : loadingList ? (
+                <p className="text-xs text-muted-foreground">{t.posts.loadingRevisions}</p>
+              ) : listError ? (
+                <p role="alert" className="text-xs text-destructive">{listError}</p>
+              ) : !history || history.revisions.length === 0 ? (
+                <p className="rounded-lg border border-dashed border-border px-3 py-2.5 text-xs text-muted-foreground">
+                  {t.posts.noServerRevisions}
+                </p>
+              ) : (
+                <ul className="space-y-2.5">
+                  {history.revisions.map(rev => {
+                    const isDraft = rev.id === history.draft.revisionId
+                    const isPublished = rev.id === history.published?.revisionId
+                    const preview = snapshots[rev.id]
+                    const expanded = expandedRevisionId === rev.id
+                    const busy = busyRevisionId === rev.id
+
+                    return (
+                      <li
+                        key={rev.id}
+                        className="space-y-2 rounded-lg border border-border bg-background/60 p-3"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-foreground">
+                                {t.posts.revisionNumber(rev.id)}
+                              </span>
+                              {isDraft && (
+                                <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-foreground">
+                                  {t.posts.lastSavedRevision}
+                                </span>
+                              )}
+                              {isPublished && (
+                                <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-foreground">
+                                  {t.posts.currentlyPublishedRevision}
+                                </span>
+                              )}
+                              <span className="text-sm font-medium text-foreground">
+                                {rev.title || t.posts.untitled}
+                              </span>
+                            </div>
+                            <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                              <span>{sourceLabels[rev.source]}</span>
+                              <span aria-hidden="true">·</span>
+                              <time dateTime={rev.createdAt}>
+                                {formatDate(rev.createdAt, locale, 'short')}
+                              </time>
+                            </p>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              disabled={busy}
+                              className="h-7 px-2 text-xs"
+                              onClick={() => void handleTogglePreview(rev.id)}
+                            >
+                              {t.posts.previewRevisionBtn}
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={busy}
+                              className="h-7 px-2.5 text-xs"
+                              onClick={() => void handleApplyRevision(rev.id)}
+                            >
+                              {t.posts.applyRevisionBtn}
+                            </Button>
+                          </div>
+                        </div>
+
+                        {expanded && preview && (
+                          <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded-md border border-border bg-muted/40 p-2.5 text-xs">
+                            {preview.body || t.posts.noBody}
+                          </pre>
+                        )}
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+              {revisionError && (
+                <p role="alert" className="text-xs text-destructive">{revisionError}</p>
+              )}
+            </section>
+          </div>
+        </div>
+      </SheetContent>
+    </Sheet>
+  )
+}

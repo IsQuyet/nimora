@@ -40,6 +40,8 @@ export type WritingSessionOptions = {
   initial: DraftPost | null
   transport: WritingTransport
   recovery: RecoveryStore
+  /** 静默加载本地恢复副本（仅列在版本抽屉中，不强制弹出阻断卡片）。 */
+  passiveRecovery?: boolean
   // 返回 true 表示 UI 已识别并转交控制流。钩子自身不抛出，也不接管普通网络失败。
   handleControlFlow?: (error: unknown) => boolean
 }
@@ -110,6 +112,7 @@ function acknowledgementOf(command: WritingCommand, value: WritingAcknowledgemen
 export class WritingSession {
   private readonly transport: WritingTransport
   private readonly recovery: RecoveryStore
+  private readonly passiveRecovery: boolean
   private readonly handleControlFlow: WritingSessionOptions['handleControlFlow']
   private sessionId = crypto.randomUUID()
   private postId: string
@@ -147,7 +150,7 @@ export class WritingSession {
   private listeners = new Set<() => void>()
   private snapshot: WritingSessionSnapshot
 
-  constructor({ postId, initial, transport, recovery, handleControlFlow }: WritingSessionOptions) {
+  constructor({ postId, initial, transport, recovery, passiveRecovery = false, handleControlFlow }: WritingSessionOptions) {
     recoveryCopySchema.shape.postId.parse(postId)
     if (initial && initial.id !== postId) throw new Error('初始草稿与文档身份不一致。')
     this.postId = postId
@@ -155,6 +158,7 @@ export class WritingSession {
     this.content = contentOf(initial ?? emptyContent())
     this.transport = transport
     this.recovery = recovery
+    this.passiveRecovery = passiveRecovery
     this.handleControlFlow = handleControlFlow
     this.snapshot = this.buildSnapshot()
   }
@@ -329,6 +333,17 @@ export class WritingSession {
     this.emit()
   }
 
+  async discardCurrent(): Promise<void> {
+    if (this.disposed) return
+    const targetSessionId = this.sessionId
+    this.dispose()
+    try {
+      await this.recovery.remove(targetSessionId)
+    } catch {
+      // 删除当前会话临时副本失败时静默降级，避免阻塞退出流程
+    }
+  }
+
   dispose(): void {
     if (this.disposed) return
     this.disposed = true
@@ -412,11 +427,11 @@ export class WritingSession {
         ? copy.remote === null && (nonempty(copy.content) || copy.pending !== null)
         : copy.postId === postId && (copy.pending !== null || copy.remote === null || !samePostContent(copy.content, copy.remote)))))
       this.listError = null
-      this.recoveryGate = this.candidates.length > 0
+      this.recoveryGate = !this.passiveRecovery && this.candidates.length > 0
     } catch (error) {
       if (this.disposed || this.epoch !== epoch) return
       this.listError = messageOf(error, '无法读取本机恢复副本，原有数据已保留。')
-      this.recoveryGate = true
+      this.recoveryGate = !this.passiveRecovery
     }
     if (this.recoveryGate && (this.manual || this.writeRequested)) {
       this.manual = null
