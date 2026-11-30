@@ -59,3 +59,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   - `npm run test:e2e`（Playwright 端到端回归）
 - 在 Windows PowerShell 环境执行复合命令时使用 `;` 配合 `$LASTEXITCODE` 检查，不使用 `&&`。
 
+## 5. Git 提交规范
+
+- 提交信息遵循 **Conventional Commits v1.0.0**（`<type>[optional scope][!]: <description>`），由 `.githooks/commit-msg` 在提交时校验通用格式（仓库钩子本身不限制自然语言）。
+- 在本仓库协作时，`<description>` 统一使用简洁中文，保持提交历史语言一致，并按模块或关注点拆分提交。
+- `.githooks/commit-msg` 在通用格式通过后会检查本机用户目录下的可选扩展脚本（`~/.githooks-local/commit-msg.mjs` 或 `~/.githooks-local/commit-msg`），仅在本地存在时触发个人附加校验。
+
