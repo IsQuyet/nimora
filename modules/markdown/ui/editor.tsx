@@ -196,7 +196,6 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
   const [linkHref, setLinkHref] = useState('')
   const [mathTarget, setMathTarget] = useState<MathEditTarget | null>(null)
   const [inTable, setInTable] = useState(false)
-  const [needsTrailingSpace, setNeedsTrailingSpace] = useState(false)
 
   const slashMenuRef = useRef<HTMLDivElement>(null)
   const insertAnchorRef = useRef<HTMLElement | null>(null)
@@ -470,8 +469,6 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
   const refreshEditorUi = useCallback(() => {
     if (!editor || editor.isDestroyed) return
     setInTable(editor.isActive('table'))
-    const lastChild = editor.state.doc.lastChild
-    setNeedsTrailingSpace(Boolean(lastChild && lastChild.type.name !== 'paragraph'))
 
     const match = getTiptapSlashMatch(editor.state)
     const host = containerRef.current
@@ -999,17 +996,19 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         </BubbleMenu>
       )}
 
-      <div className={cn(viewMode !== 'visual' && 'hidden', !isInline && 'px-4 py-4')}>
+      <div
+        className={cn(viewMode !== 'visual' && 'hidden', !isInline && 'px-4 py-4')}
+        onMouseDown={event => {
+          if (!editor || editor.isDestroyed) return
+          if (event.target instanceof HTMLElement && event.target.closest('.ProseMirror')) return
+          const lastChild = editor.state.doc.lastChild
+          if (lastChild && lastChild.type.name !== 'paragraph') {
+            event.preventDefault()
+            appendTrailingParagraph()
+          }
+        }}
+      >
         <EditorContent editor={editor} />
-        {needsTrailingSpace && (
-          <button
-            type="button"
-            onClick={appendTrailingParagraph}
-            className="mt-2 block w-full py-2 text-left text-xs text-muted-foreground/70 transition-colors hover:text-muted-foreground"
-          >
-            {t.editor.continueWriting}
-          </button>
-        )}
       </div>
 
       {viewMode === 'source' && (
