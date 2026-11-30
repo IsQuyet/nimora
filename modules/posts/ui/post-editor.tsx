@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
   ArrowLeftIcon,
+  ArrowRightIcon,
   ChevronLeftIcon,
   Code2Icon,
   Columns2Icon,
@@ -23,6 +24,7 @@ import {
   SendIcon,
   SlidersHorizontalIcon,
   Trash2Icon,
+  XIcon,
 } from 'lucide-react'
 import {
   AlertDialog,
@@ -435,8 +437,18 @@ export function PostEditor({
                 </div>
                 {(errorMessage || snapshot.localError) && <p role="alert" className="text-sm text-destructive">{errorMessage}{errorMessage && snapshot.localError ? ' ' : ''}{snapshot.localError}</p>}
                 {snapshot.signInRequired && <a href={routes.admin.login} target="_blank" rel="noopener noreferrer" className="block w-fit text-sm underline underline-offset-4">{t.posts.signInNewTab}</a>}
-                {snapshot.serverStatus === 'error' && !pending && <Button type="button" {...LINK_BUTTON} className="flex" onClick={() => { void session.checkServer() }}>{t.posts.checkServerDraft}</Button>}
-                {snapshot.localStatus === 'failed' && <Button type="button" {...LINK_BUTTON} className="flex" onClick={() => { void session.retryLocal() }}>{t.posts.retryLocalRecovery}</Button>}
+                {snapshot.serverStatus === 'error' && !pending && (
+                  <Button type="button" {...LINK_BUTTON} className="flex" onClick={() => { void session.checkServer() }}>
+                    <RefreshCwIcon />
+                    {t.posts.checkServerDraft}
+                  </Button>
+                )}
+                {snapshot.localStatus === 'failed' && (
+                  <Button type="button" {...LINK_BUTTON} className="flex" onClick={() => { void session.retryLocal() }}>
+                    <RotateCcwIcon />
+                    {t.posts.retryLocalRecovery}
+                  </Button>
+                )}
               </div>
               <div className="flex flex-wrap gap-x-6 gap-y-3 border-t pt-6 md:flex-col md:items-start">
                 {isInline ? (
@@ -482,7 +494,12 @@ export function PostEditor({
                 published={comparison}
                 content={content}
                 baseline={remote}
-                action={<Button type="button" {...LINK_BUTTON} onClick={() => setComparisonOpen(false)}>{t.posts.closeComparison}</Button>}
+                action={
+                  <Button type="button" {...LINK_BUTTON} onClick={() => setComparisonOpen(false)}>
+                    <XIcon />
+                    {t.posts.closeComparison}
+                  </Button>
+                }
               />
             </div>
           )}
@@ -527,7 +544,10 @@ export function PostEditor({
                     </li>
                   ))}
                 </ul>
-                <Button type="button" onClick={() => { void session.skipRecovery() }}>{t.posts.continueWithoutRestoring}</Button>
+                <Button type="button" onClick={() => { void session.skipRecovery() }}>
+                  <ArrowRightIcon />
+                  {t.posts.continueWithoutRestoring}
+                </Button>
               </section>
             )}
 
