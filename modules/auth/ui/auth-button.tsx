@@ -2,7 +2,8 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Loader2Icon, LogInIcon, LogOutIcon } from 'lucide-react'
+import { Loader2Icon, LogOutIcon } from 'lucide-react'
+import { GitHubBrandIcon } from '@/components/icons/brand-icons'
 import { authClient } from '../client'
 import { signOut } from './sign-out'
 import { MagneticButton } from '@/components/motion/magnetic-button'
@@ -64,7 +65,7 @@ export function AuthButton({
         {pending ? (
           <Loader2Icon className="animate-spin" aria-hidden="true" />
         ) : isSignIn ? (
-          <LogInIcon aria-hidden="true" />
+          <GitHubBrandIcon aria-hidden="true" />
         ) : (
           <LogOutIcon aria-hidden="true" />
         )}

@@ -2,6 +2,7 @@
 
 import { useState, useSyncExternalStore } from 'react'
 import { CheckIcon, CopyIcon, ExternalLinkIcon, KeyRoundIcon, Loader2Icon, SearchIcon } from 'lucide-react'
+import { GitHubBrandIcon } from '@/components/icons/brand-icons'
 import { Button } from '@/components/ui/button'
 import { Input, Label } from '@/components/primitives/field'
 import { useI18n } from '@/lib/i18n'
@@ -37,7 +38,7 @@ function CopyButton({ value, label }: { value: string; label?: string }) {
 
   return (
     <Button type="button" variant="outline" size="sm" onClick={() => void handleCopy()} disabled={!value}>
-      {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
+      {copied ? <CheckIcon /> : <CopyIcon />}
       {copied ? t.authUi.copied : (label ?? t.authUi.copy)}
     </Button>
   )
@@ -155,7 +156,7 @@ export function AuthSecretGenerator() {
     <div className="space-y-2.5">
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="outline" size="sm" onClick={handleGenerate}>
-          <KeyRoundIcon className="size-3.5" />
+          <KeyRoundIcon />
           {secret ? t.authUi.regenerateSecret : t.authUi.generateSecret}
         </Button>
         {secret && <CopyButton value={secret} />}
@@ -190,7 +191,10 @@ export function AdminOAuthSetupGuide({ fallbackOrigin = '' }: { fallbackOrigin?:
   return (
     <div className="space-y-6 rounded-2xl border p-5 text-sm">
       <div className="space-y-1">
-        <h2 className="font-medium text-foreground">{t.authUi.oauthSetupTitle}</h2>
+        <h2 className="flex items-center gap-2 font-medium text-foreground">
+          <GitHubBrandIcon className="size-4 shrink-0" aria-hidden="true" />
+          <span>{t.authUi.oauthSetupTitle}</span>
+        </h2>
         <p className="text-sm text-muted-foreground">
           {t.authUi.oauthSetupDescPrefix} <code>/admin</code> {t.authUi.oauthSetupDescSuffix}
         </p>
@@ -207,6 +211,7 @@ export function AdminOAuthSetupGuide({ fallbackOrigin = '' }: { fallbackOrigin?:
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 font-medium text-foreground underline underline-offset-4"
             >
+              <GitHubBrandIcon className="size-3.5 shrink-0" aria-hidden="true" />
               {t.authUi.step1LinkText}
               <ExternalLinkIcon className="size-3.5" />
             </a>
