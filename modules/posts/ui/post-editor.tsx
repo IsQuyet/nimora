@@ -15,7 +15,6 @@ import {
   ExternalLinkIcon,
   HistoryIcon,
   ImagePlusIcon,
-  ListTreeIcon,
   Loader2Icon,
   PencilIcon,
   PenLineIcon,
@@ -73,6 +72,8 @@ export type PostEditorProps = {
   surface?: 'admin' | 'inline'
   publishedAt?: string
   publishedContent?: PostContent | null
+  initialBodyMinHeight?: number
+  initialScrollY?: number
   footerSlot?: ReactNode
   onExitInline?: () => void
 }
@@ -116,6 +117,8 @@ export function PostEditor({
   surface = 'admin',
   publishedAt,
   publishedContent = null,
+  initialBodyMinHeight = 0,
+  initialScrollY,
   footerSlot,
   onExitInline,
 }: PostEditorProps) {
@@ -140,6 +143,7 @@ export function PostEditor({
   const [versionsDrawerOpen, setVersionsDrawerOpen] = useState(false)
   const [tocDrawerOpen, setTocDrawerOpen] = useState(false)
   const [viewMode, setViewMode] = useState<EditorViewMode>('visual')
+  const [editorReady, setEditorReady] = useState(false)
   const [uploadingImage, setUploadingImage] = useState(false)
   const [imageUploadError, setImageUploadError] = useState<string | null>(null)
 
@@ -303,8 +307,44 @@ export function PostEditor({
 
   const comparisonActive = comparisonOpen && comparisonFeedback?.status === 'success'
 
-  const headerControls = (
-    <div role="toolbar" aria-label={t.editor.toolbarLabel} className="flex flex-wrap items-center gap-1.5">
+  const headerActionControls = (
+    <div className="flex shrink-0 items-center gap-1.5">
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        aria-pressed={metadataDialogOpen}
+        aria-label={t.posts.metadataToggle}
+        title={t.posts.metadataToggle}
+        onClick={() => setMetadataDialogOpen(true)}
+        className="px-2.5"
+      >
+        <SlidersHorizontalIcon />
+        <span>{t.posts.metadataToggle}</span>
+      </Button>
+      {isInline && onExitInline && (
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          aria-label={t.editor.exitInline}
+          title={t.editor.exitInline}
+          onClick={handleRequestExitInline}
+          className="px-2.5"
+        >
+          <ArrowLeftIcon />
+          <span>{t.editor.doneEditing}</span>
+        </Button>
+      )}
+    </div>
+  )
+
+  const sidebarToolbar = (
+    <div
+      role="toolbar"
+      aria-label={t.editor.toolbarLabel}
+      className="flex flex-wrap items-center gap-1.5 border-b border-border/70 pb-4"
+    >
       {viewMode === 'visual' && !comparisonActive && (
         <Button
           type="button"
@@ -387,19 +427,6 @@ export function PostEditor({
       <Button
         type="button"
         size="sm"
-        variant="outline"
-        aria-pressed={metadataDialogOpen}
-        aria-label={t.posts.metadataToggle}
-        title={t.posts.metadataToggle}
-        onClick={() => setMetadataDialogOpen(true)}
-        className="px-2.5"
-      >
-        <SlidersHorizontalIcon />
-        <span className="hidden sm:inline">{t.posts.metadataToggle}</span>
-      </Button>
-      <Button
-        type="button"
-        size="sm"
         variant="ghost"
         aria-pressed={versionsDrawerOpen}
         aria-label={t.posts.versionsDrawerBtn}
@@ -415,20 +442,6 @@ export function PostEditor({
           </span>
         )}
       </Button>
-      {isInline && onExitInline && (
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          aria-label={t.editor.exitInline}
-          title={t.editor.exitInline}
-          onClick={handleRequestExitInline}
-          className="px-2.5"
-        >
-          <ArrowLeftIcon />
-          <span className="hidden sm:inline">{t.editor.doneEditing}</span>
-        </Button>
-      )}
     </div>
   )
 
@@ -438,7 +451,7 @@ export function PostEditor({
         title={content.title}
         headings={headings}
         sentinelRef={headerRef}
-        actions={headerControls}
+        actions={headerActionControls}
         onChapterClick={headings.length > 0 ? () => setTocDrawerOpen(true) : undefined}
       />
       <form id={`${prefix}-form`} aria-label={t.posts.draftFormLabel} method="post" onSubmit={handleSubmit}>
@@ -451,6 +464,7 @@ export function PostEditor({
                   <TableOfContents headings={headings} variant="sidebar" />
                 </div>
               )}
+              {sidebarToolbar}
               <div className="flex flex-wrap items-center gap-2">
                 <Button type="submit" name="intent" value="save" disabled={blocked} aria-busy={snapshot.manualBusy}>
                   {snapshot.manualBusy ? <Loader2Icon className="animate-spin" /> : <SaveIcon />}
@@ -625,8 +639,8 @@ export function PostEditor({
             )}
 
             <header ref={headerRef} className="mb-8 space-y-3">
-              {(displayedDate || content.category) && (
-                <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+              <div className="flex min-h-8 flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+                <div className="flex flex-wrap items-center gap-2">
                   {displayedDate && (
                     <time dateTime={displayedDate}>
                       {formatDate(displayedDate, locale, 'long')}
@@ -643,7 +657,8 @@ export function PostEditor({
                     </button>
                   )}
                 </div>
-              )}
+                {headerActionControls}
+              </div>
 
               <h1 className="text-2xl leading-snug font-medium">
                 <button
@@ -704,10 +719,6 @@ export function PostEditor({
                   />
                 </button>
               )}
-
-              <div className="border-y border-border/70 py-1.5">
-                {headerControls}
-              </div>
             </header>
 
             {comparisonActive && (
@@ -726,7 +737,10 @@ export function PostEditor({
               </div>
             )}
 
-            <div className={comparisonActive ? 'hidden' : 'space-y-3'}>
+            <div
+              className={comparisonActive ? 'hidden' : 'space-y-3'}
+              style={!editorReady && initialBodyMinHeight > 0 ? { minHeight: `${initialBodyMinHeight}px` } : undefined}
+            >
               <Label id={`${prefix}-body-label`} htmlFor={`${prefix}-body`} className="sr-only">
                 {t.editor.bodyLabel}
               </Label>
@@ -740,6 +754,14 @@ export function PostEditor({
                 viewMode={viewMode}
                 onViewModeChange={setViewMode}
                 onRequestImage={() => setImageDialogOpen(true)}
+                onReady={() => {
+                  setEditorReady(true)
+                  if (initialScrollY !== undefined && initialScrollY > 0) {
+                    requestAnimationFrame(() => {
+                      window.scrollTo({ top: initialScrollY })
+                    })
+                  }
+                }}
                 value={content.body}
                 onChange={value => edit('body', value)}
                 onImageFiles={files => void handleImageFiles(files)}
@@ -793,13 +815,6 @@ export function PostEditor({
             icon={<PlusIcon />}
             label={t.posts.quickInsertBtn}
             onClick={event => markdownEditorRef.current?.toggleInsertMenu(event.currentTarget)}
-          />
-        )}
-        {headings.length > 0 && (
-          <MobileDockButton
-            icon={<ListTreeIcon />}
-            label={t.blog.contentsShort}
-            onClick={() => setTocDrawerOpen(true)}
           />
         )}
         <MobileDockButton

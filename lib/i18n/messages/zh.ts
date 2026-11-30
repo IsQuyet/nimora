@@ -81,6 +81,8 @@ export const zhMessages: Messages = {
     contentsShort: '目录',
     openTocDrawer: '打开本页目录',
     pageDockLabel: '文章快捷操作',
+    shareShort: '分享',
+    shareCopiedShort: '已复制',
     commentsCountLabel: (count: number) => `${count} 条评论`,
     discussionSummary: (count: number) =>
       count === 0 ? '评论讨论 · 暂无精选评论' : `评论讨论 · ${count} 条评论`,

@@ -10,6 +10,8 @@ export type InlinePostLoaderProps = {
   initialDraft: DraftPost | null
   publishedAt: string
   publishedContent: PostContent
+  initialBodyMinHeight?: number
+  initialScrollY?: number
   footerSlot?: ReactNode
   onExitInline: () => void
 }
@@ -19,6 +21,8 @@ export function InlinePostLoader({
   initialDraft,
   publishedAt,
   publishedContent,
+  initialBodyMinHeight,
+  initialScrollY,
   footerSlot,
   onExitInline,
 }: InlinePostLoaderProps) {
@@ -31,6 +35,8 @@ export function InlinePostLoader({
         surface="inline"
         publishedAt={publishedAt}
         publishedContent={publishedContent}
+        initialBodyMinHeight={initialBodyMinHeight}
+        initialScrollY={initialScrollY}
         footerSlot={footerSlot}
         onExitInline={onExitInline}
       />

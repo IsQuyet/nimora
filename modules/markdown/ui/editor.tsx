@@ -82,6 +82,7 @@ type MarkdownEditorProps = {
   onViewModeChange?: (mode: EditorViewMode) => void
   onRequestImage?: () => void
   onImageFiles?: (files: File[]) => void
+  onReady?: () => void
   toolbarSlot?: ReactNode
   statusSlot?: ReactNode
 }
@@ -148,6 +149,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     onViewModeChange,
     onRequestImage,
     onImageFiles,
+    onReady,
     toolbarSlot,
     statusSlot,
   },
@@ -159,6 +161,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
   const onChangeRef = useRef(onChange)
   const onImageFilesRef = useRef(onImageFiles)
   const onRequestImageRef = useRef(onRequestImage)
+  const onReadyRef = useRef(onReady)
   const lastEmittedMarkdownRef = useRef(value)
   const anchorCounterRef = useRef(0)
   const isUnmountedRef = useRef(false)
@@ -219,6 +222,10 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
   useEffect(() => {
     onRequestImageRef.current = onRequestImage
   }, [onRequestImage])
+
+  useEffect(() => {
+    onReadyRef.current = onReady
+  }, [onReady])
 
   const allSlashCommands = useMemo(
     () =>
@@ -370,6 +377,9 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         }
         return false
       },
+    },
+    onCreate: () => {
+      onReadyRef.current?.()
     },
     onUpdate: ({ editor: activeEditor }) => {
       const nextMarkdown = activeEditor.getMarkdown()

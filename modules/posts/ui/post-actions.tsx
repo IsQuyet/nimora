@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
-import { LinkIcon, PenLineIcon, PencilIcon } from 'lucide-react'
+import { CheckIcon, LinkIcon, PenLineIcon, PencilIcon } from 'lucide-react'
 import { MobileDockButton } from '@/components/layout/mobile-dock'
 import { Button } from '@/components/ui/button'
 import { TextMorph } from '@/components/motion/text-morph'
@@ -11,8 +11,7 @@ import { routes } from '@/lib/routes'
 import { authClient } from '@/modules/auth/client'
 import { isAdminViewer, type ViewerSessionShape } from '@/modules/auth/model'
 
-function CopyLink() {
-  const { t } = useI18n()
+function useCopyCurrentUrl() {
   const [copied, setCopied] = useState(false)
 
   useEffect(() => {
@@ -21,23 +20,49 @@ function CopyLink() {
     return () => window.clearTimeout(timeout)
   }, [copied])
 
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(window.location.href)
+      setCopied(true)
+    } catch {
+      // 剪贴板权限受限时静默降级
+    }
+  }
+
+  return { copied, copy }
+}
+
+function CopyLink() {
+  const { t } = useI18n()
+  const { copied, copy } = useCopyCurrentUrl()
+
   return (
     <Button
       type="button"
       variant="quiet"
       size="text"
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(window.location.href)
-          setCopied(true)
-        } catch {
-          // 剪贴板权限受限时静默降级
-        }
-      }}
+      onClick={() => void copy()}
     >
       <LinkIcon />
       <TextMorph>{copied ? t.common.copiedLink : t.common.copyLink}</TextMorph>
     </Button>
+  )
+}
+
+/**
+ * 移动端阅读态底部 Dock 中的「分享（复制当前文章链接）」按钮。
+ */
+export function CopyLinkDockButton() {
+  const { t } = useI18n()
+  const { copied, copy } = useCopyCurrentUrl()
+
+  return (
+    <MobileDockButton
+      icon={copied ? <CheckIcon /> : <LinkIcon />}
+      label={copied ? t.blog.shareCopiedShort : t.blog.shareShort}
+      tone={copied ? 'active' : 'default'}
+      onClick={() => void copy()}
+    />
   )
 }
 

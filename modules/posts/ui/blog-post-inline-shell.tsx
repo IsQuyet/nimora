@@ -11,6 +11,7 @@ import type { DraftPost, PostContent } from '../model'
 import { readDraftAction } from '../server/actions/writing'
 import type { InlinePostLoaderProps } from './inline-post-loader'
 import {
+  CopyLinkDockButton,
   InlineEditDockButton,
   InlineEditHeaderButton,
   PostActions,
@@ -35,13 +36,19 @@ type InlineLoaderComponent = ComponentType<InlinePostLoaderProps>
 type InlinePhaseState =
   | { phase: 'reading' }
   | { phase: 'loading' }
-  | { phase: 'editing'; draft: DraftPost | null; Loader: InlineLoaderComponent }
+  | {
+      phase: 'editing'
+      draft: DraftPost | null
+      Loader: InlineLoaderComponent
+      bodyMinHeight: number
+      scrollY: number
+    }
 
 /**
  * 文章公开阅读与管理员就地编辑无缝切换外壳：
- * - 阅读态与编辑态共享完全一致的 `Panes split="reading"` 两栏架构与头部视觉层级；
- * - 就地编辑触发按钮置入顶部元数据行右侧，`<h1>` 永远占据 100% 宽度，消除异步鉴权引起的标题换行与布局抖动；
- * - 向下滚动越过标题时显示单行 VS Code Sticky 上下文条，移动端点击章节与底部 Dock 均可唤起右侧目录/评论抽屉。
+ * - 阅读态与编辑态共享完全一致的 `Panes split="reading"` 两栏架构与头部坐标（无正文上方额外工具栏）；
+ * - 切入编辑态时记录原阅读正文容器高度用于首帧撑开，避免异步挂载瞬间的滚动回弹跳动；
+ * - 移动端底部 Dock 提供「目录 | 评论 | 分享」统一阅读胶囊。
  */
 export function BlogPostInlineShell({
   postId,
@@ -55,14 +62,15 @@ export function BlogPostInlineShell({
 }: BlogPostInlineShellProps) {
   const { locale, t } = useI18n()
   const headerRef = useRef<HTMLElement>(null)
-  const savedScrollYRef = useRef(0)
+  const articleWrapperRef = useRef<HTMLDivElement>(null)
   const [inlineState, setInlineState] = useState<InlinePhaseState>({ phase: 'reading' })
   const [loadError, setLoadError] = useState<string | null>(null)
   const [tocDrawerOpen, setTocDrawerOpen] = useState(false)
 
   async function enterInlineEdit() {
     if (inlineState.phase === 'loading') return
-    savedScrollYRef.current = window.scrollY
+    const savedScrollY = window.scrollY
+    const measuredHeight = Math.round(articleWrapperRef.current?.getBoundingClientRect().height ?? 0)
     setLoadError(null)
     setInlineState({ phase: 'loading' })
     try {
@@ -79,9 +87,11 @@ export function BlogPostInlineShell({
         phase: 'editing',
         draft: draftResult.value,
         Loader: loadedModule.InlinePostLoader,
+        bodyMinHeight: measuredHeight,
+        scrollY: savedScrollY,
       })
       requestAnimationFrame(() => {
-        window.scrollTo({ top: savedScrollYRef.current })
+        window.scrollTo({ top: savedScrollY })
       })
     } catch {
       setLoadError(t.posts.loadingInlineError)
@@ -97,6 +107,8 @@ export function BlogPostInlineShell({
         initialDraft={inlineState.draft}
         publishedAt={publishedAt}
         publishedContent={publishedContent}
+        initialBodyMinHeight={inlineState.bodyMinHeight}
+        initialScrollY={inlineState.scrollY}
         onExitInline={() => setInlineState({ phase: 'reading' })}
       />
     )
@@ -186,7 +198,7 @@ export function BlogPostInlineShell({
           )}
         </header>
 
-        {articleSlot}
+        <div ref={articleWrapperRef}>{articleSlot}</div>
         {commentsSlot}
       </Panes>
 
@@ -198,23 +210,23 @@ export function BlogPostInlineShell({
         />
       )}
 
-      {(headings.length > 0 || commentDockSlot) && (
-        <MobileDock label={t.blog.pageDockLabel}>
-          {headings.length > 0 && (
-            <MobileDockButton
-              icon={<ListTreeIcon />}
-              label={t.blog.contentsShort}
-              onClick={() => setTocDrawerOpen(true)}
-            />
-          )}
-          {headings.length > 0 && commentDockSlot && <MobileDockDivider />}
-          {commentDockSlot}
-          <InlineEditDockButton
-            loading={inlineState.phase === 'loading'}
-            onClick={() => void enterInlineEdit()}
+      <MobileDock label={t.blog.pageDockLabel}>
+        {headings.length > 0 && (
+          <MobileDockButton
+            icon={<ListTreeIcon />}
+            label={t.blog.contentsShort}
+            onClick={() => setTocDrawerOpen(true)}
           />
-        </MobileDock>
-      )}
+        )}
+        {headings.length > 0 && commentDockSlot && <MobileDockDivider />}
+        {commentDockSlot}
+        {(headings.length > 0 || commentDockSlot) && <MobileDockDivider />}
+        <CopyLinkDockButton />
+        <InlineEditDockButton
+          loading={inlineState.phase === 'loading'}
+          onClick={() => void enterInlineEdit()}
+        />
+      </MobileDock>
     </>
   )
 }

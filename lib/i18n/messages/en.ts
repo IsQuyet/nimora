@@ -79,6 +79,8 @@ export const enMessages = {
     contentsShort: 'Contents',
     openTocDrawer: 'Open table of contents',
     pageDockLabel: 'Article quick actions',
+    shareShort: 'Share',
+    shareCopiedShort: 'Copied',
     commentsCountLabel: (count: number) => `${count} ${count === 1 ? 'comment' : 'comments'}`,
     discussionSummary: (count: number) =>
       count === 0
@@ -994,6 +996,8 @@ export type Messages = {
     contentsShort: string
     openTocDrawer: string
     pageDockLabel: string
+    shareShort: string
+    shareCopiedShort: string
     commentsCountLabel: (count: number) => string
     discussionSummary: (count: number) => string
     openCommentsDrawer: string
