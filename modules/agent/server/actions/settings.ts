@@ -83,7 +83,7 @@ async function runAgentMutation<Success extends { status: 'success' }>(
 export async function saveAgentProviderAction(
   input: AgentProviderInput,
 ): Promise<SaveAgentProviderResult> {
-  return runAgentMutation('保存 AI 供应商失败。', async database => {
+  return runAgentMutation('[agent:settings] Failed to save AI provider:', async database => {
     const provider = await saveAgentProvider(database, input)
     const settings = await getAgentSettingsData(database)
     return { status: 'success' as const, provider, settings }
@@ -92,7 +92,7 @@ export async function saveAgentProviderAction(
 
 export async function deleteAgentProviderAction(providerId: string): Promise<AgentSettingsActionResult> {
   const t = getMessages(await getRequestLocale())
-  return runAgentMutation('删除 AI 供应商失败。', async database => {
+  return runAgentMutation('[agent:settings] Failed to delete AI provider:', async database => {
     await deleteAgentProvider(database, providerId)
     const settings = await getAgentSettingsData(database)
     return { status: 'success' as const, settings, message: t.agentSettings.providerDeleted }
@@ -118,7 +118,7 @@ export async function importAgentModelsAction(input: {
   modelIds: string[]
 }): Promise<AgentSettingsActionResult> {
   const t = getMessages(await getRequestLocale())
-  return runAgentMutation('导入 AI 模型失败。', async database => {
+  return runAgentMutation('[agent:settings] Failed to import AI models:', async database => {
     await importAgentModelsForProvider(database, input.providerId, input.modelIds)
     const settings = await getAgentSettingsData(database)
     return { status: 'success' as const, settings, message: t.agentSettings.modelsImported }
@@ -126,7 +126,7 @@ export async function importAgentModelsAction(input: {
 }
 
 export async function saveAgentModelAction(input: AgentModelInput): Promise<SaveAgentModelResult> {
-  return runAgentMutation('保存 AI 模型配置失败。', async database => {
+  return runAgentMutation('[agent:settings] Failed to save AI model config:', async database => {
     const model = await saveAgentModel(database, input)
     const settings = await getAgentSettingsData(database)
     return { status: 'success' as const, model, settings }
@@ -135,7 +135,7 @@ export async function saveAgentModelAction(input: AgentModelInput): Promise<Save
 
 export async function setDefaultAgentModelAction(modelId: string): Promise<AgentSettingsActionResult> {
   const t = getMessages(await getRequestLocale())
-  return runAgentMutation('更新默认模型失败。', async database => {
+  return runAgentMutation('[agent:settings] Failed to update default AI model:', async database => {
     await setDefaultAgentModel(database, modelId)
     const settings = await getAgentSettingsData(database)
     return { status: 'success' as const, settings, message: t.agentSettings.defaultModelSet }
@@ -144,7 +144,7 @@ export async function setDefaultAgentModelAction(modelId: string): Promise<Agent
 
 export async function deleteAgentModelAction(modelId: string): Promise<AgentSettingsActionResult> {
   const t = getMessages(await getRequestLocale())
-  return runAgentMutation('删除 AI 模型失败。', async database => {
+  return runAgentMutation('[agent:settings] Failed to delete AI model:', async database => {
     await deleteAgentModel(database, modelId)
     const settings = await getAgentSettingsData(database)
     return { status: 'success' as const, settings, message: t.agentSettings.modelRemoved }
@@ -155,7 +155,7 @@ export async function saveAgentQuotaPolicyAction(
   input: AgentQuotaPolicyInput,
 ): Promise<AgentSettingsActionResult> {
   const t = getMessages(await getRequestLocale())
-  return runAgentMutation('更新访客 AI 配额策略失败。', async database => {
+  return runAgentMutation('[agent:settings] Failed to update public AI quota policy:', async database => {
     await saveAgentQuotaPolicy(database, input)
     const settings = await getAgentSettingsData(database)
     return { status: 'success' as const, settings, message: t.agentSettings.quotaSaved }
