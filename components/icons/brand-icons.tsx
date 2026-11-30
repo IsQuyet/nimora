@@ -105,13 +105,19 @@ const SOCIAL_MATCHERS: ReadonlyArray<{
   { patterns: ['mailto:'], icon: MailIcon },
 ]
 
-/** 根据链接地址或显示名称匹配对应的品牌 / 协议图标，未匹配时回退通用地球图标。 */
-export function resolveSocialBrandIcon(url: string, label?: string) {
+/** 根据链接地址或显示名称渲染对应的品牌 / 协议图标，未匹配时回退通用地球图标。 */
+export function SocialBrandIcon({
+  url,
+  label,
+  className,
+  ...props
+}: BrandIconProps & { url: string; label?: string }) {
   const haystack = `${url} ${label ?? ''}`.toLowerCase()
   for (const matcher of SOCIAL_MATCHERS) {
     if (matcher.patterns.some(pattern => haystack.includes(pattern))) {
-      return matcher.icon
+      const Icon = matcher.icon
+      return <Icon className={className} aria-hidden="true" {...props} />
     }
   }
-  return GlobeIcon
+  return <GlobeIcon className={className} aria-hidden="true" {...props} />
 }
