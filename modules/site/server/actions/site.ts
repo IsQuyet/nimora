@@ -32,7 +32,7 @@ export async function saveSiteConfigAction(
     withAdminSiteStore,
     {
       unauthorizedMessage: 'Sign in to manage site settings.',
-      errorLog: '保存站点配置失败。',
+      errorLog: '[site:config] Failed to save site settings:',
       errorMessage: 'Could not save site settings. Please try again.',
     },
     async store => {
@@ -58,7 +58,7 @@ export async function importSiteConfigAction(source: string): Promise<SaveSiteCo
     withAdminSiteStore,
     {
       unauthorizedMessage: 'Sign in to import site settings.',
-      errorLog: '导入站点配置失败。',
+      errorLog: '[site:config] Failed to import site settings:',
       errorMessage: 'Could not import site settings. Please try again.',
     },
     async store => {

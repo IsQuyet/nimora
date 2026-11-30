@@ -27,7 +27,7 @@ export async function saveHomeConfigAction(
     withAdminHomeStore,
     {
       unauthorizedMessage: 'Sign in to manage homepage sections.',
-      errorLog: '保存首页策展配置失败。',
+      errorLog: '[site:home] Failed to save homepage configuration:',
       errorMessage: 'Could not save homepage settings. Please try again.',
     },
     async store => {
