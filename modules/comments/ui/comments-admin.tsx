@@ -239,7 +239,7 @@ export function CommentsAdmin({ initialItems }: { initialItems: AdminCommentItem
                     disabled={busyKey === item.id}
                     onClick={() => void handleModerate(item.id, 'published')}
                   >
-                    <CheckIcon className="size-3.5" />
+                    <CheckIcon aria-hidden="true" />
                     {t.commentsAdmin.publishButton}
                   </Button>
                 )}
@@ -251,7 +251,7 @@ export function CommentsAdmin({ initialItems }: { initialItems: AdminCommentItem
                     disabled={busyKey === item.id}
                     onClick={() => void handleModerate(item.id, 'pending')}
                   >
-                    <RotateCcwIcon className="size-3.5" />
+                    <RotateCcwIcon aria-hidden="true" />
                     {t.commentsAdmin.setPendingButton}
                   </Button>
                 )}
@@ -263,7 +263,7 @@ export function CommentsAdmin({ initialItems }: { initialItems: AdminCommentItem
                     disabled={busyKey === item.id}
                     onClick={() => void handleModerate(item.id, 'hidden')}
                   >
-                    <EyeOffIcon className="size-3.5" />
+                    <EyeOffIcon aria-hidden="true" />
                     {t.commentsAdmin.hideButton}
                   </Button>
                 )}
@@ -274,7 +274,7 @@ export function CommentsAdmin({ initialItems }: { initialItems: AdminCommentItem
                   disabled={busyKey === item.id}
                   onClick={() => setPendingDeleteId(item.id)}
                 >
-                  <Trash2Icon className="size-3.5" />
+                  <Trash2Icon aria-hidden="true" />
                   {t.common.delete}
                 </Button>
                 {!item.author.isAdmin && (
@@ -293,12 +293,12 @@ export function CommentsAdmin({ initialItems }: { initialItems: AdminCommentItem
                   >
                     {item.authorStatus === 'blocked' ? (
                       <>
-                        <ShieldCheckIcon className="size-3.5" />
+                        <ShieldCheckIcon aria-hidden="true" />
                         {t.commentsAdmin.unblockUserButton}
                       </>
                     ) : (
                       <>
-                        <ShieldBanIcon className="size-3.5" />
+                        <ShieldBanIcon aria-hidden="true" />
                         {t.commentsAdmin.blockUserButton}
                       </>
                     )}
