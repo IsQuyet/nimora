@@ -169,8 +169,9 @@ export function SearchTrigger() {
               </Button>
             )}
             <DialogPrimitive.Close asChild>
-              <Button type="button" variant="ghost" size="sm">
-                Esc
+              <Button type="button" variant="ghost" size="sm" aria-label={t.common.close ?? 'Close'}>
+                <XIcon />
+                <span>Esc</span>
               </Button>
             </DialogPrimitive.Close>
           </div>
