@@ -4,11 +4,10 @@ import { useEffect, useRef, useState } from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { SearchIcon, XIcon } from 'lucide-react'
+import { ArrowRightIcon, FileTextIcon, ImageIcon, LayoutGridIcon, SearchIcon, XIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
-import { cn } from '@/lib/utils'
 import {
   DEFAULT_PALETTE_LIMIT,
   SEARCH_SCOPES,
@@ -176,30 +175,38 @@ export function SearchTrigger() {
             </DialogPrimitive.Close>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-xs">
-            <div className="flex items-center gap-1" role="group" aria-label="Search scope">
-              {SEARCH_SCOPES.map(candidate => (
-                <button
-                  key={candidate}
-                  type="button"
-                  aria-pressed={scope === candidate}
-                  onClick={() => {
-                    setScope(candidate)
-                    setActiveIndex(0)
-                  }}
-                  className={cn(
-                    'rounded-full px-2.5 py-1 transition-colors',
-                    scope === candidate
-                      ? 'bg-secondary font-medium text-secondary-foreground'
-                      : 'text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  {scopeLabels[candidate]}
-                  {trimmedQuery ? ` (${activeResponse.counts[candidate]})` : ''}
-                </button>
-              ))}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5 text-sm">
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Search scope">
+              {SEARCH_SCOPES.map(candidate => {
+                const ScopeIcon =
+                  candidate === 'posts'
+                    ? FileTextIcon
+                    : candidate === 'gallery'
+                      ? ImageIcon
+                      : LayoutGridIcon
+                const active = scope === candidate
+                return (
+                  <Button
+                    key={candidate}
+                    type="button"
+                    size="sm"
+                    variant={active ? 'default' : 'outline'}
+                    aria-pressed={active}
+                    onClick={() => {
+                      setScope(candidate)
+                      setActiveIndex(0)
+                    }}
+                  >
+                    <ScopeIcon aria-hidden="true" />
+                    <span>
+                      {scopeLabels[candidate]}
+                      {trimmedQuery ? ` (${activeResponse.counts[candidate]})` : ''}
+                    </span>
+                  </Button>
+                )
+              })}
             </div>
-            {isLoading && <span className="text-muted-foreground">{t.common.loading}</span>}
+            {isLoading && <span className="text-sm text-muted-foreground">{t.common.loading}</span>}
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
@@ -209,6 +216,7 @@ export function SearchTrigger() {
               <SearchResults
                 response={activeResponse}
                 activeIndex={activeIndex}
+                onHighlight={setActiveIndex}
                 onNavigate={closeDialog}
                 locale={locale}
               />
@@ -216,14 +224,15 @@ export function SearchTrigger() {
           </div>
 
           {trimmedQuery && (
-            <div className="flex items-center justify-between border-t px-4 py-2.5 text-xs text-muted-foreground">
+            <div className="flex items-center justify-between gap-3 border-t px-4 py-2.5 text-xs text-muted-foreground sm:text-sm">
               <span>{t.searchPage.keyboardHint}</span>
               <Link
                 href={routes.searchWith(query, scope)}
                 onClick={closeDialog}
-                className="font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground"
+                className="inline-flex items-center gap-1 font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground"
               >
-                {t.searchPage.openSearchPage(activeResponse.total)}
+                <span>{t.searchPage.openSearchPage(activeResponse.total)}</span>
+                <ArrowRightIcon className="size-4" aria-hidden="true" />
               </Link>
             </div>
           )}
