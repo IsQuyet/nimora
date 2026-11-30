@@ -285,6 +285,8 @@ export const zhMessages: Messages = {
     agentPageTitle: '智能体设置',
     defaultLocaleLabel: '站点默认语言',
     defaultLocaleHint: '当访客尚未手动切换语言时生效（自动模式将优先匹配浏览器语言）。',
+    editorDiffGutterLabel: '编辑器差异边栏标记',
+    editorDiffGutterHint: '在可视化编辑与源码编辑模式下，在有改动的段落或行左侧显示新增（绿）、修改（黄）、删除（红）变更指示条（默认开启）。',
     importConfirmTitle: '确认覆盖当前站点配置？',
     importConfirmDescription: '导入 site.json 将立即覆盖现有的站点信息、个人简介、代表项目与工作经历。',
     importConfirmAction: '确认导入并覆盖',

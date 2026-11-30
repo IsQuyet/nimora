@@ -288,6 +288,8 @@ export const enMessages = {
     agentPageTitle: 'Agent settings',
     defaultLocaleLabel: 'Default site language',
     defaultLocaleHint: 'Used when visitors have not explicitly chosen a language.',
+    editorDiffGutterLabel: 'Editor diff gutter markers',
+    editorDiffGutterHint: 'Show green, amber, and red change indicators beside edited blocks and source lines while editing (enabled by default).',
     importConfirmTitle: 'Overwrite site configuration?',
     importConfirmDescription:
       'Importing site.json replaces your current site info, profile, projects, and work experience.',
@@ -1182,6 +1184,8 @@ export type Messages = {
     agentPageTitle: string
     defaultLocaleLabel: string
     defaultLocaleHint: string
+    editorDiffGutterLabel: string
+    editorDiffGutterHint: string
     importConfirmTitle: string
     importConfirmDescription: string
     importConfirmAction: string

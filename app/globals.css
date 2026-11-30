@@ -36,6 +36,7 @@
   --accent-foreground: var(--color-zinc-900);
   --destructive: var(--color-red-600);
   --diff-add: var(--color-emerald-700);
+  --diff-modify: var(--color-amber-600);
   --border: var(--color-zinc-200);
   --input: var(--color-zinc-200);
   --ring: var(--color-zinc-900);
@@ -61,6 +62,7 @@
   --accent-foreground: var(--color-zinc-100);
   --destructive: var(--color-red-400);
   --diff-add: var(--color-emerald-400);
+  --diff-modify: var(--color-amber-400);
   --border: var(--color-zinc-800);
   --input: var(--color-zinc-800);
   --ring: var(--color-zinc-200);
@@ -146,6 +148,7 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-diff-add: var(--diff-add);
+  --color-diff-modify: var(--diff-modify);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);

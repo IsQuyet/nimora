@@ -340,6 +340,27 @@ export function SiteAdmin({
             </Select>
             <p className="text-sm text-muted-foreground">{t.siteSettings.defaultLocaleHint}</p>
           </div>
+          <div className="flex items-start gap-3 md:col-span-2 pt-1">
+            <input
+              id="site-editor-diff-gutter"
+              type="checkbox"
+              checked={config.site.editorDiffGutter !== false}
+              onChange={event => {
+                const checked = event.target.checked
+                updateConfig(current => ({
+                  ...current,
+                  site: { ...current.site, editorDiffGutter: checked },
+                }))
+              }}
+              className="mt-1 size-4 shrink-0 rounded border-input accent-primary"
+            />
+            <div className="space-y-1">
+              <Label htmlFor="site-editor-diff-gutter" className="cursor-pointer font-medium">
+                {t.siteSettings.editorDiffGutterLabel}
+              </Label>
+              <p className="text-sm text-muted-foreground">{t.siteSettings.editorDiffGutterHint}</p>
+            </div>
+          </div>
         </div>
       </section>
 
