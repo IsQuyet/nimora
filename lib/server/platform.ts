@@ -47,7 +47,7 @@ function parseDeployModeOverride(environment: SiteEnvironment): DeployMode | und
   if (configured === 'self-hosted' || configured === 'serverless') {
     return configured
   }
-  throw new Error('NIMORA_DEPLOY_MODE 必须是 self-hosted 或 serverless。')
+  throw new Error('NIMORA_DEPLOY_MODE must be "self-hosted" or "serverless".')
 }
 
 /** 统一解析当前部署形态与平台兼容信息，隔离具体云平台环境变量。 */
