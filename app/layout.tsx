@@ -8,7 +8,7 @@ import { ThemeProvider } from 'next-themes'
 import { I18nProvider } from '@/lib/i18n'
 import { getRequestLocaleContext } from '@/lib/i18n/server'
 import { getSiteUrl } from '@/lib/server/site-config'
-import { getAgentRuntimeStatus } from '@/modules/agent/server/agent'
+import { getPublicAgentRuntimeStatus } from '@/modules/agent/server/runtime-status'
 import { SiteAgentDrawer } from '@/modules/agent/ui/site-agent-drawer'
 import { getSiteShell } from '@/modules/site/server/site'
 
@@ -54,11 +54,11 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode
 }>) {
-  const { site, profileName } = await getSiteShell()
-  const [{ locale, preference }, agentRuntime] = await Promise.all([
-    getRequestLocaleContext(site.defaultLocale ?? 'auto'),
-    getAgentRuntimeStatus(),
+  const [{ site, profileName }, agentRuntime] = await Promise.all([
+    getSiteShell(),
+    getPublicAgentRuntimeStatus(),
   ])
+  const { locale, preference } = await getRequestLocaleContext(site.defaultLocale ?? 'auto')
 
   return (
     <html lang={locale} className={`${geist.variable} ${geistMono.variable}`} suppressHydrationWarning>
@@ -76,7 +76,7 @@ export default async function RootLayout({
                 agentSlot={
                   <SiteAgentDrawer
                     databaseConfigured={agentRuntime.databaseConfigured}
-                    publicChatEnabled={agentRuntime.quotaPolicy.publicChatEnabled}
+                    publicChatEnabled={agentRuntime.publicChatEnabled}
                     publicConfigured={agentRuntime.publicConfigured}
                     publicModel={agentRuntime.publicModel}
                     publicModels={agentRuntime.publicModels}
