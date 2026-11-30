@@ -10,7 +10,7 @@ import { runAdminAction } from './run'
 export async function writeDraftAction(input: unknown): Promise<WritingFeedback> {
   return runAdminAction(withAdminWritingStore, {
     unauthorizedMessage: 'Sign in to save or publish this draft.',
-    errorLog: '确认草稿写入失败。',
+    errorLog: '[posts:writing] Failed to write draft:',
     errorMessage: 'Could not confirm the operation. Your input is preserved. Check its receipt before retrying.',
   }, async store => {
     const parsed = writingCommandSchema.safeParse(input)
@@ -36,7 +36,7 @@ export async function writeDraftAction(input: unknown): Promise<WritingFeedback>
 export async function readDraftAction(postId: unknown): ReturnType<WritingTransport['read']> {
   return runAdminAction(withAdminWritingStore, {
     unauthorizedMessage: 'Sign in to check this draft.',
-    errorLog: '读取草稿失败。',
+    errorLog: '[posts:writing] Failed to read draft:',
     errorMessage: 'Could not check the server draft. Your input is preserved.',
   }, async store => {
     const parsed = postIdSchema.safeParse(postId)
@@ -48,7 +48,7 @@ export async function readDraftAction(postId: unknown): ReturnType<WritingTransp
 export async function inspectDraftOperationAction(input: unknown): Promise<ReceiptFeedback> {
   return runAdminAction(withAdminWritingStore, {
     unauthorizedMessage: 'Sign in to check this operation.',
-    errorLog: '读取草稿操作回执失败。',
+    errorLog: '[posts:writing] Failed to inspect draft operation:',
     errorMessage: 'Could not check the operation receipt. Your input is preserved.',
   }, async store => {
     const parsed = operationIdentitySchema.safeParse(input)

@@ -106,7 +106,7 @@ describe('已保存 Markdown 下载入口', () => {
     const response = await GET(request(), { params: Promise.resolve({ id }) })
     expect(response.status).toBe(500)
     expect(await response.text()).toBe('Could not export the Markdown file. Please try again.')
-    expect(log).toHaveBeenCalledWith('导出 Markdown 文件失败。', error)
+    expect(log).toHaveBeenCalledWith('[posts:export] Failed to export Markdown file:', error)
     expect(response.headers.get('Cache-Control')).toBe('private, no-store')
   })
 
