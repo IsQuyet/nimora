@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { CheckIcon, EyeOffIcon, RotateCcwIcon, ShieldBanIcon, ShieldCheckIcon, Trash2Icon } from 'lucide-react'
+import { CheckIcon, ClockIcon, EyeOffIcon, ListFilterIcon, RotateCcwIcon, ShieldBanIcon, ShieldCheckIcon, Trash2Icon } from 'lucide-react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -158,18 +158,31 @@ export function CommentsAdmin({ initialItems }: { initialItems: AdminCommentItem
         </p>
       )}
 
-      <div className="flex flex-wrap gap-2">
-        {tabs.map(tab => (
-          <Button
-            key={tab.key}
-            type="button"
-            size="sm"
-            variant={filter === tab.key ? 'default' : 'outline'}
-            onClick={() => setFilter(tab.key)}
-          >
-            {tab.label}
-          </Button>
-        ))}
+      <div className="flex flex-wrap gap-2" role="group" aria-label={t.commentsAdmin.title}>
+        {tabs.map(tab => {
+          const active = filter === tab.key
+          const TabIcon =
+            tab.key === 'pending'
+              ? ClockIcon
+              : tab.key === 'published'
+                ? CheckIcon
+                : tab.key === 'hidden'
+                  ? EyeOffIcon
+                  : ListFilterIcon
+          return (
+            <Button
+              key={tab.key}
+              type="button"
+              size="sm"
+              variant={active ? 'default' : 'outline'}
+              aria-pressed={active}
+              onClick={() => setFilter(tab.key)}
+            >
+              <TabIcon aria-hidden="true" />
+              {tab.label}
+            </Button>
+          )
+        })}
       </div>
 
       {filteredItems.length > 0 ? (
