@@ -9,7 +9,10 @@ export function HighlightedText({ segments }: { segments: SearchSnippetSegment[]
     <>
       {segments.map((segment, index) =>
         segment.matched ? (
-          <mark key={index} className="rounded-xs bg-accent px-0.5 text-foreground">
+          <mark
+            key={index}
+            className="rounded-xs bg-primary/15 px-0.5 font-medium text-foreground underline decoration-primary/40 underline-offset-2"
+          >
             {segment.text}
           </mark>
         ) : (
@@ -23,11 +26,13 @@ export function HighlightedText({ segments }: { segments: SearchSnippetSegment[]
 function HitCard({
   hit,
   active,
+  onHighlight,
   onNavigate,
   locale,
 }: {
   hit: SearchHit
   active: boolean
+  onHighlight?: () => void
   onNavigate?: () => void
   locale: Locale
 }) {
@@ -37,11 +42,13 @@ function HitCard({
     return (
       <Link
         href={hit.href}
+        onMouseEnter={onHighlight}
+        onFocus={onHighlight}
         onClick={onNavigate}
         data-active={active ? 'true' : undefined}
         className={cn(
-          'flex items-start gap-3 rounded-xl border border-transparent p-3 transition-colors hover:bg-accent/60',
-          active && 'border-border bg-accent/80',
+          'flex items-start gap-3 rounded-xl border border-transparent p-3 transition-colors outline-offset-2 outline-ring hover:bg-accent/60 focus-visible:outline-2',
+          active && 'border-border bg-accent',
         )}
       >
         <div className="aspect-[4/3] w-16 shrink-0 overflow-hidden rounded-md border bg-muted">
@@ -60,7 +67,7 @@ function HitCard({
             <h3 className="truncate font-medium">
               <HighlightedText segments={hit.titleSegments} />
             </h3>
-            <span className="shrink-0 text-xs text-muted-foreground">{t.searchPage.typeGallery}</span>
+            <span className="shrink-0 text-xs text-muted-foreground sm:text-sm">{t.searchPage.typeGallery}</span>
           </div>
           {hit.detailSegments.length > 0 && (
             <p className="line-clamp-2 text-sm text-muted-foreground">
@@ -75,18 +82,20 @@ function HitCard({
   return (
     <Link
       href={hit.href}
+      onMouseEnter={onHighlight}
+      onFocus={onHighlight}
       onClick={onNavigate}
       data-active={active ? 'true' : undefined}
       className={cn(
-        'block rounded-xl border border-transparent p-3 transition-colors hover:bg-accent/60',
-        active && 'border-border bg-accent/80',
+        'block rounded-xl border border-transparent p-3 transition-colors outline-offset-2 outline-ring hover:bg-accent/60 focus-visible:outline-2',
+        active && 'border-border bg-accent',
       )}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="min-w-0 truncate font-medium">
           <HighlightedText segments={hit.titleSegments} />
         </h3>
-        <div className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+        <div className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground sm:text-sm">
           <span>{t.searchPage.typePost}</span>
           <time dateTime={hit.publishedAt}>{formatDate(hit.publishedAt, locale)}</time>
         </div>
@@ -103,6 +112,7 @@ function HitCard({
 type SearchResultsProps = {
   response: SearchResponse
   activeIndex?: number
+  onHighlight?: (index: number) => void
   onNavigate?: () => void
   emptyIdleText?: string
   locale?: Locale
@@ -111,6 +121,7 @@ type SearchResultsProps = {
 export function SearchResults({
   response,
   activeIndex = -1,
+  onHighlight,
   onNavigate,
   emptyIdleText,
   locale = 'en',
@@ -132,7 +143,13 @@ export function SearchResults({
     <ul aria-label="Search results" className="divide-y divide-border">
       {response.hits.map((hit, index) => (
         <li key={`${hit.kind}:${hit.id}`} className="py-1 first:pt-0 last:pb-0">
-          <HitCard hit={hit} active={index === activeIndex} onNavigate={onNavigate} locale={locale} />
+          <HitCard
+            hit={hit}
+            active={index === activeIndex}
+            onHighlight={onHighlight ? () => onHighlight(index) : undefined}
+            onNavigate={onNavigate}
+            locale={locale}
+          />
         </li>
       ))}
     </ul>

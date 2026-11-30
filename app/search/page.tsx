@@ -1,8 +1,9 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { FileTextIcon, ImageIcon, LayoutGridIcon, SearchIcon } from 'lucide-react'
 import { Canvas } from '@/components/layout/canvas'
 import { PageHeader } from '@/components/layout/page-header'
-import { Button } from '@/components/ui/button'
+import { MagneticButton } from '@/components/motion/magnetic-button'
 import { Input } from '@/components/primitives/field'
 import { getMessages } from '@/lib/i18n'
 import { getRequestLocale } from '@/lib/i18n/server'
@@ -88,27 +89,39 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
             placeholder={t.searchPage.placeholder}
             className="min-w-56 flex-1"
           />
-          <Button type="submit">{t.searchPage.submit}</Button>
+          <MagneticButton type="submit">
+            <SearchIcon aria-hidden="true" />
+            <span>{t.searchPage.submit}</span>
+          </MagneticButton>
         </form>
 
         <nav aria-label={t.searchPage.filterLabel} className="flex flex-wrap items-center gap-2 border-b pb-3 text-sm">
           {SEARCH_SCOPES.map(candidate => {
             const active = response.scope === candidate
             const countLabel = response.query ? ` (${response.counts[candidate]})` : ''
+            const ScopeIcon =
+              candidate === 'posts'
+                ? FileTextIcon
+                : candidate === 'gallery'
+                  ? ImageIcon
+                  : LayoutGridIcon
             return (
               <Link
                 key={candidate}
                 href={routes.searchWith(response.query, candidate)}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'rounded-full px-3 py-1 transition-colors',
+                  'inline-flex select-none items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm transition-colors outline-offset-2 outline-ring focus-visible:outline-2',
                   active
-                    ? 'bg-secondary font-medium text-secondary-foreground'
-                    : 'text-muted-foreground hover:text-foreground',
+                    ? 'bg-primary font-medium text-primary-foreground'
+                    : 'border border-border bg-background text-muted-foreground hover:bg-accent hover:text-accent-foreground',
                 )}
               >
-                {scopeLabels[candidate]}
-                {countLabel}
+                <ScopeIcon className="size-4 shrink-0" aria-hidden="true" />
+                <span>
+                  {scopeLabels[candidate]}
+                  {countLabel}
+                </span>
               </Link>
             )
           })}
