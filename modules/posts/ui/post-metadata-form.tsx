@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, type ChangeEvent, type KeyboardEvent } from 'react'
-import { ImagePlusIcon, RotateCcwIcon, XIcon } from 'lucide-react'
+import { CheckIcon, ImagePlusIcon, RotateCcwIcon, UploadIcon, XIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input, Label, Textarea } from '@/components/primitives/field'
 import { useI18n } from '@/lib/i18n'
@@ -122,7 +122,7 @@ export function PostMetadataForm({ prefix, value, onChange }: PostMetadataFormPr
   return (
     <div className="space-y-4">
       <div className="space-y-1.5">
-        <Label htmlFor={`${prefix}-description`} className="text-xs text-muted-foreground">
+        <Label htmlFor={`${prefix}-description`}>
           {t.editor.descriptionLabel}
         </Label>
         <Textarea
@@ -137,7 +137,7 @@ export function PostMetadataForm({ prefix, value, onChange }: PostMetadataFormPr
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
-          <Label htmlFor={`${prefix}-category`} className="text-xs text-muted-foreground">
+          <Label htmlFor={`${prefix}-category`}>
             {t.posts.categoryLabel}
           </Label>
           <Input
@@ -151,7 +151,7 @@ export function PostMetadataForm({ prefix, value, onChange }: PostMetadataFormPr
 
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">
-            <Label htmlFor={`${prefix}-publish-time`} className="text-xs text-muted-foreground">
+            <Label htmlFor={`${prefix}-publish-time`}>
               {t.posts.publishTimeLabel}
             </Label>
             {value.customPublishedAt && (
@@ -160,9 +160,9 @@ export function PostMetadataForm({ prefix, value, onChange }: PostMetadataFormPr
                 variant="quiet"
                 size="text"
                 onClick={() => onChange({ customPublishedAt: null })}
-                className="text-xs"
+                className="text-sm"
               >
-                <RotateCcwIcon className="size-3" />
+                <RotateCcwIcon className="size-4" />
                 {t.posts.publishTimeReset}
               </Button>
             )}
@@ -178,7 +178,7 @@ export function PostMetadataForm({ prefix, value, onChange }: PostMetadataFormPr
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor={`${prefix}-tags`} className="text-xs text-muted-foreground">
+        <Label htmlFor={`${prefix}-tags`}>
           {t.posts.tagsLabel}
         </Label>
         {value.tags.length > 0 && (
@@ -186,16 +186,16 @@ export function PostMetadataForm({ prefix, value, onChange }: PostMetadataFormPr
             {value.tags.map(tag => (
               <span
                 key={tag}
-                className="inline-flex items-center gap-1 rounded-full border border-border bg-background px-2.5 py-0.5 text-xs text-foreground"
+                className="inline-flex items-center gap-1 rounded-full border border-border bg-background py-0.5 pr-1.5 pl-3 text-sm text-foreground"
               >
                 <span>{tag}</span>
                 <button
                   type="button"
                   aria-label={t.posts.removeTagLabel(tag)}
                   onClick={() => onChange({ tags: value.tags.filter(item => item !== tag) })}
-                  className="rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  className="inline-flex size-5 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors outline-offset-1 outline-ring hover:bg-muted hover:text-foreground focus-visible:outline-2"
                 >
-                  <XIcon className="size-3" />
+                  <XIcon className="size-3.5" />
                 </button>
               </span>
             ))}
@@ -212,7 +212,7 @@ export function PostMetadataForm({ prefix, value, onChange }: PostMetadataFormPr
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor={`${prefix}-cover-image`} className="text-xs text-muted-foreground">
+        <Label htmlFor={`${prefix}-cover-image`}>
           {t.posts.coverImageLabel}
         </Label>
         <div className="flex flex-wrap items-center gap-2">
@@ -225,11 +225,18 @@ export function PostMetadataForm({ prefix, value, onChange }: PostMetadataFormPr
             className="min-w-48 flex-1"
           />
           <Button type="button" size="sm" variant="outline" onClick={() => void toggleMediaPicker()}>
-            <ImagePlusIcon className="size-3.5" />
+            <ImagePlusIcon />
             {t.posts.chooseCoverFromMedia}
           </Button>
-          <Button asChild size="sm" variant="outline" disabled={uploadingCover}>
+          <Button
+            asChild
+            size="sm"
+            variant="outline"
+            disabled={uploadingCover}
+            className="has-focus-visible:outline-2"
+          >
             <label className="cursor-pointer">
+              <UploadIcon />
               <span>{t.posts.uploadCoverBtn}</span>
               <input
                 type="file"
@@ -242,13 +249,14 @@ export function PostMetadataForm({ prefix, value, onChange }: PostMetadataFormPr
           </Button>
           {value.coverImage && (
             <Button type="button" size="sm" variant="ghost" onClick={() => onChange({ coverImage: '' })}>
+              <XIcon />
               {t.posts.clearCoverBtn}
             </Button>
           )}
         </div>
 
         {coverError && (
-          <p role="alert" className="text-xs text-destructive">
+          <p role="alert" className="text-sm text-destructive">
             {coverError}
           </p>
         )}
@@ -264,9 +272,9 @@ export function PostMetadataForm({ prefix, value, onChange }: PostMetadataFormPr
         {pickerOpen && (
           <div className="mt-2 rounded-lg border border-border bg-background p-3">
             {pickerLoading ? (
-              <p className="text-xs text-muted-foreground">{t.common.loading}</p>
+              <p className="text-sm text-muted-foreground">{t.common.loading}</p>
             ) : pickerItems.length === 0 ? (
-              <p className="text-xs text-muted-foreground">{t.posts.noReadyMedia}</p>
+              <p className="text-sm text-muted-foreground">{t.posts.noReadyMedia}</p>
             ) : (
               <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5">
                 {pickerItems.map(item => {
@@ -276,17 +284,25 @@ export function PostMetadataForm({ prefix, value, onChange }: PostMetadataFormPr
                     <button
                       key={item.id}
                       type="button"
+                      aria-pressed={selected}
                       onClick={() => {
                         onChange({ coverImage: mediaUrl })
                         setPickerOpen(false)
                       }}
                       className={cn(
-                        'group overflow-hidden rounded-lg border text-left transition-colors',
-                        selected ? 'border-foreground ring-1 ring-foreground' : 'border-border hover:border-foreground/60',
+                        'group relative cursor-pointer overflow-hidden rounded-lg border text-left transition-colors outline-offset-2 outline-ring focus-visible:outline-2',
+                        selected
+                          ? 'border-foreground bg-accent/30 ring-2 ring-foreground'
+                          : 'border-border hover:border-foreground/60',
                       )}
                       title={item.originalName}
                     >
                       <img src={mediaUrl} alt={item.originalName} className="aspect-square w-full bg-muted object-cover" />
+                      {selected && (
+                        <span className="absolute top-1.5 right-1.5 inline-flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xs">
+                          <CheckIcon className="size-3.5" aria-hidden="true" />
+                        </span>
+                      )}
                     </button>
                   )
                 })}

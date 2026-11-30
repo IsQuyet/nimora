@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { ExternalLinkIcon, FileTextIcon, HistoryIcon, Trash2Icon } from 'lucide-react'
+import { CheckIcon, ExternalLinkIcon, EyeIcon, FileTextIcon, HistoryIcon, RotateCcwIcon, Trash2Icon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Sheet,
@@ -189,12 +189,12 @@ export function PostVersionsDrawer({
                             type="button"
                             size="sm"
                             variant="outline"
-                            className="h-7 px-2.5 text-xs"
                             onClick={() => {
                               onRecoverLocal(copy)
                               onOpenChange(false)
                             }}
                           >
+                            <RotateCcwIcon />
                             {t.posts.loadLocalDraftBtn}
                           </Button>
                           <Button
@@ -205,7 +205,7 @@ export function PostVersionsDrawer({
                             title={t.posts.deleteLocalCopy}
                             onClick={() => onDeleteLocal(copy.sessionId)}
                           >
-                            <Trash2Icon className="size-3.5 text-muted-foreground" />
+                            <Trash2Icon className="text-muted-foreground" />
                           </Button>
                         </div>
                       </div>
@@ -264,21 +264,25 @@ export function PostVersionsDrawer({
                     return (
                       <li
                         key={rev.id}
-                        className="space-y-2 rounded-lg border border-border bg-background/60 p-3"
+                        className={
+                          expanded
+                            ? 'space-y-2 rounded-lg border border-foreground/40 bg-accent/30 p-3 transition-colors'
+                            : 'space-y-2 rounded-lg border border-border bg-background/60 p-3 transition-colors'
+                        }
                       >
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div className="min-w-0 space-y-1">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-foreground">
+                              <span className="rounded-full border border-border px-2 py-0.5 text-xs font-medium text-foreground">
                                 {t.posts.revisionNumber(rev.id)}
                               </span>
                               {isDraft && (
-                                <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-foreground">
+                                <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-foreground">
                                   {t.posts.lastSavedRevision}
                                 </span>
                               )}
                               {isPublished && (
-                                <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-foreground">
+                                <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-foreground">
                                   {t.posts.currentlyPublishedRevision}
                                 </span>
                               )}
@@ -286,7 +290,7 @@ export function PostVersionsDrawer({
                                 {rev.title || t.posts.untitled}
                               </span>
                             </div>
-                            <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                            <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground sm:text-sm">
                               <span>{sourceLabels[rev.source]}</span>
                               <span aria-hidden="true">·</span>
                               <time dateTime={rev.createdAt}>
@@ -300,9 +304,11 @@ export function PostVersionsDrawer({
                               size="sm"
                               variant="ghost"
                               disabled={busy}
-                              className="h-7 px-2 text-xs"
+                              aria-pressed={expanded}
+                              aria-expanded={expanded}
                               onClick={() => void handleTogglePreview(rev.id)}
                             >
+                              <EyeIcon />
                               {t.posts.previewRevisionBtn}
                             </Button>
                             <Button
@@ -310,9 +316,9 @@ export function PostVersionsDrawer({
                               size="sm"
                               variant="outline"
                               disabled={busy}
-                              className="h-7 px-2.5 text-xs"
                               onClick={() => void handleApplyRevision(rev.id)}
                             >
+                              <CheckIcon />
                               {t.posts.applyRevisionBtn}
                             </Button>
                           </div>

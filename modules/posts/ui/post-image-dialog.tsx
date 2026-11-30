@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
-import { ImagePlusIcon, Link2Icon, RotateCwIcon } from 'lucide-react'
+import { ImagePlusIcon, Link2Icon, RotateCwIcon, XIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -145,9 +145,15 @@ export function PostImageDialog({ open, onOpenChange, prepareInsertion }: PostIm
         <div className="space-y-5">
           <div className="space-y-2 rounded-lg border border-border bg-muted/20 p-3.5">
             <div className="flex flex-wrap items-center gap-2">
-              <Button asChild size="sm" variant="default" disabled={busy}>
+              <Button
+                asChild
+                size="sm"
+                variant="default"
+                disabled={busy}
+                className="has-focus-visible:outline-2"
+              >
                 <label className="cursor-pointer">
-                  <ImagePlusIcon className="size-3.5" />
+                  <ImagePlusIcon />
                   <span>{busy ? t.mediaAdmin.uploading : t.editor.imageUploadBtn}</span>
                   <input
                     aria-label={t.mediaAdmin.chooseImageAria}
@@ -167,26 +173,26 @@ export function PostImageDialog({ open, onOpenChange, prepareInsertion }: PostIm
                   disabled={busy}
                   onClick={() => void runUpload(file, uploadId)}
                 >
-                  <RotateCwIcon className="size-3.5" />
+                  <RotateCwIcon />
                   {t.mediaAdmin.retryUpload}
                 </Button>
               )}
               {file && (
-                <span className="max-w-48 truncate text-xs text-muted-foreground">{file.name}</span>
+                <span className="max-w-48 truncate text-sm text-muted-foreground">{file.name}</span>
               )}
             </div>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-muted-foreground sm:text-sm">
               {t.mediaAdmin.uploadLimitHint(MAX_MEDIA_UPLOAD_BYTES / 1024 / 1024, MAX_MEDIA_IMAGE_PIXELS / 1_000_000)}
             </p>
             {error && (
-              <p role="alert" className="text-xs text-destructive">
+              <p role="alert" className="text-sm text-destructive">
                 {error}
               </p>
             )}
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="editor-image-url" className="text-xs text-muted-foreground">
+            <Label htmlFor="editor-image-url">
               {t.editor.imageUrlLabel}
             </Label>
             <div className="flex flex-col gap-2 sm:flex-row">
@@ -210,20 +216,20 @@ export function PostImageDialog({ open, onOpenChange, prepareInsertion }: PostIm
                 disabled={!urlInput.trim()}
                 onClick={handleUrlInsert}
               >
-                <Link2Icon className="size-3.5" />
+                <Link2Icon />
                 {t.editor.insertBtn}
               </Button>
             </div>
           </div>
 
           <div className="space-y-2">
-            <p className="text-xs font-medium text-muted-foreground">{t.posts.chooseCoverFromMedia}</p>
+            <p className="text-sm font-medium text-muted-foreground">{t.posts.chooseCoverFromMedia}</p>
             {loadingMedia ? (
-              <p className="text-xs text-muted-foreground">{t.common.loading}</p>
+              <p className="text-sm text-muted-foreground">{t.common.loading}</p>
             ) : mediaItems.length === 0 ? (
-              <p className="text-xs text-muted-foreground">{t.posts.noReadyMedia}</p>
+              <p className="text-sm text-muted-foreground">{t.posts.noReadyMedia}</p>
             ) : (
-              <div className="grid max-h-48 grid-cols-4 gap-2 overflow-y-auto pr-1">
+              <div className="grid max-h-48 grid-cols-4 gap-2 overflow-y-auto p-0.5">
                 {mediaItems.map(item => (
                   <button
                     key={item.id}
@@ -231,7 +237,7 @@ export function PostImageDialog({ open, onOpenChange, prepareInsertion }: PostIm
                     title={item.originalName}
                     onClick={() => insertMarkdown(formatMarkdownImage(item.id, item.originalName))}
                     className={cn(
-                      'overflow-hidden rounded-lg border border-border bg-muted transition-colors hover:border-foreground',
+                      'cursor-pointer overflow-hidden rounded-lg border border-border bg-muted transition-colors outline-offset-2 outline-ring hover:border-foreground focus-visible:outline-2',
                     )}
                   >
                     <img
@@ -248,6 +254,7 @@ export function PostImageDialog({ open, onOpenChange, prepareInsertion }: PostIm
 
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+            <XIcon />
             {t.editor.cancelBtn}
           </Button>
         </DialogFooter>
