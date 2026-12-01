@@ -48,31 +48,37 @@ function extractDraftMediaIds(body: string, coverImage: string) {
 }
 
 export async function listPostMediaReferences(database: Pick<AppDatabase, 'select'>) {
-  const [draftTitles, currentPubRows, draftsWithMedia, publicationRefs] = await Promise.all([
-    database.select({
+  // 调用方常复用同一事务连接，顺序查询避免单连接并发执行告警
+  const draftTitles = await database
+    .select({
       postId: postDrafts.postId,
       title: postRevisions.title,
-    }).from(postDrafts)
-      .innerJoin(postRevisions, eq(postRevisions.id, postDrafts.revisionId)),
-    database.select({ postId: postPublished.postId, publicationId: postPublished.publicationId })
-      .from(postPublished),
-    database.select({
+    })
+    .from(postDrafts)
+    .innerJoin(postRevisions, eq(postRevisions.id, postDrafts.revisionId))
+  const currentPubRows = await database
+    .select({ postId: postPublished.postId, publicationId: postPublished.publicationId })
+    .from(postPublished)
+  const draftsWithMedia = await database
+    .select({
       postId: postDrafts.postId,
       title: postRevisions.title,
       body: postRevisions.body,
       coverImage: postRevisions.coverImage,
-    }).from(postDrafts)
-      .innerJoin(postRevisions, eq(postRevisions.id, postDrafts.revisionId))
-      .where(draftMediaFilter),
-    database.select({
+    })
+    .from(postDrafts)
+    .innerJoin(postRevisions, eq(postRevisions.id, postDrafts.revisionId))
+    .where(draftMediaFilter)
+  const publicationRefs = await database
+    .select({
       mediaId: postPublicationMedia.mediaId,
       postId: postPublicationMedia.postId,
       publicationId: postPublicationMedia.publicationId,
       title: postRevisions.title,
-    }).from(postPublicationMedia)
-      .innerJoin(postPublications, eq(postPublications.id, postPublicationMedia.publicationId))
-      .innerJoin(postRevisions, eq(postRevisions.id, postPublications.revisionId)),
-  ])
+    })
+    .from(postPublicationMedia)
+    .innerJoin(postPublications, eq(postPublications.id, postPublicationMedia.publicationId))
+    .innerJoin(postRevisions, eq(postRevisions.id, postPublications.revisionId))
 
   const titleByPost = new Map(draftTitles.map(draft => [draft.postId, draft.title]))
   const currentPublications = new Map(currentPubRows.map(row => [row.postId, row.publicationId]))

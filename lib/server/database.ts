@@ -24,9 +24,17 @@ const sharedConnections: Map<string, Promise<ManagedDatabase>> =
   (globalThis as GlobalWithSharedConnections)[SHARED_CONNECTIONS_KEY] ??
   ((globalThis as GlobalWithSharedConnections)[SHARED_CONNECTIONS_KEY] = new Map())
 
+function readPoolMax(): number | undefined {
+  const raw = process.env.DATABASE_POOL_MAX?.trim()
+  if (!raw) return undefined
+  const parsed = Number(raw)
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined
+}
+
 async function createConnection(target: string): Promise<ManagedDatabase> {
   if (isPostgresUrl(target)) {
-    const pool = new Pool({ connectionString: target })
+    const max = readPoolMax()
+    const pool = new Pool({ connectionString: target, ...(max ? { max } : {}) })
     let closed = false
     pool.on('error', error => {
       if (!closed) console.error('[db] PostgreSQL connection pool error:', error)

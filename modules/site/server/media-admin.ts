@@ -33,10 +33,9 @@ export async function listSiteAdminMedia(database: AppDatabase, storage: MediaSt
     const assets = await createMediaStore(transaction as unknown as AppDatabase, storage).list()
     if (assets.length === 0) return []
 
-    const [postsByMedia, galleryByMedia] = await Promise.all([
-      listPostMediaReferences(transaction),
-      listGalleryMediaReferences(transaction),
-    ])
+    // PGlite 与 pg 事务共用单条连接，顺序查询避免同一 Client 并发执行触发驱动告警
+    const postsByMedia = await listPostMediaReferences(transaction)
+    const galleryByMedia = await listGalleryMediaReferences(transaction)
 
     return assets.map(asset => {
       const postReferences = Array.from(postsByMedia.get(asset.id)?.values() ?? []).sort((left, right) => {
