@@ -44,7 +44,7 @@ import { cn } from '@/lib/utils'
 import { publishLiveWritingContext } from '@/lib/writing-context-bridge'
 import { extractMarkdownHeadings, type MarkdownHeading } from '@/modules/markdown/headings'
 import { MarkdownEditor, type EditorViewMode, type MarkdownEditorHandle } from '@/modules/markdown/ui/editor'
-import { TableOfContents, TableOfContentsDrawer } from '@/modules/markdown/ui/toc'
+import { TableOfContents } from '@/modules/markdown/ui/toc'
 import { formatMarkdownImage, mediaImageFormats } from '@/modules/media/model'
 import { uploadMediaFile } from '@/modules/media/upload-client'
 import { isValidCoverImage, samePostContent, type DraftPost, type PostContent } from '../model'
@@ -106,7 +106,6 @@ export function PostEditor({
   const [metadataDialogOpen, setMetadataDialogOpen] = useState(false)
   const [imageDialogOpen, setImageDialogOpen] = useState(false)
   const [versionsDrawerOpen, setVersionsDrawerOpen] = useState(false)
-  const [tocDrawerOpen, setTocDrawerOpen] = useState(false)
   const [viewMode, setViewMode] = useState<EditorViewMode>('visual')
   const [editorReady, setEditorReady] = useState(false)
   const [uploadingImage, setUploadingImage] = useState(false)
@@ -374,7 +373,6 @@ export function PostEditor({
         headings={headings}
         sentinelRef={headerRef}
         actions={headerActionControls}
-        onChapterClick={headings.length > 0 ? () => setTocDrawerOpen(true) : undefined}
       />
       <form id={`${prefix}-form`} aria-label={t.posts.draftFormLabel} method="post" onSubmit={handleSubmit}>
         <Panes
@@ -636,14 +634,6 @@ export function PostEditor({
         onOpenChange={setImageDialogOpen}
         prepareInsertion={() => markdownEditorRef.current?.prepareImageInsertion() ?? null}
       />
-
-      {headings.length > 0 && (
-        <TableOfContentsDrawer
-          headings={headings}
-          open={tocDrawerOpen}
-          onOpenChange={setTocDrawerOpen}
-        />
-      )}
 
       <MobileDock
         label={t.posts.editorDockLabel}

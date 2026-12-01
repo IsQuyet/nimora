@@ -1,12 +1,11 @@
 'use client'
 
 import { useRef, useState, type ComponentType, type ReactNode } from 'react'
-import { ListTreeIcon } from 'lucide-react'
-import { MobileDock, MobileDockButton, MobileDockDivider } from '@/components/layout/mobile-dock'
+import { MobileDock, MobileDockDivider } from '@/components/layout/mobile-dock'
 import { Panes } from '@/components/layout/panes'
 import { formatDate, useI18n } from '@/lib/i18n'
 import type { MarkdownHeading } from '@/modules/markdown/headings'
-import { TableOfContents, TableOfContentsDrawer } from '@/modules/markdown/ui/toc'
+import { TableOfContents } from '@/modules/markdown/ui/toc'
 import type { DraftPost, PostContent } from '../model'
 import { readDraftAction } from '../server/actions/writing'
 import type { InlinePostLoaderProps } from './inline-post-loader'
@@ -67,7 +66,6 @@ export function BlogPostInlineShell({
   const articleWrapperRef = useRef<HTMLDivElement>(null)
   const [inlineState, setInlineState] = useState<InlinePhaseState>({ phase: 'reading' })
   const [loadError, setLoadError] = useState<string | null>(null)
-  const [tocDrawerOpen, setTocDrawerOpen] = useState(false)
 
   async function enterInlineEdit() {
     if (inlineState.phase === 'loading') return
@@ -131,7 +129,6 @@ export function BlogPostInlineShell({
         headings={headings}
         sentinelRef={headerRef}
         actions={editButton}
-        onChapterClick={headings.length > 0 ? () => setTocDrawerOpen(true) : undefined}
       />
       <Panes
         split="reading"
@@ -205,25 +202,9 @@ export function BlogPostInlineShell({
         {commentsSlot}
       </Panes>
 
-      {headings.length > 0 && (
-        <TableOfContentsDrawer
-          headings={headings}
-          open={tocDrawerOpen}
-          onOpenChange={setTocDrawerOpen}
-        />
-      )}
-
       <MobileDock label={t.blog.pageDockLabel}>
-        {headings.length > 0 && (
-          <MobileDockButton
-            icon={<ListTreeIcon />}
-            label={t.blog.contentsShort}
-            onClick={() => setTocDrawerOpen(true)}
-          />
-        )}
-        {headings.length > 0 && commentDockSlot && <MobileDockDivider />}
         {commentDockSlot}
-        {(headings.length > 0 || commentDockSlot) && <MobileDockDivider />}
+        {commentDockSlot && <MobileDockDivider />}
         <CopyLinkDockButton />
         <InlineEditDockButton
           loading={inlineState.phase === 'loading'}

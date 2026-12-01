@@ -1,34 +1,35 @@
 'use client'
 
 import { useEffect, useState, type ReactNode, type RefObject } from 'react'
+import { ChevronDownIcon } from 'lucide-react'
 import { useI18n } from '@/lib/i18n'
+import { cn } from '@/lib/utils'
 import type { MarkdownHeading } from '@/modules/markdown/headings'
-import { useActiveHeadingId } from '@/modules/markdown/ui/toc'
+import { HeadingList, useActiveHeadingId } from '@/modules/markdown/ui/toc'
 
 type StickyPostHeaderProps = {
   title: string
   headings: MarkdownHeading[]
   sentinelRef: RefObject<HTMLElement | null>
   actions?: ReactNode
-  /** 移动端点击当前章节名时打开右侧目录抽屉。 */
-  onChapterClick?: () => void
 }
 
 /**
  * 仿照 VS Code Sticky Scroll 的单行吸顶上下文栏：
  * - 当原文章标题仍在视口内时完全隐藏，零额外垂直占用；
- * - 向下滚动越过标题区后，在全站顶栏正下方固定展示单行「文章标题 / 当前章节」与高频操作，不推挤正文排版。
+ * - 向下滚动越过标题区后，在全站顶栏正下方固定展示单行「文章标题 / 当前章节」与高频操作；
+ * - 移动端点击折叠标题栏原地向下展开文章目录（选中即滚并收起），不再占用右侧抽屉或底部胶囊空间。
  */
 export function StickyPostHeader({
   title,
   headings,
   sentinelRef,
   actions,
-  onChapterClick,
 }: StickyPostHeaderProps) {
   const { t } = useI18n()
   const [visible, setVisible] = useState(false)
-  const [activeId] = useActiveHeadingId(headings, { fallbackToFirst: false })
+  const [tocOpen, setTocOpen] = useState(false)
+  const [activeId, setActiveId] = useActiveHeadingId(headings, { fallbackToFirst: false })
 
   useEffect(() => {
     const target = sentinelRef.current
@@ -39,7 +40,9 @@ export function StickyPostHeader({
         const entry = entries[0]
         if (!entry) return
         // 当头部容器底部滚到站点固定顶栏（约 56px）上方之外时显示单行吸顶上下文条
-        setVisible(!entry.isIntersecting && entry.boundingClientRect.bottom < 80)
+        const nextVisible = !entry.isIntersecting && entry.boundingClientRect.bottom < 80
+        setVisible(nextVisible)
+        if (!nextVisible) setTocOpen(false)
       },
       { rootMargin: '-56px 0px 0px 0px', threshold: 0 },
     )
@@ -48,9 +51,41 @@ export function StickyPostHeader({
     return () => observer.disconnect()
   }, [sentinelRef])
 
+  useEffect(() => {
+    if (!tocOpen) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setTocOpen(false)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [tocOpen])
+
   if (!visible) return null
 
   const activeHeading = activeId ? headings.find(item => item.id === activeId) : null
+  const canExpandToc = headings.length > 0
+
+  const barTitle = (
+    <div className="flex min-w-0 items-center gap-1.5 text-sm">
+      <span
+        className={
+          activeHeading
+            ? 'max-w-[46%] shrink-0 truncate font-medium text-foreground sm:max-w-[55%]'
+            : 'truncate font-medium text-foreground'
+        }
+      >
+        {title || t.posts.untitled}
+      </span>
+      {activeHeading && (
+        <>
+          <span aria-hidden="true" className="shrink-0 text-muted-foreground">/</span>
+          <span className="min-w-0 flex-1 truncate text-muted-foreground">
+            {activeHeading.text}
+          </span>
+        </>
+      )}
+    </div>
+  )
 
   return (
     <div
@@ -58,43 +93,66 @@ export function StickyPostHeader({
       aria-label={title || t.posts.untitled}
       className="fixed inset-x-0 top-(--header-height) z-30 border-b border-border/80 bg-background/92 backdrop-blur-md"
     >
+      {tocOpen && canExpandToc && (
+        <div
+          aria-hidden="true"
+          onClick={() => setTocOpen(false)}
+          className="fixed inset-x-0 bottom-0 top-(--header-height) -z-10 bg-overlay/35 md:hidden"
+        />
+      )}
       <div className="canvas py-1.5">
         <div className="canvas-grid">
           <div className="col-span-full flex min-h-8 items-center justify-between gap-2 sm:gap-3 md:col-span-8 lg:col-span-7 lg:col-start-3">
-            <div className="flex min-w-0 flex-1 items-center gap-1.5 text-sm">
-              <span
-                className={
+            {canExpandToc ? (
+              <button
+                type="button"
+                aria-expanded={tocOpen}
+                aria-label={
                   activeHeading
-                    ? 'max-w-[46%] shrink-0 truncate font-medium text-foreground sm:max-w-[55%]'
-                    : 'truncate font-medium text-foreground'
+                    ? `${t.blog.tableOfContents}: ${activeHeading.text}`
+                    : t.blog.tableOfContents
                 }
+                onClick={() => setTocOpen(open => !open)}
+                className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left md:pointer-events-none md:cursor-default"
               >
-                {title || t.posts.untitled}
-              </span>
-              {activeHeading && (
-                <>
-                  <span aria-hidden="true" className="shrink-0 text-muted-foreground">/</span>
-                  {onChapterClick ? (
-                    <button
-                      type="button"
-                      onClick={onChapterClick}
-                      aria-label={`${t.blog.openTocDrawer}: ${activeHeading.text}`}
-                      className="min-w-0 flex-1 cursor-pointer truncate text-left text-muted-foreground transition-colors hover:text-foreground md:pointer-events-none md:cursor-default"
-                    >
-                      {activeHeading.text}
-                    </button>
-                  ) : (
-                    <span className="min-w-0 flex-1 truncate text-muted-foreground">
-                      {activeHeading.text}
-                    </span>
+                <div className="min-w-0 flex-1">{barTitle}</div>
+                <ChevronDownIcon
+                  aria-hidden="true"
+                  className={cn(
+                    'size-4 shrink-0 text-muted-foreground transition-transform duration-200 md:hidden',
+                    tocOpen && 'rotate-180 text-foreground',
                   )}
-                </>
-              )}
-            </div>
+                />
+              </button>
+            ) : (
+              <div className="min-w-0 flex-1">{barTitle}</div>
+            )}
             {actions && <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">{actions}</div>}
           </div>
         </div>
       </div>
+      {tocOpen && canExpandToc && (
+        <div className="border-t border-border/70 bg-background/95 md:hidden">
+          <nav
+            aria-label={t.blog.tableOfContents}
+            className="canvas max-h-[60dvh] overflow-y-auto py-3"
+          >
+            <HeadingList
+              headings={headings}
+              activeId={activeId}
+              onSelect={selectedId => {
+                setActiveId(selectedId)
+                setTocOpen(false)
+                window.requestAnimationFrame(() => {
+                  document
+                    .getElementById(selectedId)
+                    ?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+                })
+              }}
+            />
+          </nav>
+        </div>
+      )}
     </div>
   )
 }

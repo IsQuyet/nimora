@@ -65,7 +65,7 @@ export function pickActiveHeadingId(headings: MarkdownHeading[]): string | null 
   return active
 }
 
-function HeadingList({
+export function HeadingList({
   headings,
   activeId,
   onSelect,

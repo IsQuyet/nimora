@@ -87,5 +87,18 @@ describe('StickyPostHeader', () => {
     const headingLabel = within(region).getByText('First section')
     expect(headingLabel.className).not.toContain('hidden')
     expect(region.textContent).toContain('/')
+
+    // 点击吸顶折叠标题栏直接就地向下展开目录，选中章节后收起并滚动定位
+    const scrollIntoViewSpy = vi.fn()
+    document.getElementById('sec-2')!.scrollIntoView = scrollIntoViewSpy
+    const tocToggle = within(region).getByRole('button', { name: 'On this page: First section' })
+    expect(tocToggle.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(tocToggle)
+    expect(tocToggle.getAttribute('aria-expanded')).toBe('true')
+
+    const nav = within(region).getByRole('navigation', { name: 'On this page' })
+    fireEvent.click(within(nav).getByRole('link', { name: 'Second section' }))
+    expect(tocToggle.getAttribute('aria-expanded')).toBe('false')
+    expect(scrollIntoViewSpy).toHaveBeenCalledTimes(1)
   })
 })
