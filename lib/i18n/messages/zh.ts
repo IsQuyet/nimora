@@ -178,6 +178,10 @@ export const zhMessages: Messages = {
     publicDescSite: '以只读方式了解已发布文章、画廊作品与作者资料。',
     guestSignInTitle: '登录后使用站点智能体',
     guestSignInDesc: '使用 GitHub 账号登录后，即可在限定额度内向站点只读智能体提问。',
+    guestPublicModelsAvailable: (models: string[]) =>
+      `当前可用公开模型：${models.join('、')}`,
+    guestPublicModelsReady: '当前已有可用公开模型。',
+    guestNoPublicModels: '当前暂无可用公开模型。',
     blockedTitle: '智能体对话权限已受限',
     blockedDesc: '你的账号已被站点管理员限制使用智能体。',
     newConversation: '新建对话',

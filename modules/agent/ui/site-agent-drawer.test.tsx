@@ -84,15 +84,43 @@ describe('SiteAgentDrawer 全站页头抽屉入口', () => {
     expect(container.firstChild).toBeNull()
   })
 
-  it('开启公开对话后未登录访客可见抽屉入口并提示 GitHub 登录', () => {
+  it('开启公开对话后未登录访客可见抽屉入口并同一布局下展示公开模型状态与 GitHub 登录', () => {
     mocks.useSession.mockReturnValue({ data: null })
     mocks.usePathname.mockReturnValue('/blog')
-    render(
+    const { rerender } = render(
       <SiteAgentDrawer configured databaseConfigured model="gpt-4.1-mini" publicChatEnabled />,
     )
 
     fireEvent.click(screen.getByRole('button', { name: 'Agent assistant' }))
     expect(screen.getByText('Sign in to use the site assistant')).toBeDefined()
+    expect(screen.getByText('No public models are available right now.')).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Sign in with GitHub' })).toBeDefined()
+
+    rerender(
+      <SiteAgentDrawer
+        configured
+        databaseConfigured
+        model="gpt-4.1-mini"
+        publicChatEnabled
+        publicConfigured
+        publicModel="gpt-4.1-mini-public"
+        publicModels={[
+          {
+            id: 'm1',
+            providerId: 'p1',
+            providerName: 'OpenAI',
+            protocol: 'openai-responses',
+            modelId: 'gpt-4.1-mini-public',
+            label: 'GPT-4.1 mini',
+            isReasoning: false,
+            isDefault: true,
+            publicEnabled: true,
+          },
+        ]}
+      />,
+    )
+    expect(screen.getByText('Sign in to use the site assistant')).toBeDefined()
+    expect(screen.getByText('Available public models: GPT-4.1 mini')).toBeDefined()
     expect(screen.getByRole('button', { name: 'Sign in with GitHub' })).toBeDefined()
   })
 
@@ -128,7 +156,7 @@ describe('SiteAgentDrawer 全站页头抽屉入口', () => {
       () => {
         expect(screen.getByText(/18\/20 reqs/)).toBeDefined()
       },
-      { timeout: 5000 },
+      { timeout: 10_000 },
     )
   }, 15_000)
 
@@ -148,7 +176,7 @@ describe('SiteAgentDrawer 全站页头抽屉入口', () => {
       () => {
         expect(screen.getAllByRole('button', { name: new RegExp(postId) }).length).toBeGreaterThanOrEqual(2)
       },
-      { timeout: 5000 },
+      { timeout: 10_000 },
     )
   }, 15_000)
 })

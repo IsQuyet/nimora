@@ -225,6 +225,11 @@ export function SiteAgentDrawer({
   const resolvedPublicConfigured = fetchedPublic?.configured ?? publicConfigured
   const resolvedPublicModel = fetchedPublic?.defaultModel ?? publicModel
   const resolvedPublicModels = fetchedPublic?.models ?? publicModels
+  const publicModelSummary = resolvedPublicConfigured
+    ? resolvedPublicModels.length > 0
+      ? t.agent.guestPublicModelsAvailable(resolvedPublicModels.map(item => item.label || item.modelId))
+      : t.agent.guestPublicModelsReady
+    : t.agent.guestNoPublicModels
 
   function handleDraftSaved(saved: { id: string }) {
     window.dispatchEvent(new CustomEvent('nimora:draft-saved', { detail: { postId: saved.id } }))
@@ -272,6 +277,9 @@ export function SiteAgentDrawer({
               <p className="text-base font-medium text-foreground">{t.agent.guestSignInTitle}</p>
               <p className="text-sm leading-relaxed text-muted-foreground">
                 {t.agent.guestSignInDesc}
+              </p>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {publicModelSummary}
               </p>
             </div>
             <AuthButton

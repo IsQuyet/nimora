@@ -181,6 +181,10 @@ export const enMessages = {
     guestSignInTitle: 'Sign in to use the site assistant',
     guestSignInDesc:
       'Sign in with your GitHub account to chat with public read-only models about published articles, gallery works, and projects.',
+    guestPublicModelsAvailable: (models: string[]) =>
+      `Available public models: ${models.join(', ')}`,
+    guestPublicModelsReady: 'Public read-only models are available.',
+    guestNoPublicModels: 'No public models are available right now.',
     blockedTitle: 'AI chat access restricted',
     blockedDesc: 'Your account has been restricted by the site administrator from using the AI assistant.',
     newConversation: 'New conversation',
@@ -1121,6 +1125,9 @@ export type Messages = {
     publicDescSite: string
     guestSignInTitle: string
     guestSignInDesc: string
+    guestPublicModelsAvailable: (models: string[]) => string
+    guestPublicModelsReady: string
+    guestNoPublicModels: string
     blockedTitle: string
     blockedDesc: string
     newConversation: string
