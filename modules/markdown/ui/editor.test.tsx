@@ -1,5 +1,5 @@
 import { createRef } from 'react'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { MarkdownEditor, type MarkdownEditorHandle } from './editor'
 
@@ -404,5 +404,30 @@ describe('Markdown Tiptap WYSIWYG 编辑器', () => {
     await waitFor(() => {
       expect(container.querySelectorAll('[data-diff-gutter], [data-diff-delete]')).toHaveLength(0)
     })
+  })
+
+  it('表格操作栏通过浮动 BubbleMenu 贴近表格显现，不占用正文上方静态流空间', async () => {
+    const editorRef = createRef<MarkdownEditorHandle>()
+    const source = ['Intro paragraph', '', 'Tail paragraph'].join('\n')
+    const { container } = render(
+      <>
+        <label id="body-label">Body</label>
+        <MarkdownEditor ref={editorRef} id="body" labelId="body-label" variant="inline" chromeless value={source} onChange={() => {}} />
+      </>,
+    )
+
+    const dom = await visualTextbox()
+    await waitFor(() => expect(dom.textContent).toContain('Intro paragraph'))
+
+    // 通过块菜单插入真实表格，光标自动落入首个单元格，触发 table BubbleMenu 浮动工具栏
+    act(() => editorRef.current?.toggleInsertMenu())
+    await screen.findByRole('listbox', { name: 'Insert Markdown block' })
+    fireEvent.mouseDown(screen.getByRole('option', { name: /Table/ }))
+
+    const tableToolbar = await screen.findByRole('toolbar', { name: 'Table tools' }, { timeout: 2000 })
+    expect(within(tableToolbar).getByRole('button', { name: '+ Row' })).toBeDefined()
+    expect(within(tableToolbar).getByRole('button', { name: 'Delete table' })).toBeDefined()
+    // 验证 EditorContent 上方不存在静态流式表格工具栏
+    expect(container.querySelectorAll('.mb-3')).toHaveLength(0)
   })
 })

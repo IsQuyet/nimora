@@ -200,7 +200,6 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
   const [linkInputOpen, setLinkInputOpen] = useState(false)
   const [linkHref, setLinkHref] = useState('')
   const [mathTarget, setMathTarget] = useState<MathEditTarget | null>(null)
-  const [inTable, setInTable] = useState(false)
 
   const slashMenuRef = useRef<HTMLDivElement>(null)
   const insertAnchorRef = useRef<HTMLElement | null>(null)
@@ -477,7 +476,6 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
 
   const refreshEditorUi = useCallback(() => {
     if (!editor || editor.isDestroyed) return
-    setInTable(editor.isActive('table'))
 
     const match = getTiptapSlashMatch(editor.state)
     const host = containerRef.current
@@ -795,39 +793,6 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         </div>
       )}
 
-      {viewMode === 'visual' && inTable && editor && (
-        <div className="mb-3 flex flex-wrap items-center gap-1 rounded-lg border border-border bg-muted/40 px-2.5 py-1.5 text-sm">
-          <Button type="button" size="sm" variant="ghost" onClick={() => editor.chain().focus().addRowAfter().run()}>
-            <PlusIcon />
-            {t.editor.addRow}
-          </Button>
-          <Button type="button" size="sm" variant="ghost" onClick={() => editor.chain().focus().deleteRow().run()}>
-            <MinusIcon />
-            {t.editor.deleteRow}
-          </Button>
-          <span aria-hidden="true" className="mx-0.5 h-3.5 w-px bg-border" />
-          <Button type="button" size="sm" variant="ghost" onClick={() => editor.chain().focus().addColumnAfter().run()}>
-            <PlusIcon />
-            {t.editor.addColumn}
-          </Button>
-          <Button type="button" size="sm" variant="ghost" onClick={() => editor.chain().focus().deleteColumn().run()}>
-            <MinusIcon />
-            {t.editor.deleteColumn}
-          </Button>
-          <span aria-hidden="true" className="mx-0.5 h-3.5 w-px bg-border" />
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            className="text-destructive hover:text-destructive"
-            onClick={() => editor.chain().focus().deleteTable().run()}
-          >
-            <Trash2Icon />
-            {t.editor.deleteTable}
-          </Button>
-        </div>
-      )}
-
       {viewMode === 'visual' && mathTarget && (
         <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs">
           <label htmlFor={`${id}-math-input`} className="font-medium text-foreground">
@@ -871,16 +836,81 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       )}
 
       {editor && viewMode === 'visual' && (
-        <BubbleMenu
-          editor={editor}
-          options={{ placement: 'top', offset: 8 }}
-          shouldShow={({ editor: activeEditor, state }) => {
-            if (!activeEditor.isEditable || viewMode !== 'visual') return false
-            if (state.selection.empty) return false
-            if (activeEditor.isActive('codeBlock')) return false
-            return true
-          }}
-        >
+        <>
+          <BubbleMenu
+            pluginKey="tableBubbleMenu"
+            editor={editor}
+            updateDelay={50}
+            options={{ placement: 'top-start', offset: 6 }}
+            getReferencedVirtualElement={() => {
+              if (!editor || editor.isDestroyed) return null
+              try {
+                const domInfo = editor.view.domAtPos(editor.state.selection.from)
+                const node = domInfo.node
+                const element = node instanceof HTMLElement ? node : node.parentElement
+                const tableEl = element?.closest('table') ?? element?.closest('.tableWrapper')
+                if (!tableEl) return null
+                return {
+                  getBoundingClientRect: () => tableEl.getBoundingClientRect(),
+                  getClientRects: () => tableEl.getClientRects(),
+                }
+              } catch {
+                return null
+              }
+            }}
+            shouldShow={({ editor: activeEditor, state }) => {
+              if (!activeEditor.isEditable || viewMode !== 'visual') return false
+              if (!activeEditor.isActive('table')) return false
+              return state.selection.empty || '$anchorCell' in state.selection
+            }}
+          >
+            <div
+              role="toolbar"
+              aria-label={t.editor.tableToolbarLabel}
+              className="flex flex-wrap items-center gap-0.5 rounded-xl border border-border bg-popover p-1 text-xs text-popover-foreground shadow-lg"
+            >
+              <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => editor.chain().focus().addRowAfter().run()}>
+                <PlusIcon />
+                {t.editor.addRow}
+              </Button>
+              <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => editor.chain().focus().deleteRow().run()}>
+                <MinusIcon />
+                {t.editor.deleteRow}
+              </Button>
+              <span aria-hidden="true" className="mx-0.5 h-3.5 w-px bg-border" />
+              <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => editor.chain().focus().addColumnAfter().run()}>
+                <PlusIcon />
+                {t.editor.addColumn}
+              </Button>
+              <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => editor.chain().focus().deleteColumn().run()}>
+                <MinusIcon />
+                {t.editor.deleteColumn}
+              </Button>
+              <span aria-hidden="true" className="mx-0.5 h-3.5 w-px bg-border" />
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="h-7 px-2 text-xs text-destructive hover:text-destructive"
+                onClick={() => editor.chain().focus().deleteTable().run()}
+              >
+                <Trash2Icon />
+                {t.editor.deleteTable}
+              </Button>
+            </div>
+          </BubbleMenu>
+
+          <BubbleMenu
+            pluginKey="textBubbleMenu"
+            editor={editor}
+            options={{ placement: 'top', offset: 8 }}
+            shouldShow={({ editor: activeEditor, state }) => {
+              if (!activeEditor.isEditable || viewMode !== 'visual') return false
+              if (state.selection.empty || '$anchorCell' in state.selection) return false
+              if (activeEditor.isActive('codeBlock')) return false
+              return true
+            }}
+          >
           <div className="flex flex-wrap items-center gap-0.5 rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-lg">
             {linkInputOpen ? (
               <div className="flex items-center gap-1 px-1">
@@ -1015,7 +1045,8 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
               </>
             )}
           </div>
-        </BubbleMenu>
+          </BubbleMenu>
+        </>
       )}
 
       <div

@@ -730,6 +730,7 @@ export const zhMessages: Messages = {
     addColumn: '+ 列',
     deleteColumn: '- 列',
     deleteTable: '删表',
+    tableToolbarLabel: '表格操作',
     uploadingImage: '正在上传粘贴的图片…',
     uploadImageFailed: '粘贴或拖拽上传图片失败，请重试。',
     unsupportedImageType: '不支持的图片格式。',

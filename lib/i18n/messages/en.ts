@@ -746,6 +746,7 @@ export const enMessages = {
     addColumn: '+ Col',
     deleteColumn: '- Col',
     deleteTable: 'Delete table',
+    tableToolbarLabel: 'Table tools',
     uploadingImage: 'Uploading pasted image…',
     uploadImageFailed: 'Could not upload pasted or dropped image.',
     unsupportedImageType: 'Unsupported image format.',
