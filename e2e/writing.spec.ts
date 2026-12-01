@@ -156,8 +156,7 @@ test('手机宽度下 Markdown 编辑、离开和明确发布保持原有写作�
   const dimensions = await page.evaluate(() => ({ width: window.innerWidth, scrollWidth: document.documentElement.scrollWidth }))
   expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.width)
   await localSaved(page)
-  const localDraft = (await copies(page)).find(copy => copy.postId === id)
-  expect(localDraft?.content.body).toBe(liveMarkdown)
+  await expect.poll(async () => (await copies(page)).find(copy => copy.postId === id)?.content.body).toBe(liveMarkdown)
   await page.waitForTimeout(1500)
   expect(await snapshot(runtime, id)).toEqual(checkpoint)
   expect(writes).toHaveLength(1)
@@ -641,6 +640,7 @@ test('未保存时当前链接离开可取消，下载只取已保存正文，�
   }
   page.on('dialog', dismissUnexpected)
   try {
+    await page.getByRole('button', { name: /^History/ }).click()
     const downloading = page.waitForEvent('download')
     await page.getByRole('link', { name: 'Download saved draft', exact: true }).click()
     const download = await downloading
@@ -648,6 +648,8 @@ test('未保存时当前链接离开可取消，下载只取已保存正文，�
     const source = await downloadText(download)
     expect(source).toContain('Last explicitly saved body')
     expect(source).not.toContain('Protected unsubmitted local text')
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toBeHidden()
     expect(await snapshot(runtime, draft.id)).toEqual(baseline)
     expect(writes).toHaveLength(0)
 
@@ -789,6 +791,7 @@ test('明确 Save 已提交但响应丢失，关页恢复只 inspect 原回执�
   expect(committed.receipts.map(receipt => receipt.operationId)).toEqual([submitted.operationId])
   await page.getByLabel('Body', { exact: true }).fill('Newer local text after lost response')
   await localSaved(page)
+  await expect.poll(async () => (await copies(page)).find(copy => copy.postId === id && copy.pending?.operationId === submitted.operationId)?.content.body).toBe('Newer local text after lost response')
   const original = (await copies(page)).find(copy => copy.postId === id && copy.pending?.operationId === submitted.operationId)
   assert.ok(original)
   expect(original.remote).toBeNull()

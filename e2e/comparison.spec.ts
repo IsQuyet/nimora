@@ -48,7 +48,7 @@ test('后台历史工作台默认展示 GitHub 左右源码对比并支持切换
   await page.getByRole('button', { name: 'Source', exact: true }).click()
   await page.getByLabel('Body', { exact: true }).fill('# Updated body\n\nNew text line')
   await uploadPost(page, 'save')
-  await expect(page.getByText('Saved to server.')).toBeVisible()
+  await expect(page.getByText('Draft saved.')).toBeVisible()
 
   await page.goto(`/admin/posts/${published.id}/history`)
   const comparison = page.getByRole('region', { name: 'Rendered version comparison' })

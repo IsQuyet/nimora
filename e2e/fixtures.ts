@@ -51,6 +51,7 @@ export async function uploadPost(page: Page, intent: 'save' | 'publish') {
   await page.getByRole('button', { name: 'Upload', exact: true }).and(page.locator(':visible')).first().click()
   const dialog = page.getByRole('dialog', { name: 'Upload changes' })
   await dialog.getByRole('button', { name: intent === 'save' ? /^Record/ : /^Publish/ }).click()
+  await expect(dialog).toBeHidden()
 }
 
 export async function signIn(page: Page, origin: string) {
@@ -151,6 +152,8 @@ export const test = base.extend<{ login: () => Promise<void>; checkBrowser: void
         NEXT_TELEMETRY_DISABLED: '1',
         SITE_URL: origin,
         DATABASE_URL: databaseUrl,
+        // PGliteSocketServer 单引擎下限制服务端连接池为单连接排队，避免并发扩展协议交错覆写未命名预处理语句 ""
+        DATABASE_POOL_MAX: '1',
         DATA_DIR: dataDirectory,
         GITHUB_CLIENT_ID: 'local-e2e-client',
         GITHUB_CLIENT_SECRET: 'local-e2e-client-secret',

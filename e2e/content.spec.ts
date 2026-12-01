@@ -14,9 +14,8 @@ async function openNewDraft(page: Page) {
 
 async function fillRawMarkdownBody(page: Page, body: string) {
   const sourceBtn = page.getByRole('button', { name: 'Source', exact: true })
-  if (await sourceBtn.isVisible()) {
-    await sourceBtn.click()
-  }
+  await sourceBtn.click()
+  await expect(sourceBtn).toHaveAttribute('aria-pressed', 'true')
   await page.getByLabel('Body', { exact: true }).fill(body)
 }
 

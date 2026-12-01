@@ -103,7 +103,9 @@ test('普通 GitHub 用户评论（默认仅本人与作者可见）到管理员
   await adminContext.close()
 
   await page.reload()
+  await page.getByRole('button', { name: 'View & comment', exact: true }).click()
   await expect(commentsSection.getByText('Nested follow-up flattened')).toBeVisible()
+  await page.keyboard.press('Escape')
 
   const agentTrigger = page.getByRole('button', { name: 'Agent assistant', exact: true })
   await expect(agentTrigger).toBeVisible()
@@ -115,8 +117,10 @@ test('普通 GitHub 用户评论（默认仅本人与作者可见）到管理员
   // 5. 切换站点语言为简体中文并在刷新后持久化
   await page.getByRole('button', { name: 'Language', exact: true }).click()
   await page.getByRole('menuitemradio', { name: '简体中文', exact: true }).click()
+  await page.getByRole('button', { name: '查看与发表评论', exact: true }).click()
   await expect(page.getByRole('heading', { name: '评论' })).toBeVisible()
   await expect(page.getByRole('button', { name: '发表评论', exact: true })).toBeVisible()
   await page.reload()
+  await page.getByRole('button', { name: '查看与发表评论', exact: true }).click()
   await expect(page.getByRole('heading', { name: '评论' })).toBeVisible()
 })

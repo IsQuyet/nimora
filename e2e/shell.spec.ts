@@ -69,7 +69,7 @@ test('访客从页头进入登录页，管理员从页头菜单进入管理、�
   await expect(page).toHaveURL(/\/admin\/login$/)
 })
 
-test('文章页在宽屏显示停靠目录并随跳转高亮，在窄屏折叠在正文上方', async ({ page, runtime }) => {
+test('文章页在宽屏显示停靠目录并随跳转高亮，在窄屏通过吸顶标题栏下拉展开', async ({ page, runtime }) => {
   const fillers = Array.from({ length: 18 }, (_, index) => `Paragraph ${index + 1} with enough content to create scroll distance.`).join('\n\n')
   const post = await withWritingStore(runtime, async writer => {
     const draft = await createTestDraft(writer, {
@@ -91,9 +91,10 @@ test('文章页在宽屏显示停靠目录并随跳转高亮，在窄屏折叠�
 
   await page.setViewportSize(phone)
   await expect(desktopToc).toBeHidden()
-  const summary = page.locator('details > summary', { hasText: 'On this page' })
-  await expect(summary).toBeVisible()
-  await summary.click()
+  await page.evaluate(() => window.scrollTo(0, 700))
+  const tocToggle = page.getByRole('button', { name: /^On this page/ })
+  await expect(tocToggle).toBeVisible()
+  await tocToggle.click()
   const mobileToc = page.getByRole('navigation', { name: 'On this page' })
   await expect(mobileToc).toBeVisible()
   await mobileToc.getByRole('link', { name: 'First section', exact: true }).click()

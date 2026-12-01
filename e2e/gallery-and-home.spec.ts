@@ -77,8 +77,8 @@ test('画廊从草稿到公开灯箱与详情页，以及首页独立策展控�
     expect(await publicPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 
     await publicPage.setViewportSize({ width: 1280, height: 800 })
-    await expect(publicPage.getByRole('link', { name: 'Harbor Dawn', exact: true })).toBeVisible()
-    await expect(publicPage.getByRole('link', { name: 'Night Tram', exact: true })).toBeVisible()
+    await expect(publicPage.getByRole('link', { name: /^Harbor Dawn/ })).toBeVisible()
+    await expect(publicPage.getByRole('link', { name: /^Night Tram/ })).toBeVisible()
 
     await publicPage.getByRole('button', { name: 'Preview Night Tram', exact: true }).click()
     const dialog = publicPage.getByRole('dialog')
@@ -121,8 +121,8 @@ test('画廊从草稿到公开灯箱与详情页，以及首页独立策展控�
     const homePage = await homeReader.newPage()
     await homePage.goto(`${runtime.origin}/`)
     const featuredGallery = homePage.getByRole('list', { name: 'Featured gallery' })
-    await expect(featuredGallery.getByRole('link', { name: 'Harbor Dawn', exact: true })).toBeVisible()
-    await expect(featuredGallery.getByRole('link', { name: 'Night Tram', exact: true })).toHaveCount(0)
+    await expect(featuredGallery.getByRole('link', { name: /^Harbor Dawn/ })).toBeVisible()
+    await expect(featuredGallery.getByRole('link', { name: /^Night Tram/ })).toHaveCount(0)
     await expect(homePage.getByRole('heading', { name: 'Work experience' })).toHaveCount(0)
 
     await featuredGallery.getByRole('button', { name: 'Preview Harbor Dawn', exact: true }).click()
