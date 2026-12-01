@@ -37,7 +37,8 @@ async function localCopy(page: Page, postId: string) {
 }
 
 async function openImageAndSelectFile(page: Page, name: string) {
-  await page.getByRole('button', { name: 'Image', exact: true }).click()
+  await page.getByRole('button', { name: 'Insert', exact: true }).click()
+  await page.getByRole('option', { name: /Image/ }).click()
   const dialog = page.getByRole('dialog', { name: 'Insert image' })
   await expect(dialog).toBeVisible()
   await dialog.getByLabel('Choose image', { exact: true }).setInputFiles({

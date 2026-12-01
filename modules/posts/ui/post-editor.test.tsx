@@ -10,7 +10,6 @@ import { useWritingSession } from './use-writing-session'
 
 function render(ui: ReactNode) { return renderComponent(ui, { wrapper: WritingSessionsProvider }) }
 const routing = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn() }))
-const comparisonAction = vi.hoisted(() => ({ read: vi.fn() }))
 vi.mock('next/navigation', async importOriginal => ({ ...await importOriginal<typeof import('next/navigation')>(), useRouter: () => routing }))
 const local = vi.hoisted(() => ({ copies: new Map<string, RecoveryCopy>(), failure: false }))
 vi.mock('../recovery-store', () => ({
@@ -25,25 +24,25 @@ vi.mock('../recovery-store', () => ({
   }),
 }))
 vi.mock('@/modules/markdown/ui/editor', () => ({
-  MarkdownEditor: ({ id, labelId, value, onChange }: {
+  MarkdownEditor: ({ id, labelId, value, onChange, diffBaseline, showDiffGutter }: {
     id: string
     labelId: string
     value: string
     onChange: (value: string) => void
+    diffBaseline?: string | null
+    showDiffGutter?: boolean
   }) => (
-    <textarea id={id} aria-labelledby={labelId} value={value} onChange={event => onChange(event.target.value)} />
+    <textarea
+      id={id}
+      aria-labelledby={labelId}
+      data-diff-baseline={diffBaseline ?? ''}
+      data-show-diff-gutter={String(showDiffGutter ?? true)}
+      value={value}
+      onChange={event => onChange(event.target.value)}
+    />
   ),
 }))
 vi.mock('./version-comparison', () => ({
-  MarkdownComparison: ({ published, compared }: {
-    published: { title: string; description: string; body: string } | null
-    compared: { title: string; description: string; body: string }
-  }) => (
-    <section aria-label="Rendered version comparison">
-      {published && <article aria-label="Published version"><p>{published.title}</p><p>{published.description}</p><p>{published.body}</p></article>}
-      <article aria-label="Current editor text"><p>{compared.title}</p><p>{compared.description}</p><p>{compared.body}</p></article>
-    </section>
-  ),
   MarkdownVisualBlockDiff: ({ before, after }: { before: string; after: string }) => (
     <div>{`${before} -> ${after}`}</div>
   ),
@@ -52,7 +51,6 @@ vi.mock('./version-comparison', () => ({
   ),
 }))
 const historyAction = vi.hoisted(() => ({ list: vi.fn(), readSnapshot: vi.fn() }))
-vi.mock('../server/actions/comparison', () => ({ readPublishedPostAction: comparisonAction.read }))
 vi.mock('../server/actions/history', () => ({
   listRevisionDrawerAction: historyAction.list,
   readRevisionSnapshotAction: historyAction.readSnapshot,
@@ -112,7 +110,6 @@ function copy(bodyText: string, pending: WritingCommand | null = null): Recovery
 beforeEach(() => {
   routing.replace.mockReset().mockImplementation((url: string) => window.history.replaceState(null, '', url))
   routing.push.mockReset()
-  comparisonAction.read.mockReset().mockResolvedValue({ status: 'success', value: published })
   historyAction.list.mockReset().mockResolvedValue({
     status: 'success',
     value: {
@@ -446,61 +443,29 @@ describe('明确保存与本机恢复编辑器', () => {
     expect(write).not.toHaveBeenCalled()
   })
 
-  it('对照当前未保存文本与当前发布版时只读取服务器，不保存草稿', async () => {
-    render(<PostEditor postId={id} initial={initial} transport={connection} />)
+  it('编辑工具栏收敛为插入块、Visual/Source 与历史入口，不再展示重复图片或内嵌对比按钮，且透传 Gutter 基线', async () => {
+    render(<PostEditor postId={id} initial={initial} publishedContent={published} transport={connection} />)
     await ready()
-    fireEvent.click(screen.getByRole('button', { name: 'A draft' }))
-    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Local title' } })
-    fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'Local summary' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
-    fireEvent.change(body(), { target: { value: 'Local body' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Compare with published' }))
 
-    const comparison = await screen.findByRole('region', { name: 'Rendered version comparison' })
-    const before = within(comparison).getByRole('article', { name: 'Published version' })
-    const after = within(comparison).getByRole('article', { name: 'Current editor text' })
-    expect(within(before).getByText('Published title')).toBeDefined()
-    expect(within(before).getByText('Published summary')).toBeDefined()
-    expect(within(before).getByText('# Published body')).toBeDefined()
-    expect(within(after).getByText('Local title')).toBeDefined()
-    expect(within(after).getByText('Local summary')).toBeDefined()
-    expect(within(after).getByText('Local body')).toBeDefined()
-    expect(comparisonAction.read).toHaveBeenCalledExactlyOnceWith(id)
+    const toolbar = screen.getByRole('toolbar', { name: 'Markdown formatting' })
+    expect(within(toolbar).getByRole('button', { name: 'Insert' })).toBeDefined()
+    expect(within(toolbar).getByRole('button', { name: 'Visual' })).toBeDefined()
+    expect(within(toolbar).getByRole('button', { name: 'Source' })).toBeDefined()
+    expect(within(toolbar).getByRole('button', { name: /^History/ })).toBeDefined()
+    // Visual 模式下不重复展示独立图片按钮与已下线的对比面板入口
+    expect(within(toolbar).queryByRole('button', { name: 'Image' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Compare with published' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Revision history' })).toBeNull()
+
+    expect(body().dataset.diffBaseline).toBe(published.body)
+    expect(body().dataset.showDiffGutter).toBe('true')
     expect(write).not.toHaveBeenCalled()
     expect(server).toEqual(initial)
-  })
 
-  it('对照打开后的连续输入不逐次进入对照，停顿后显示最后的文本', async () => {
-    render(<PostEditor postId={id} initial={initial} transport={connection} />)
-    await ready()
-    fireEvent.change(body(), { target: { value: 'Opened body' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Compare with published' }))
-    const comparison = await screen.findByRole('region', { name: 'Rendered version comparison' })
-    const after = within(comparison).getByRole('article', { name: 'Current editor text' })
-    expect(within(after).getByText('Opened body')).toBeDefined()
-    const seen: string[] = []
-    const observer = new MutationObserver(() => seen.push(after.textContent ?? ''))
-    observer.observe(after, { childList: true, subtree: true, characterData: true })
-
-    fireEvent.change(body(), { target: { value: 'Typing one' } })
-    fireEvent.change(body(), { target: { value: 'Typing two' } })
-    expect(within(after).getByText('Opened body')).toBeDefined()
-    expect(await within(after).findByText('Typing two')).toBeDefined()
-    observer.disconnect()
-    expect(seen.some(text => text.includes('Typing one'))).toBe(false)
-    expect(write).not.toHaveBeenCalled()
-  })
-
-  it('发布版读取失败时保留输入并向用户显示错误，不触发保存', async () => {
-    comparisonAction.read.mockResolvedValueOnce({ status: 'error', message: 'Could not load the published version.' })
-    render(<PostEditor postId={id} initial={initial} transport={connection} />)
-    await ready()
-    fireEvent.change(body(), { target: { value: 'Still local' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Compare with published' }))
-
-    expect((await screen.findByRole('alert')).textContent).toContain('Could not load the published version.')
-    expect(body().value).toBe('Still local')
-    expect(write).not.toHaveBeenCalled()
+    // 切到 Source 模式时可从工具栏直接触发插图，同时保持非破坏编辑
+    fireEvent.click(within(toolbar).getByRole('button', { name: 'Source' }))
+    expect(within(toolbar).getByRole('button', { name: 'Image' })).toBeDefined()
+    expect(within(toolbar).queryByRole('button', { name: 'Insert' })).toBeNull()
   })
 
   it('保留输入的 Markdown 原文且不因编辑而保存到服务器', async () => {

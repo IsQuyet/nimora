@@ -8,7 +8,6 @@ import {
   ArrowLeftIcon,
   ChevronLeftIcon,
   Code2Icon,
-  Columns2Icon,
   CopyPlusIcon,
   ExternalLinkIcon,
   HistoryIcon,
@@ -22,7 +21,6 @@ import {
   SaveIcon,
   SendIcon,
   SlidersHorizontalIcon,
-  XIcon,
 } from 'lucide-react'
 import {
   AlertDialog,
@@ -49,9 +47,7 @@ import { MarkdownEditor, type EditorViewMode, type MarkdownEditorHandle } from '
 import { TableOfContents, TableOfContentsDrawer } from '@/modules/markdown/ui/toc'
 import { formatMarkdownImage, mediaImageFormats } from '@/modules/media/model'
 import { uploadMediaFile } from '@/modules/media/upload-client'
-import { publishedPostReadSchema } from '../comparison'
-import { isValidCoverImage, samePostContent, type DraftPost, type PostContent, type PublishedPost } from '../model'
-import { readPublishedPostAction } from '../server/actions/comparison'
+import { isValidCoverImage, samePostContent, type DraftPost, type PostContent } from '../model'
 import { inspectDraftOperationAction, readDraftAction, writeDraftAction } from '../server/actions/writing'
 import type { WritingTransport } from '../writing'
 import { PostImageDialog } from './post-image-dialog'
@@ -60,7 +56,6 @@ import { PostVersionsDrawer } from './post-versions-drawer'
 import { StickyPostHeader } from './sticky-post-header'
 import { useWritingLeaveGuard } from './use-writing-leave-guard'
 import { useWritingSession } from './use-writing-session'
-import { MarkdownComparison } from './version-comparison'
 
 export type PostEditorProps = {
   postId: string
@@ -80,31 +75,8 @@ const transport: WritingTransport = { read: readDraftAction, write: writeDraftAc
 const LINK_BUTTON = { variant: 'link', size: 'text' } as const
 const QUIET_BUTTON = { variant: 'quiet', size: 'text' } as const
 
-// 对照要解析并高亮整篇正文。打开时显示当时的输入，之后连续输入期间不逐次重算，停顿后再更新。
-const COMPARISON_SETTLE_MS = 200
-
-function EditorComparison({ published, content, baseline, action }: {
-  published: PublishedPost | null
-  content: PostContent
-  baseline: DraftPost | null
-  action: ReactNode
-}) {
-  const { t } = useI18n()
-  const settled = useSettled(content, COMPARISON_SETTLE_MS)
-  return (
-    <MarkdownComparison
-      published={published}
-      action={action}
-      defaultShowAllContext
-      compared={{
-        label: t.posts.currentEditorText,
-        revisionId: null,
-        detail: baseline ? t.posts.draftBaselineRevision(baseline.revisionId) : t.posts.notSavedToServer,
-        ...settled,
-      }}
-    />
-  )
-}
+// 目录提取需解析标题结构，连续输入期间防抖延后重算以保持键入流畅。
+const HEADINGS_SETTLE_MS = 200
 
 const ALLOWED_IMAGE_MIME = new Set<string>(mediaImageFormats.map(item => item.mediaType))
 
@@ -127,14 +99,8 @@ export function PostEditor({
   const router = useRouter()
   const headerRef = useRef<HTMLElement>(null)
   const markdownEditorRef = useRef<MarkdownEditorHandle>(null)
-  const comparisonRef = useRef<HTMLDivElement>(null)
   const lastRefreshedRevisionRef = useRef<number | null>(initial?.revisionId ?? null)
 
-  const [comparison, setComparison] = useState<PublishedPost | null>(null)
-  const [comparisonOpen, setComparisonOpen] = useState(false)
-  const [comparisonLoads, setComparisonLoads] = useState(0)
-  const [comparisonBusy, setComparisonBusy] = useState(false)
-  const [comparisonFeedback, setComparisonFeedback] = useState<ReturnType<typeof publishedPostReadSchema.parse> | null>(null)
   const [pendingDeleteCopySessionId, setPendingDeleteCopySessionId] = useState<string | null>(null)
   const [exitConfirmOpen, setExitConfirmOpen] = useState(false)
   const [metadataDialogOpen, setMetadataDialogOpen] = useState(false)
@@ -155,7 +121,7 @@ export function PostEditor({
     persistDebounceMs: 250,
   })
   const { content, remote, candidates, feedback, lastConfirmed, pending } = snapshot
-  const settledBody = useSettled(content.body, COMPARISON_SETTLE_MS)
+  const settledBody = useSettled(content.body, HEADINGS_SETTLE_MS)
   const headings = useMemo<MarkdownHeading[]>(() => {
     if (!settledBody || settledBody.length > 250_000 || !/^#{2,3}[ \t]/m.test(settledBody)) {
       return []
@@ -210,10 +176,6 @@ export function PostEditor({
     if (`${location.pathname}${location.search}` !== pathname) router.replace(pathname, { scroll: false })
   }, [isInline, router, snapshot.isNew, snapshot.postId])
 
-  useEffect(() => {
-    if (comparisonLoads > 0) comparisonRef.current?.scrollIntoView()
-  }, [comparisonLoads])
-
   function editContent(patch: Partial<PostContent>) {
     session.edit({ ...content, ...patch })
   }
@@ -265,24 +227,6 @@ export function PostEditor({
     onExitInline()
   }
 
-  async function refreshComparison() {
-    setComparisonBusy(true)
-    setComparisonFeedback(null)
-    try {
-      const result = publishedPostReadSchema.parse(await readPublishedPostAction(postId))
-      setComparisonFeedback(result)
-      if (result.status === 'success') {
-        setComparison(result.value)
-        setComparisonOpen(true)
-        setComparisonLoads(count => count + 1)
-      }
-    } catch {
-      setComparisonFeedback({ status: 'error', message: t.posts.loadPublishedError })
-    } finally {
-      setComparisonBusy(false)
-    }
-  }
-
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const submitter = event.nativeEvent instanceof SubmitEvent ? event.nativeEvent.submitter : null
@@ -311,8 +255,6 @@ export function PostEditor({
 
   const displayedDate = content.customPublishedAt ?? publishedAt ?? null
   const showCover = Boolean(content.coverImage && isValidCoverImage(content.coverImage))
-
-  const comparisonActive = comparisonOpen && comparisonFeedback?.status === 'success'
 
   const headerActionControls = (
     <div className="flex shrink-0 items-center gap-1.5">
@@ -352,7 +294,7 @@ export function PostEditor({
       aria-label={t.editor.toolbarLabel}
       className="flex flex-wrap items-center gap-1.5 border-b border-border/70 pb-4"
     >
-      {viewMode === 'visual' && !comparisonActive && (
+      {viewMode === 'visual' ? (
         <Button
           type="button"
           size="icon-sm"
@@ -363,8 +305,7 @@ export function PostEditor({
         >
           <PlusIcon />
         </Button>
-      )}
-      {!comparisonActive && (
+      ) : (
         <Button
           type="button"
           size="icon-sm"
@@ -381,14 +322,11 @@ export function PostEditor({
         <Button
           type="button"
           size="sm"
-          variant={!comparisonActive && viewMode === 'visual' ? 'default' : 'ghost'}
-          aria-pressed={!comparisonActive && viewMode === 'visual'}
+          variant={viewMode === 'visual' ? 'default' : 'ghost'}
+          aria-pressed={viewMode === 'visual'}
           aria-label={t.editor.modeVisual}
           title={t.editor.modeVisual}
-          onClick={() => {
-            setComparisonOpen(false)
-            setViewMode('visual')
-          }}
+          onClick={() => setViewMode('visual')}
           className="h-7 px-2.5"
         >
           <PenLineIcon />
@@ -397,38 +335,15 @@ export function PostEditor({
         <Button
           type="button"
           size="sm"
-          variant={!comparisonActive && viewMode === 'source' ? 'default' : 'ghost'}
-          aria-pressed={!comparisonActive && viewMode === 'source'}
+          variant={viewMode === 'source' ? 'default' : 'ghost'}
+          aria-pressed={viewMode === 'source'}
           aria-label={t.editor.modeSource}
           title={t.editor.modeSource}
-          onClick={() => {
-            setComparisonOpen(false)
-            setViewMode('source')
-          }}
+          onClick={() => setViewMode('source')}
           className="h-7 px-2.5"
         >
           <Code2Icon />
           <span className="hidden sm:inline">{t.editor.modeSource}</span>
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant={comparisonActive ? 'default' : 'ghost'}
-          aria-pressed={comparisonActive}
-          aria-label={t.posts.diffViewMode}
-          title={t.posts.diffViewMode}
-          disabled={comparisonBusy}
-          onClick={() => {
-            if (comparisonActive) {
-              setComparisonOpen(false)
-            } else {
-              void refreshComparison()
-            }
-          }}
-          className="h-7 px-2.5"
-        >
-          <Columns2Icon />
-          <span className="hidden sm:inline">{t.posts.diffViewMode}</span>
         </Button>
       </div>
       <Button
@@ -505,34 +420,16 @@ export function PostEditor({
                   </Button>
                 )}
               </div>
-              <div className="flex flex-wrap gap-x-6 gap-y-3 border-t pt-6 md:flex-col md:items-start">
-                <Button type="button" {...QUIET_BUTTON} disabled={comparisonBusy} onClick={() => { void refreshComparison() }}>
-                  <Columns2Icon />
-                  {comparisonBusy ? t.posts.loadingPublishedVersion : comparisonOpen ? t.posts.refreshComparison : t.posts.compareWithPublished}
-                </Button>
-                {comparisonFeedback?.status === 'error' && (
-                  <div role="alert" className="w-full space-y-2 text-sm text-destructive">
-                    <p>{comparisonFeedback.message}</p>
-                    {comparisonFeedback.signInRequired && <a href={routes.admin.login} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">{t.posts.signInNewTab}</a>}
-                  </div>
-                )}
-                {isInline ? (
+              {isInline && (
+                <div className="flex flex-wrap gap-x-6 gap-y-3 border-t pt-6 md:flex-col md:items-start">
                   <Button asChild {...QUIET_BUTTON}>
                     <Link href={routes.admin.post(snapshot.postId)}>
                       <ExternalLinkIcon />
                       {t.editor.openAdminWorkspace}
                     </Link>
                   </Button>
-                ) : (
-                  remote && (
-                    <nav aria-label={t.posts.draftToolsLabel} className="flex flex-wrap gap-x-6 gap-y-3 md:flex-col md:items-start">
-                      <Button asChild {...QUIET_BUTTON}>
-                        <a href={routes.admin.postHistory(snapshot.postId)}><HistoryIcon />{t.posts.revisionHistory}</a>
-                      </Button>
-                    </nav>
-                  )
-                )}
-              </div>
+                </div>
+              )}
             </div>
           }
         >
@@ -678,24 +575,8 @@ export function PostEditor({
               )}
             </header>
 
-            {comparisonActive && (
-              <div ref={comparisonRef} className="scroll-mt-(--anchor-top)">
-                <EditorComparison
-                  published={comparison}
-                  content={content}
-                  baseline={remote}
-                  action={
-                    <Button type="button" {...LINK_BUTTON} onClick={() => setComparisonOpen(false)}>
-                      <XIcon />
-                      {t.posts.diffClosePreview}
-                    </Button>
-                  }
-                />
-              </div>
-            )}
-
             <div
-              className={comparisonActive ? 'hidden' : 'space-y-3'}
+              className="space-y-3"
               style={!editorReady && initialBodyMinHeight > 0 ? { minHeight: `${initialBodyMinHeight}px` } : undefined}
             >
               <Label id={`${prefix}-body-label`} htmlFor={`${prefix}-body`} className="sr-only">
@@ -769,7 +650,7 @@ export function PostEditor({
         hideOnInputFocus={false}
         hideOnScrollDown={false}
       >
-        {viewMode === 'visual' && !comparisonActive && (
+        {viewMode === 'visual' && (
           <MobileDockButton
             icon={<PlusIcon />}
             label={t.posts.quickInsertBtn}

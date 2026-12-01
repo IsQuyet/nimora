@@ -1,16 +1,13 @@
 import { expect, test, snapshot, withWritingStore } from './fixtures'
 import { createTestDraft, publishTestDraft } from '../test/post-commands'
-import { postIdSchema } from '../modules/posts/model'
 
-const emptyServer = { posts: [], revisions: [], drafts: [], publications: [], published: [], receipts: [] }
-
-test('编辑器将未保存内容与当前发布快照并列预览，不写入服务器', async ({ page, login, runtime }) => {
+test('编辑区实时展示 Gutter 变更标记并通过历史抽屉预览差异，不写入服务器', async ({ page, login, runtime }) => {
   await login()
   const published = await withWritingStore(runtime, async writer => {
     const draft = await createTestDraft(writer, {
       title: 'Published title',
       description: 'Published summary',
-      body: '# Published body\n\n| Name | Value |\n| --- | --- |\n| Old | 1 |',
+      body: '# Published body\n\nKeep line\n\nRemoved block\n\n| Name | Value |\n| --- | --- |\n| Old | 1 |',
     })
     return publishTestDraft(writer, draft)
   })
@@ -18,49 +15,48 @@ test('编辑器将未保存内容与当前发布快照并列预览，不写入�
   await expect(page.getByText('No unsaved changes.', { exact: true })).toBeVisible()
   const baseline = await snapshot(runtime, published.id)
 
-  await page.getByRole('button', { name: 'Metadata', exact: true }).click()
-  await page.getByLabel('Title', { exact: true }).fill('Current title')
-  await page.getByLabel('Description', { exact: true }).fill('Current summary')
-  await page.getByRole('button', { name: 'Done', exact: true }).click()
   await page.getByRole('button', { name: 'Source', exact: true }).click()
-  await page.getByLabel('Body', { exact: true }).fill('# Current body\n\n| Name | Value |\n| --- | --- |\n| New | 2 |')
+  await page.getByLabel('Body', { exact: true }).fill('# Current body\n\nKeep line\n\n| Name | Value |\n| --- | --- |\n| New | 2 |\n\nAdded line')
+  await expect(page.locator('.cm-line[data-diff-gutter="modify"]')).toHaveCount(2)
+  await expect(page.locator('.cm-line[data-diff-gutter="add"]')).toHaveCount(2)
+  await expect(page.locator('.cm-line[data-diff-delete]')).toHaveCount(1)
+
   await page.getByRole('button', { name: 'Visual', exact: true }).click()
+  await expect(page.locator('[data-diff-gutter="modify"]').first()).toBeVisible()
+  await expect(page.locator('[data-diff-gutter="add"]').first()).toBeVisible()
+  await expect(page.locator('[data-diff-gutter="delete"]').first()).toBeAttached()
   await expect(page.getByText('Unsaved changes. Not saved to the server.', { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Compare with published', exact: true }).click()
 
-  const comparison = page.getByRole('region', { name: 'Rendered version comparison' })
-  await expect(comparison.getByRole('region', { name: 'Metadata changes' })).toContainText('Published')
-  await expect(comparison.getByRole('region', { name: 'Metadata changes' })).toContainText('Current')
-
-  await comparison.getByRole('button', { name: 'Rendered', exact: true }).click()
-  const before = comparison.getByRole('article', { name: 'Published version' })
-  const after = comparison.getByRole('article', { name: 'Current editor text' })
-  await expect(before).toContainText('Published title')
-  await expect(before).toContainText('Published summary')
-  await expect(before).toContainText('Old')
-  await expect(before.getByRole('table')).toBeVisible()
-  await expect(after).toContainText('Current title')
-  await expect(after).toContainText('Current summary')
-  await expect(after).toContainText('New')
-  await expect(after.getByRole('table')).toBeVisible()
+  await page.getByRole('button', { name: /^History/ }).click()
+  await expect(page.getByRole('button', { name: 'Preview', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Preview', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Source', exact: true }).last()).toBeVisible()
   expect(await snapshot(runtime, published.id)).toEqual(baseline)
-  await expect(page.getByText('Unsaved changes. Not saved to the server.', { exact: true })).toBeVisible()
 })
 
-test('未发布新稿对照时明确显示没有发布基线', async ({ page, login, runtime }) => {
+test('后台历史工作台默认展示 GitHub 左右源码对比并支持切换成文对照', async ({ page, login, runtime }) => {
   await login()
-  await page.goto('/admin/posts/new')
-  await expect(page.getByText('Ready to write.', { exact: true })).toBeVisible()
-  const id = postIdSchema.parse(new URL(page.url()).searchParams.get('draft'))
-  await page.getByRole('button', { name: 'Metadata', exact: true }).click()
-  await page.getByLabel('Title', { exact: true }).fill('Local only title')
-  await page.getByRole('button', { name: 'Done', exact: true }).click()
-  await page.getByLabel('Body', { exact: true }).fill('Local only body')
-  await page.getByRole('button', { name: 'Compare with published', exact: true }).click()
+  const published = await withWritingStore(runtime, async writer => {
+    const draft = await createTestDraft(writer, {
+      title: 'Published title',
+      description: 'Published summary',
+      body: '# Published body\n\nOld text line',
+    })
+    return publishTestDraft(writer, draft)
+  })
+  await page.goto(`/admin/posts/${published.id}`)
+  await page.getByRole('button', { name: 'Source', exact: true }).click()
+  await page.getByLabel('Body', { exact: true }).fill('# Updated body\n\nNew text line')
+  await page.getByRole('button', { name: 'Save draft', exact: true }).click()
+  await expect(page.getByText('Saved to server.')).toBeVisible()
 
+  await page.goto(`/admin/posts/${published.id}/history`)
   const comparison = page.getByRole('region', { name: 'Rendered version comparison' })
-  await expect(comparison.getByText('This post has not been published yet.', { exact: true })).toBeVisible()
-  await expect(comparison.getByRole('article', { name: 'Published version' })).toHaveCount(0)
-  await expect(comparison.getByRole('article', { name: 'Current editor text' })).toContainText('Local only body')
-  expect(await snapshot(runtime, id)).toEqual(emptyServer)
+  const splitTable = comparison.getByRole('table', { name: 'Source Diff' })
+  await expect(splitTable).toContainText('Old text line')
+  await expect(splitTable).toContainText('New text line')
+
+  await comparison.getByRole('button', { name: 'Rendered', exact: true }).click()
+  await expect(comparison.getByRole('article', { name: 'Published version' })).toContainText('Old text line')
+  await expect(comparison.getByRole('article', { name: 'Selected revision' })).toContainText('New text line')
 })
