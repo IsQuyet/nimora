@@ -3,9 +3,8 @@
 import { useRef, useState, type ChangeEvent } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowDownIcon, ArrowUpIcon, DownloadIcon, GlobeIcon, Loader2Icon, PlusIcon, SaveIcon, Trash2Icon, UploadIcon } from 'lucide-react'
+import { ArrowDownIcon, ArrowUpIcon, DownloadIcon, Loader2Icon, PlusIcon, SaveIcon, Trash2Icon, UploadIcon } from 'lucide-react'
 import { GitHubBrandIcon } from '@/components/icons/brand-icons'
-import { LocaleFlagIcon } from '@/components/icons/locale-icons'
 import { MagneticButton } from '@/components/motion/magnetic-button'
 import {
   Select,
@@ -327,12 +326,10 @@ export function SiteAdmin({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="auto">
-                  <GlobeIcon aria-hidden="true" />
                   {t.nav.localeAuto}
                 </SelectItem>
                 {SUPPORTED_LOCALES.map(code => (
                   <SelectItem key={code} value={code}>
-                    <LocaleFlagIcon locale={code} />
                     {LOCALE_META[code].nativeLabel}
                   </SelectItem>
                 ))}
