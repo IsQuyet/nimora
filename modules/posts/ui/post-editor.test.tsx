@@ -193,13 +193,22 @@ describe('明确保存与本机恢复编辑器', () => {
     expect(write).toHaveBeenCalledTimes(1)
   })
 
-  it('明确发布只提交点击时的可见内容和修订基线', async () => {
+  it('点击上传可选择记录草稿或发布上线，均提交点击时的可见内容和修订基线', async () => {
     render(<PostEditor postId={id} initial={initial} transport={connection} />)
     await ready()
+    fireEvent.change(body(), { target: { value: 'Recorded via upload' } })
+    fireEvent.click(screen.getAllByRole('button', { name: 'Upload' })[0])
+    const recordDialog = await screen.findByRole('dialog', { name: 'Upload changes' })
+    fireEvent.click(within(recordDialog).getByRole('button', { name: /Record/ }))
+    await screen.findByText('Draft saved.')
+    expect(write.mock.calls[0][0]).toMatchObject({ intent: 'save', expectedRevisionId: 1, content: { ...content, body: 'Recorded via upload' } })
+
     fireEvent.change(body(), { target: { value: 'Visible at publish' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Upload' })[0])
+    const publishDialog = await screen.findByRole('dialog', { name: 'Upload changes' })
+    fireEvent.click(within(publishDialog).getByRole('button', { name: /Publish/ }))
     await screen.findByText('Post published.')
-    expect(write.mock.calls[0][0]).toMatchObject({ intent: 'publish', expectedRevisionId: 1, content: { ...content, body: 'Visible at publish' } })
+    expect(write.mock.calls[1][0]).toMatchObject({ intent: 'publish', expectedRevisionId: 2, content: { ...content, body: 'Visible at publish' } })
   })
 
   it('未收到的保存需要明确重试，检查与重新联网都不代执行', async () => {
@@ -519,7 +528,7 @@ describe('明确保存与本机恢复编辑器', () => {
     await waitFor(() => expect(body().value).toBe('# Restored from drawer'))
   })
 
-  it('就地编辑暂不保存并退出后保留本机草稿于历史抽屉而不主动销毁', async () => {
+  it('就地编辑写入本机后点退出编辑无需弹窗直接返回，本机草稿安静保留在历史抽屉中', async () => {
     const onExitInline = vi.fn()
     render(
       <PostEditor
@@ -535,16 +544,14 @@ describe('明确保存与本机恢复编辑器', () => {
 
     await ready()
     fireEvent.change(body(), { target: { value: 'Temporary inline change' } })
-    await screen.findByText('Recovery copy saved on this browser.')
-    expect(local.copies.size).toBe(1)
-
-    fireEvent.click(screen.getByRole('button', { name: 'Exit inline editor' }))
-    const dialog = await screen.findByRole('alertdialog')
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Exit without saving' }))
+    // 未满 250ms 防抖期直接点击退出编辑，应立即冲刷本机并无阻塞直接退出
+    fireEvent.click(screen.getByRole('button', { name: 'Exit editing' }))
 
     await waitFor(() => {
       expect(onExitInline).toHaveBeenCalledTimes(1)
       expect(local.copies.size).toBe(1)
+      expect([...local.copies.values()][0].content.body).toBe('Temporary inline change')
     })
+    expect(screen.queryByRole('alertdialog')).toBeNull()
   })
 })

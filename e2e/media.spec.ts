@@ -8,7 +8,7 @@ import { mediaAssets } from '../modules/media/server/schema'
 import { postPublicationMedia } from '../modules/posts/server/schema'
 import { mediaUploadResponseSchema } from '../modules/media/model'
 import { openDatabase } from '../lib/server/database'
-import { test, expect, snapshot, withWritingStore } from './fixtures'
+import { test, expect, snapshot, uploadPost, withWritingStore } from './fixtures'
 import { createTestDraft } from '../test/post-commands'
 
 let pngBytes: Buffer
@@ -81,7 +81,7 @@ test('上传图片在光标处插入原生 Markdown，仅发布时关联公开�
     expect((await privateResponse.body()).byteLength).toBe(0)
   } finally { await anonymous.close() }
 
-  await page.getByRole('button', { name: 'Publish', exact: true }).click()
+  await uploadPost(page, 'publish')
   await expect(page.getByText('Post published.', { exact: true })).toBeVisible()
   const published = await snapshot(runtime, draft.id)
   expect(published.revisions.at(-1)?.body).toBe(`Before after ![tiny](${mediaUrl})`)
@@ -222,7 +222,7 @@ test('后台媒体库展示引用关系，并仅允许删除未被引用的图�
   const used = mediaUploadResponseSchema.parse(await (await usedResponse).json())
   if (used.status !== 'success') throw new Error('Expected first upload to succeed.')
   await expect(page.getByRole('dialog', { name: 'Insert image' })).toBeHidden()
-  await page.getByRole('button', { name: 'Publish', exact: true }).click()
+  await uploadPost(page, 'publish')
   await expect(page.getByText('Post published.', { exact: true })).toBeVisible()
 
   // 上传第二张图片但不保存/发布正文（应显示 Not referenced 且可删除）

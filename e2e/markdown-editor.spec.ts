@@ -1,7 +1,7 @@
 import { type Page } from '@playwright/test'
 import { recoveryCopySchema } from '../modules/posts/writing'
 import { createTestDraft } from '../test/post-commands'
-import { test, expect, snapshot, withWritingStore } from './fixtures'
+import { test, expect, snapshot, uploadPost, withWritingStore } from './fixtures'
 
 async function localBody(page: Page) {
   const records = await page.evaluate(async () => {
@@ -134,7 +134,7 @@ for (const input of [
       await page.getByRole('option', { name: /Task list/ }).dispatchEvent('mousedown')
       await page.keyboard.type('Verify task round-trip')
 
-      await page.getByRole('button', { name: 'Save draft', exact: true }).click()
+      await uploadPost(page, 'save')
       await expect(page.getByText('Draft saved.', { exact: true })).toBeVisible()
       const saved = await snapshot(runtime, draft.id)
       expect(saved.revisions.at(-1)?.body).toContain('- [ ] Verify task round-trip')

@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation'
 import {
   ArrowLeftIcon,
   ChevronLeftIcon,
+  CloudUploadIcon,
   Code2Icon,
   CopyPlusIcon,
   ExternalLinkIcon,
@@ -32,6 +33,13 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { MagneticButton } from '@/components/motion/magnetic-button'
 import { MobileDock, MobileDockButton, MobileDockDivider } from '@/components/layout/mobile-dock'
 import { Panes } from '@/components/layout/panes'
@@ -105,6 +113,7 @@ export function PostEditor({
   const [exitConfirmOpen, setExitConfirmOpen] = useState(false)
   const [metadataDialogOpen, setMetadataDialogOpen] = useState(false)
   const [imageDialogOpen, setImageDialogOpen] = useState(false)
+  const [uploadDialogOpen, setUploadDialogOpen] = useState(false)
   const [versionsDrawerOpen, setVersionsDrawerOpen] = useState(false)
   const [viewMode, setViewMode] = useState<EditorViewMode>('visual')
   const [editorReady, setEditorReady] = useState(false)
@@ -217,13 +226,14 @@ export function PostEditor({
     }
   }
 
-  function handleRequestExitInline() {
+  async function handleRequestExitInline() {
     if (!onExitInline) return
-    if (snapshot.shouldWarn) {
-      setExitConfirmOpen(true)
+    if (!snapshot.manualBusy && snapshot.pending === null && snapshot.localStatus !== 'failed') {
+      await session.flushLocal()
+      onExitInline()
       return
     }
-    onExitInline()
+    setExitConfirmOpen(true)
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -277,11 +287,11 @@ export function PostEditor({
           variant="ghost"
           aria-label={t.editor.exitInline}
           title={t.editor.exitInline}
-          onClick={handleRequestExitInline}
+          onClick={() => void handleRequestExitInline()}
           className="px-2.5"
         >
           <ArrowLeftIcon />
-          <span>{t.editor.doneEditing}</span>
+          <span>{t.editor.exitInlineShort}</span>
         </Button>
       )}
     </div>
@@ -386,13 +396,15 @@ export function PostEditor({
               )}
               {sidebarToolbar}
               <div className="flex flex-wrap items-center gap-2">
-                <Button type="submit" name="intent" value="save" disabled={blocked} aria-busy={snapshot.manualBusy}>
-                  {snapshot.manualBusy ? <Loader2Icon className="animate-spin" /> : <SaveIcon />}
-                  {t.editor.saveDraftBtn}
-                </Button>
-                <MagneticButton type="submit" variant="default" name="intent" value="publish" disabled={blocked} aria-busy={snapshot.manualBusy}>
-                  {snapshot.manualBusy ? <Loader2Icon className="animate-spin" /> : <SendIcon />}
-                  {t.editor.publishBtn}
+                <MagneticButton
+                  type="button"
+                  variant="default"
+                  disabled={blocked}
+                  aria-busy={snapshot.manualBusy}
+                  onClick={() => setUploadDialogOpen(true)}
+                >
+                  {snapshot.manualBusy ? <Loader2Icon className="animate-spin" /> : <CloudUploadIcon />}
+                  {snapshot.manualBusy ? t.editor.uploadingBtn : t.editor.uploadBtn}
                 </MagneticButton>
               </div>
               <div className="space-y-3">
@@ -655,16 +667,61 @@ export function PostEditor({
         />
         <MobileDockDivider />
         <MobileDockButton
-          type="submit"
-          form={`${prefix}-form`}
-          name="intent"
-          value="save"
+          type="button"
           tone="primary"
           disabled={blocked}
-          icon={snapshot.manualBusy ? <Loader2Icon className="animate-spin" /> : <SaveIcon />}
-          label={t.posts.quickSaveBtn}
+          icon={snapshot.manualBusy ? <Loader2Icon className="animate-spin" /> : <CloudUploadIcon />}
+          label={t.posts.quickUploadBtn}
+          onClick={() => setUploadDialogOpen(true)}
         />
       </MobileDock>
+
+      <Dialog open={uploadDialogOpen} onOpenChange={setUploadDialogOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{t.editor.uploadDialogTitle}</DialogTitle>
+            <DialogDescription>{t.editor.uploadDialogDesc}</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-2.5">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={blocked}
+              onClick={() => {
+                setUploadDialogOpen(false)
+                session.submit('save')
+              }}
+              className="h-auto w-full justify-start gap-3 rounded-xl px-3.5 py-3 text-left"
+            >
+              <SaveIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <div className="min-w-0 space-y-0.5">
+                <div className="font-medium text-foreground">{t.editor.uploadRecordBtn}</div>
+                <p className="whitespace-normal text-xs font-normal text-muted-foreground">
+                  {t.editor.uploadRecordDesc}
+                </p>
+              </div>
+            </Button>
+            <Button
+              type="button"
+              variant="default"
+              disabled={blocked}
+              onClick={() => {
+                setUploadDialogOpen(false)
+                session.submit('publish')
+              }}
+              className="h-auto w-full justify-start gap-3 rounded-xl px-3.5 py-3 text-left"
+            >
+              <SendIcon className="size-4 shrink-0" aria-hidden="true" />
+              <div className="min-w-0 space-y-0.5">
+                <div className="font-medium">{t.editor.uploadPublishBtn}</div>
+                <p className="whitespace-normal text-xs font-normal opacity-80">
+                  {t.editor.uploadPublishDesc}
+                </p>
+              </div>
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <PostVersionsDrawer
         open={versionsDrawerOpen}

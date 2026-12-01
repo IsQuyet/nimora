@@ -404,6 +404,29 @@ describe('本机即时保护与明确手动保存', () => {
     await pauseWithoutWrites(f)
   })
 
+  it('flushLocal 在防抖等待期内立即落盘本机副本并清除待写定时器', async () => {
+    const store = new MemoryRecovery()
+    const transport = new ControlledTransport()
+    const session = new WritingSession({
+      postId: crypto.randomUUID(),
+      initial: null,
+      recovery: store,
+      transport,
+      persistDebounceMs: 500,
+    })
+    sessions.push(session)
+    const f = { session, store, transport }
+    await start(f)
+    session.edit(text('临走前最后一句'))
+    expect(store.puts).toHaveLength(0)
+
+    const ok = await session.flushLocal()
+    expect(ok).toBe(true)
+    expect(store.puts).toHaveLength(1)
+    expect(session.getSnapshot().localStatus).toBe('saved')
+    await pauseWithoutWrites(f)
+  })
+
   it('明确 invalid 清除已知被拒绝的 pending，不自动发送修改后的文本', async () => {
     const f = fixture()
     await start(f)

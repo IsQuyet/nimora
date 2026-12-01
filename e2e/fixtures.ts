@@ -47,6 +47,12 @@ export async function snapshot(runtime: Runtime, id: string) {
   }), runtime.databaseUrl)
 }
 
+export async function uploadPost(page: Page, intent: 'save' | 'publish') {
+  await page.getByRole('button', { name: 'Upload', exact: true }).and(page.locator(':visible')).first().click()
+  const dialog = page.getByRole('dialog', { name: 'Upload changes' })
+  await dialog.getByRole('button', { name: intent === 'save' ? /^Record/ : /^Publish/ }).click()
+}
+
 export async function signIn(page: Page, origin: string) {
   const response = await page.request.post(`${origin}/api/auth/sign-in/social`, {
     headers: { origin },

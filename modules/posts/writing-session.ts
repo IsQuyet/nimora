@@ -307,6 +307,16 @@ export class WritingSession {
     await saving
   }
 
+  /** 将尚未落入本机的防抖草稿立即冲刷进浏览器本地存储，供退出编辑前无损保护使用。 */
+  async flushLocal(): Promise<boolean> {
+    if (this.disposed) return true
+    const hadPendingPersist = this.clearPersistTimer()
+    if (hadPendingPersist || this.localStatus === 'saving') {
+      return this.persist()
+    }
+    return this.localStatus !== 'failed'
+  }
+
   async recover(copy: RecoveryCopy): Promise<void> {
     if (this.disposed) return
     let selected: RecoveryCopy

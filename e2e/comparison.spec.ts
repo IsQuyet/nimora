@@ -1,4 +1,4 @@
-import { expect, test, snapshot, withWritingStore } from './fixtures'
+import { expect, test, snapshot, uploadPost, withWritingStore } from './fixtures'
 import { createTestDraft, publishTestDraft } from '../test/post-commands'
 
 test('编辑区实时展示 Gutter 变更标记并通过历史抽屉预览差异，不写入服务器', async ({ page, login, runtime }) => {
@@ -47,7 +47,7 @@ test('后台历史工作台默认展示 GitHub 左右源码对比并支持切换
   await page.goto(`/admin/posts/${published.id}`)
   await page.getByRole('button', { name: 'Source', exact: true }).click()
   await page.getByLabel('Body', { exact: true }).fill('# Updated body\n\nNew text line')
-  await page.getByRole('button', { name: 'Save draft', exact: true }).click()
+  await uploadPost(page, 'save')
   await expect(page.getByText('Saved to server.')).toBeVisible()
 
   await page.goto(`/admin/posts/${published.id}/history`)

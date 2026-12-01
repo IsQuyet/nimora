@@ -3,13 +3,13 @@ import type { Page, Route } from '@playwright/test'
 import { parseMarkdownFile } from '../modules/posts/server/file-format'
 import { recoveryCopySchema } from '../modules/posts/writing'
 import { createTestDraft, publishTestDraft, saveTestDraft } from '../test/post-commands'
-import { test, expect, expireSession, signIn, snapshot, withStore, withWritingStore } from './fixtures'
+import { test, expect, expireSession, signIn, snapshot, uploadPost, withStore, withWritingStore } from './fixtures'
 
 async function openNewDraft(page: Page) {
   await page.goto('/admin/posts/new')
   const status = page.getByLabel('Saving status')
   await expect(status).toContainText('Ready to write.')
-  await expect(page.getByRole('button', { name: 'Save draft', exact: true })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Upload', exact: true }).first()).toBeEnabled()
 }
 
 async function fillRawMarkdownBody(page: Page, body: string) {
@@ -67,13 +67,13 @@ async function expectLocalBody(page: Page, postId: string, body: string) {
 }
 
 async function save(page: Page) {
-  await page.getByRole('button', { name: 'Save draft', exact: true }).click()
+  await uploadPost(page, 'save')
   await expect(page.getByText('Draft saved.', { exact: true })).toBeVisible()
   await confirmed(page)
 }
 
 async function publish(page: Page) {
-  await page.getByRole('button', { name: 'Publish', exact: true }).click()
+  await uploadPost(page, 'publish')
   await expect(page.getByText('Post published.', { exact: true })).toBeVisible()
   await confirmed(page)
 }
@@ -148,14 +148,14 @@ test('旧编辑基线拒绝覆盖，过期会话重登后原标签页仍能保�
   const before = await snapshot(runtime, id)
   await fillRawMarkdownBody(stale, '# Keep this stale input')
   await expectLocalBody(stale, id, '# Keep this stale input')
-  await stale.getByRole('button', { name: 'Publish', exact: true }).click()
+  await uploadPost(stale, 'publish')
   await expect(stale.getByRole('region', { name: 'Draft conflict' })).toBeVisible()
   await expectLocalBody(stale, id, '# Keep this stale input')
   expect(await snapshot(runtime, id)).toEqual(before)
 
   await expireSession(page, runtime)
   await fillRawMarkdownBody(page, '# Keep this after expiry')
-  await page.getByRole('button', { name: 'Save draft', exact: true }).click()
+  await uploadPost(page, 'save')
   await expect(page.getByRole('form', { name: 'Draft' }).getByRole('alert')).toContainText('Sign in to save or publish this draft.')
   expect(await snapshot(runtime, id)).toEqual(before)
   const signingIn = await context.newPage()
@@ -293,7 +293,7 @@ test('提交丢响应以原回执重试，保存发布断网与远端变化均�
   })
   const continuedBody = '# Keep typing while creation is pending'
   try {
-    await page.getByRole('button', { name: 'Save draft', exact: true }).click()
+    await uploadPost(page, 'save')
     await committedResponse.promise
     await expect(page.getByLabel('Body', { exact: true })).toBeEditable()
     await page.getByLabel('Body', { exact: true }).fill(continuedBody)
@@ -338,7 +338,7 @@ test('提交丢响应以原回执重试，保存发布断网与远端变化均�
       } else await route.continue()
     })
     await fillRawMarkdownBody(page, body)
-    await page.getByRole('button', { name: intent === 'save' ? 'Save draft' : 'Publish', exact: true }).click()
+    await uploadPost(page, intent)
     await expect(page.getByLabel('Saving status')).toContainText('The previous operation is not confirmed. Your input is preserved.')
     await expectLocalBody(page, created[0].id, body)
     const beforeAttempt = await rejected.promise
@@ -375,7 +375,7 @@ test('提交丢响应以原回执重试，保存发布断网与远端变化均�
       await route.abort('failed')
     } else await route.continue()
   })
-  await page.getByRole('button', { name: 'Save draft', exact: true }).click()
+  await uploadPost(page, 'save')
   await expect(page.getByLabel('Saving status')).toContainText('The previous operation is not confirmed. Your input is preserved.')
   const changed = await withStore(runtime, async store => (await store.listPosts()).filter(post => post.title === 'Changed response creation'))
   expect(changed).toHaveLength(1)

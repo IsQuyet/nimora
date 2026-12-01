@@ -656,6 +656,7 @@ export const enMessages = {
     diffClosePreview: 'Back to editor',
     editorDockLabel: 'Editor quick actions',
     quickSaveBtn: 'Save',
+    quickUploadBtn: 'Upload',
     quickInsertBtn: 'Insert',
     historyDockLabel: 'Revision quick actions',
     openRevisionsDrawer: 'History',
@@ -751,11 +752,20 @@ export const enMessages = {
     uploadImageFailed: 'Could not upload pasted or dropped image.',
     unsupportedImageType: 'Unsupported image format.',
     editInline: 'Edit inline',
-    exitInline: 'Exit inline editor',
+    exitInline: 'Exit editing',
+    exitInlineShort: 'Exit',
     loadingInlineEditor: 'Loading inline editor…',
     openAdminWorkspace: 'Full admin workspace',
     saveDraftBtn: 'Save draft',
     publishBtn: 'Publish',
+    uploadBtn: 'Upload',
+    uploadingBtn: 'Uploading…',
+    uploadDialogTitle: 'Upload changes',
+    uploadDialogDesc: 'Choose whether to record a draft revision on the server or publish live.',
+    uploadRecordBtn: 'Record',
+    uploadRecordDesc: 'Save as a server revision without updating the live post.',
+    uploadPublishBtn: 'Publish',
+    uploadPublishDesc: 'Save a revision and publish immediately to the blog page.',
     titleLabel: 'Title',
     descriptionLabel: 'Description',
     bodyLabel: 'Body',
@@ -1550,6 +1560,7 @@ export type Messages = {
     diffClosePreview: string
     editorDockLabel: string
     quickSaveBtn: string
+    quickUploadBtn: string
     quickInsertBtn: string
     historyDockLabel: string
     openRevisionsDrawer: string

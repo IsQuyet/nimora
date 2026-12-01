@@ -1,4 +1,4 @@
-import { expect, signIn, test, withWritingStore } from './fixtures'
+import { expect, signIn, test, uploadPost, withWritingStore } from './fixtures'
 import { createTestDraft, publishTestDraft } from '../test/post-commands'
 
 test('管理员在文章阅读页直接就地编辑并发布更新，且全站 AI 抽屉实时感知编辑草稿上下文', async ({
@@ -56,10 +56,10 @@ test('管理员在文章阅读页直接就地编辑并发布更新，且全站 A
   await expect(page.getByRole('dialog').getByText('Updated Inline Title')).toBeVisible()
   await page.keyboard.press('Escape')
 
-  await page.getByRole('button', { name: 'Publish', exact: true }).click()
+  await uploadPost(page, 'publish')
   await expect(page.getByText('Post published.', { exact: true })).toBeVisible()
 
-  await page.getByRole('button', { name: 'Exit inline editor', exact: true }).click()
+  await page.getByRole('button', { name: 'Exit editing', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Updated Inline Title', level: 1 })).toBeVisible()
   await expect(page.getByText('Engineering', { exact: true })).toBeVisible()
   await expect(page.getByText('#tiptap', { exact: true })).toBeVisible()
