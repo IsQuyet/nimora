@@ -34,6 +34,7 @@ export default async function AdminGuidePage() {
       <main className="space-y-8">
         <PageHeader
           title={t.guide.pageTitle}
+          back={{ href: routes.admin.home, label: t.admin.backToOverview }}
           description={<p>{t.guide.pageDesc}</p>}
           actions={
             <Button asChild variant="outline">

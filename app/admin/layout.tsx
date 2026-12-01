@@ -1,5 +1,4 @@
 import type { Metadata } from 'next'
-import { AdminNav } from '@/components/layout/admin-nav'
 import { getAdminSession } from '@/modules/auth/server/auth'
 import { WritingSessionsProvider } from '@/modules/posts/ui/writing-sessions'
 
@@ -15,10 +14,5 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     return <>{children}</>
   }
 
-  return (
-    <WritingSessionsProvider>
-      <AdminNav />
-      {children}
-    </WritingSessionsProvider>
-  )
+  return <WritingSessionsProvider>{children}</WritingSessionsProvider>
 }

@@ -52,7 +52,8 @@ test('普通 GitHub 用户评论（默认仅本人与作者可见）到管理员
   const guestPage = await guestContext.newPage()
   await guestPage.goto(`${runtime.origin}/admin`)
   await expect(guestPage).toHaveURL(/\/admin\/login/)
-  await expect(guestPage.getByRole('navigation', { name: 'Admin sections' })).toHaveCount(0)
+  await expect(guestPage.getByRole('button', { name: 'Admin menu', exact: true })).toHaveCount(0)
+  await expect(guestPage.getByRole('navigation', { name: 'Settings sections' })).toHaveCount(0)
 
   await guestPage.goto(`${runtime.origin}${postPath}`)
   await guestPage.getByRole('button', { name: 'View & comment', exact: true }).click()

@@ -47,8 +47,8 @@ export const zhMessages: Messages = {
     localeZh: '简体中文',
   },
   admin: {
-    sectionsNav: '后台栏目导航',
     overview: '概览',
+    backToOverview: '返回概览',
     posts: '文章',
     comments: '评论',
     media: '媒体库',

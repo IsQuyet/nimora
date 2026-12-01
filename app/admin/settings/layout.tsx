@@ -19,6 +19,7 @@ export default async function AdminSettingsLayout({ children }: { children: Reac
       <main>
         <PageHeader
           title={t.admin.settingsTitle}
+          back={{ href: routes.admin.home, label: t.admin.backToOverview }}
           actions={
             <Button asChild variant="ghost" size="sm">
               <Link href={routes.admin.guide}>

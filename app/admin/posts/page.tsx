@@ -26,6 +26,7 @@ export default async function AdminPostsPage() {
       <main>
         <PageHeader
           title={t.admin.posts}
+          back={{ href: routes.admin.home, label: t.admin.backToOverview }}
           description={<p>{t.posts.listDescription}</p>}
           actions={
             <>

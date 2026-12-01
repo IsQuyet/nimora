@@ -27,6 +27,7 @@ export default async function AdminMediaPage() {
       <main className="space-y-10">
         <PageHeader
           title={t.mediaAdmin.pageTitle}
+          back={{ href: routes.admin.home, label: t.admin.backToOverview }}
           description={<p>{t.mediaAdmin.pageDesc}</p>}
         />
 

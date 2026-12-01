@@ -24,15 +24,18 @@ test('管理员可通过 Settings → Agent 配置页面与顶栏抽屉联动并
   await login()
   await page.setViewportSize(desktop)
 
-  // 后台 4 个一级导航：Overview / Posts / Media / Settings
-  const adminNav = page.getByRole('navigation', { name: 'Admin sections' })
-  await expect(adminNav.getByRole('link', { name: 'Overview', exact: true })).toBeVisible()
-  await expect(adminNav.getByRole('link', { name: 'Posts', exact: true })).toBeVisible()
-  await expect(adminNav.getByRole('link', { name: 'Media', exact: true })).toBeVisible()
-  await expect(adminNav.getByRole('link', { name: 'Settings', exact: true })).toBeVisible()
-  await expect(adminNav.getByRole('link', { name: 'Agent', exact: true })).toHaveCount(0)
+  // 通过管理员菜单进入后台板块，导航到 Settings → Agent 并校验分类标签栏
+  await page.getByRole('button', { name: 'Admin menu', exact: true }).click()
+  const adminMenu = page.getByRole('menu')
+  await expect(adminMenu.getByRole('menuitem', { name: 'Overview', exact: true })).toBeVisible()
+  await expect(adminMenu.getByRole('menuitem', { name: 'Posts', exact: true })).toBeVisible()
+  await expect(adminMenu.getByRole('menuitem', { name: 'Media', exact: true })).toBeVisible()
+  await expect(adminMenu.getByRole('menuitem', { name: 'Settings', exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
 
   await page.goto('/admin/settings/agent')
+  await expect(page.getByRole('link', { name: 'Back to overview', exact: true })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Settings sections' }).getByRole('link', { name: 'Agent', exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Official providers', exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Third-party providers', exact: true })).toBeVisible()

@@ -30,7 +30,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 1. **`app/`（仅路由入口）**：只放 Next.js 路由约定文件（`page.tsx`、`layout.tsx`、`route.ts` 等及其测试），不存放可复用 UI 组件。
 2. **`modules/<能力>/ui/`（业务组件）**：凡是认识业务数据模型、Server Action、领域文案或特定功能状态的组件（文章、草稿、媒体库、画廊、搜索、站点配置、Agent 对话等），一律放进所属模块的 `ui/` 目录。
-3. **`components/layout/`（全站版式骨架）**：仅放与业务无关的全站布局容器与导航骨架（如 `Canvas`、`PageHeader`、`Panes`、`AdminNav`）。
+3. **`components/layout/`（全站版式骨架）**：仅放与业务无关的全站布局容器与导航骨架（如 `Canvas`、`PageHeader`、`Panes`、`SettingsNav`）。
 4. **`components/` 原语目录（严禁出现任何业务逻辑与 `@/modules/*` 引用）**：
    - `components/ui/`：严格保留给 `npx shadcn` 官方 CLI 管理的组件（对齐 `components.json`）；修改站点样式（如胶囊圆角、语义变量）后应记录在 `components/BASELINE.md` 以便后续 diff 升级。
    - `components/ai-elements/`：保留给 Vercel `AI Elements` CLI 引入的对话界面原语。

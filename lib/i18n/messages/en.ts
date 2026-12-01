@@ -45,8 +45,8 @@ export const enMessages = {
     localeZh: '简体中文',
   },
   admin: {
-    sectionsNav: 'Admin sections',
     overview: 'Overview',
+    backToOverview: 'Back to overview',
     posts: 'Posts',
     comments: 'Comments',
     media: 'Media',
