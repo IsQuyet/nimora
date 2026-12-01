@@ -869,22 +869,54 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
               aria-label={t.editor.tableToolbarLabel}
               className="flex flex-wrap items-center gap-0.5 rounded-xl border border-border bg-popover p-1 text-xs text-popover-foreground shadow-lg"
             >
-              <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => editor.chain().focus().addRowAfter().run()}>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                aria-label={t.editor.addRow}
+                title={t.editor.addRow}
+                className="h-7 px-2 text-xs"
+                onClick={() => editor.chain().focus().addRowAfter().run()}
+              >
                 <PlusIcon />
-                {t.editor.addRow}
+                {t.editor.rowShort}
               </Button>
-              <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => editor.chain().focus().deleteRow().run()}>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                aria-label={t.editor.deleteRow}
+                title={t.editor.deleteRow}
+                className="h-7 px-2 text-xs"
+                onClick={() => editor.chain().focus().deleteRow().run()}
+              >
                 <MinusIcon />
-                {t.editor.deleteRow}
+                {t.editor.rowShort}
               </Button>
               <span aria-hidden="true" className="mx-0.5 h-3.5 w-px bg-border" />
-              <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => editor.chain().focus().addColumnAfter().run()}>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                aria-label={t.editor.addColumn}
+                title={t.editor.addColumn}
+                className="h-7 px-2 text-xs"
+                onClick={() => editor.chain().focus().addColumnAfter().run()}
+              >
                 <PlusIcon />
-                {t.editor.addColumn}
+                {t.editor.colShort}
               </Button>
-              <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => editor.chain().focus().deleteColumn().run()}>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                aria-label={t.editor.deleteColumn}
+                title={t.editor.deleteColumn}
+                className="h-7 px-2 text-xs"
+                onClick={() => editor.chain().focus().deleteColumn().run()}
+              >
                 <MinusIcon />
-                {t.editor.deleteColumn}
+                {t.editor.colShort}
               </Button>
               <span aria-hidden="true" className="mx-0.5 h-3.5 w-px bg-border" />
               <Button

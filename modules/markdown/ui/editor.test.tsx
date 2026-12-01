@@ -425,7 +425,10 @@ describe('Markdown Tiptap WYSIWYG 编辑器', () => {
     fireEvent.mouseDown(screen.getByRole('option', { name: /Table/ }))
 
     const tableToolbar = await screen.findByRole('toolbar', { name: 'Table tools' }, { timeout: 2000 })
-    expect(within(tableToolbar).getByRole('button', { name: '+ Row' })).toBeDefined()
+    const addRowButton = within(tableToolbar).getByRole('button', { name: 'Add row' })
+    expect(addRowButton).toBeDefined()
+    expect(addRowButton.textContent).toBe('Row')
+    expect(within(tableToolbar).getByRole('button', { name: 'Delete row' }).textContent).toBe('Row')
     expect(within(tableToolbar).getByRole('button', { name: 'Delete table' })).toBeDefined()
     // 验证 EditorContent 上方不存在静态流式表格工具栏
     expect(container.querySelectorAll('.mb-3')).toHaveLength(0)
