@@ -77,6 +77,8 @@ describe('管理员文章列表', () => {
       expect(within(item).getByText(labels[index])).toBeDefined()
       expect(within(item).getByText(`/blog/${posts[index].id}`)).toBeDefined()
       expect(item.querySelector('time')?.getAttribute('datetime')).toBe(posts[index].updatedAt)
+      expect(within(item).getByRole('link', { name: 'Revision history' }).getAttribute('href'))
+        .toBe(`/admin/posts/${posts[index].id}/history`)
     }
     expect(within(items[0]).queryByRole('link', { name: 'View published' })).toBeNull()
     expect(within(items[1]).getByRole('link', { name: 'View published' }).getAttribute('href'))

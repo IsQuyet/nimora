@@ -371,22 +371,19 @@ export function PostVersionsDrawer({
                   <span>{t.posts.serverRevisionsSection}</span>
                 </h3>
                 {hasRemote && (
-                  <div className="flex items-center gap-3">
-                    <a
-                      href={routes.admin.postExport(postId)}
-                      download
-                      className="inline-flex items-center gap-1 text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
-                    >
-                      <DownloadIcon className="size-3.5" aria-hidden="true" />
-                      <span>{t.posts.downloadSavedDraft}</span>
-                    </a>
-                    <a
-                      href={routes.admin.postHistory(postId)}
-                      className="inline-flex items-center gap-1 text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
-                    >
-                      <span>{t.posts.openFullHistoryPage}</span>
-                      <ExternalLinkIcon className="size-3.5" aria-hidden="true" />
-                    </a>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button asChild size="sm" variant="ghost" className="h-7 px-2 text-xs">
+                      <a href={routes.admin.postExport(postId)} download>
+                        <DownloadIcon className="size-3.5" aria-hidden="true" />
+                        <span>{t.posts.downloadSavedDraft}</span>
+                      </a>
+                    </Button>
+                    <Button asChild size="sm" variant="outline" className="h-7 px-2.5 text-xs">
+                      <a href={routes.admin.postHistory(postId)}>
+                        <ExternalLinkIcon className="size-3.5" aria-hidden="true" />
+                        <span>{t.posts.openFullHistoryPage}</span>
+                      </a>
+                    </Button>
                   </div>
                 )}
               </div>

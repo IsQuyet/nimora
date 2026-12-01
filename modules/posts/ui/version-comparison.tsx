@@ -624,8 +624,8 @@ export function GitHubSourceDiff({
       </div>
 
       {!unifiedOnly && (
-        <div className="hidden overflow-x-auto rounded-lg border border-border @3xl:block">
-          <table aria-label={t.posts.sourceDiffViewMode} className="w-full table-fixed border-collapse text-left font-mono text-xs">
+        <div className="hidden overflow-x-auto rounded-lg border border-border @lg:block">
+          <table aria-label={t.posts.sourceDiffViewMode} className="w-full min-w-[32rem] table-fixed border-collapse text-left font-mono text-xs">
             <thead className="border-b border-border bg-muted/40 text-[11px] font-medium text-muted-foreground">
               <tr>
                 <th colSpan={2} className="w-1/2 border-r border-border px-3 py-1.5 font-medium">
@@ -702,7 +702,7 @@ export function GitHubSourceDiff({
         </div>
       )}
 
-      <div className={cn('space-y-2', !unifiedOnly && '@3xl:hidden')}>
+      <div className={cn('space-y-2', !unifiedOnly && '@lg:hidden')}>
         {diff.hunks.map((hunk, hunkIdx) => {
           if (hunk.kind === 'folded') {
             const expanded = showAllContext || expandedFoldIds.includes(hunk.id)
@@ -1080,7 +1080,7 @@ export function MarkdownComparison({
 
       {baselinePanelProps && viewMode === 'rendered' && (
         <div className="space-y-4">
-          <div className="inline-flex w-full rounded-full border border-border bg-muted/40 p-0.5 @3xl:hidden">
+          <div className="inline-flex w-full rounded-full border border-border bg-muted/40 p-0.5 @xl:hidden">
             <Button
               type="button"
               size="sm"
@@ -1102,11 +1102,11 @@ export function MarkdownComparison({
               {compared.label}
             </Button>
           </div>
-          <div className="grid gap-6 @3xl:grid-cols-2">
-            <div className={cn('min-w-0', mobileRenderedTab !== 'published' && 'hidden @3xl:block')}>
+          <div className="grid gap-6 @xl:grid-cols-2">
+            <div className={cn('min-w-0', mobileRenderedTab !== 'published' && 'hidden @xl:block')}>
               <VersionPanel {...baselinePanelProps} />
             </div>
-            <div className={cn('min-w-0', mobileRenderedTab !== 'compared' && 'hidden @3xl:block')}>
+            <div className={cn('min-w-0', mobileRenderedTab !== 'compared' && 'hidden @xl:block')}>
               <VersionPanel {...compared} />
             </div>
           </div>

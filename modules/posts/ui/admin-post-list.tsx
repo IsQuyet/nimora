@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ExternalLinkIcon } from 'lucide-react'
+import { ExternalLinkIcon, HistoryIcon } from 'lucide-react'
 import { AnimatedBackground } from '@/components/motion/animated-background'
 import { formatDate, getMessages, type Locale } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
@@ -69,15 +69,24 @@ export function AdminPostList({
                     <time dateTime={post.updatedAt}>
                       {t.posts.updatedAt(formatDate(post.updatedAt, locale))}
                     </time>
-                    {post.status !== 'draft' && (
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 md:justify-end">
                       <Link
-                        href={routes.post(post.id)}
+                        href={routes.admin.postHistory(post.id)}
                         className="relative z-10 inline-flex items-center gap-1 underline underline-offset-4 transition-colors hover:text-foreground"
                       >
-                        <span>{t.posts.viewPublished}</span>
-                        <ExternalLinkIcon className="size-3.5" aria-hidden="true" />
+                        <HistoryIcon className="size-3.5" aria-hidden="true" />
+                        <span>{t.posts.revisionHistory}</span>
                       </Link>
-                    )}
+                      {post.status !== 'draft' && (
+                        <Link
+                          href={routes.post(post.id)}
+                          className="relative z-10 inline-flex items-center gap-1 underline underline-offset-4 transition-colors hover:text-foreground"
+                        >
+                          <span>{t.posts.viewPublished}</span>
+                          <ExternalLinkIcon className="size-3.5" aria-hidden="true" />
+                        </Link>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
