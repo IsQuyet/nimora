@@ -124,7 +124,7 @@ export function createMarkdownRenderOptions(mermaidSvgs?: MermaidSvgMap): Markdo
   return {
     ...sharedPlugins,
     components: {
-      pre: (props: ComponentPropsWithoutRef<'pre'> & { 'data-language'?: string }) =>
+      pre: (props: ComponentPropsWithoutRef<'pre'> & { 'data-language'?: string; 'data-title'?: string }) =>
         createElement(MarkdownPre, { ...props, mermaidSvgs }),
       table: MarkdownTable,
     },

@@ -6,6 +6,8 @@ import { sanitizeMermaidSvg, toMermaidSvgDataUri } from '../mermaid-static'
 
 type MermaidDiagramProps = {
   source: string
+  /** 可选图表标题（来自围栏 `title="..."` 元数据），渲染为图注与无障碍标签。 */
+  title?: string
   /** 图尚未渲染、渲染失败或没有 JavaScript 时显示的内容，通常是源码代码块。 */
   fallback: ReactNode
 }
@@ -25,7 +27,7 @@ export function enqueueMermaidRender<T>(task: () => Promise<T>): Promise<T> {
  * Mermaid 图表：服务端先输出源码代码块，浏览器里再按需加载 mermaid 把它替换为 SVG。
  * 通过模块级串行队列与单调递增 renderId 避免全局单例主题覆盖与 DOM ID 竞态冲突。
  */
-export function MermaidDiagram({ source, fallback }: MermaidDiagramProps) {
+export function MermaidDiagram({ source, title, fallback }: MermaidDiagramProps) {
   const { resolvedTheme } = useTheme()
   const theme = resolvedTheme === 'dark' ? 'dark' : 'neutral'
   const baseId = `mermaid-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
@@ -63,17 +65,25 @@ export function MermaidDiagram({ source, fallback }: MermaidDiagramProps) {
   // 源码或主题变化后，旧结果与当前内容不匹配，回到源码显示直到新结果到达。
   const current = result?.key === key ? result : null
 
+  const cleanTitle = title?.trim() || undefined
+  const label = cleanTitle || 'Mermaid diagram'
+
   if (current?.svg) {
     return (
       <figure
-        aria-label="Mermaid diagram"
+        aria-label={label}
         className="not-prose my-5 overflow-x-auto rounded-lg border bg-background p-4"
       >
         <img
           src={toMermaidSvgDataUri(current.svg)}
-          alt="Mermaid diagram"
+          alt={label}
           className="mx-auto h-auto max-w-full"
         />
+        {cleanTitle && (
+          <figcaption className="mt-3 text-center text-xs text-muted-foreground">
+            {cleanTitle}
+          </figcaption>
+        )}
       </figure>
     )
   }

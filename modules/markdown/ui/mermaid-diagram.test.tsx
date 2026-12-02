@@ -88,4 +88,37 @@ describe('Mermaid 图表渲染', () => {
     rerender(<MermaidDiagram source="invalid -->" fallback={<pre><code>invalid --&gt;</code></pre>} />)
     await waitFor(() => expect(screen.getByText(/Diagram could not be rendered/)).toBeDefined())
   })
+
+  it('围栏元数据 title 在静态缓存直出与客户端懒加载兜底两种路径下均渲染为图注，且不影响源码哈希命中', async () => {
+    const titledMarkdown = `\`\`\`mermaid title="发布流程"\n${diagramSource}\n\`\`\``
+    const hash = hashMermaidSource(diagramSource)
+
+    // 1. 静态缓存命中路径
+    const { unmount } = render(
+      await MarkdownContent({
+        source: titledMarkdown,
+        mermaidSvgs: {
+          [hash]: {
+            light: '<svg xmlns="http://www.w3.org/2000/svg" data-theme="light"></svg>',
+            dark: '<svg xmlns="http://www.w3.org/2000/svg" data-theme="dark"></svg>',
+          },
+        },
+      }),
+    )
+
+    expect(screen.getAllByRole('img', { name: '发布流程' })).toHaveLength(2)
+    expect(screen.getByText('发布流程').tagName).toBe('FIGCAPTION')
+    expect(mermaid.render).not.toHaveBeenCalled()
+    unmount()
+
+    // 2. 缺缓存懒加载兜底路径
+    mermaid.render.mockResolvedValue({ svg: '<svg data-theme="titled-fallback"></svg>' })
+    render(await MarkdownContent({ source: titledMarkdown }))
+
+    await waitFor(() => {
+      const img = screen.getByRole('img', { name: '发布流程' })
+      expect(img.getAttribute('src')).toContain('titled-fallback')
+    })
+    expect(screen.getByText('发布流程').tagName).toBe('FIGCAPTION')
+  })
 })

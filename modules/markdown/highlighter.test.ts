@@ -20,7 +20,7 @@ describe('Markdown 高亮资源', () => {
     ['java', 'java'], ['kotlin', 'kotlin'], ['kt', 'kotlin'], ['swift', 'swift'], ['ruby', 'ruby'], ['rb', 'ruby'],
     ['php', 'php'], ['csharp', 'csharp'], ['cs', 'csharp'], ['c#', 'csharp'], ['xml', 'xml'], ['scss', 'scss'],
     ['less', 'less'], ['jsonc', 'jsonc'], ['ini', 'ini'], ['vue', 'vue'], ['graphql', 'graphql'],
-    ['gql', 'graphql'], ['nginx', 'nginx'], ['dockerfile', 'docker'], ['docker', 'docker'],
+    ['gql', 'graphql'], ['nginx', 'nginx'], ['dockerfile', 'docker'], ['docker', 'docker'], ['mermaid', 'mermaid'],
   ])('注册语言 %s 可以加载为 %s', async (language, loaded) => {
     const highlighter = await getMarkdownHighlighter()
     await highlighter.loadLanguage(language)

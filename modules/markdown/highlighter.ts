@@ -7,7 +7,7 @@ const SUPPORTED_LANGUAGE_SET = new Set<string>([
   'javascript', 'typescript', 'jsx', 'tsx', 'rust', 'shellscript', 'sql', 'json', 'yaml', 'toml',
   'markdown', 'html', 'css', 'diff', 'python', 'go', 'c', 'cpp', 'docker', 'powershell', 'java',
   'kotlin', 'swift', 'ruby', 'php', 'csharp', 'xml', 'scss', 'less', 'jsonc', 'ini', 'vue',
-  'graphql', 'nginx',
+  'graphql', 'nginx', 'mermaid',
 ])
 
 const LANGUAGE_ALIASES: Record<string, string> = {
@@ -51,6 +51,7 @@ const languages = {
   vue: () => import('shiki/langs/vue.mjs'),
   graphql: () => import('shiki/langs/graphql.mjs'),
   nginx: () => import('shiki/langs/nginx.mjs'),
+  mermaid: () => import('shiki/langs/mermaid.mjs'),
 }
 
 const aliases = {

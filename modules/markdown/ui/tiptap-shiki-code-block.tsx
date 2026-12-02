@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import dynamic from 'next/dynamic'
 import CodeBlock from '@tiptap/extension-code-block'
 import { Plugin, PluginKey, type EditorState } from '@tiptap/pm/state'
@@ -17,6 +17,20 @@ const LazyMermaidDiagram = dynamic(
   () => import('./mermaid-diagram').then(module => module.MermaidDiagram),
   { ssr: false },
 )
+
+type CodeBlockPreviewRenderer = (source: string, fallback: ReactNode) => ReactNode
+
+/**
+ * 可视化预览能力注册表：任何语言只要在此登记渲染器，代码块壳层就会自动挂载
+ * 统一的 `Preview / Edit` 切换按钮，并在预览区渲染结果，而无需在壳层中特判语言。
+ */
+const CODE_BLOCK_PREVIEWERS: Record<string, CodeBlockPreviewRenderer> = {
+  mermaid: (source, fallback) => <LazyMermaidDiagram source={source} fallback={fallback} />,
+}
+
+function getCodeBlockPreviewer(rawLanguage: string): CodeBlockPreviewRenderer | null {
+  return CODE_BLOCK_PREVIEWERS[rawLanguage.trim().toLowerCase()] ?? null
+}
 
 const MAX_HIGHLIGHT_CHARS = 20_000
 const MAX_HIGHLIGHT_LINES = 400
@@ -74,7 +88,6 @@ function buildDecorationsFromCache(
   state.doc.descendants((node, pos) => {
     if (node.type.name !== nodeTypeName) return true
     const rawLang = String(node.attrs.language ?? '')
-    if (rawLang.trim().toLowerCase() === 'mermaid') return false
     const code = node.textContent
     if (!code) return false
 
@@ -106,9 +119,12 @@ function buildDecorationsFromCache(
 function ShikiCodeBlockNodeView({ node, updateAttributes, deleteNode, editor }: NodeViewProps) {
   const rawLanguage = String(node.attrs.language ?? '')
   const rawMeta = String(node.attrs.meta ?? '')
-  const isMermaid = rawLanguage.trim().toLowerCase() === 'mermaid'
-  const [editingMermaid, setEditingMermaid] = useState(() => isMermaid && node.textContent.trim().length === 0)
+  const previewer = getCodeBlockPreviewer(rawLanguage)
+  const trimmedCode = node.textContent.trim()
+  const [preferPreview, setPreferPreview] = useState(() => Boolean(previewer && trimmedCode.length > 0))
   const [copied, setCopied] = useState(false)
+
+  const isPreviewing = Boolean(previewer && preferPreview && trimmedCode.length > 0)
 
   async function handleCopy() {
     const code = node.textContent
@@ -123,20 +139,10 @@ function ShikiCodeBlockNodeView({ node, updateAttributes, deleteNode, editor }: 
   }
 
   return (
-    <NodeViewWrapper
-      className={
-        isMermaid && !editingMermaid
-          ? 'not-prose my-5 overflow-hidden rounded-lg border border-border bg-background'
-          : 'not-prose my-5 overflow-hidden rounded-lg bg-code text-code-foreground'
-      }
-    >
+    <NodeViewWrapper className="not-prose my-5 overflow-hidden rounded-lg bg-code text-code-foreground">
       <div
         contentEditable={false}
-        className={
-          isMermaid && !editingMermaid
-            ? 'flex items-center justify-between gap-2 border-b border-border bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground'
-            : 'flex items-center justify-between gap-2 border-b border-code-foreground/10 px-3 py-1.5 text-xs text-code-foreground/75'
-        }
+        className="flex items-center justify-between gap-2 border-b border-code-foreground/10 px-3 py-1.5 text-xs text-code-foreground/75"
       >
         <div className="flex min-w-0 flex-1 items-center gap-2">
           {editor.isEditable ? (
@@ -148,22 +154,16 @@ function ShikiCodeBlockNodeView({ node, updateAttributes, deleteNode, editor }: 
                 value={rawLanguage}
                 placeholder="text"
                 onChange={event => updateAttributes({ language: event.target.value })}
-                className={
-                  isMermaid && !editingMermaid
-                    ? 'w-28 shrink-0 rounded border border-border/80 bg-background px-1.5 py-0.5 font-mono text-xs lowercase text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring'
-                    : 'w-28 shrink-0 rounded border border-code-foreground/15 bg-code-foreground/5 px-1.5 py-0.5 font-mono text-xs lowercase text-code-foreground/90 outline-none placeholder:text-code-foreground/45 focus-visible:border-code-foreground/35 focus-visible:ring-1 focus-visible:ring-code-foreground/30'
-                }
+                className="w-28 shrink-0 rounded border border-code-foreground/15 bg-code-foreground/5 px-1.5 py-0.5 font-mono text-xs lowercase text-code-foreground/90 outline-none placeholder:text-code-foreground/45 focus-visible:border-code-foreground/35 focus-visible:ring-1 focus-visible:ring-code-foreground/30"
               />
-              {!isMermaid && (
-                <input
-                  type="text"
-                  aria-label="Code fence meta"
-                  value={rawMeta}
-                  placeholder='meta (e.g. title="app.ts")'
-                  onChange={event => updateAttributes({ meta: event.target.value })}
-                  className="min-w-0 flex-1 rounded bg-transparent px-1.5 py-0.5 font-mono text-xs text-code-foreground/70 outline-none placeholder:text-code-foreground/40 focus-visible:bg-code-foreground/10 focus-visible:text-code-foreground focus-visible:ring-1 focus-visible:ring-code-foreground/30"
-                />
-              )}
+              <input
+                type="text"
+                aria-label="Code fence meta"
+                value={rawMeta}
+                placeholder='meta (e.g. title="app.ts")'
+                onChange={event => updateAttributes({ meta: event.target.value })}
+                className="min-w-0 flex-1 rounded bg-transparent px-1.5 py-0.5 font-mono text-xs text-code-foreground/70 outline-none placeholder:text-code-foreground/40 focus-visible:bg-code-foreground/10 focus-visible:text-code-foreground focus-visible:ring-1 focus-visible:ring-code-foreground/30"
+              />
             </>
           ) : (
             <span className="truncate font-mono text-xs select-none">
@@ -179,29 +179,21 @@ function ShikiCodeBlockNodeView({ node, updateAttributes, deleteNode, editor }: 
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
-          {isMermaid && editor.isEditable && (
+          {previewer && editor.isEditable && (
             <button
               type="button"
-              onClick={() => setEditingMermaid(prev => !prev)}
-              className={
-                editingMermaid
-                  ? 'inline-flex h-6 cursor-pointer items-center gap-1 rounded px-2 text-code-foreground/85 transition-colors hover:bg-code-foreground/10 hover:text-code-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-code-foreground/40'
-                  : 'inline-flex h-6 cursor-pointer items-center gap-1 rounded px-2 text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
-              }
+              onClick={() => setPreferPreview(prev => !prev)}
+              className="inline-flex h-6 cursor-pointer items-center gap-1 rounded px-2 text-code-foreground/85 transition-colors hover:bg-code-foreground/10 hover:text-code-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-code-foreground/40"
             >
-              {editingMermaid ? <EyeIcon className="size-3.5" /> : <Code2Icon className="size-3.5" />}
-              <span>{editingMermaid ? 'Preview' : 'Edit'}</span>
+              {isPreviewing ? <Code2Icon className="size-3.5" /> : <EyeIcon className="size-3.5" />}
+              <span>{isPreviewing ? 'Edit' : 'Preview'}</span>
             </button>
           )}
           <button
             type="button"
             aria-label={copied ? 'Copied code' : 'Copy code'}
             onClick={() => void handleCopy()}
-            className={
-              isMermaid && !editingMermaid
-                ? 'inline-flex h-6 cursor-pointer items-center gap-1 rounded px-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
-                : 'inline-flex h-6 cursor-pointer items-center gap-1 rounded px-1.5 text-code-foreground/75 transition-colors hover:bg-code-foreground/10 hover:text-code-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-code-foreground/40'
-            }
+            className="inline-flex h-6 cursor-pointer items-center gap-1 rounded px-1.5 text-code-foreground/75 transition-colors hover:bg-code-foreground/10 hover:text-code-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-code-foreground/40"
           >
             {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
             <span>{copied ? 'Copied' : 'Copy'}</span>
@@ -212,11 +204,7 @@ function ShikiCodeBlockNodeView({ node, updateAttributes, deleteNode, editor }: 
               aria-label="Delete code block"
               title="Delete code block"
               onClick={() => deleteNode()}
-              className={
-                isMermaid && !editingMermaid
-                  ? 'inline-flex size-6 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
-                  : 'inline-flex size-6 cursor-pointer items-center justify-center rounded text-code-foreground/65 transition-colors hover:bg-destructive/20 hover:text-destructive focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-code-foreground/40'
-              }
+              className="inline-flex size-6 cursor-pointer items-center justify-center rounded text-code-foreground/65 transition-colors hover:bg-destructive/20 hover:text-destructive focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-code-foreground/40"
             >
               <Trash2Icon className="size-3.5" aria-hidden="true" />
             </button>
@@ -224,29 +212,27 @@ function ShikiCodeBlockNodeView({ node, updateAttributes, deleteNode, editor }: 
         </div>
       </div>
 
-      {isMermaid && !editingMermaid && node.textContent.trim() && (
+      {isPreviewing && previewer && (
         <div
           contentEditable={false}
           onDoubleClick={() => {
-            if (editor.isEditable) setEditingMermaid(true)
+            if (editor.isEditable) setPreferPreview(false)
           }}
-          className="cursor-pointer overflow-hidden [&>figure]:my-0 [&>figure]:border-0"
+          className="cursor-pointer overflow-hidden rounded-b-lg border-x border-b border-border bg-background text-foreground [&>figure]:my-0 [&>figure]:rounded-none [&>figure]:border-0"
         >
-          <LazyMermaidDiagram
-            source={node.textContent.trim()}
-            fallback={
-              <pre className="overflow-x-auto bg-code p-4 font-mono text-sm text-code-foreground">
-                <code>{node.textContent.trim()}</code>
-              </pre>
-            }
-          />
+          {previewer(
+            trimmedCode,
+            <pre className="overflow-x-auto bg-code p-4 font-mono text-sm text-code-foreground">
+              <code>{trimmedCode}</code>
+            </pre>,
+          )}
         </div>
       )}
 
       <pre
         data-language={rawLanguage || undefined}
         className={
-          isMermaid && !editingMermaid && node.textContent.trim()
+          isPreviewing
             ? 'sr-only'
             : 'overflow-x-auto p-4 font-mono text-sm leading-relaxed'
         }

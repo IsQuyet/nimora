@@ -12,6 +12,7 @@ const LazyMermaidDiagram = dynamic(
 
 type MarkdownPreProps = ComponentPropsWithoutRef<'pre'> & {
   'data-language'?: string
+  'data-title'?: string
   mermaidSvgs?: MermaidSvgMap
 }
 
@@ -34,26 +35,34 @@ export function MarkdownPre({ mermaidSvgs, ...props }: MarkdownPreProps) {
   const source = textOf(props.children).trim()
   if (!source) return block
 
+  const title = props['data-title']?.trim() || undefined
+  const label = title || 'Mermaid diagram'
+
   const pair = mermaidSvgs?.[hashMermaidSource(source)]
   if (!pair) {
-    return <LazyMermaidDiagram source={source} fallback={block} />
+    return <LazyMermaidDiagram source={source} title={title} fallback={block} />
   }
 
   return (
     <figure
-      aria-label="Mermaid diagram"
+      aria-label={label}
       className="not-prose my-5 overflow-x-auto rounded-lg border bg-background p-4"
     >
       <img
         src={toMermaidSvgDataUri(pair.light)}
-        alt="Mermaid diagram"
+        alt={label}
         className="mx-auto h-auto max-w-full dark:hidden"
       />
       <img
         src={toMermaidSvgDataUri(pair.dark)}
-        alt="Mermaid diagram"
+        alt={label}
         className="mx-auto hidden h-auto max-w-full dark:block"
       />
+      {title && (
+        <figcaption className="mt-3 text-center text-xs text-muted-foreground">
+          {title}
+        </figcaption>
+      )}
     </figure>
   )
 }
