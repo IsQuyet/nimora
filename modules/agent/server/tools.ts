@@ -12,6 +12,8 @@ import { createWritingStore } from '@/modules/posts/server/writing-store'
 import { searchSiteDatabase } from '@/modules/search/server/search'
 import { createSiteStore } from '@/modules/site/server/site-store'
 import { slicePostBody } from '../body-slice'
+import { applyDraftBodyPatches } from '../draft-patch'
+import type { AdminLiveDraftContext } from './request-validation'
 import {
   agentToolInputSchemas,
   type AdminDraftOutput,
@@ -146,9 +148,11 @@ export function createPublicAgentTools({ database }: { database: AppDatabase }) 
 export function createAdminAgentTools({
   database,
   storage,
+  liveDraft = null,
 }: {
   database: AppDatabase
   storage: MediaStorage
+  liveDraft?: AdminLiveDraftContext | null
 }) {
   const sharedReadTools = createSharedSiteReadTools(database)
   return {
@@ -283,6 +287,105 @@ export function createAdminAgentTools({
         return {
           status: 'saved',
           action: isCreating ? 'created' : 'updated',
+          draft: {
+            id: draft.id,
+            revisionId: draft.revisionId,
+            title: draft.title,
+            description: draft.description,
+            updatedAt: draft.updatedAt,
+          },
+          editorHref: routes.admin.post(draft.id),
+          historyHref: routes.admin.postHistory(draft.id),
+        }
+      },
+    }),
+
+    patch_post_draft: tool({
+      description:
+        '对已有文章草稿做局部增量修改（仅保存草稿，绝不发布），特别适合长文章或局部润色。调用前必须先通过 read_post_draft 获取最新 revisionId 并传入 expectedRevisionId；每条 edit 的 target 仅传包含改动句的最小唯一上下文（建议 20~60 字），切勿整段冗余抄写。',
+      inputSchema: agentToolInputSchemas.patch_post_draft,
+      execute: async (
+        { postId, expectedRevisionId, title, description, edits },
+        { toolCallId },
+      ): Promise<SavePostDraftToolOutput> => {
+        const operationId = deterministicUuid(`nimora:agent-patch-op:${toolCallId}`)
+        const writingStore = createWritingStore(database)
+
+        // 先检查幂等回执：同一 toolCallId 重放时直接返回已提交的结果，避免误报乐观锁冲突
+        const existingReceipt = await writingStore.inspect({ postId, operationId })
+        if (existingReceipt.status === 'success') {
+          const { draft } = existingReceipt.value
+          return {
+            status: 'saved',
+            action: 'updated',
+            draft: {
+              id: draft.id,
+              revisionId: draft.revisionId,
+              title: draft.title,
+              description: draft.description,
+              updatedAt: draft.updatedAt,
+            },
+            editorHref: routes.admin.post(draft.id),
+            historyHref: routes.admin.postHistory(draft.id),
+          }
+        }
+
+        const existingDraft = await createPostStore(database).getDraft(postId)
+        if (!existingDraft) {
+          return { status: 'invalid', message: '未找到要局部修改的文章草稿。' }
+        }
+        if (existingDraft.revisionId !== expectedRevisionId) {
+          return {
+            status: 'conflict',
+            message: '草稿已被其他标签页修改（revisionId 不匹配），请先调用 read_post_draft 读取最新版本后再重试。',
+            currentRevisionId: existingDraft.revisionId,
+          }
+        }
+
+        const useLiveBaseline =
+          liveDraft != null &&
+          liveDraft.id === postId &&
+          liveDraft.revisionId === expectedRevisionId
+        const baseBody = useLiveBaseline ? liveDraft.body : existingDraft.body
+        const baseTitle = useLiveBaseline ? liveDraft.title : existingDraft.title
+        const baseDescription = useLiveBaseline ? liveDraft.description : existingDraft.description
+
+        const patched = applyDraftBodyPatches(baseBody, edits)
+        if (!patched.ok) {
+          return { status: 'invalid', message: patched.message }
+        }
+
+        const result = await writingStore.write({
+          postId,
+          operationId,
+          expectedRevisionId,
+          intent: 'save',
+          content: {
+            title: title ?? baseTitle,
+            description: description ?? baseDescription,
+            body: patched.body,
+            category: existingDraft.category,
+            tags: existingDraft.tags,
+            coverImage: existingDraft.coverImage,
+            customPublishedAt: existingDraft.customPublishedAt,
+          },
+        })
+
+        if (result.status === 'conflict') {
+          return {
+            status: 'conflict',
+            message: '草稿已被其他标签页修改（revisionId 不匹配），请先调用 read_post_draft 读取最新版本后再重试。',
+            currentRevisionId: result.current?.revisionId ?? null,
+          }
+        }
+        if (result.status === 'invalid') {
+          return { status: 'invalid', message: result.message }
+        }
+
+        const { draft } = result.value
+        return {
+          status: 'saved',
+          action: 'updated',
           draft: {
             id: draft.id,
             revisionId: draft.revisionId,

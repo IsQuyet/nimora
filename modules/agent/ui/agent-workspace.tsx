@@ -77,6 +77,7 @@ import { useI18n } from '@/lib/i18n'
 import { getCurrentLiveWritingContext } from '@/lib/writing-context-bridge'
 import { routes } from '@/lib/routes'
 import { cn } from '@/lib/utils'
+import { applyDraftBodyPatches, type DraftPatchEdit } from '../draft-patch'
 import {
   AGENT_TOOL_LABELS,
   type AgentAnyToolName,
@@ -201,6 +202,8 @@ function ToolCallCard({
   const label = AGENT_TOOL_LABELS[toolName] ?? toolName
   const isApprovalRequested = part.state === 'approval-requested'
   const isSaveTool = part.type === 'tool-save_post_draft'
+  const isPatchTool = part.type === 'tool-patch_post_draft'
+  const isDraftWriteTool = isSaveTool || isPatchTool
 
   const statusText =
     part.state === 'approval-requested'
@@ -216,17 +219,34 @@ function ToolCallCard({
               : t.agent.toolStatusRunning
 
   const saveInput = isSaveTool && part.input ? part.input : null
-  const saveBaseline =
-    saveInput?.postId && contextPost && contextPost.id === saveInput.postId
+  const patchInput = isPatchTool && part.input ? part.input : null
+  const targetPostId = saveInput?.postId ?? patchInput?.postId ?? null
+  const writeBaseline =
+    targetPostId && contextPost && contextPost.id === targetPostId
       ? {
           title: contextPost.title ?? '',
           description: contextPost.description ?? '',
           body: contextPost.body ?? '',
           revisionId: contextPost.revisionId ?? null,
         }
-      : saveInput?.postId
-        ? baselines.get(saveInput.postId) ?? null
+      : targetPostId
+        ? baselines.get(targetPostId) ?? null
         : null
+  const completePatchEdits: DraftPatchEdit[] = Array.isArray(patchInput?.edits)
+    ? patchInput.edits.filter(
+        (edit): edit is DraftPatchEdit =>
+          Boolean(
+            edit &&
+              typeof edit.target === 'string' &&
+              edit.target.length > 0 &&
+              typeof edit.replacement === 'string',
+          ),
+      )
+    : []
+  const synthesizedPatch =
+    patchInput && writeBaseline && completePatchEdits.length > 0
+      ? applyDraftBodyPatches(writeBaseline.body, completePatchEdits)
+      : null
 
   return (
     <div
@@ -270,7 +290,7 @@ function ToolCallCard({
             title={saveInput.title ?? ''}
             description={saveInput.description ?? ''}
             body={saveInput.body ?? ''}
-            baseline={saveBaseline}
+            baseline={writeBaseline}
           />
           <div className="flex flex-wrap gap-2">
             <Button
@@ -302,7 +322,86 @@ function ToolCallCard({
         </div>
       )}
 
-      {isSaveTool && part.state === 'output-available' && part.output.status === 'saved' && (
+      {isApprovalRequested && isPatchTool && patchInput && (
+        <div className="mt-3 space-y-2.5 border-t pt-2.5">
+          {synthesizedPatch?.ok && writeBaseline ? (
+            <DraftApprovalPreview
+              postId={patchInput.postId ?? null}
+              expectedRevisionId={patchInput.expectedRevisionId ?? null}
+              title={patchInput.title ?? writeBaseline.title}
+              description={patchInput.description ?? writeBaseline.description}
+              body={synthesizedPatch.body}
+              baseline={writeBaseline}
+            />
+          ) : (
+            <div className="mt-2 space-y-2 rounded-lg border bg-background/80 p-3 text-xs">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
+                <span className="font-medium text-foreground">{t.agent.diffUpdateExisting}</span>
+                {patchInput.postId && (
+                  <span>
+                    {t.agent.diffPostId} <code className="text-foreground">{patchInput.postId}</code>
+                  </span>
+                )}
+                {patchInput.expectedRevisionId != null && (
+                  <span>
+                    {t.agent.diffExpectedRevision}{' '}
+                    <code className="text-foreground">#{patchInput.expectedRevisionId}</code>
+                  </span>
+                )}
+              </div>
+              {patchInput.title && (
+                <p className="font-medium text-foreground">{patchInput.title}</p>
+              )}
+              <div className="max-h-56 space-y-2 overflow-auto font-mono">
+                {completePatchEdits.map((edit, idx) => (
+                  <div
+                    key={idx}
+                    className="space-y-1 rounded border bg-muted/20 p-2"
+                  >
+                    <div className="flex gap-2 whitespace-pre-wrap text-destructive line-through">
+                      <span className="w-3 shrink-0 select-none opacity-70">-</span>
+                      <span className="min-w-0 flex-1 break-words">{edit.target}</span>
+                    </div>
+                    <div className="flex gap-2 whitespace-pre-wrap text-foreground">
+                      <span className="w-3 shrink-0 select-none opacity-70">+</span>
+                      <span className="min-w-0 flex-1 break-words">{edit.replacement || '(deleted)'}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              size="sm"
+              disabled={disabled}
+              onClick={() => onApprovalResponse({ id: part.approval.id, approved: true })}
+            >
+              <CheckIcon />
+              {t.agent.approveSaveDraft}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={disabled}
+              onClick={() =>
+                onApprovalResponse({
+                  id: part.approval.id,
+                  approved: false,
+                  reason: t.agent.denyReason,
+                })
+              }
+            >
+              <XIcon />
+              {t.agent.deny}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {isDraftWriteTool && part.state === 'output-available' && part.output.status === 'saved' && (
         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-xs">
           <span className="text-muted-foreground">
             {part.output.action === 'created' ? t.agent.createdDraft : t.agent.savedDraft} · rev #{part.output.draft.revisionId}
@@ -321,7 +420,7 @@ function ToolCallCard({
         </div>
       )}
 
-      {isSaveTool && part.state === 'output-available' && part.output.status !== 'saved' && (
+      {isDraftWriteTool && part.state === 'output-available' && part.output.status !== 'saved' && (
         <p className="mt-2 border-t pt-2 text-xs text-destructive">{part.output.message}</p>
       )}
 
@@ -493,15 +592,16 @@ function AgentWorkspaceInner({
             bridgeDraft && (!contextPostId || bridgeDraft.id === contextPostId)
               ? bridgeDraft
               : null
-          const liveDraft = live
-            ? {
-                id: live.id,
-                title: live.title,
-                description: live.description,
-                body: live.body,
-                revisionId: live.revisionId,
-              }
-            : undefined
+          const liveDraft =
+            live && live.body.length <= 80_000
+              ? {
+                  id: live.id,
+                  title: live.title,
+                  description: live.description,
+                  body: live.body,
+                  revisionId: live.revisionId,
+                }
+              : undefined
           return {
             body: {
               conversationId: id,
@@ -561,7 +661,7 @@ function AgentWorkspaceInner({
       if (message && onDraftSaved) {
         for (const part of message.parts) {
           if (
-            part.type === 'tool-save_post_draft' &&
+            (part.type === 'tool-save_post_draft' || part.type === 'tool-patch_post_draft') &&
             part.state === 'output-available' &&
             part.output.status === 'saved' &&
             !notifiedSaveCallIdsRef.current.has(part.toolCallId)

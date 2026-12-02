@@ -426,4 +426,93 @@ describe('管理员写作助手 Agent', () => {
     ).rejects.toThrow()
     expect(await createPostStore(database).listPosts()).toHaveLength(0)
   })
+
+  it('patch_post_draft 走 HMAC 审批并基于同 revisionId 的 liveDraft 局部替换且不丢失未保存正文', async () => {
+    const writer = createWritingStore(database)
+    const draft = await createTestDraft(writer, {
+      title: 'Long Post',
+      description: 'Original desc.',
+      body: 'Intro paragraph.\n\nOld conclusion.',
+    })
+    const liveDraft = {
+      id: draft.id,
+      title: 'Long Post (Live)',
+      description: 'Original desc.',
+      body: 'Intro paragraph.\n\nUnsaved middle paragraph.\n\nOld conclusion.',
+      revisionId: draft.revisionId,
+    }
+
+    const model = new MockLanguageModelV4({
+      doGenerate: [
+        {
+          content: [
+            {
+              type: 'tool-call',
+              toolCallId: 'call-patch-draft',
+              toolName: 'patch_post_draft',
+              input: JSON.stringify({
+                postId: draft.id,
+                expectedRevisionId: draft.revisionId,
+                edits: [
+                  {
+                    target: 'Old conclusion.',
+                    replacement: 'Polished conclusion.',
+                  },
+                ],
+              }),
+            },
+          ],
+          finishReason: { unified: 'tool-calls', raw: undefined },
+          usage,
+          warnings: [],
+        },
+        {
+          content: [{ type: 'text', text: '已完成局部润色并保存草稿。' }],
+          finishReason: { unified: 'stop', raw: undefined },
+          usage,
+          warnings: [],
+        },
+      ],
+    })
+
+    const agent = createAdminWritingAgent({
+      database,
+      storage,
+      model,
+      contextPostId: draft.id,
+      liveDraft,
+      approvalSecret: 'test-patch-secret',
+    })
+
+    const messages: ModelMessage[] = [{ role: 'user', content: '润色一下结尾' }]
+    const firstTurn = await agent.generate({ messages })
+    expect(firstTurn.stoppedBy).toBe('approval')
+
+    const approvalReq = firstTurn.content.find(part => part.type === 'tool-approval-request')
+    if (!approvalReq || approvalReq.type !== 'tool-approval-request') {
+      throw new Error('Expected approval request for patch_post_draft')
+    }
+
+    messages.push(...firstTurn.responseMessages, {
+      role: 'tool',
+      content: [{ type: 'tool-approval-response', approvalId: approvalReq.approvalId, approved: true }],
+    })
+
+    let patchOutput: unknown
+    const secondTurn = await agent.generate({
+      messages,
+      onToolExecutionEnd({ toolCall, toolOutput }) {
+        if (toolCall.toolName === 'patch_post_draft' && toolOutput.type === 'tool-result') {
+          patchOutput = toolOutput.output
+        }
+      },
+    })
+
+    expect(secondTurn.stoppedBy).toBe('model')
+    expect(patchOutput).toMatchObject({ status: 'saved', action: 'updated' })
+
+    const updated = await createPostStore(database).getDraft(draft.id)
+    expect(updated?.title).toBe('Long Post (Live)')
+    expect(updated?.body).toBe('Intro paragraph.\n\nUnsaved middle paragraph.\n\nPolished conclusion.')
+  })
 })

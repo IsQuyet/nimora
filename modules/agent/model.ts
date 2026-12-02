@@ -103,6 +103,29 @@ export const agentToolInputSchemas = {
     description: z.string().describe('文章摘要描述（可为空字符串）'),
     body: z.string().describe('文章 Markdown 正文'),
   }),
+  patch_post_draft: z.strictObject({
+    postId: z.string().uuid().describe('要局部修改的文章 UUID'),
+    expectedRevisionId: z
+      .number()
+      .int()
+      .positive()
+      .describe('从 read_post_draft 读到的最新草稿 revisionId（乐观锁，必填）'),
+    title: z.string().trim().min(1).optional().describe('可选：同时修改文章标题'),
+    description: z.string().optional().describe('可选：同时修改文章摘要描述'),
+    edits: z
+      .array(
+        z.strictObject({
+          target: z
+            .string()
+            .min(1)
+            .describe('原文中精确唯一出现的最小上下文片段（建议 20~60 字），切勿整段几百字冗余抄写'),
+          replacement: z.string().describe('替换后的片段内容（传空字符串表示删除该片段）'),
+        }),
+      )
+      .min(1)
+      .max(20)
+      .describe('待原子应用的局部替换补丁列表（全部须精确唯一命中且互不重叠）'),
+  }),
 } as const
 
 export type SearchSiteToolOutput = {
@@ -258,6 +281,10 @@ export type AdminAgentUITools = {
     input: z.infer<typeof agentToolInputSchemas.save_post_draft>
     output: SavePostDraftToolOutput
   }
+  patch_post_draft: {
+    input: z.infer<typeof agentToolInputSchemas.patch_post_draft>
+    output: SavePostDraftToolOutput
+  }
 }
 
 export type AdminAgentToolName = keyof AdminAgentUITools
@@ -290,6 +317,7 @@ export const AGENT_TOOL_LABELS: Record<AgentAnyToolName, string> = {
   list_media_assets: 'List media assets',
   get_site_config: 'Read site config',
   save_post_draft: 'Save draft post',
+  patch_post_draft: 'Patch draft post',
 }
 
 export type AgentConversationSummary = {

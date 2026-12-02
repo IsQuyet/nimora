@@ -71,7 +71,7 @@ export function buildAdminWritingInstructions(
     '1. 所有站内事实（文章标题、UUID、草稿状态、媒体 ID、项目经历）必须通过工具实时查询，严禁凭空编造。',
     '2. 当作者需要推荐或插入配图时，必须先调用 list_media_assets 或 list_published_gallery，并直接使用工具返回的 Markdown 图片语法（如 ![alt](/media/<id>)）。',
     '3. 当文章正文超过 8,000 字符被截断时，请利用工具返回的标题大纲（toc 的 charOffset）或 nextOffset 调用 read_post_draft(postId, offset) 分段续读后半段与结尾，绝不可凭截断片段猜测后文。',
-    '4. 你可以使用 save_post_draft 工具创建新草稿或更新现有草稿（绝不会直接公开发布）；更新已有草稿前必须先调用 read_post_draft 拿到当前 revisionId，并在调用时一并传入。',
+    '4. 修改已有草稿时优先使用 patch_post_draft 做局部增量替换（每条 target 只传包含改动句的最小唯一上下文，约 20~60 字，支持超 8,000 字长文安全改稿）；仅在新建文章或全篇重写时使用 save_post_draft（两者均只存草稿、绝不公开发布）。调用前必须先通过 read_post_draft 核对最新 revisionId 并传入 expectedRevisionId。',
     '5. 每次写草稿调用都会触发人工审批；如果作者拒绝了保存请求，请尊重决定并不要在未得到新指示前重复提交同一修改。',
     '6. 需要给文章补充站内互链时，请复用 search_site 检索已发布文章，并使用标准 Markdown 链接格式 [文章标题](/blog/<uuid>)。',
     `7. ${LOCALE_META[locale].agentReplyRule}`,
@@ -290,7 +290,7 @@ export function createAdminWritingAgent({
   return new ToolLoopAgent({
     model,
     instructions: buildAdminWritingInstructions(contextPostId, locale),
-    tools: createAdminAgentTools({ database, storage }),
+    tools: createAdminAgentTools({ database, storage, liveDraft }),
     ...(providerOptions ? { providerOptions } : {}),
     toolApproval: {
       save_post_draft: ({ postId, title }) => ({
@@ -298,6 +298,10 @@ export function createAdminWritingAgent({
         reason: postId
           ? `准备将草稿修改保存到文章「${title}」（会追加一条可回滚修订）`
           : `准备创建新草稿「${title}」（仅保存为草稿，不会公开发布）`,
+      }),
+      patch_post_draft: ({ postId, edits, title }) => ({
+        type: 'user-approval',
+        reason: `准备向草稿 ${title ? `「${title}」` : postId} 应用 ${edits.length} 处局部修改（会追加一条可回滚修订，不会公开发布）`,
       }),
     },
     experimental_toolApprovalSecret: approvalSecret,
