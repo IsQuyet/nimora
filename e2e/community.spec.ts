@@ -106,7 +106,9 @@ test('普通 GitHub 用户评论（默认仅本人与作者可见）到管理员
   await adminPage.getByRole('button', { name: 'Add', exact: true }).click()
   await expect(adminPage.getByText('Added gpt-4.1-mini.')).toBeVisible()
 
-  await adminPage.getByLabel('Public', { exact: true }).check()
+  const publicModelToggle = adminPage.getByLabel('Public', { exact: true })
+  await publicModelToggle.click()
+  await expect(publicModelToggle).toBeChecked()
   await adminPage.getByLabel('Enable public read-only AI assistant (no login required)').check()
   await adminPage.getByRole('button', { name: 'Save circuit breaker policy', exact: true }).click()
   await expect(adminPage.getByText('Visitor AI quota policy saved.')).toBeVisible()

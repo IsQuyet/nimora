@@ -58,9 +58,20 @@ const clickCases = [
   { name: '加粗', source: 'Before **Bold sample** after\n\nOutside', needle: 'Bold sample', offset: 3, expected: 'Before **BolΩd sample** after\n\nOutside' },
   { name: '斜体', source: 'Before *Italic sample* after\n\nOutside', needle: 'Italic sample', offset: 3, expected: 'Before *ItaΩlic sample* after\n\nOutside' },
   { name: '删除线', source: 'Before ~~Removed sample~~ after\n\nOutside', needle: 'Removed sample', offset: 3, expected: 'Before ~~RemΩoved sample~~ after\n\nOutside' },
-  { name: '标题', source: '## Heading sample\n\nOutside', needle: 'Heading sample', offset: 3, expected: '## HeaΩding sample\n\nOutside' },
+  { name: '行内代码', source: 'Before `codeSample` after\n\nOutside', needle: 'codeSample', offset: 4, expected: 'Before `codeΩSample` after\n\nOutside' },
+  { name: '链接', source: 'Before [Link sample](https://example.com) after\n\nOutside', needle: 'Link sample', offset: 4, expected: 'Before [LinkΩ sample](https://example.com) after\n\nOutside' },
+  { name: '一级标题', source: '# Top heading\n\nOutside', needle: 'Top heading', offset: 4, expected: '# Top Ωheading\n\nOutside' },
+  { name: '二级标题', source: '## Heading sample\n\nOutside', needle: 'Heading sample', offset: 3, expected: '## HeaΩding sample\n\nOutside' },
+  { name: '三级标题', source: '### Sub heading\n\nOutside', needle: 'Sub heading', offset: 4, expected: '### Sub Ωheading\n\nOutside' },
   { name: '引用', source: '> Quoted sample\n\nOutside', needle: 'Quoted sample', offset: 3, expected: '> QuoΩted sample\n\nOutside' },
   { name: '列表', source: '- Listed sample\n\nOutside', needle: 'Listed sample', offset: 3, expected: '- LisΩted sample\n\nOutside' },
+  {
+    name: '窄屏折行加粗',
+    source: 'Prefix **Long wrapped bold phrase spanning multiple lines on mobile viewport** suffix\n\nOutside',
+    needle: 'multiple lines',
+    offset: 4,
+    expected: 'Prefix **Long wrapped bold phrase spanning multΩiple lines on mobile viewport** suffix\n\nOutside',
+  },
 ]
 
 for (const input of [
@@ -137,3 +148,69 @@ for (const input of [
     })
   })
 }
+
+test('中文输入法（CDP Input.imeSetComposition）组合态不吞字、不误触斜杠菜单且能完整落库', async ({
+  page,
+  browserName,
+  login,
+  runtime,
+}) => {
+  test.skip(browserName !== 'chromium', 'CDP Input.imeSetComposition 仅在 Chromium 引擎可用')
+
+  await login()
+  const draft = await withWritingStore(runtime, writer =>
+    createTestDraft(writer, { title: 'IME Composition E2E', description: '', body: '前文' }),
+  )
+  await page.goto(`/admin/posts/${draft.id}`)
+  await expect(page.getByText('No unsaved changes.', { exact: true })).toBeVisible()
+
+  const visual = page.getByRole('textbox', { name: 'Body', exact: true })
+  await visual.click()
+  await visual.press('ControlOrMeta+End')
+
+  const cdp = await page.context().newCDPSession(page)
+  // 模拟拼音组合态：zhong -> zhongwen -> 上屏“中文输入法”，期间不触发斜杠命令菜单也不丢字
+  await cdp.send('Input.imeSetComposition', {
+    text: 'zhong',
+    selectionStart: 5,
+    selectionEnd: 5,
+  })
+  await cdp.send('Input.imeSetComposition', {
+    text: 'zhongwen',
+    selectionStart: 8,
+    selectionEnd: 8,
+  })
+  await expect(page.getByRole('listbox', { name: 'Insert Markdown block' })).toHaveCount(0)
+
+  await cdp.send('Input.imeSetComposition', {
+    text: '',
+    selectionStart: 0,
+    selectionEnd: 0,
+  })
+  await cdp.send('Input.insertText', { text: '中文输入法测试' })
+
+  await expect.poll(() => localBody(page)).toBe('前文中文输入法测试')
+
+  // 继续换行并进行第二段中文组合上屏，再保存确认持久化无损
+  await page.keyboard.press('Enter')
+  await cdp.send('Input.imeSetComposition', {
+    text: 'erduan',
+    selectionStart: 6,
+    selectionEnd: 6,
+  })
+  await cdp.send('Input.imeSetComposition', {
+    text: '',
+    selectionStart: 0,
+    selectionEnd: 0,
+  })
+  await cdp.send('Input.insertText', { text: '第二段正常提交' })
+  await cdp.detach()
+
+  await expect.poll(() => localBody(page)).toContain('第二段正常提交')
+  await uploadPost(page, 'save')
+  await expect(page.getByText('Draft saved.', { exact: true })).toBeVisible()
+
+  const saved = await snapshot(runtime, draft.id)
+  expect(saved.revisions.at(-1)?.body).toContain('前文中文输入法测试')
+  expect(saved.revisions.at(-1)?.body).toContain('第二段正常提交')
+})

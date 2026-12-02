@@ -13,10 +13,16 @@ async function openNewDraft(page: Page) {
 }
 
 async function fillRawMarkdownBody(page: Page, body: string) {
-  const sourceBtn = page.getByRole('button', { name: 'Source', exact: true })
-  await sourceBtn.click()
-  await expect(sourceBtn).toHaveAttribute('aria-pressed', 'true')
-  await page.getByLabel('Body', { exact: true }).fill(body)
+  const editor = page.getByRole('textbox', { name: 'Body', exact: true })
+  await editor.click()
+  await editor.press('ControlOrMeta+A')
+  await page.keyboard.press('Backspace')
+  await page.keyboard.press('Backspace')
+  await editor.evaluate((el, markdown) => {
+    const dt = new DataTransfer()
+    dt.setData('text/plain', markdown)
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }))
+  }, body)
 }
 
 async function createDraft(page: Page, title: string, body = '# First snapshot') {
@@ -295,7 +301,7 @@ test('提交丢响应以原回执重试，保存发布断网与远端变化均�
     await uploadPost(page, 'save')
     await committedResponse.promise
     await expect(page.getByLabel('Body', { exact: true })).toBeEditable()
-    await page.getByLabel('Body', { exact: true }).fill(continuedBody)
+    await fillRawMarkdownBody(page, continuedBody)
   } finally {
     dropResponse.resolve()
   }

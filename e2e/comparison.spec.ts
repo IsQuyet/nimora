@@ -47,8 +47,15 @@ test('后台历史工作台默认展示 GitHub 左右源码对比并支持切换
     return publishTestDraft(writer, draft)
   })
   await page.goto(`/admin/posts/${published.id}`)
-  await page.getByRole('button', { name: 'Source', exact: true }).click()
-  await page.getByLabel('Body', { exact: true }).fill('# Updated body\n\nNew text line')
+  const body = page.getByRole('textbox', { name: 'Body', exact: true })
+  await body.click()
+  await body.press('ControlOrMeta+A')
+  await page.keyboard.press('Backspace')
+  await body.evaluate(el => {
+    const dt = new DataTransfer()
+    dt.setData('text/plain', '# Updated body\n\nNew text line')
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }))
+  })
   await uploadPost(page, 'save')
   await expect(page.getByText('Draft saved.')).toBeVisible()
 
