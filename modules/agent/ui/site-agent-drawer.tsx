@@ -191,21 +191,35 @@ export function SiteAgentDrawer({
     return () => window.removeEventListener('nimora:agent-settings-updated', handleSettingsUpdated)
   }, [isAdmin, refreshAdminModels])
 
-  if (!isAdmin && !publicChatEnabled) return null
-
-  function handleOpenChange(nextOpen: boolean) {
-    setOpen(nextOpen)
-    if (!nextOpen) return
-    if (isAdmin) {
-      if (configured === undefined || fetchedAdmin !== null) {
-        void refreshAdminModels()
+  const handleOpenChange = useCallback(
+    (nextOpen: boolean) => {
+      setOpen(nextOpen)
+      if (!nextOpen) return
+      if (isAdmin) {
+        if (configured === undefined || fetchedAdmin !== null) {
+          void refreshAdminModels()
+        }
+        return
       }
-      return
-    }
-    if (isSignedIn) {
-      void refreshQuota()
-    }
-  }
+      if (isSignedIn) {
+        void refreshQuota()
+      }
+    },
+    [configured, fetchedAdmin, isAdmin, isSignedIn, refreshAdminModels, refreshQuota],
+  )
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('drawer') !== 'agent') return
+    params.delete('drawer')
+    const nextSearch = params.toString()
+    const cleanUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`
+    window.history.replaceState(null, '', cleanUrl)
+    const frame = window.requestAnimationFrame(() => handleOpenChange(true))
+    return () => window.cancelAnimationFrame(frame)
+  }, [handleOpenChange])
+
+  if (!isAdmin && !publicChatEnabled) return null
 
   const routeContext = extractAgentPostContext(pathname)
   const adminContextPost = liveDraftContext && (!routeContext || liveDraftContext.id === routeContext.postId)
@@ -284,8 +298,8 @@ export function SiteAgentDrawer({
             </div>
             <AuthButton
               action="sign-in"
-              callbackURL={pathname}
-              errorCallbackURL={pathname}
+              callbackURL={`${pathname}?drawer=agent`}
+              errorCallbackURL={`${pathname}?drawer=agent`}
               label={t.common.signInWithGithub}
             />
           </div>

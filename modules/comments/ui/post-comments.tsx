@@ -293,6 +293,18 @@ function usePostCommentsController(
 
   const [threads, setThreads] = useState<PublicCommentThread[]>(initialThreads)
   const [drawerOpen, setDrawerOpen] = useState(false)
+
+  // OAuth 登录授权跳回时若携带 ?drawer=comments，自动重新展开评论抽屉并清理地址参数
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('drawer') !== 'comments') return
+    params.delete('drawer')
+    const nextSearch = params.toString()
+    const cleanUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`
+    window.history.replaceState(null, '', cleanUrl)
+    const frame = window.requestAnimationFrame(() => setDrawerOpen(true))
+    return () => window.cancelAnimationFrame(frame)
+  }, [])
   const [body, setBody] = useState('')
   const [replyTarget, setReplyTarget] = useState<ReplyTarget | null>(null)
   const [replyBody, setReplyBody] = useState('')
@@ -675,8 +687,8 @@ function PostCommentsThreadBody({
           </p>
           <AuthButton
             action="sign-in"
-            callbackURL={pathname}
-            errorCallbackURL={pathname}
+            callbackURL={`${pathname}?drawer=comments`}
+            errorCallbackURL={`${pathname}?drawer=comments`}
             label={t.common.signInWithGithub}
           />
         </div>
