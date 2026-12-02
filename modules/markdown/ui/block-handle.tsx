@@ -41,6 +41,29 @@ type BlockHandleProps = {
 const DRAG_THRESHOLD_PX = 5
 
 /**
+ * 以 ProseMirror 文档顶级块为唯一数据源解析每个真实块的 DOM 元素，
+ * 彻底跳过 TiptapDiffGutter 删除红线（Decoration.widget）等非节点挂件，避免下标错位。
+ */
+export function resolveTopLevelBlockDomEntries(
+  editor: Editor,
+): Array<{ index: number; element: HTMLElement }> {
+  if (editor.isDestroyed) return []
+  const blocks = listTopLevelBlocks(editor.state.doc)
+  const entries: Array<{ index: number; element: HTMLElement }> = []
+  for (const block of blocks) {
+    try {
+      const dom = editor.view.nodeDOM(block.pos)
+      if (dom instanceof HTMLElement) {
+        entries.push({ index: block.index, element: dom })
+      }
+    } catch {
+      // 忽略尚未挂载的临时节点
+    }
+  }
+  return entries
+}
+
+/**
  * 桌面端左侧块手柄（Notion 风格）：
  * - 鼠标悬停任意顶级块时在左槽浮现 `+`（下方插入块）与 `⋮⋮`（单击菜单 / 按住拖动重排）；
  * - 拖拽基于顶级块索引与单次原子 ProseMirror 事务，兼容代码块、Mermaid、表格、公式块、提示卡片与图片。
@@ -69,21 +92,20 @@ export function DesktopBlockHandle({ editor, containerRef, onOpenInsertMenu }: B
     if (!container) return
 
     function findBlockAtClientY(clientY: number): HoveredBlock | null {
-      if (!editor || editor.isDestroyed) return null
-      const pmDom = editor.view.dom
-      const children = Array.from(pmDom.children) as HTMLElement[]
-      if (children.length === 0 || !container) return null
+      if (!editor || editor.isDestroyed || !container) return null
+      const entries = resolveTopLevelBlockDomEntries(editor)
+      if (entries.length === 0) return null
 
       const containerRect = container.getBoundingClientRect()
       let bestIndex = -1
       let bestDist = Infinity
       let bestTop = 0
 
-      for (let i = 0; i < children.length; i += 1) {
-        const rect = children[i].getBoundingClientRect()
+      for (const entry of entries) {
+        const rect = entry.element.getBoundingClientRect()
         if (rect.height === 0) continue
         if (clientY >= rect.top - 4 && clientY <= rect.bottom + 4) {
-          bestIndex = i
+          bestIndex = entry.index
           bestTop = rect.top - containerRect.top
           break
         }
@@ -91,13 +113,13 @@ export function DesktopBlockHandle({ editor, containerRef, onOpenInsertMenu }: B
         const dist = Math.abs(clientY - center)
         if (dist < bestDist) {
           bestDist = dist
-          bestIndex = i
+          bestIndex = entry.index
           bestTop = rect.top - containerRect.top
         }
       }
 
       if (bestIndex < 0) return null
-      return { index: bestIndex, top: Math.max(0, bestTop), count: children.length }
+      return { index: bestIndex, top: Math.max(0, bestTop), count: entries.length }
     }
 
     function handleMouseMove(event: MouseEvent) {
@@ -169,18 +191,19 @@ export function DesktopBlockHandle({ editor, containerRef, onOpenInsertMenu }: B
     const computeGap = (clientY: number): { gapIndex: number; indicatorTop: number } | null => {
       const container = containerRef.current
       if (!container || editor.isDestroyed) return null
-      const children = Array.from(editor.view.dom.children) as HTMLElement[]
-      if (children.length === 0) return null
+      const entries = resolveTopLevelBlockDomEntries(editor)
+      if (entries.length === 0) return null
       const containerRect = container.getBoundingClientRect()
 
-      let gapIndex = children.length
-      let indicatorTop = children[children.length - 1].getBoundingClientRect().bottom - containerRect.top
+      let gapIndex = entries[entries.length - 1].index + 1
+      let indicatorTop =
+        entries[entries.length - 1].element.getBoundingClientRect().bottom - containerRect.top
 
-      for (let i = 0; i < children.length; i += 1) {
-        const rect = children[i].getBoundingClientRect()
+      for (const entry of entries) {
+        const rect = entry.element.getBoundingClientRect()
         const mid = (rect.top + rect.bottom) / 2
         if (clientY < mid) {
-          gapIndex = i
+          gapIndex = entry.index
           indicatorTop = rect.top - containerRect.top - 2
           break
         }

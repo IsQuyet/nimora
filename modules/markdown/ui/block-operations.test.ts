@@ -3,6 +3,8 @@ import { Markdown } from '@tiptap/markdown'
 import { TableKit } from '@tiptap/extension-table'
 import StarterKit from '@tiptap/starter-kit'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { TiptapDiffGutter } from './tiptap-diff-gutter'
+import { resolveTopLevelBlockDomEntries } from './block-handle'
 import {
   deleteTopLevelBlock,
   duplicateTopLevelBlock,
@@ -111,5 +113,35 @@ describe('block-operations 顶级块拖拽重排与快捷管理', () => {
     const remaining = listTopLevelBlocks(ed.state.doc)
     expect(remaining).toHaveLength(1)
     expect(remaining[0].typeName).toBe('paragraph')
+  })
+
+  it('开启 Diff Gutter 并在首次拖拽产生删除红线 widget 后，resolveTopLevelBlockDomEntries 仍与真实块下标精确对齐不偏移 +1', () => {
+    const baseline = 'Block A\n\nBlock B\n\nBlock C\n\nBlock D'
+    const el = document.createElement('div')
+    document.body.appendChild(el)
+    editor = new Editor({
+      element: el,
+      extensions: [
+        StarterKit.configure({ trailingNode: false }),
+        Markdown.configure({ markedOptions: { gfm: true } }),
+        TiptapDiffGutter.configure({ baseline, enabled: true }),
+      ],
+      content: baseline,
+      contentType: 'markdown',
+    })
+
+    // 第一次把 Block A（0）拖到 C 和 D 之间（gap 3），会在顶部产生删除红线 Decoration.widget
+    expect(moveTopLevelBlock(editor, 0, 3)).toBe(true)
+    expect(editor.view.dom.querySelector('[data-diff-gutter="delete"]')).not.toBeNull()
+    expect(editor.view.dom.children.length).toBeGreaterThan(listTopLevelBlocks(editor.state.doc).length)
+
+    // 即使 .ProseMirror 多了删除挂件子元素，解析出的真实块下标与 DOM 文本仍 1:1 严格对齐
+    const entries = resolveTopLevelBlockDomEntries(editor)
+    expect(entries.map(item => ({ index: item.index, text: item.element.textContent }))).toEqual([
+      { index: 0, text: 'Block B' },
+      { index: 1, text: 'Block C' },
+      { index: 2, text: 'Block A' },
+      { index: 3, text: 'Block D' },
+    ])
   })
 })

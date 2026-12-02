@@ -53,14 +53,14 @@ function GithubAlertNodeView({ node, updateAttributes, deleteNode, getPos, edito
       className={`markdown-alert markdown-alert-${alertType}`}
     >
       <div contentEditable={false} className="markdown-alert-title justify-between select-none">
-        <div className="flex items-center gap-1.5">
+        <div className="flex h-5 items-center gap-1.5">
           <Icon className="size-3.5 shrink-0" />
           {editor.isEditable ? (
             <select
               aria-label="Alert type"
               value={alertType}
               onChange={event => updateAttributes({ alertType: event.target.value })}
-              className="cursor-pointer bg-transparent font-medium text-inherit outline-none"
+              className="h-5 cursor-pointer bg-transparent leading-5 font-medium text-inherit outline-none"
             >
               {ALERT_KINDS.map(kind => (
                 <option key={kind} value={kind} className="bg-background text-foreground">
@@ -73,24 +73,24 @@ function GithubAlertNodeView({ node, updateAttributes, deleteNode, getPos, edito
           )}
         </div>
         {editor.isEditable && (
-          <div className="flex items-center gap-0.5">
+          <div className="flex h-5 items-center gap-0.5">
             <button
               type="button"
               aria-label="Turn callout into paragraph"
               title="Turn into paragraph"
               onClick={handleUnwrap}
-              className="inline-flex size-6 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              className="inline-flex size-5 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             >
-              <CornerUpLeftIcon className="size-3.5" aria-hidden="true" />
+              <CornerUpLeftIcon className="size-3" aria-hidden="true" />
             </button>
             <button
               type="button"
               aria-label="Delete callout"
               title="Delete callout"
               onClick={() => deleteNode()}
-              className="inline-flex size-6 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              className="inline-flex size-5 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             >
-              <Trash2Icon className="size-3.5" aria-hidden="true" />
+              <Trash2Icon className="size-3" aria-hidden="true" />
             </button>
           </div>
         )}
