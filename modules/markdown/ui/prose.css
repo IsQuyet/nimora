@@ -320,37 +320,3 @@
   background: var(--destructive);
   clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
-
-.cm-editor .cm-line {
-  position: relative;
-}
-
-.cm-editor .cm-line.cm-diff-add {
-  box-shadow: inset 3px 0 0 0 var(--diff-add);
-}
-
-.cm-editor .cm-line.cm-diff-modify {
-  box-shadow: inset 3px 0 0 0 var(--diff-modify);
-}
-
-/* 对齐 VS Code 脏差异（dirty diff）删除标点：在被删除内容相邻位置左侧呈现向右红色实心小三角。 */
-.cm-editor .cm-line.cm-diff-delete-after::after,
-.cm-editor .cm-line.cm-diff-delete-before::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  width: 0.4375rem;
-  height: 0.625rem;
-  background: var(--destructive);
-  clip-path: polygon(0 0, 100% 50%, 0 100%);
-  pointer-events: none;
-  z-index: 1;
-}
-
-.cm-editor .cm-line.cm-diff-delete-after::after {
-  bottom: -0.3125rem;
-}
-
-.cm-editor .cm-line.cm-diff-delete-before::before {
-  top: -0.3125rem;
-}

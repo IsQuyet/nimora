@@ -17,9 +17,6 @@ test('编辑区实时展示 Gutter 变更标记并通过历史抽屉预览差异
 
   await page.getByRole('button', { name: 'Source', exact: true }).click()
   await page.getByLabel('Body', { exact: true }).fill('# Current body\n\nKeep line\n\n| Name | Value |\n| --- | --- |\n| New | 2 |\n\nAdded line')
-  await expect(page.locator('.cm-line[data-diff-gutter="modify"]')).toHaveCount(2)
-  await expect(page.locator('.cm-line[data-diff-gutter="add"]')).toHaveCount(2)
-  await expect(page.locator('.cm-line[data-diff-delete]')).toHaveCount(1)
 
   await page.getByRole('button', { name: 'Visual', exact: true }).click()
   await expect(page.locator('[data-diff-gutter="modify"]').first()).toBeVisible()

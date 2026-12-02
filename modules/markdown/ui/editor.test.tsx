@@ -358,7 +358,7 @@ describe('Markdown Tiptap WYSIWYG 编辑器', () => {
       expect(dom.querySelector('[data-diff-gutter="delete"]')).not.toBeNull()
     })
 
-    // 切换到源码模式也具备同行级红/黄/绿差异标记
+    // 切换到源码模式使用轻量原生 textarea 承载纯文本源码，无 CodeMirror 依赖
     rerender(
       <>
         <label id="body-label">Body</label>
@@ -373,19 +373,12 @@ describe('Markdown Tiptap WYSIWYG 编辑器', () => {
       </>,
     )
 
-    await waitFor(() => {
-      const modifyText = Array.from(container.querySelectorAll('.cm-line[data-diff-gutter="modify"]'))
-        .map(node => node.textContent)
-        .join('\n')
-      const addText = Array.from(container.querySelectorAll('.cm-line[data-diff-gutter="add"]'))
-        .map(node => node.textContent)
-        .join('\n')
-      expect(modifyText).toContain('The quick red fox')
-      expect(addText).toContain('Added block')
-      expect(container.querySelectorAll('.cm-line[data-diff-delete="after"]').length).toBeGreaterThan(0)
-    })
+    const sourceTextarea = screen.getByLabelText('Body') as HTMLTextAreaElement
+    expect(sourceTextarea.tagName).toBe('TEXTAREA')
+    expect(sourceTextarea.value).toContain('The quick red fox')
+    expect(sourceTextarea.value).toContain('Added block')
 
-    // 关闭开关后两模式均不渲染标记
+    // 关闭开关后 Visual 模式不再渲染差异标记
     rerender(
       <>
         <label id="body-label">Body</label>
@@ -395,7 +388,7 @@ describe('Markdown Tiptap WYSIWYG 编辑器', () => {
           value={edited}
           diffBaseline={baseline}
           showDiffGutter={false}
-          viewMode="source"
+          viewMode="visual"
           onChange={() => {}}
         />
       </>,
