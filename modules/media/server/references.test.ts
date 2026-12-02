@@ -35,6 +35,7 @@ const scenarios = [
   { name: '引用定义中的尖括号 URL', source: `![visible][p]\n\n[p]: </media/${id}>` },
   { name: 'URL 转义', source: `![visible](\\/media/${id})` },
   { name: 'URL 字符引用', source: `![visible](/med&#105;a/${id})` },
+  { name: 'URL HTML5 命名实体引用', source: `![visible](&sol;media&sol;${id})` },
   { name: '定义按首次出现确定', source: `![visible][p]\n\n[p]: /media/${id}\n[p]: https://example.test/remote.png` },
   { name: '不同转义引用标签', source: `![visible][x*]\n\n[x\\*]: /media/${id}\n[x*]: https://example.test/remote.png` },
   { name: '图片 alt 中的内层语法', source: `![outer ![private](/media/${id})](https://example.test/remote.png)` },

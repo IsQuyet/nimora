@@ -38,8 +38,11 @@ function addPostReference(
 
 const draftMediaFilter = or(
   like(postRevisions.body, `%${MEDIA_PATH_PREFIX}%`),
-  like(postRevisions.body, '%&#%'),
+  like(postRevisions.body, '%&%'),
+  like(postRevisions.body, '%\\%%'),
   like(postRevisions.coverImage, `%${MEDIA_PATH_PREFIX}%`),
+  like(postRevisions.coverImage, '%&%'),
+  like(postRevisions.coverImage, '%\\%%'),
 )
 
 function extractDraftMediaIds(body: string, coverImage: string) {

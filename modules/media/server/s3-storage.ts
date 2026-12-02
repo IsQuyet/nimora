@@ -48,9 +48,26 @@ function isPreconditionFailed(error: unknown) {
   return hasStatusCode(error, [409, 412], ['PreconditionFailed', 'ConditionalRequestConflict'])
 }
 
-export function createS3MediaStorage(
-  config: S3MediaStorageConfig,
-  client: S3Sender = new S3Client({
+const cachedS3Clients = new Map<string, S3Client>()
+const MAX_CACHED_S3_CLIENTS = 8
+
+function getOrCreateS3Client(config: S3MediaStorageConfig): S3Client {
+  const fingerprint = createHash('sha256')
+    .update(
+      JSON.stringify([
+        config.region,
+        config.endpoint ?? '',
+        Boolean(config.forcePathStyle),
+        config.accessKeyId,
+        config.secretAccessKey,
+      ]),
+    )
+    .digest('hex')
+
+  const existing = cachedS3Clients.get(fingerprint)
+  if (existing) return existing
+
+  const created = new S3Client({
     region: config.region,
     endpoint: config.endpoint,
     forcePathStyle: config.forcePathStyle,
@@ -58,7 +75,21 @@ export function createS3MediaStorage(
       accessKeyId: config.accessKeyId,
       secretAccessKey: config.secretAccessKey,
     },
-  }),
+  })
+  if (cachedS3Clients.size >= MAX_CACHED_S3_CLIENTS) {
+    const oldestKey = cachedS3Clients.keys().next().value
+    if (oldestKey) {
+      cachedS3Clients.get(oldestKey)?.destroy()
+      cachedS3Clients.delete(oldestKey)
+    }
+  }
+  cachedS3Clients.set(fingerprint, created)
+  return created
+}
+
+export function createS3MediaStorage(
+  config: S3MediaStorageConfig,
+  client: S3Sender = getOrCreateS3Client(config),
 ): MediaStorage {
   const prefix = config.keyPrefix ?? 'media'
 

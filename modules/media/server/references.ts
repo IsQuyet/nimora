@@ -36,7 +36,8 @@ function mediaIdFromUrl(url: string) {
 }
 
 export function extractMediaReferences(source: string): MediaReferenceResult {
-  if (!source.includes(MEDIA_PATH_PREFIX) && !source.includes('&#')) {
+  // 覆盖明文 /media/、数字实体 &#...、HTML5 命名实体（如 &sol;media&sol;）与百分号编码（如 /%6dedia/）
+  if (!source.includes(MEDIA_PATH_PREFIX) && !source.includes('&') && !source.includes('%')) {
     return { status: 'success', ids: [] }
   }
   // 发布授权来自实际生成的图片，引用定义、脚注和 alt 的可见性由正文转换器统一决定。

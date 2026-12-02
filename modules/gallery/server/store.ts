@@ -114,6 +114,7 @@ export function createGalleryStore(database: AppDatabase): GalleryStore {
         .select({ id: mediaAssets.id, state: mediaAssets.state })
         .from(mediaAssets)
         .where(eq(mediaAssets.id, input.mediaId))
+        .for('share')
         .limit(1)
       if (!asset || asset.state !== 'ready') {
         return { status: 'invalid', message: 'Choose a ready uploaded image before saving.' }
@@ -201,6 +202,7 @@ export function createGalleryStore(database: AppDatabase): GalleryStore {
           .select({ state: mediaAssets.state })
           .from(mediaAssets)
           .where(eq(mediaAssets.id, existing.mediaId))
+          .for('share')
           .limit(1)
         if (!asset || asset.state !== 'ready') {
           return { status: 'invalid', message: 'The image is not ready to publish.' }

@@ -1,4 +1,4 @@
-import { eq, inArray, sql } from 'drizzle-orm'
+import { asc, eq, inArray, sql } from 'drizzle-orm'
 import type { AppDatabase } from '@/lib/server/database'
 import { samePostContent, type DraftPost, type PostContentInput, type PostRevision, type PublishedPost } from '../model'
 import { extractMediaReferences } from '@/modules/media/server/references'
@@ -97,14 +97,19 @@ export async function updateDraft(
 
 export class InvalidPublicationMediaError extends Error {}
 
-async function publicationMediaIds(database: PostDatabase, body: string, coverImage = '') {
+async function publicationMediaIds(database: PostTransaction, body: string, coverImage = '') {
   const combinedSource = coverImage.trim() ? `${body}\n\n![](${coverImage.trim()})` : body
   const references = extractMediaReferences(combinedSource)
   if (references.status === 'invalid') throw new InvalidPublicationMediaError(references.message)
   for (let offset = 0; offset < references.ids.length; offset += 500) {
     const batch = references.ids.slice(offset, offset + 500)
-    const assets = await database.select({ id: mediaAssets.id, state: mediaAssets.state })
-      .from(mediaAssets).where(inArray(mediaAssets.id, batch))
+    // 按 ID 顺序加共享锁，防止与并发删除媒体形成 TOCTOU 竞态导致外键报错
+    const assets = await database
+      .select({ id: mediaAssets.id, state: mediaAssets.state })
+      .from(mediaAssets)
+      .where(inArray(mediaAssets.id, batch))
+      .orderBy(asc(mediaAssets.id))
+      .for('share')
     if (assets.length !== batch.length || assets.some(asset => asset.state !== 'ready')) {
       throw new InvalidPublicationMediaError('Upload or repair every referenced image before publishing.')
     }
