@@ -50,9 +50,30 @@ export const enMessages = {
     posts: 'Posts',
     comments: 'Comments',
     media: 'Media',
+    mediaAndGallery: 'Media & Gallery',
     settings: 'Settings',
     guide: 'Guide',
     importMarkdown: 'Import Markdown',
+    overviewDesc: 'Content inventory, storage & AI readiness, and recent workspace activity.',
+    overviewSummaryLabel: 'Content summary',
+    overviewPostsDetail: (published: number, pendingDrafts: number) =>
+      `${published} published · ${pendingDrafts} with draft changes`,
+    overviewMediaDetail: (totalGallery: number, publishedGallery: number) =>
+      `${totalGallery} gallery entries (${publishedGallery} published)`,
+    overviewStorageTitle: 'Media storage',
+    overviewStorageLocal: 'Local disk',
+    overviewStorageNotConfigured: 'Not configured',
+    overviewStorageDetail: (deployMode: string) => `Mode: ${deployMode} · Configure in Settings`,
+    overviewAgentTitle: 'AI Assistant',
+    overviewAgentDetail: (providers: number, enabledModels: number) =>
+      `${providers} providers · ${enabledModels} enabled models`,
+    recentPostsTitle: 'Recent posts',
+    managePostsLink: 'Manage posts',
+    noPostsYet: 'No posts yet.',
+    recentRunsTitle: 'Recent agent runs',
+    agentSettingsLink: 'Agent settings',
+    noRunsYet: 'No agent runs recorded yet.',
+    runStats: (steps: number, tokens: number) => `${steps} steps · ${tokens} tok`,
     newDraft: 'New draft',
     adminMenu: 'Admin menu',
     accountMenu: 'Account menu',
@@ -806,6 +827,9 @@ export const enMessages = {
     copiedMarkdown: 'Copied Markdown',
     deleteErrorFallback: 'Could not delete the media file. Please try again.',
     noMediaYet: 'No media uploaded yet.',
+    filterAll: (count: number) => `All (${count})`,
+    filterUnreferenced: (count: number) => `Unreferenced (${count})`,
+    noUnreferencedMedia: 'Every uploaded media asset is currently referenced.',
     pendingUpload: 'Pending upload',
     stateReady: 'Ready',
     statePending: 'Pending',
@@ -1031,7 +1055,11 @@ export const enMessages = {
 export type Messages = {
   common: { [K in keyof typeof enMessages.common]: string }
   nav: { [K in keyof typeof enMessages.nav]: string }
-  admin: { [K in keyof typeof enMessages.admin]: string }
+  admin: {
+    [K in keyof typeof enMessages.admin]: (typeof enMessages.admin)[K] extends string
+      ? string
+      : (typeof enMessages.admin)[K]
+  }
   blog: {
     title: string
     allPosts: string
@@ -1633,6 +1661,9 @@ export type Messages = {
     copiedMarkdown: string
     deleteErrorFallback: string
     noMediaYet: string
+    filterAll: (count: number) => string
+    filterUnreferenced: (count: number) => string
+    noUnreferencedMedia: string
     pendingUpload: string
     stateReady: string
     statePending: string

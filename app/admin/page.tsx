@@ -10,7 +10,7 @@ import { getAdminOverviewData } from '@/modules/agent/server/overview'
 import { AdminOverviewPanels, type OverviewSummaryCard } from '@/modules/site/ui/admin-overview-panels'
 
 export default async function AdminOverviewPage() {
-  const [{ posts, galleryItems, mediaCount, storageSettings, agentSettings }, locale] =
+  const [{ posts, galleryItems, mediaCount, pendingCommentCount = 0, storageSettings, agentSettings }, locale] =
     await Promise.all([getAdminOverviewData(), getRequestLocale()])
   const t = getMessages(locale)
 
@@ -26,35 +26,35 @@ export default async function AdminOverviewPage() {
       href: routes.admin.posts,
       label: t.admin.posts,
       value: String(posts.length),
-      detail: `${publishedPostCount} published · ${pendingDraftCount} with draft changes`,
+      detail: t.admin.overviewPostsDetail(publishedPostCount, pendingDraftCount),
       largeValue: true,
     },
     {
       id: 'media',
       href: routes.admin.media,
-      label: 'Media & Gallery',
+      label: t.admin.mediaAndGallery,
       value: String(mediaCount),
-      detail: `${galleryItems.length} gallery entries (${publishedGalleryCount} published)`,
+      detail: t.admin.overviewMediaDetail(galleryItems.length, publishedGalleryCount),
       largeValue: true,
     },
     {
       id: 'storage',
       href: routes.admin.settingsStorage,
-      label: 'Media storage',
+      label: t.admin.overviewStorageTitle,
       value:
         storageSettings.activeMode === 's3'
           ? `S3 / R2 (${storageSettings.bucket})`
           : storageSettings.activeMode === 'local'
-            ? 'Local disk'
-            : 'Not configured',
-      detail: `Mode: ${storageSettings.deployMode} · Configure in Settings`,
+            ? t.admin.overviewStorageLocal
+            : t.admin.overviewStorageNotConfigured,
+      detail: t.admin.overviewStorageDetail(storageSettings.deployMode),
     },
     {
       id: 'agent',
       href: routes.admin.settingsAgent,
-      label: 'AI Assistant',
-      value: defaultModel ? defaultModel.label : 'Not configured',
-      detail: `${agentSettings.providers.length} providers · ${enabledModels.length} enabled models`,
+      label: t.admin.overviewAgentTitle,
+      value: defaultModel ? defaultModel.label : t.admin.overviewStorageNotConfigured,
+      detail: t.admin.overviewAgentDetail(agentSettings.providers.length, enabledModels.length),
     },
   ]
 
@@ -63,7 +63,7 @@ export default async function AdminOverviewPage() {
       <main className="space-y-8">
         <PageHeader
           title={t.admin.overview}
-          description={<p>Content inventory, storage &amp; AI readiness, and recent workspace activity.</p>}
+          description={<p>{t.admin.overviewDesc}</p>}
           actions={
             <>
               <MagneticButton asChild variant="default">
@@ -75,7 +75,10 @@ export default async function AdminOverviewPage() {
               <MagneticButton asChild variant="outline">
                 <Link href={routes.admin.comments}>
                   <MessageSquareIcon aria-hidden="true" />
-                  <span>{t.admin.comments}</span>
+                  <span>
+                    {t.admin.comments}
+                    {pendingCommentCount > 0 ? ` (${pendingCommentCount})` : ''}
+                  </span>
                 </Link>
               </MagneticButton>
               <MagneticButton asChild variant="outline">

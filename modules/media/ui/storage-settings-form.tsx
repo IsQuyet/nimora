@@ -57,6 +57,11 @@ export function StorageSettingsForm({ initial }: { initial: MediaStorageSettings
         message: result.message,
         signInRequired: result.signInRequired,
       })
+    } catch {
+      setFeedback({
+        status: 'error',
+        message: t.common.operationFailed,
+      })
     } finally {
       setTesting(false)
     }
@@ -85,6 +90,11 @@ export function StorageSettingsForm({ initial }: { initial: MediaStorageSettings
             : t.mediaAdmin.storageSavedLocal,
       })
       router.refresh()
+    } catch {
+      setFeedback({
+        status: 'error',
+        message: t.common.operationFailed,
+      })
     } finally {
       setSaving(false)
     }

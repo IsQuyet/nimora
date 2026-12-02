@@ -23,7 +23,8 @@ export default async function AdminCommentsPage() {
     getRequestLocale(),
   ])
   if (!result.authorized) redirect(routes.admin.login)
-  const t = getMessages(locale).commentsAdmin
+  const messages = getMessages(locale)
+  const t = messages.commentsAdmin
 
   return (
     <Canvas>
@@ -33,9 +34,9 @@ export default async function AdminCommentsPage() {
           description={<p>{t.description}</p>}
           actions={
             <MagneticButton asChild variant="outline">
-              <Link href={routes.admin.posts}>
+              <Link href={routes.admin.home}>
                 <ArrowLeftIcon aria-hidden="true" />
-                <span>{t.backToPosts}</span>
+                <span>{messages.admin.backToOverview}</span>
               </Link>
             </MagneticButton>
           }

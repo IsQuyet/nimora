@@ -62,12 +62,21 @@ function CopyMarkdownButton({ id, originalName }: { id: string; originalName: st
 export function MediaLibrary({ items }: { items: SiteMediaItem[] }) {
   const router = useRouter()
   const { t, formatDate } = useI18n()
+  const [filterMode, setFilterMode] = useState<'all' | 'unreferenced'>('all')
   const [pendingDelete, setPendingDelete] = useState<SiteMediaItem | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<{
     id: string
     result: Exclude<DeleteMediaFeedback, { status: 'success' }>
   } | null>(null)
+
+  const unreferencedCount = items.filter(
+    item => item.postReferences.length === 0 && item.galleryReferences.length === 0,
+  ).length
+  const visibleItems =
+    filterMode === 'unreferenced'
+      ? items.filter(item => item.postReferences.length === 0 && item.galleryReferences.length === 0)
+      : items
 
   async function confirmDelete() {
     if (!pendingDelete || deletingId) return
@@ -97,9 +106,32 @@ export function MediaLibrary({ items }: { items: SiteMediaItem[] }) {
   }
 
   return (
-    <>
-      <ul aria-label={t.mediaAdmin.mediaHeading} className="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3">
-        {items.map(item => {
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          size="sm"
+          variant={filterMode === 'all' ? 'default' : 'outline'}
+          aria-pressed={filterMode === 'all'}
+          onClick={() => setFilterMode('all')}
+        >
+          {t.mediaAdmin.filterAll(items.length)}
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant={filterMode === 'unreferenced' ? 'default' : 'outline'}
+          aria-pressed={filterMode === 'unreferenced'}
+          onClick={() => setFilterMode('unreferenced')}
+        >
+          {t.mediaAdmin.filterUnreferenced(unreferencedCount)}
+        </Button>
+      </div>
+      {visibleItems.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t.mediaAdmin.noUnreferencedMedia}</p>
+      ) : (
+        <ul aria-label={t.mediaAdmin.mediaHeading} className="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3">
+          {visibleItems.map(item => {
           const { asset, postReferences, galleryReferences } = item
           const hasReferences = postReferences.length > 0 || galleryReferences.length > 0
           const isDeleting = deletingId === asset.id
@@ -223,7 +255,8 @@ export function MediaLibrary({ items }: { items: SiteMediaItem[] }) {
             </li>
           )
         })}
-      </ul>
+        </ul>
+      )}
 
       <AlertDialog open={pendingDelete !== null} onOpenChange={open => { if (!open) setPendingDelete(null) }}>
         <AlertDialogContent>
@@ -239,6 +272,6 @@ export function MediaLibrary({ items }: { items: SiteMediaItem[] }) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </>
+    </div>
   )
 }

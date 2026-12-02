@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation'
 import { routes } from '@/lib/routes'
 import { withDatabase } from '@/lib/server/database'
 import { withAdmin } from '@/modules/auth/server/admin'
+import { postComments } from '@/modules/comments/server/schema'
 import { createGalleryStore } from '@/modules/gallery/server/store'
 import { mediaAssets } from '@/modules/media/server/schema'
 import { getMediaStorageSettingsView } from '@/modules/media/server/storage-settings'
@@ -21,11 +22,16 @@ export async function getAdminOverviewData() {
         .select({ total: count() })
         .from(mediaAssets)
         .where(eq(mediaAssets.state, 'ready'))
+      const [pendingCommentRow] = await database
+        .select({ total: count() })
+        .from(postComments)
+        .where(eq(postComments.status, 'pending'))
       const agentSettings = await getAgentSettingsData(database)
       return {
         posts,
         galleryItems,
         mediaCount: Number(mediaCountRow?.total ?? 0),
+        pendingCommentCount: Number(pendingCommentRow?.total ?? 0),
         storageSettings,
         agentSettings,
       }

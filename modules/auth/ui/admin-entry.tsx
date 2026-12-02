@@ -4,12 +4,14 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
+  BookOpenIcon,
   FilePlusIcon,
   FilesIcon,
   FileUpIcon,
   ImageIcon,
   LayoutDashboardIcon,
   LogOutIcon,
+  MessageSquareIcon,
   Settings2Icon,
   UserRoundIcon,
 } from 'lucide-react'
@@ -143,7 +145,13 @@ export function AdminEntry() {
         <DropdownMenuItem asChild>
           <Link href={routes.admin.media} aria-current={pathname === routes.admin.media ? 'page' : undefined}>
             <ImageIcon />
-            {t.admin.media}
+            {t.admin.mediaAndGallery}
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href={routes.admin.comments} aria-current={pathname === routes.admin.comments ? 'page' : undefined}>
+            <MessageSquareIcon />
+            {t.admin.comments}
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
@@ -153,6 +161,12 @@ export function AdminEntry() {
           >
             <Settings2Icon />
             {t.admin.settings}
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href={routes.admin.guide} aria-current={pathname === routes.admin.guide ? 'page' : undefined}>
+            <BookOpenIcon />
+            {t.admin.guide}
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />

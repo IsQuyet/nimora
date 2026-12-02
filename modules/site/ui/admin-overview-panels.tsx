@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { ArrowRightIcon, ArrowUpRightIcon, BotIcon, FilesIcon, HardDriveIcon, ImageIcon } from 'lucide-react'
 import { AnimatedBackground } from '@/components/motion/animated-background'
 import { MagneticButton } from '@/components/motion/magnetic-button'
-import { formatDate, type Locale } from '@/lib/i18n'
+import { formatDate, getMessages, type Locale } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 
 export type OverviewSummaryCard = {
@@ -55,9 +55,11 @@ export function AdminOverviewPanels({
   recentRuns: OverviewRecentRun[]
   locale: Locale
 }) {
+  const t = getMessages(locale).admin
+
   return (
     <>
-      <section aria-label="Content summary" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <section aria-label={t.overviewSummaryLabel} className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <AnimatedBackground
           enableHover
           fullWidth
@@ -99,10 +101,10 @@ export function AdminOverviewPanels({
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <section className="space-y-3 rounded-2xl border p-5">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="font-medium">Recent posts</h2>
+            <h2 className="font-medium">{t.recentPostsTitle}</h2>
             <MagneticButton asChild variant="quiet" size="sm">
               <Link href={routes.admin.posts}>
-                <span>Manage posts</span>
+                <span>{t.managePostsLink}</span>
                 <ArrowRightIcon aria-hidden="true" />
               </Link>
             </MagneticButton>
@@ -137,16 +139,16 @@ export function AdminOverviewPanels({
               </AnimatedBackground>
             </ul>
           ) : (
-            <p className="text-sm text-muted-foreground">No posts yet.</p>
+            <p className="text-sm text-muted-foreground">{t.noPostsYet}</p>
           )}
         </section>
 
         <section className="space-y-3 rounded-2xl border p-5">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="font-medium">Recent agent runs</h2>
+            <h2 className="font-medium">{t.recentRunsTitle}</h2>
             <MagneticButton asChild variant="quiet" size="sm">
               <Link href={routes.admin.settingsAgent}>
-                <span>Agent settings</span>
+                <span>{t.agentSettingsLink}</span>
                 <ArrowRightIcon aria-hidden="true" />
               </Link>
             </MagneticButton>
@@ -157,13 +159,13 @@ export function AdminOverviewPanels({
                 <li key={run.id} className="flex items-baseline justify-between gap-4 py-2.5 text-sm">
                   <span className="min-w-0 truncate font-mono text-foreground">{run.model}</span>
                   <span className="shrink-0 text-xs text-muted-foreground sm:text-sm">
-                    {run.stepCount} steps · {run.totalTokens} tok
+                    {t.runStats(run.stepCount, run.totalTokens)}
                   </span>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-muted-foreground">No agent runs recorded yet.</p>
+            <p className="text-sm text-muted-foreground">{t.noRunsYet}</p>
           )}
         </section>
       </div>

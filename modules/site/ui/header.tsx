@@ -19,11 +19,11 @@ export function Header({
     <header className="sticky top-0 z-40 h-(--header-height) border-b bg-background/80 backdrop-blur-xl">
       <div className="canvas flex h-full items-center gap-2">
         <NavigationDrawer title={title} />
-        <Link href={routes.home} className="mr-4 font-medium">
+        <Link href={routes.home} className="mr-2 min-w-0 truncate font-medium sm:mr-4">
           {title}
         </Link>
         <PinnedNavigation />
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex shrink-0 items-center gap-1">
           <SearchTrigger />
           {agentSlot}
           <LocaleMenu />
