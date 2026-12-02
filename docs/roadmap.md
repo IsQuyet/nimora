@@ -46,31 +46,28 @@
 ## 三、下一阶段开发路线（配置入库、后台重整与线上闭环）
 
 ### Phase 1：本地完整测试收口
-- [x] 完成全量 Vitest（90 文件 / 687 用例）与 Playwright `npm run test:e2e`（81 项通过，1 项截图脚本跳过）回归验证。
+- [x] 完成全量 Vitest 与 Playwright `npm run test:e2e` 回归验证。
 - [ ] 本地启动 `npm run dev` 完成站点资料、Markdown 示例渲染与画廊灯箱的直观体验确认。
 
-### Phase 2：第三方集成配置入库 & 后台信息架构重整
-- [x] **服务端统一密钥加密基础设施**：基于 `AUTH_SECRET`（`getAuthSecret()`）派生 AES-256-GCM 加密能力，第三方 Secret（R2/S3 `secretAccessKey`、AI `apiKey`）统一加密落库，后台接口只进不出（仅返回脱敏状态，不回传明文）。
+### Phase 2：第三方集成配置入库、架构收口与 P0 安全闭环
+- [x] **服务端统一密钥加密与轮换闭环**：基于 `AUTH_SECRET`（`getAuthSecret()`）派生 AES-256-GCM `v2 + AAD` 加密能力，第三方 Secret（R2/S3 `secretAccessKey`、AI `apiKey`、新评论 Webhook URL）统一加密落库；配套 `AUTH_SECRET_PREVIOUS` 回退解密、后台一键重加密与 `npm run db:reencrypt` CLI 闭环。
+- [x] **物理默认拒绝（Default-Deny）与全仓越权压测矩阵**：将受保护管理页全部收拢至 `app/admin/(protected)/`（布局无条件 `requireAdminSession()`），仅 `(auth)/login` 位于边界外；新增 Next.js 16 `proxy.ts` 守卫 `/api/admin/*` 与文章导出路由，并新增自动枚举全仓管理端 API 与 Server Action 的 `test/admin-auth-matrix.test.ts`。
 - [x] **`/admin` 后台信息架构重整（仪表盘 + 独立文章入口 + 合并媒体画廊 + 统一设置中心，4 个一级入口）**：
-  - **`Overview`（`/admin`）**：后台仪表盘总览——聚合文章/草稿/媒体与画廊统计、数据库/R2 存储/AI 供应商就绪状态（未配置时直达对应设置页）、最近草稿快捷入口与 `agent_runs` 近期用量摘要。
-  - **`Posts`（`/admin/posts`，统一 `/admin/posts/*` 与 `/admin/import`）**：独立文章管理列表、草稿、修订历史与导入导出（对应 `posts*` 7 张表）。
-  - **`Media`（`/admin/media`）**：合并原 Media 与 Gallery 后台管理，统一承载图片资产上传、复制文章配图 Markdown、画廊作品发布与孤儿资产清理（对应 `media_assets` + `gallery_items`）。
-  - **`Settings`（`/admin/settings/*`）**：统一配置中心，按模块拆分子路由（**彻底分离站点内容资料与系统底层集成**）：
-    - `/admin/settings/site`：站点基础信息、作者简介、社交链接、项目/经历、JSON 导入导出（`site_settings` + `site_entries`）。
-    - `/admin/settings/homepage`：首页板块顺序、显隐与精选策略（`site_home_sections` + `site_home_items`）。
-    - `/admin/settings/storage`：R2 / S3 存储连接参数、加密密钥与连接测试（媒体文件仍存 R2/S3 或本地盘；**彻底移除 `S3_*` 环境变量**）。
-    - `/admin/settings/agent`：多 AI 供应商维护、加密 `apiKey`、拉取 `/models`、协议兼容开关（如 `openai-responses` 无状态 `store: false`、自定义推理模型 `reasoning.encrypted_content` 标记）、抽屉精选模型清单与 `agent_runs` 审计（**彻底移除 `AI_*` 环境变量**，同步更新 `AGENTS.md`）。
+  - **`Overview`（`/admin`）**：后台仪表盘总览——聚合文章/草稿/媒体与画廊统计、数据库/R2 存储/AI 供应商就绪状态与近期运行摘要。
+  - **`Posts`（`/admin/posts`，统一 `/admin/posts/*` 与 `/admin/import`）**：独立文章管理列表、草稿、带锚点保留裁剪的修订历史与导入导出。
+  - **`Media`（`/admin/media`）**：合并原 Media 与 Gallery 后台管理，支持 S3/R2 浏览器去 EXIF WebP 预签名直传（无感回退服务端通道）与 `npm run media:migrate-s3` 本地迁移脚本。
+  - **`Settings`（`/admin/settings/*`）**：统一配置中心（`site` 含可选加密评论 Webhook、`homepage`、`storage`、`agent` 含公开 AI 断路器、高频 IP 审计黑名单与密钥轮换状态）。
 - [x] **取消重复聊天页，全站对话收口到侧边抽屉**：移除 `/admin/agent` 聊天室页面（仅保留侧边抽屉作为全站对话入口）。
-- [x] **取消短步数硬截断，确立额度与安全边界（不做 Web BYOK）**：
-  - [x] 移除 `ADMIN_AGENT_MAX_STEPS = 6` 类人为短步数限制，仅保留防死循环熔断上限（40 步）。
-  - [x] 放弃访客网页端自带 Key（BYOK，规避浏览器 `localStorage` XSS 泄密与中转信任问题）；已基于 PostgreSQL 原子配额与 90s 单并发短锁实现站长可控的访客只读 AI 对话与免费额度（`/admin/settings/agent` 开关、模型 `publicEnabled` 白名单与用户封禁）。
-  - [x] 延续站内工具只读隔离与 `save_post_draft` 基于 `post_revisions` 的 HMAC 人工审批边界。
-- [x] **原生纯文本评论与精选可见性治理（`modules/comments` + `/admin/comments`）**：
-  - [x] 三层身份（访客 / GitHub 普通登录用户 / 管理员），支持扁平两级讨论与 `@被回复人` 语义标记（`replyToUserId`），纯文本无附件，默认 `pending` 仅本人与管理员即时可见、管理员精选后公开，配套防刷限流与用户封禁控制。
-- [x] **全站 i18n、交互抛光与统一就地写作工作台**：
-  - [x] 服务端 Cookie + `Accept-Language` + 站点默认语言零闪烁双语解析（`lib/i18n/` 中英强类型词典 + 顶栏 `LocaleMenu`），覆盖全站页面、Server Action、API 限额报错、本地化日期与 AI 对话语言协同。
-  - [x] 模型列表刷新严格收口到后台 `/admin/settings/agent`，前后台对话模型选择器仅保留只读搜索与切换；移除未鉴权管理导航闪现及普通用户文章/画廊越权操作入口，升级字号阶梯与触控点击区域，危险操作统一使用 `<AlertDialog>` 二次确认。
-  - [x] 升级 CodeMirror 6 编辑器（格式工具栏、快捷键、行首 `/` 块菜单、KaTeX `$$...$$` / Mermaid / Alert / 表格实时排版、Split/Preview 切换与拖拽粘贴传图），并以同一 `PostEditor` 内核打通 `/blog/[id]` 按需就地编辑与 `/admin/posts/*` 完整工作台，实时同步未保存草稿上下文到 AI 抽屉。
+- [x] **公开 AI 零门禁断路器与每步增量记账**：
+  - [x] 取消 90s 单并发短锁与机械冷却；`publicChatEnabled` 默认关闭（公开模型池为空时禁止开启），开启后对访客免登录开放只读问答。
+  - [x] 管理端与公开端均配置 `maxDuration = 300`（Vercel Fluid Compute）与 `onStepEnd` 每步实时增量落库；当日全站总请求或总 Token 触达安全阈值时自动跳闸关停并记录原因，配合可信来源 IP 审计与黑名单管理。
+  - [x] 延续站内工具物理只读隔离与 `save_post_draft` 基于 `post_revisions` 的 HMAC 人工审批边界。
+- [x] **原生纯文本评论与可选加密 Webhook 异步通知（`modules/comments` + `/admin/comments`）**：
+  - [x] 三层身份（访客 / GitHub 普通登录用户 / 管理员），支持扁平两级讨论与 `@被回复人` 语义标记（`replyToUserId`），纯文本无附件，默认 `pending` 仅本人与管理员即时可见、管理员精选后公开，支持可选加密 Webhook 异步通知与用户封禁控制。
+- [x] **纯 Tiptap 3 编辑器、Mermaid 静态预渲染与 AST 语义块级 Diff**：
+  - [x] 彻底移除 CodeMirror 6 与 Source 视图切换，以纯 Tiptap 3（ProseMirror）作为唯一编辑器内核，支持代码围栏元数据保留、转义 `\$` 行内公式、非法相对图片显式告警、Markdown 粘贴自动富文本与一键复制 Markdown。
+  - [x] 保存/发布时浏览器端预渲染并严格消毒亮暗双主题 Mermaid SVG 存入独立 `post_mermaid_svgs` 表，公开阅读页实现 0KB Mermaid 运行时与 0 布局抖动。
+  - [x] 统一 `remark-parse + remark-gfm + remark-math` AST 语义规范化与顶级块级 Diff（覆盖编辑器 Diff Gutter、历史对照与 Agent 审批预览），修复搜索 SQL 相关性召回截断并补齐 Chromium CDP 中文 IME 回归测试。
 
 ### Phase 3：线上真实环境闭环验收
 - [x] 已绑定 Vercel 与 `IsQuyet/nimora`（生产分支 `main`），并完成多轮生产部署（均 Ready）。
