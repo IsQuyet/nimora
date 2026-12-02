@@ -9,6 +9,7 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react'
 import {
   AlertTriangleIcon,
+  ChevronDownIcon,
   CornerUpLeftIcon,
   InfoIcon,
   LightbulbIcon,
@@ -54,20 +55,24 @@ function GithubAlertNodeView({ node, updateAttributes, deleteNode, getPos, edito
     >
       <div contentEditable={false} className="markdown-alert-title justify-between select-none">
         <div className="flex h-5 items-center gap-1.5">
-          <Icon className="size-3.5 shrink-0" />
+          <Icon className="size-4 shrink-0" aria-hidden="true" />
           {editor.isEditable ? (
-            <select
-              aria-label="Alert type"
-              value={alertType}
-              onChange={event => updateAttributes({ alertType: event.target.value })}
-              className="h-5 cursor-pointer bg-transparent leading-5 font-medium text-inherit outline-none"
-            >
-              {ALERT_KINDS.map(kind => (
-                <option key={kind} value={kind} className="bg-background text-foreground">
-                  {ALERT_TITLES[kind]}
-                </option>
-              ))}
-            </select>
+            <span className="relative inline-flex h-5 items-center gap-1 rounded leading-5 font-medium focus-within:ring-1 focus-within:ring-ring">
+              <span>{ALERT_TITLES[alertType]}</span>
+              <ChevronDownIcon className="size-3 shrink-0 opacity-60" aria-hidden="true" />
+              <select
+                aria-label="Alert type"
+                value={alertType}
+                onChange={event => updateAttributes({ alertType: event.target.value })}
+                className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+              >
+                {ALERT_KINDS.map(kind => (
+                  <option key={kind} value={kind} className="bg-background text-foreground">
+                    {ALERT_TITLES[kind]}
+                  </option>
+                ))}
+              </select>
+            </span>
           ) : (
             <span>{ALERT_TITLES[alertType]}</span>
           )}
