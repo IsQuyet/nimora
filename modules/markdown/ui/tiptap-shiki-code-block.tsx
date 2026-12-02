@@ -237,7 +237,7 @@ function ShikiCodeBlockNodeView({ node, updateAttributes, deleteNode, editor }: 
             : 'overflow-x-auto px-4 py-3 font-mono text-sm leading-6'
         }
       >
-        <NodeViewContent as="div" className="font-mono text-sm whitespace-pre" />
+        <NodeViewContent as="div" className="font-mono text-sm leading-6 whitespace-pre" />
       </pre>
     </NodeViewWrapper>
   )

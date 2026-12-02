@@ -1,0 +1,151 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import type { Page } from '@playwright/test'
+import { parseMarkdownFile } from '../modules/posts/server/file-format'
+import { createTestDraft, publishTestDraft } from '../test/post-commands'
+import { expect, signIn, test, withWritingStore } from './fixtures'
+
+type SectionMetrics = {
+  headerRect: { top: number; height: number; bottom: number }
+  titleRect: { top: number; height: number }
+  proseTop: number
+  sidebarOverflow: boolean
+  headings: Array<{ tag: string; id: string; text: string; top: number; height: number }>
+  blocks: Array<{ kind: string; index: number; top: number; height: number; left: number; width: number }>
+}
+
+async function measureArticle(page: Page, mode: 'read' | 'edit'): Promise<SectionMetrics> {
+  return page.evaluate(currentMode => {
+    const scrollY = window.scrollY
+    const absTop = (el: Element) => Math.round((el.getBoundingClientRect().top + scrollY) * 10) / 10
+    const absBottom = (el: Element) => Math.round((el.getBoundingClientRect().bottom + scrollY) * 10) / 10
+    const round = (n: number) => Math.round(n * 10) / 10
+
+    const h1 = document.querySelector('h1')!
+    const header = h1.closest('header')!
+    const prose = document.querySelector(currentMode === 'edit' ? '.ProseMirror' : 'main.prose')!
+    const aside = document.querySelector('aside')
+    const sidebarOverflow = aside ? aside.scrollHeight > aside.clientHeight + 2 : false
+
+    const headings = Array.from(prose.querySelectorAll('h2, h3')).map(el => ({
+      tag: el.tagName.toLowerCase(),
+      id: el.id,
+      text: (el.textContent ?? '').replace(/#$/, '').trim(),
+      top: absTop(el),
+      height: round(el.getBoundingClientRect().height),
+    }))
+
+    const selectors: Array<[string, string]> = [
+      ['blockquote', 'blockquote'],
+      ['alert', '.markdown-alert'],
+      ['taskList', currentMode === 'edit' ? 'ul[data-type="taskList"]' : 'ul.contains-task-list'],
+      ['table', 'table'],
+      ['codeWrap', currentMode === 'edit' ? '[data-node-view-wrapper].bg-code' : 'div.bg-code'],
+      ['blockMath', currentMode === 'edit' ? 'div[data-type="block-math"]' : '.katex-display'],
+      ['mermaid', currentMode === 'edit' ? '[data-node-view-wrapper] figure' : 'figure[aria-label="Mermaid diagram"]'],
+      ['hr', 'hr'],
+      ['footnotes', currentMode === 'edit' ? '[data-footnote-definition]' : 'section[data-footnotes]'],
+    ]
+
+    const blocks: SectionMetrics['blocks'] = []
+    for (const [kind, selector] of selectors) {
+      Array.from(prose.querySelectorAll(selector)).forEach((el, index) => {
+        const rect = el.getBoundingClientRect()
+        blocks.push({
+          kind,
+          index,
+          top: absTop(el),
+          height: round(rect.height),
+          left: round(rect.left),
+          width: round(rect.width),
+        })
+      })
+    }
+
+    return {
+      headerRect: {
+        top: absTop(header),
+        height: round(header.getBoundingClientRect().height),
+        bottom: absBottom(header),
+      },
+      titleRect: {
+        top: absTop(h1),
+        height: round(h1.getBoundingClientRect().height),
+      },
+      proseTop: absTop(prose),
+      sidebarOverflow,
+      headings,
+      blocks,
+    }
+  }, mode)
+}
+
+test('阅读态与就地编辑态全篇逐块布局零跳动审计', async ({ page, runtime }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const raw = readFileSync(join(process.cwd(), 'content/blog/markdown-syntax-guide.md'), 'utf8')
+  const parsed = parseMarkdownFile(raw)
+  if (!parsed.success) throw new Error(parsed.message)
+  const post = await withWritingStore(runtime, async writer => {
+    const draft = await createTestDraft(writer, {
+      title: parsed.data.title,
+      description: parsed.data.description,
+      body: parsed.data.body,
+      category: parsed.data.category,
+      tags: parsed.data.tags,
+    })
+    return publishTestDraft(writer, draft)
+  })
+
+  await page.goto(runtime.origin)
+  await signIn(page, runtime.origin)
+  await page.goto(`${runtime.origin}/blog/${post.id}`)
+  await expect(page.locator('img[alt="Mermaid diagram"]').first()).toBeVisible({ timeout: 15_000 })
+  await page.waitForTimeout(400)
+
+  const readMetrics = await measureArticle(page, 'read')
+
+  await page.getByRole('button', { name: 'Edit inline', exact: true }).click()
+  await expect(page.locator('.ProseMirror')).toBeVisible({ timeout: 15_000 })
+  await expect(page.locator('.ProseMirror figure img').first()).toBeVisible({ timeout: 15_000 })
+  await page.waitForTimeout(400)
+
+  const editMetrics = await measureArticle(page, 'edit')
+
+  // 1. 头部、主标题、正文起点与侧栏滚动容器保持零跳动
+  expect(Math.abs(editMetrics.headerRect.top - readMetrics.headerRect.top)).toBeLessThanOrEqual(1)
+  expect(Math.abs(editMetrics.headerRect.height - readMetrics.headerRect.height)).toBeLessThanOrEqual(1)
+  expect(Math.abs(editMetrics.titleRect.top - readMetrics.titleRect.top)).toBeLessThanOrEqual(1)
+  expect(Math.abs(editMetrics.proseTop - readMetrics.proseTop)).toBeLessThanOrEqual(1)
+  expect(editMetrics.sidebarOverflow).toBe(false)
+
+  // 2. 从首节到「流程图（Mermaid）」共 14 个章节（覆盖标题、段落、链接、引用、5 类提示块、普通列表、任务清单、表格、6 处代码块与块级公式）累计纵向偏移 ≤ 2px
+  const mermaidHeadingIndex = readMetrics.headings.findIndex(heading => heading.text.includes('Mermaid'))
+  expect(mermaidHeadingIndex).toBeGreaterThanOrEqual(10)
+  for (let i = 0; i <= mermaidHeadingIndex; i += 1) {
+    const r = readMetrics.headings[i]
+    const e = editMetrics.headings[i]
+    expect(e?.text, `heading[${i}]`).toBe(r.text)
+    expect(Math.abs(e.top - r.top), `heading "${r.text}" cumulative dy`).toBeLessThanOrEqual(2)
+  }
+
+  // 3. 逐块校验提示卡片、任务清单、表格、普通代码块与块级公式高度零偏移（≤ 1px）
+  for (const kind of ['alert', 'taskList', 'table', 'blockMath'] as const) {
+    const readBlocks = readMetrics.blocks.filter(block => block.kind === kind)
+    expect(readBlocks.length, `${kind} count`).toBeGreaterThan(0)
+    for (const rb of readBlocks) {
+      const eb = editMetrics.blocks.find(block => block.kind === kind && block.index === rb.index)
+      expect(eb, `${kind}[${rb.index}] in edit`).toBeDefined()
+      expect(Math.abs(eb!.height - rb.height), `${kind}[${rb.index}] height`).toBeLessThanOrEqual(1)
+      expect(Math.abs(eb!.left - rb.left), `${kind}[${rb.index}] left`).toBeLessThanOrEqual(1)
+      expect(Math.abs(eb!.width - rb.width), `${kind}[${rb.index}] width`).toBeLessThanOrEqual(1)
+    }
+  }
+
+  for (let i = 0; i <= 5; i += 1) {
+    const rb = readMetrics.blocks.find(block => block.kind === 'codeWrap' && block.index === i)
+    const eb = editMetrics.blocks.find(block => block.kind === 'codeWrap' && block.index === i)
+    expect(rb, `read codeWrap[${i}]`).toBeDefined()
+    expect(eb, `edit codeWrap[${i}]`).toBeDefined()
+    expect(Math.abs(eb!.height - rb!.height), `codeWrap[${i}] height`).toBeLessThanOrEqual(1)
+  }
+})

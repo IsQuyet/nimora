@@ -434,59 +434,61 @@ export function PostEditor({
         <Panes
           split="reading"
           side={
-            <div className="space-y-6">
+            <>
               {headings.length > 0 && (
-                <div className="hidden md:block md:min-h-0 md:overflow-y-auto md:border-b md:pb-6">
+                <div className="hidden md:block md:min-h-0 md:overflow-y-auto md:pb-6">
                   <TableOfContents headings={headings} variant="sidebar" />
                 </div>
               )}
-              {sidebarToolbar}
-              <div className="flex flex-wrap items-center gap-2">
-                <MagneticButton
-                  type="button"
-                  variant="default"
-                  disabled={blocked}
-                  aria-busy={snapshot.manualBusy}
-                  onClick={() => setUploadDialogOpen(true)}
-                >
-                  {snapshot.manualBusy ? <Loader2Icon className="animate-spin" /> : <CloudUploadIcon />}
-                  {snapshot.manualBusy ? t.editor.uploadingBtn : t.editor.uploadBtn}
-                </MagneticButton>
-              </div>
-              <div className="space-y-3">
-                <div aria-label={t.posts.savingStatusLabel} aria-live="polite" className="space-y-1 text-sm text-muted-foreground">
-                  <p>{snapshot.localStatus === 'saved' ? t.posts.localSaved : snapshot.localStatus === 'saving' ? t.posts.localSaving : snapshot.localStatus === 'failed' ? t.posts.localFailed : t.posts.localIdle}</p>
-                  <p>{serverLabel}</p>
-                  {confirmedCurrent && <p role="status">{lastConfirmed.via === 'receipt'
-                    ? lastConfirmed.intent === 'publish' ? t.posts.confirmedReceiptPublish : t.posts.confirmedReceiptSave
-                    : lastConfirmed.intent === 'publish' ? t.posts.confirmedPublished : t.posts.confirmedSaved}</p>}
+              <div className={headings.length > 0 ? 'shrink-0 space-y-5 md:border-t md:pt-6' : 'shrink-0 space-y-5'}>
+                {sidebarToolbar}
+                <div className="flex flex-wrap items-center gap-2">
+                  <MagneticButton
+                    type="button"
+                    variant="default"
+                    disabled={blocked}
+                    aria-busy={snapshot.manualBusy}
+                    onClick={() => setUploadDialogOpen(true)}
+                  >
+                    {snapshot.manualBusy ? <Loader2Icon className="animate-spin" /> : <CloudUploadIcon />}
+                    {snapshot.manualBusy ? t.editor.uploadingBtn : t.editor.uploadBtn}
+                  </MagneticButton>
                 </div>
-                {(errorMessage || snapshot.localError) && <p role="alert" className="text-sm text-destructive">{errorMessage}{errorMessage && snapshot.localError ? ' ' : ''}{snapshot.localError}</p>}
-                {snapshot.signInRequired && <a href={routes.admin.login} target="_blank" rel="noopener noreferrer" className="block w-fit text-sm underline underline-offset-4">{t.posts.signInNewTab}</a>}
-                {snapshot.serverStatus === 'error' && !pending && (
-                  <Button type="button" {...LINK_BUTTON} className="flex" onClick={() => { void session.checkServer() }}>
-                    <RefreshCwIcon />
-                    {t.posts.checkServerDraft}
-                  </Button>
-                )}
-                {snapshot.localStatus === 'failed' && (
-                  <Button type="button" {...LINK_BUTTON} className="flex" onClick={() => { void session.retryLocal() }}>
-                    <RotateCcwIcon />
-                    {t.posts.retryLocalRecovery}
-                  </Button>
+                <div className="space-y-3">
+                  <div aria-label={t.posts.savingStatusLabel} aria-live="polite" className="space-y-1 text-sm text-muted-foreground">
+                    <p>{snapshot.localStatus === 'saved' ? t.posts.localSaved : snapshot.localStatus === 'saving' ? t.posts.localSaving : snapshot.localStatus === 'failed' ? t.posts.localFailed : t.posts.localIdle}</p>
+                    <p>{serverLabel}</p>
+                    {confirmedCurrent && <p role="status">{lastConfirmed.via === 'receipt'
+                      ? lastConfirmed.intent === 'publish' ? t.posts.confirmedReceiptPublish : t.posts.confirmedReceiptSave
+                      : lastConfirmed.intent === 'publish' ? t.posts.confirmedPublished : t.posts.confirmedSaved}</p>}
+                  </div>
+                  {(errorMessage || snapshot.localError) && <p role="alert" className="text-sm text-destructive">{errorMessage}{errorMessage && snapshot.localError ? ' ' : ''}{snapshot.localError}</p>}
+                  {snapshot.signInRequired && <a href={routes.admin.login} target="_blank" rel="noopener noreferrer" className="block w-fit text-sm underline underline-offset-4">{t.posts.signInNewTab}</a>}
+                  {snapshot.serverStatus === 'error' && !pending && (
+                    <Button type="button" {...LINK_BUTTON} className="flex" onClick={() => { void session.checkServer() }}>
+                      <RefreshCwIcon />
+                      {t.posts.checkServerDraft}
+                    </Button>
+                  )}
+                  {snapshot.localStatus === 'failed' && (
+                    <Button type="button" {...LINK_BUTTON} className="flex" onClick={() => { void session.retryLocal() }}>
+                      <RotateCcwIcon />
+                      {t.posts.retryLocalRecovery}
+                    </Button>
+                  )}
+                </div>
+                {isInline && (
+                  <div className="flex flex-wrap gap-x-6 gap-y-3 border-t pt-5 md:flex-col md:items-start">
+                    <Button asChild {...QUIET_BUTTON}>
+                      <Link href={routes.admin.post(snapshot.postId)}>
+                        <ExternalLinkIcon />
+                        {t.editor.openAdminWorkspace}
+                      </Link>
+                    </Button>
+                  </div>
                 )}
               </div>
-              {isInline && (
-                <div className="flex flex-wrap gap-x-6 gap-y-3 border-t pt-6 md:flex-col md:items-start">
-                  <Button asChild {...QUIET_BUTTON}>
-                    <Link href={routes.admin.post(snapshot.postId)}>
-                      <ExternalLinkIcon />
-                      {t.editor.openAdminWorkspace}
-                    </Link>
-                  </Button>
-                </div>
-              )}
-            </div>
+            </>
           }
         >
           <div className={cn('max-w-160', !isInline && 'space-y-6')}>

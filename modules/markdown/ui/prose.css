@@ -325,6 +325,10 @@
   text-align: center;
 }
 
+.ProseMirror div[data-type='block-math'].tiptap-mathematics-render .katex-display {
+  margin: 0;
+}
+
 .ProseMirror span[data-type='inline-math'].tiptap-mathematics-render {
   padding: 0.0625rem 0.25rem;
 }
@@ -339,6 +343,22 @@
 .ProseMirror th,
 .ProseMirror td {
   min-width: 5.5rem;
+}
+
+/* Tiptap TableKit 将表头行放在 tbody 首行而非 thead，补齐与 .prose thead th 一致的底边距与分隔线。 */
+.ProseMirror tbody > tr:first-child > th {
+  padding-top: 0;
+  padding-bottom: 0.5714286em;
+  border-bottom: 1px solid var(--tw-prose-th-borders);
+  vertical-align: bottom;
+}
+
+.ProseMirror tbody > tr:first-child > th:not(:first-child) {
+  padding-inline-start: 0.5714286em;
+}
+
+.ProseMirror tbody > tr:first-child > th:not(:last-child) {
+  padding-inline-end: 0.5714286em;
 }
 
 .ProseMirror th:not(:last-child),
