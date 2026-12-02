@@ -1,5 +1,6 @@
 import { createElement, type ComponentPropsWithoutRef } from 'react'
 import { defaultUrlTransform, type Options } from 'react-markdown'
+import { visit } from 'unist-util-visit'
 import { markdownRemarkPlugins, markdownRehypeOptions } from './syntax'
 import rehypePrettyCode, { type Options as PrettyCodeOptions } from 'rehype-pretty-code'
 import rehypeKatex, { type Options as KatexOptions } from 'rehype-katex'
@@ -20,10 +21,62 @@ const prettyCodeOptions = {
   theme: MARKDOWN_CODE_THEME,
   keepBackground: false,
   bypassInlineCode: true,
-  filterMetaString: () => '',
   grid: false,
   getHighlighter: getMarkdownHighlighter,
 } satisfies PrettyCodeOptions
+
+type HastLikeNode = {
+  type: string
+  tagName?: string
+  value?: string
+  properties?: Record<string, unknown>
+  children?: HastLikeNode[]
+}
+
+function extractHastText(node: HastLikeNode): string {
+  if (node.type === 'text') return node.value ?? ''
+  if (!Array.isArray(node.children)) return ''
+  return node.children.map(extractHastText).join('')
+}
+
+/**
+ * 将 rehype-pretty-code 解析出的 `title="..."`（<figcaption data-rehype-pretty-code-title>）
+ * 收口到 `<pre data-title="...">` 并移除重复的外部 figcaption，交由全站统一 CodeBlock 顶栏展示。
+ */
+function hasPrettyCodeProp(props: Record<string, unknown> | undefined, kebab: string, camel: string): boolean {
+  return Boolean(props && (kebab in props || camel in props))
+}
+
+function rehypeLiftPrettyCodeTitle() {
+  return (tree: HastLikeNode) => {
+    visit(tree, 'element', (node: HastLikeNode, index, parent: HastLikeNode | undefined) => {
+      if (
+        node.tagName !== 'figure' ||
+        !hasPrettyCodeProp(node.properties, 'data-rehype-pretty-code-figure', 'dataRehypePrettyCodeFigure') ||
+        !Array.isArray(node.children)
+      ) {
+        return
+      }
+      const figcaption = node.children.find(
+        child =>
+          child.type === 'element' &&
+          child.tagName === 'figcaption' &&
+          hasPrettyCodeProp(child.properties, 'data-rehype-pretty-code-title', 'dataRehypePrettyCodeTitle'),
+      )
+      const pre = node.children.find(child => child.type === 'element' && child.tagName === 'pre')
+      if (!pre) return
+      if (figcaption) {
+        const title = extractHastText(figcaption).trim()
+        if (title) {
+          pre.properties = { ...pre.properties, 'data-title': title }
+        }
+      }
+      if (parent && Array.isArray(parent.children) && typeof index === 'number') {
+        parent.children[index] = pre
+      }
+    })
+  }
+}
 
 const headingLinkOptions = {
   behavior: 'append',
@@ -47,6 +100,7 @@ const sharedPlugins = {
     // 先处理公式，避免独立成块的公式被当作代码块高亮。
     [rehypeKatex, katexOptions],
     [rehypePrettyCode, prettyCodeOptions],
+    rehypeLiftPrettyCodeTitle,
     rehypeSlug,
     [rehypeAutolinkHeadings, headingLinkOptions],
   ],

@@ -123,10 +123,16 @@ const message = "hello"
     expect(container.querySelector('p code span')).toBeNull()
   })
 
-  it('代码块保留内部空行，代码围栏的额外文本不改变渲染策略', async () => {
-    const { container } = render(await MarkdownContent({ source: '```js {1-3} title="Example"\nconst first = 1\n\nconst second = 2\n```' }))
+  it('代码块保留内部空行，并支持围栏元数据 title、指定行高亮与行号展示（收口进统一顶栏无多余 figcaption）', async () => {
+    const { container } = render(
+      await MarkdownContent({
+        source: '```js {1,3} title="Example.js" showLineNumbers\nconst first = 1\n\nconst second = 2\n```',
+      }),
+    )
     expect(container.querySelector('pre code')?.textContent).toBe('const first = 1\n\nconst second = 2')
-    expect(container.querySelector('[data-highlighted-line]')).toBeNull()
+    expect(screen.getByText('Example.js')).toBeDefined()
+    expect(container.querySelectorAll('[data-highlighted-line]')).toHaveLength(2)
+    expect(container.querySelector('code[data-line-numbers]')).not.toBeNull()
     expect(container.querySelector('figcaption')).toBeNull()
   })
 

@@ -71,6 +71,35 @@
   margin-bottom: 0;
 }
 
+/* 代码围栏元数据增强：支持 {1,3} 行高亮与 showLineNumbers 伪元素行号（不污染复制到剪贴板的纯文本）。 */
+.prose pre code [data-line] {
+  display: inline-block;
+  min-width: 100%;
+}
+
+.prose pre code [data-highlighted-line] {
+  margin: 0 -1rem;
+  width: calc(100% + 2rem);
+  padding: 0 1rem;
+  background: color-mix(in oklab, var(--code-foreground) 10%, transparent);
+  box-shadow: inset 2px 0 0 0 color-mix(in oklab, var(--code-foreground) 55%, transparent);
+}
+
+.prose pre code[data-line-numbers] {
+  counter-reset: nim-code-line;
+}
+
+.prose pre code[data-line-numbers] > [data-line]::before {
+  counter-increment: nim-code-line;
+  content: counter(nim-code-line);
+  display: inline-block;
+  width: 1.5rem;
+  margin-right: 1rem;
+  text-align: right;
+  color: color-mix(in oklab, var(--code-foreground) 40%, transparent);
+  user-select: none;
+}
+
 /* 文末脚注区与正文保持明确分隔。 */
 .prose :where(section[data-footnotes]):not(:where(.not-prose, .not-prose *)) {
   margin-top: 2.5rem;

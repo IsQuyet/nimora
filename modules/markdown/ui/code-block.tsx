@@ -6,14 +6,22 @@ import { cn } from '@/lib/utils'
 
 type CodeBlockProps = ComponentPropsWithoutRef<'pre'> & {
   'data-language'?: string
+  'data-title'?: string
 }
 
-/** 全站共用的代码块容器：保留原始 `<pre><code>` 结构不变，提供语义深色顶栏与一键复制按钮。 */
-export function CodeBlock({ className, children, 'data-language': dataLanguage, ...props }: CodeBlockProps) {
+/** 全站共用的代码块容器：保留原始 `<pre><code>` 结构不变，提供语义深色顶栏、围栏标题与一键复制按钮。 */
+export function CodeBlock({
+  className,
+  children,
+  'data-language': dataLanguage,
+  'data-title': dataTitle,
+  ...props
+}: CodeBlockProps) {
   const preRef = useRef<HTMLPreElement>(null)
   const [copied, setCopied] = useState(false)
 
   const language = dataLanguage?.trim() || ''
+  const title = dataTitle?.trim() || ''
 
   async function handleCopy() {
     const code = preRef.current?.querySelector('code')?.textContent ?? preRef.current?.textContent ?? ''
@@ -29,8 +37,18 @@ export function CodeBlock({ className, children, 'data-language': dataLanguage, 
 
   return (
     <div className="my-5 overflow-hidden rounded-lg bg-code text-code-foreground [&>pre]:my-0 [&>pre]:rounded-none">
-      <div className="flex items-center justify-between border-b border-code-foreground/10 px-4 py-1.5 text-xs text-code-foreground/70">
-        <span className="font-mono lowercase select-none">{language || 'code'}</span>
+      <div className="flex items-center justify-between gap-2 border-b border-code-foreground/10 px-4 py-1.5 text-xs text-code-foreground/70">
+        <div className="flex min-w-0 items-center gap-2 font-mono select-none">
+          <span className="shrink-0 lowercase">{language || 'code'}</span>
+          {title && (
+            <>
+              <span aria-hidden="true" className="text-code-foreground/30">
+                /
+              </span>
+              <span className="truncate text-code-foreground/90">{title}</span>
+            </>
+          )}
+        </div>
         <button
           type="button"
           aria-label={copied ? 'Copied code' : 'Copy code'}

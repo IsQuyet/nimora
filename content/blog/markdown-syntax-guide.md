@@ -106,9 +106,9 @@ format: nimora-post/v1
 
 ## 代码
 
-行内代码用单个反引号，代码块用三个反引号并标明语言，由 Shiki 进行语法高亮。
+行内代码用单个反引号，代码块用三个反引号并标明语言，由 Shiki 进行语法高亮。代码围栏还支持附加元数据：`title="文件名"`（显示在代码块顶栏）、`{1,3}` / `{2-4}`（高亮指定行）与 `showLineNumbers`（显示行号）。
 
-```typescript
+```typescript title="greet.ts" {3-5} showLineNumbers
 type Greeting = { name: string }
 
 export function greet({ name }: Greeting): string {
