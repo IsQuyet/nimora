@@ -32,6 +32,7 @@ import {
   MinusIcon,
   PlusIcon,
   SigmaIcon,
+  SparklesIcon,
   StrikethroughIcon,
   Trash2Icon,
   XIcon,
@@ -40,6 +41,10 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useI18n } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
+import {
+  getCurrentLiveWritingContext,
+  requestAgentInlineAsk,
+} from '@/lib/writing-context-bridge'
 import { MARKDOWN_PROSE_CLASS } from './prose'
 import { HEADINGS_LAYOUT_EVENT } from './toc'
 import { diffGutterPluginKey, TiptapDiffGutter } from './tiptap-diff-gutter'
@@ -1117,6 +1122,27 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
                   onClick={wrapSelectionAsInlineMath}
                 >
                   <SigmaIcon />
+                </Button>
+                <span aria-hidden="true" className="mx-0.5 h-4 w-px bg-border" />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 gap-1 px-2 text-xs font-medium text-foreground"
+                  aria-label={t.editor.askAi}
+                  title={t.editor.askAi}
+                  onClick={() => {
+                    const { from, to } = editor.state.selection
+                    const selectedText = editor.state.doc.textBetween(from, to, '\n').trim()
+                    if (!selectedText) return
+                    requestAgentInlineAsk({
+                      postId: getCurrentLiveWritingContext()?.id ?? null,
+                      selectedText,
+                    })
+                  }}
+                >
+                  <SparklesIcon className="size-3.5" aria-hidden="true" />
+                  <span>{t.editor.askAi}</span>
                 </Button>
               </>
             )}

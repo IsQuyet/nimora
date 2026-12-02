@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useChat } from '@ai-sdk/react'
 import {
@@ -131,6 +131,8 @@ export type AgentWorkspaceProps = {
   quotaStatus?: AgentQuotaStatus | null
   onQuotaRefresh?: () => void
   onDraftSaved?: (draft: SavedDraftOutput) => void
+  pendingSelection?: { id: number; text: string } | null
+  onClearPendingSelection?: () => void
 }
 
 function createConversationUuid(): string {
@@ -548,6 +550,8 @@ function AgentWorkspaceInner({
   quotaStatus = null,
   onQuotaRefresh,
   onDraftSaved,
+  pendingSelection = null,
+  onClearPendingSelection,
 }: AgentWorkspaceProps) {
   const { t } = useI18n()
   const isPublic = mode === 'public'
@@ -581,6 +585,15 @@ function AgentWorkspaceInner({
 
   const contextPostId = contextPost?.id ?? null
   const notifiedSaveCallIdsRef = useRef<Set<string>>(new Set())
+
+  useEffect(() => {
+    if (!pendingSelection || isPublic) return
+    const frame = window.requestAnimationFrame(() => {
+      const textarea = document.getElementById('agent-prompt') as HTMLTextAreaElement | null
+      textarea?.focus()
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [isPublic, pendingSelection])
 
   const transport = useMemo(
     () =>
@@ -758,8 +771,15 @@ function AgentWorkspaceInner({
     if (!ready || isBusy || (!trimmed && files.length === 0)) return
     setAttachmentError(null)
     setAbortedWithoutMessage(false)
+    const quotedSelection = !isPublic && pendingSelection ? pendingSelection.text.trim() : ''
+    const finalText = quotedSelection
+      ? `${t.agent.selectedExcerptPrefix}\n> ${quotedSelection.replaceAll('\n', '\n> ')}\n\n${trimmed}`
+      : trimmed
+    if (quotedSelection) {
+      onClearPendingSelection?.()
+    }
     await sendMessage({
-      text: trimmed,
+      text: finalText,
       files: files.length > 0 ? files : undefined,
     })
   }
@@ -1159,6 +1179,47 @@ function AgentWorkspaceInner({
           <p role="alert" className="text-xs text-destructive">
             {attachmentError}
           </p>
+        )}
+
+        {!isPublic && pendingSelection && (
+          <div className="space-y-2 rounded-xl border bg-muted/40 px-3 py-2.5 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+                <SparklesIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                {t.agent.selectedExcerptLabel}
+              </span>
+              <button
+                type="button"
+                aria-label={t.agent.clearSelectedExcerpt}
+                onClick={() => onClearPendingSelection?.()}
+                className="inline-flex size-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                <XIcon className="size-3.5" aria-hidden="true" />
+              </button>
+            </div>
+            <blockquote className="line-clamp-3 border-l-2 border-border pl-2.5 text-muted-foreground whitespace-pre-wrap">
+              {pendingSelection.text}
+            </blockquote>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                t.agent.inlineQuickPolish,
+                t.agent.inlineQuickTighten,
+                t.agent.inlineQuickFactCheck,
+              ].map(actionLabel => (
+                <Button
+                  key={actionLabel}
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 px-2.5 text-xs"
+                  disabled={!ready || isBusy}
+                  onClick={() => void submitPrompt(actionLabel, [])}
+                >
+                  {actionLabel}
+                </Button>
+              ))}
+            </div>
+          </div>
         )}
 
         <PromptInput

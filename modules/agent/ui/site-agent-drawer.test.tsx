@@ -1,5 +1,6 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { requestAgentInlineAsk } from '@/lib/writing-context-bridge'
 import { extractAgentPostContext, SiteAgentDrawer } from './site-agent-drawer'
 
 const mocks = vi.hoisted(() => ({
@@ -222,5 +223,43 @@ describe('SiteAgentDrawer 全站页头抽屉入口', () => {
       },
       { timeout: 10_000 },
     )
+  }, 15_000)
+
+  it('管理员收到划选直问事件时自动打开抽屉、展示选中片段并在点击快捷动作时附带引用发送', async () => {
+    const sendMessage = vi.fn()
+    mocks.useChat.mockReturnValue({
+      messages: [],
+      status: 'ready',
+      error: undefined,
+      sendMessage,
+      addToolApprovalResponse: vi.fn(),
+      stop: vi.fn(),
+      setMessages: vi.fn(),
+    })
+
+    const postId = '11111111-1111-4111-8111-111111111111'
+    mocks.usePathname.mockReturnValue(`/admin/posts/${postId}`)
+    render(<SiteAgentDrawer configured databaseConfigured model="gpt-4.1-mini" />)
+
+    act(() => {
+      requestAgentInlineAsk({
+        postId,
+        selectedText: 'This paragraph needs tighter technical phrasing.',
+      })
+    })
+
+    await waitFor(
+      () => {
+        expect(screen.getByText('Selected excerpt')).toBeDefined()
+        expect(screen.getByText('This paragraph needs tighter technical phrasing.')).toBeDefined()
+      },
+      { timeout: 10_000 },
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Polish' }))
+    expect(sendMessage).toHaveBeenCalledWith({
+      text: expect.stringContaining('> This paragraph needs tighter technical phrasing.'),
+      files: undefined,
+    })
   }, 15_000)
 })

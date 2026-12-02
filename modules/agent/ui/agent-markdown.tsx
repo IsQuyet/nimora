@@ -1,6 +1,8 @@
 'use client'
 
 import { memo, type ComponentPropsWithoutRef } from 'react'
+import type { Route } from 'next'
+import Link from 'next/link'
 import Markdown, { defaultUrlTransform, MarkdownHooks, type Components } from 'react-markdown'
 import { MEDIA_PATH_PREFIX } from '@/lib/routes'
 import { markdownRenderOptions } from '@/modules/markdown/render-options'
@@ -42,7 +44,22 @@ function AgentMarkdownImage({ src, alt }: ComponentPropsWithoutRef<'img'>) {
   )
 }
 
+/** 判断 Markdown 链接是否为可安全走 Next.js 站内导航的相对路径（如 /blog/<uuid>）。 */
+export function isSafeInternalSiteHref(href?: string): href is string {
+  if (!href) return false
+  if (!href.startsWith('/') || href.startsWith('//')) return false
+  if (href.startsWith('/api/') || href.startsWith(MEDIA_PATH_PREFIX)) return false
+  return true
+}
+
 function AgentMarkdownLink({ href, children, ...props }: ComponentPropsWithoutRef<'a'>) {
+  if (isSafeInternalSiteHref(href)) {
+    return (
+      <Link href={href as Route} {...props}>
+        {children}
+      </Link>
+    )
+  }
   const external = Boolean(href && /^https?:\/\//i.test(href))
   return (
     <a

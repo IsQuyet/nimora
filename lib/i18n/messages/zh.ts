@@ -323,6 +323,12 @@ export const zhMessages: Messages = {
     protocolLabel: '协议：',
     attachedImageAlt: '附件图片',
     attachmentPreviewAlt: '附件预览',
+    selectedExcerptLabel: '已选中片段',
+    selectedExcerptPrefix: '针对当前文章中选中的这段内容：',
+    clearSelectedExcerpt: '清除选中片段',
+    inlineQuickPolish: '润色这段',
+    inlineQuickTighten: '精简表达',
+    inlineQuickFactCheck: '挑刺与核查',
   },
   siteSettings: {
     pageTitle: '站点设置',
@@ -859,6 +865,7 @@ export const zhMessages: Messages = {
     bodyLabel: '正文',
     titlePlaceholder: '输入文章标题',
     descriptionPlaceholder: '可选：补充一句简短摘要…',
+    askAi: '问 AI',
   },
   mediaAdmin: {
     pageTitle: '媒体与画廊',

@@ -326,6 +326,12 @@ export const enMessages = {
     protocolLabel: 'Protocol:',
     attachedImageAlt: 'Attached image',
     attachmentPreviewAlt: 'Attachment preview',
+    selectedExcerptLabel: 'Selected excerpt',
+    selectedExcerptPrefix: 'Regarding this selected excerpt from the current draft:',
+    clearSelectedExcerpt: 'Clear selected excerpt',
+    inlineQuickPolish: 'Polish',
+    inlineQuickTighten: 'Tighten',
+    inlineQuickFactCheck: 'Critique',
   },
   siteSettings: {
     pageTitle: 'Site settings',
@@ -877,6 +883,7 @@ export const enMessages = {
     bodyLabel: 'Body',
     titlePlaceholder: 'Untitled post',
     descriptionPlaceholder: 'Optional short summary…',
+    askAi: 'Ask AI',
   },
   mediaAdmin: {
     pageTitle: 'Media & Gallery',
@@ -1329,6 +1336,12 @@ export type Messages = {
     protocolLabel: string
     attachedImageAlt: string
     attachmentPreviewAlt: string
+    selectedExcerptLabel: string
+    selectedExcerptPrefix: string
+    clearSelectedExcerpt: string
+    inlineQuickPolish: string
+    inlineQuickTighten: string
+    inlineQuickFactCheck: string
   }
   siteSettings: {
     pageTitle: string

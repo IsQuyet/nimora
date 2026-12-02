@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { AgentMarkdown, isSafeLocalMediaUrl } from './agent-markdown'
+import { AgentMarkdown, isSafeInternalSiteHref, isSafeLocalMediaUrl } from './agent-markdown'
 
 describe('AgentMarkdown 安全渲染', () => {
   it('直接渲染站内 /media/<id> 图片，拦截外部未知域名图片以防外泄', () => {
@@ -31,5 +31,27 @@ describe('AgentMarkdown 安全渲染', () => {
     expect(isSafeLocalMediaUrl('//evil.example/media/1')).toBe(false)
     expect(isSafeLocalMediaUrl('/media/../secret')).toBe(false)
     expect(isSafeLocalMediaUrl('https://evil.example/a.png')).toBe(false)
+  })
+
+  it('站内文章标准 Markdown 链接走站内导航，外链保持新标签页安全属性', () => {
+    expect(isSafeInternalSiteHref('/blog/b9f4e210-3c78-4a1e-8e52-1a4f7c9d2201')).toBe(true)
+    expect(isSafeInternalSiteHref('//evil.example/blog/1')).toBe(false)
+    expect(isSafeInternalSiteHref('/api/admin/agent')).toBe(false)
+    expect(isSafeInternalSiteHref('/media/123')).toBe(false)
+
+    const markdown = [
+      '可参考 [架构复盘](/blog/b9f4e210-3c78-4a1e-8e52-1a4f7c9d2201) 或 [外部文档](https://example.com/docs)。',
+    ].join('\n')
+
+    render(<AgentMarkdown source={markdown} streaming />)
+
+    const internalLink = screen.getByRole('link', { name: '架构复盘' })
+    expect(internalLink.getAttribute('href')).toBe('/blog/b9f4e210-3c78-4a1e-8e52-1a4f7c9d2201')
+    expect(internalLink.getAttribute('target')).toBeNull()
+
+    const externalLink = screen.getByRole('link', { name: '外部文档' })
+    expect(externalLink.getAttribute('href')).toBe('https://example.com/docs')
+    expect(externalLink.getAttribute('target')).toBe('_blank')
+    expect(externalLink.getAttribute('rel')).toBe('noopener noreferrer')
   })
 })

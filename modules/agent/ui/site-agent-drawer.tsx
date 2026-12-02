@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { usePathname, useRouter } from 'next/navigation'
 import { BotIcon, ShieldAlertIcon, ShieldBanIcon } from 'lucide-react'
@@ -15,8 +15,10 @@ import {
 import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import {
+  AGENT_INLINE_ASK_EVENT,
   getCurrentLiveWritingContext,
   WRITING_DRAFT_CONTEXT_EVENT,
+  type AgentInlineAskPayload,
   type LiveWritingDraftContext,
 } from '@/lib/writing-context-bridge'
 import { authClient } from '@/modules/auth/client'
@@ -82,6 +84,8 @@ export function SiteAgentDrawer({
   const { t } = useI18n()
   const session = authClient.useSession()
   const [open, setOpen] = useState(false)
+  const [pendingSelection, setPendingSelection] = useState<{ id: number; text: string } | null>(null)
+  const selectionSeqRef = useRef(0)
   const [liveDraftContext, setLiveDraftContext] = useState<LiveWritingDraftContext>(() =>
     getCurrentLiveWritingContext(),
   )
@@ -219,6 +223,20 @@ export function SiteAgentDrawer({
     return () => window.cancelAnimationFrame(frame)
   }, [handleOpenChange])
 
+  useEffect(() => {
+    if (!isAdmin) return
+    const handleInlineAsk = (event: Event) => {
+      const detail = (event as CustomEvent<AgentInlineAskPayload>).detail
+      const selected = detail?.selectedText?.trim()
+      if (!selected) return
+      selectionSeqRef.current += 1
+      setPendingSelection({ id: selectionSeqRef.current, text: selected })
+      handleOpenChange(true)
+    }
+    window.addEventListener(AGENT_INLINE_ASK_EVENT, handleInlineAsk)
+    return () => window.removeEventListener(AGENT_INLINE_ASK_EVENT, handleInlineAsk)
+  }, [handleOpenChange, isAdmin])
+
   if (!isAdmin && !publicChatEnabled) return null
 
   const routeContext = extractAgentPostContext(pathname)
@@ -279,6 +297,8 @@ export function SiteAgentDrawer({
             model={resolvedAdminModel}
             models={resolvedAdminModels}
             contextPost={adminContextPost}
+            pendingSelection={pendingSelection}
+            onClearPendingSelection={() => setPendingSelection(null)}
             onDraftSaved={handleDraftSaved}
           />
         ) : isBlocked ? (

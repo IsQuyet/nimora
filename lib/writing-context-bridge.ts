@@ -4,6 +4,7 @@
  */
 
 export const WRITING_DRAFT_CONTEXT_EVENT = 'nimora:writing-context-updated'
+export const AGENT_INLINE_ASK_EVENT = 'nimora:agent-inline-ask'
 
 export type LiveWritingDraftContext = {
   id: string
@@ -12,6 +13,12 @@ export type LiveWritingDraftContext = {
   body: string
   revisionId: number | null
 } | null
+
+export type AgentInlineAskPayload = {
+  postId: string | null
+  selectedText: string
+  prompt?: string
+}
 
 let currentLiveContext: LiveWritingDraftContext = null
 
@@ -28,4 +35,18 @@ export function publishLiveWritingContext(context: LiveWritingDraftContext) {
 
 export function getCurrentLiveWritingContext(): LiveWritingDraftContext {
   return currentLiveContext
+}
+
+export function requestAgentInlineAsk(payload: AgentInlineAskPayload) {
+  const trimmed = payload.selectedText.trim()
+  if (!trimmed || typeof window === 'undefined') return
+  window.dispatchEvent(
+    new CustomEvent<AgentInlineAskPayload>(AGENT_INLINE_ASK_EVENT, {
+      detail: {
+        postId: payload.postId ?? null,
+        selectedText: trimmed.slice(0, 2_000),
+        prompt: payload.prompt,
+      },
+    }),
+  )
 }
