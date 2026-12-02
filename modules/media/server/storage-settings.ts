@@ -80,6 +80,7 @@ export async function resolveConfiguredS3Config(
     row.encryptedSecretAccessKey,
     MEDIA_STORAGE_SECRET_CONTEXT,
     masterSecret,
+    { aad: `storage:${MEDIA_STORAGE_SETTINGS_KEY}` },
   )
   return {
     bucket: row.bucket,
@@ -118,6 +119,7 @@ export async function saveMediaStorageSettings(
       newSecret,
       MEDIA_STORAGE_SECRET_CONTEXT,
       options.masterSecret,
+      { aad: `storage:${MEDIA_STORAGE_SETTINGS_KEY}` },
     )
     secretAccessKeyMask = maskSecret(newSecret)
   } else if (parsed.mode === 's3' && !encryptedSecretAccessKey) {
@@ -206,6 +208,7 @@ export async function testMediaStorageConnection(
         existing.encryptedSecretAccessKey,
         MEDIA_STORAGE_SECRET_CONTEXT,
         options.masterSecret,
+        { aad: `storage:${MEDIA_STORAGE_SETTINGS_KEY}` },
       )
     } catch (error) {
       return {

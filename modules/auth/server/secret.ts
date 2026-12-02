@@ -43,26 +43,41 @@ export function hasEncryptionSecret(): boolean {
   return Boolean(getAuthSecret())
 }
 
+/** 读取轮换过渡期的旧 AUTH_SECRET（逗号分隔），供解密历史密文时自动回退。 */
+export function getFallbackAuthSecrets(environment: Readonly<Record<string, string | undefined>> = process.env): string[] {
+  const raw = environment.AUTH_SECRET_PREVIOUS?.trim()
+  if (!raw) return []
+  return raw
+    .split(',')
+    .map(item => item.trim())
+    .filter(Boolean)
+}
+
 /** 使用站点主密钥派生加密上下文加密第三方凭据；无持久化盘且未配置 AUTH_SECRET 时明确拒绝。 */
 export function encryptStoredSecret(
   plaintext: string,
   context: string,
   masterSecret: string | null = getAuthSecret(),
+  options: { aad?: string } = {},
 ): string {
   if (!masterSecret) {
     throw new Error('缺少 AUTH_SECRET，无法加密保存凭据。')
   }
-  return encryptSecret(plaintext, masterSecret, context)
+  return encryptSecret(plaintext, masterSecret, context, options)
 }
 
-/** 解密数据库里保存的第三方凭据。 */
+/** 解密数据库里保存的第三方凭据（支持 v1 历史密文、v2 AAD 绑定及 AUTH_SECRET_PREVIOUS 密钥轮换回退）。 */
 export function decryptStoredSecret(
   ciphertext: string,
   context: string,
   masterSecret: string | null = getAuthSecret(),
+  options: { aad?: string } = {},
 ): string {
   if (!masterSecret) {
     throw new Error('缺少 AUTH_SECRET，无法解密已保存的凭据。')
   }
-  return decryptSecret(ciphertext, masterSecret, context)
+  return decryptSecret(ciphertext, masterSecret, context, {
+    ...options,
+    fallbackMasterSecrets: getFallbackAuthSecrets(),
+  })
 }

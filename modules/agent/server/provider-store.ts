@@ -165,7 +165,9 @@ export async function saveAgentProvider(
 
     const nextKey = parsed.apiKey?.trim() || ''
     const encryptedApiKey = nextKey
-      ? encryptStoredSecret(nextKey, AGENT_PROVIDER_SECRET_CONTEXT, options.masterSecret)
+      ? encryptStoredSecret(nextKey, AGENT_PROVIDER_SECRET_CONTEXT, options.masterSecret, {
+          aad: `provider:${parsed.id}`,
+        })
       : existing.encryptedApiKey
     const apiKeyMask = nextKey ? maskSecret(nextKey) : existing.apiKeyMask
 
@@ -196,12 +198,15 @@ export async function saveAgentProvider(
     throw new Error('新增 AI 供应商时必须填写 API Key。')
   }
 
+  const providerId = randomUUID()
   const record = {
-    id: randomUUID(),
+    id: providerId,
     name: parsed.name,
     protocol: parsed.protocol,
     baseUrl: parsed.baseUrl || null,
-    encryptedApiKey: encryptStoredSecret(apiKey, AGENT_PROVIDER_SECRET_CONTEXT, options.masterSecret),
+    encryptedApiKey: encryptStoredSecret(apiKey, AGENT_PROVIDER_SECRET_CONTEXT, options.masterSecret, {
+      aad: `provider:${providerId}`,
+    }),
     apiKeyMask: maskSecret(apiKey),
     enabled: parsed.enabled,
     statelessStore: parsed.statelessStore,
@@ -258,6 +263,7 @@ export async function probeAgentProviderModels(
           existing.encryptedApiKey,
           AGENT_PROVIDER_SECRET_CONTEXT,
           options.masterSecret,
+          { aad: `provider:${existing.id}` },
         )
       } catch (error) {
         return {
@@ -499,6 +505,7 @@ export async function resolveConfiguredModelTarget(
     matched.provider.encryptedApiKey,
     AGENT_PROVIDER_SECRET_CONTEXT,
     options.masterSecret,
+    { aad: `provider:${matched.provider.id}` },
   )
 
   return {
