@@ -7,6 +7,7 @@ import { GitHubBrandIcon } from '@/components/icons/brand-icons'
 import { authClient } from '../client'
 import { signOut } from './sign-out'
 import { MagneticButton } from '@/components/motion/magnetic-button'
+import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 
 type AuthButtonProps = {
@@ -23,6 +24,7 @@ export function AuthButton({
   label,
 }: AuthButtonProps) {
   const router = useRouter()
+  const { t } = useI18n()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState(false)
   const isSignIn = action === 'sign-in'
@@ -71,15 +73,13 @@ export function AuthButton({
         )}
         <span>
           {pending
-            ? (isSignIn ? 'Signing in…' : 'Signing out…')
-            : (label ?? (isSignIn ? 'Continue with GitHub' : 'Sign out'))}
+            ? (isSignIn ? t.admin.signingIn : t.admin.signingOut)
+            : (label ?? (isSignIn ? t.admin.continueWithGithub : t.common.signOut))}
         </span>
       </MagneticButton>
       {error && (
         <p role="alert" className="text-sm text-destructive">
-          {isSignIn
-            ? 'GitHub sign-in could not be completed. Please try signing in again.'
-            : 'Could not complete sign-out. Please try again.'}
+          {isSignIn ? t.admin.signInFailed : t.admin.signOutCompleteFailed}
         </p>
       )}
     </div>

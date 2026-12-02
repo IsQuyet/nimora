@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState, type ChangeEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ArrowDownIcon, ArrowUpIcon, DownloadIcon, Loader2Icon, PlusIcon, SaveIcon, Trash2Icon, UploadIcon } from 'lucide-react'
@@ -63,6 +63,7 @@ export function SiteAdmin({
   const { t } = useI18n()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [config, setConfig] = useState<SiteConfig>(initial)
+  const [savedSnapshot, setSavedSnapshot] = useState(() => JSON.stringify(initial))
   const [saving, setSaving] = useState(false)
   const [importing, setImporting] = useState(false)
   const [pendingImportSource, setPendingImportSource] = useState<string | null>(null)
@@ -71,6 +72,17 @@ export function SiteAdmin({
     message: string
     signInRequired?: boolean
   } | null>(null)
+  const isDirty = JSON.stringify(config) !== savedSnapshot
+
+  useEffect(() => {
+    if (!isDirty) return
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', handleBeforeUnload)
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload)
+  }, [isDirty])
 
   function updateConfig(updater: (current: SiteConfig) => SiteConfig) {
     setConfig(updater)
@@ -125,6 +137,7 @@ export function SiteAdmin({
       const result = await saveSiteConfigAction(config)
       if (result.status === 'success') {
         setConfig(result.config)
+        setSavedSnapshot(JSON.stringify(result.config))
         setFeedback({ status: 'success', message: t.siteSettings.savedFeedback })
         router.refresh()
       } else {
@@ -182,6 +195,7 @@ export function SiteAdmin({
       const result = await importSiteConfigAction(source)
       if (result.status === 'success') {
         setConfig(result.config)
+        setSavedSnapshot(JSON.stringify(result.config))
         setFeedback({ status: 'success', message: t.siteSettings.importedFeedback })
         router.refresh()
       } else {
@@ -846,6 +860,16 @@ export function SiteAdmin({
           </ul>
         )}
       </section>
+
+      <div className="flex flex-wrap items-center justify-between gap-4 border-t pt-6">
+        <p className="text-sm text-muted-foreground">
+          {isDirty ? t.siteSettings.unsavedChangesHint : ''}
+        </p>
+        <MagneticButton type="button" onClick={handleSave} disabled={saving || importing}>
+          {saving ? <Loader2Icon className="animate-spin" /> : <SaveIcon />}
+          {saving ? t.siteSettings.savingBtn : t.siteSettings.saveSettingsBtn}
+        </MagneticButton>
+      </div>
 
       <AlertDialog
         open={Boolean(pendingImportSource)}

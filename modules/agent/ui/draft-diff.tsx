@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { useI18n } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { computeLineDiff } from '../diff'
 
@@ -28,8 +29,10 @@ export function DraftApprovalPreview({
   body,
   baseline,
 }: DraftApprovalPreviewProps) {
+  const { t } = useI18n()
   const diff = baseline ? computeLineDiff(baseline.body, body) : null
-  const [viewMode, setViewMode] = useState<'diff' | 'full'>(diff ? 'diff' : 'full')
+  const [explicitViewMode, setExplicitViewMode] = useState<'diff' | 'full' | null>(null)
+  const viewMode = explicitViewMode ?? (diff ? 'diff' : 'full')
   const titleChanged = Boolean(baseline && baseline.title !== title)
   const descriptionChanged = Boolean(baseline && baseline.description !== description)
 
@@ -38,30 +41,30 @@ export function DraftApprovalPreview({
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground sm:text-sm">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="font-medium text-foreground">
-            {postId ? 'Update existing draft' : 'Create new draft'}
+            {postId ? t.agent.diffUpdateExisting : t.agent.diffCreateNew}
           </span>
           {postId && (
             <span>
-              Post ID: <code className="text-foreground">{postId}</code>
+              {t.agent.diffPostId} <code className="text-foreground">{postId}</code>
             </span>
           )}
           {expectedRevisionId !== null && (
             <span>
-              Expected revision: <code className="text-foreground">#{expectedRevisionId}</code>
+              {t.agent.diffExpectedRevision} <code className="text-foreground">#{expectedRevisionId}</code>
             </span>
           )}
         </div>
         {diff && (
           <div className="flex items-center gap-2">
             <span className="font-mono text-xs text-muted-foreground">
-              +{diff.added} / -{diff.removed} lines
+              {t.agent.diffLineStats(diff.added, diff.removed)}
             </span>
             <button
               type="button"
-              onClick={() => setViewMode(mode => (mode === 'diff' ? 'full' : 'diff'))}
+              onClick={() => setExplicitViewMode(viewMode === 'diff' ? 'full' : 'diff')}
               className="text-foreground underline underline-offset-4"
             >
-              {viewMode === 'diff' ? 'Show full body' : 'Show diff'}
+              {viewMode === 'diff' ? t.agent.diffShowFullBody : t.agent.diffShowDiff}
             </button>
           </div>
         )}
@@ -72,15 +75,15 @@ export function DraftApprovalPreview({
           {title}
           {titleChanged && (
             <span className="ml-2 font-normal text-muted-foreground">
-              (was: {baseline?.title || 'Untitled'})
+              {t.agent.diffWas(baseline?.title || t.agent.diffUntitled)}
             </span>
           )}
         </p>
         {(description || descriptionChanged) && (
           <p className="text-muted-foreground">
-            {description || '(empty summary)'}
+            {description || t.agent.diffEmptySummary}
             {descriptionChanged && (
-              <span className="ml-2 opacity-80">(was: {baseline?.description || 'empty'})</span>
+              <span className="ml-2 opacity-80">{t.agent.diffWas(baseline?.description || t.agent.diffEmpty)}</span>
             )}
           </p>
         )}
@@ -89,7 +92,7 @@ export function DraftApprovalPreview({
       {diff && viewMode === 'diff' ? (
         diff.hasChanges ? (
           <div
-            aria-label="Draft diff preview"
+            aria-label={t.agent.diffPreviewLabel}
             className="max-h-56 overflow-auto rounded border bg-muted/20 font-mono text-xs"
           >
             {diff.lines.map((line, index) => (
@@ -110,13 +113,13 @@ export function DraftApprovalPreview({
             ))}
             {diff.truncated && (
               <p className="border-t px-2 py-1 text-xs text-muted-foreground">
-                Diff preview truncated for large article. Switch to “Show full body” to inspect all text.
+                {t.agent.diffTruncated}
               </p>
             )}
           </div>
         ) : (
           <p className="rounded border bg-muted/20 px-2.5 py-2 text-muted-foreground">
-            Body text is unchanged.
+            {t.agent.diffBodyUnchanged}
           </p>
         )
       ) : (

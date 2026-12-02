@@ -87,6 +87,11 @@ export const enMessages = {
     backToHome: 'Back to homepage',
     switchAdminAccount: 'Sign in with another account',
     signOutFailed: 'Could not sign out right now. Please try again.',
+    signingIn: 'Signing in…',
+    signingOut: 'Signing out…',
+    continueWithGithub: 'Continue with GitHub',
+    signInFailed: 'GitHub sign-in could not be completed. Please try signing in again.',
+    signOutCompleteFailed: 'Could not complete sign-out. Please try again.',
     settingsNav: 'Settings sections',
     settingsSite: 'Site',
     settingsHomepage: 'Homepage',
@@ -221,6 +226,20 @@ export const enMessages = {
     deleteConversationConfirmDesc: 'This removes the saved conversation history and run records.',
     loadConversationFailed: 'Could not load conversation. Please try again.',
     deleteConversationFailed: 'Could not delete conversation. Please try again.',
+    diffUpdateExisting: 'Update existing draft',
+    diffCreateNew: 'Create new draft',
+    diffPostId: 'Post ID:',
+    diffExpectedRevision: 'Expected revision:',
+    diffLineStats: (added: number, removed: number) => `+${added} / -${removed} lines`,
+    diffShowFullBody: 'Show full body',
+    diffShowDiff: 'Show diff',
+    diffWas: (value: string) => `(was: ${value})`,
+    diffUntitled: 'Untitled',
+    diffEmptySummary: '(empty summary)',
+    diffEmpty: 'empty',
+    diffPreviewLabel: 'Draft diff preview',
+    diffTruncated: 'Diff preview truncated for large article. Switch to “Show full body” to inspect all text.',
+    diffBodyUnchanged: 'Body text is unchanged.',
     modeAuthor: 'Draft-safe Author Mode',
     modePublic: 'Read-Only Site Mode',
     siteContext: 'Site context',
@@ -344,6 +363,7 @@ export const enMessages = {
     importingJson: 'Importing…',
     saveSettingsBtn: 'Save site settings',
     savingBtn: 'Saving…',
+    unsavedChangesHint: 'You have unsaved changes.',
     metadataHeading: 'Site metadata',
     siteNameLabel: 'Site name',
     siteDescriptionLabel: 'Site description',
@@ -1181,6 +1201,20 @@ export type Messages = {
     deleteConversationConfirmDesc: string
     loadConversationFailed: string
     deleteConversationFailed: string
+    diffUpdateExisting: string
+    diffCreateNew: string
+    diffPostId: string
+    diffExpectedRevision: string
+    diffLineStats: (added: number, removed: number) => string
+    diffShowFullBody: string
+    diffShowDiff: string
+    diffWas: (value: string) => string
+    diffUntitled: string
+    diffEmptySummary: string
+    diffEmpty: string
+    diffPreviewLabel: string
+    diffTruncated: string
+    diffBodyUnchanged: string
     modeAuthor: string
     modePublic: string
     siteContext: string
@@ -1284,6 +1318,7 @@ export type Messages = {
     importingJson: string
     saveSettingsBtn: string
     savingBtn: string
+    unsavedChangesHint: string
     metadataHeading: string
     siteNameLabel: string
     siteDescriptionLabel: string
