@@ -53,9 +53,9 @@ const motionInUi = {
 // 同一条规则在多个配置块里后者覆盖前者，所以每类文件只落在一个块里，块内列全它要遵守的限制。
 const boundaries = [
   restrictImports(['app/**'], [], [crossBoundary]),
-  restrictImports(['lib/server/**'], [], [crossBoundary, outside([])]),
+  restrictImports(['lib/server/**', 'lib/i18n/server.ts'], [], [crossBoundary, outside([])]),
   restrictImports(['components/ui/**'], [], [crossBoundary, outside([]), serverOnly, motionInUi]),
-  restrictImports(['lib/**', 'components/**', 'hooks/**'], ['lib/server/**', 'components/ui/**'], [crossBoundary, outside([]), serverOnly]),
+  restrictImports(['lib/**', 'components/**', 'hooks/**'], ['lib/server/**', 'lib/i18n/server.ts', 'components/ui/**'], [crossBoundary, outside([]), serverOnly]),
   ...moduleTiers.flatMap((tier, index) => tier.flatMap(name => {
     const direction = outside([name, ...moduleTiers.slice(0, index).flat()])
     return [

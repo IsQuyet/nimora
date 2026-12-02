@@ -1,0 +1,88 @@
+// @vitest-environment node
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { closeDatabaseConnections, openDatabase } from '@/lib/server/database'
+import { siteSettings } from '@/modules/site/server/schema'
+import { startSharedTestDatabase, type SharedTestDatabase } from '@/test/pglite-db'
+import { getRequestLocale, getRequestLocaleContext } from './server'
+
+const mockCookies = vi.hoisted(() => vi.fn())
+const mockHeaders = vi.hoisted(() => vi.fn())
+
+vi.mock('next/headers', () => ({
+  cookies: mockCookies,
+  headers: mockHeaders,
+}))
+
+vi.mock('react', async importOriginal => {
+  const actual = await importOriginal<typeof import('react')>()
+  return {
+    ...actual,
+    cache: <T extends (...args: never[]) => unknown>(fn: T) => fn,
+  }
+})
+
+let shared: SharedTestDatabase
+let filename: string
+
+beforeAll(async () => {
+  shared = await startSharedTestDatabase()
+  filename = shared.url
+})
+
+beforeEach(async () => {
+  await shared.reset()
+  vi.stubEnv('DATABASE_URL', filename)
+  mockCookies.mockReset()
+  mockHeaders.mockReset()
+})
+
+afterEach(async () => {
+  await closeDatabaseConnections()
+  vi.unstubAllEnvs()
+})
+
+afterAll(async () => {
+  await shared?.close()
+})
+
+describe('服务端请求语言解析（与站点默认语言同步）', () => {
+  it('无参调用 getRequestLocale 时会自动读取数据库中的 site.defaultLocale，避免与 layout 语言撕裂', async () => {
+    const db = await openDatabase(filename)
+    try {
+      await db.insert(siteSettings).values({
+        key: 'site',
+        schemaVersion: 1,
+        value: { defaultLocale: 'zh' },
+        updatedAt: '2026-12-01T00:00:00.000Z',
+      })
+    } finally {
+      await db.close()
+    }
+
+    mockCookies.mockResolvedValue({ get: () => undefined })
+    mockHeaders.mockResolvedValue(new Headers({ 'accept-language': 'en-US,en;q=0.9' }))
+
+    expect(await getRequestLocale()).toBe('zh')
+    expect(await getRequestLocaleContext()).toEqual({ locale: 'zh', preference: 'zh' })
+  })
+
+  it('显式语言 cookie 优先于站点默认语言设置', async () => {
+    const db = await openDatabase(filename)
+    try {
+      await db.insert(siteSettings).values({
+        key: 'site',
+        schemaVersion: 1,
+        value: { defaultLocale: 'zh' },
+        updatedAt: '2026-12-01T00:00:00.000Z',
+      })
+    } finally {
+      await db.close()
+    }
+
+    mockCookies.mockResolvedValue({ get: () => ({ value: 'en' }) })
+    mockHeaders.mockResolvedValue(new Headers({ 'accept-language': 'zh-CN,zh;q=0.9' }))
+
+    expect(await getRequestLocale()).toBe('en')
+    expect(await getRequestLocaleContext()).toEqual({ locale: 'en', preference: 'en' })
+  })
+})
