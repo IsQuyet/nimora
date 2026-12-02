@@ -61,6 +61,12 @@ import {
   imageAnchorPluginKey,
   isAllowedImageSrc,
 } from './tiptap-extensions'
+import {
+  addColumnAfterSmart,
+  addRowAfterSmart,
+  deleteColumnSmart,
+  deleteRowSmart,
+} from './table-commands'
 import { TiptapShikiCodeBlock } from './tiptap-shiki-code-block'
 import {
   buildTiptapSlashCommands,
@@ -72,6 +78,29 @@ type MathEditTarget = {
   kind: 'inlineMath' | 'blockMath'
   pos: number
   latex: string
+  top: number
+  left: number
+}
+
+const MATH_POPOVER_WIDTH = 416
+const MATH_POPOVER_HEIGHT = 92
+
+function computeMathPopoverPosition(anchor: { left: number; top: number; bottom: number }): {
+  top: number
+  left: number
+} {
+  const vw = typeof window !== 'undefined' ? window.innerWidth : 1024
+  const vh = typeof window !== 'undefined' ? window.innerHeight : 768
+  const width = Math.min(MATH_POPOVER_WIDTH, Math.max(240, vw - 24))
+  const left = Math.max(12, Math.min(anchor.left, Math.max(12, vw - width - 12)))
+  const preferBelow = anchor.bottom + 8
+  const fitsBelow = preferBelow + MATH_POPOVER_HEIGHT <= vh - 12
+  const flipAbove = anchor.top - MATH_POPOVER_HEIGHT - 8
+  const top =
+    fitsBelow || flipAbove < 12
+      ? Math.max(12, Math.min(preferBelow, Math.max(12, vh - MATH_POPOVER_HEIGHT - 12)))
+      : flipAbove
+  return { top, left }
 }
 
 type MarkdownEditorProps = {
@@ -323,6 +352,50 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
   const [linkInputOpen, setLinkInputOpen] = useState(false)
   const [linkHref, setLinkHref] = useState('')
   const [mathTarget, setMathTarget] = useState<MathEditTarget | null>(null)
+  const mathPopoverRef = useRef<HTMLDivElement>(null)
+  const mathInputRef = useRef<HTMLInputElement>(null)
+
+  const openMathPopover = useCallback((kind: 'inlineMath' | 'blockMath', pos: number, latex: string) => {
+    const activeEditor = editorRef.current
+    let anchor = { left: 24, top: 80, bottom: 112 }
+    if (activeEditor && !activeEditor.isDestroyed) {
+      try {
+        const dom = activeEditor.view.nodeDOM(pos)
+        if (dom instanceof HTMLElement) {
+          const rect = dom.getBoundingClientRect()
+          if (rect.width > 0 || rect.height > 0) {
+            anchor = { left: rect.left, top: rect.top, bottom: rect.bottom }
+          }
+        } else {
+          const coords = activeEditor.view.coordsAtPos(pos)
+          anchor = { left: coords.left, top: coords.top, bottom: coords.bottom }
+        }
+      } catch {
+        // jsdom 未完成布局计算时使用安全默认坐标
+      }
+    }
+    const { top, left } = computeMathPopoverPosition(anchor)
+    setMathTarget({ kind, pos, latex, top, left })
+  }, [])
+
+  useEffect(() => {
+    if (!mathTarget) return
+    const frame = window.requestAnimationFrame(() => {
+      mathInputRef.current?.focus()
+      mathInputRef.current?.select()
+    })
+    function handleOutsidePointer(event: MouseEvent) {
+      const target = event.target as HTMLElement | null
+      if (target && mathPopoverRef.current?.contains(target)) return
+      if (target?.closest('.tiptap-mathematics-render')) return
+      setMathTarget(null)
+    }
+    document.addEventListener('mousedown', handleOutsidePointer)
+    return () => {
+      window.cancelAnimationFrame(frame)
+      document.removeEventListener('mousedown', handleOutsidePointer)
+    }
+  }, [mathTarget])
 
   const slashMenuRef = useRef<HTMLDivElement>(null)
   const insertAnchorRef = useRef<HTMLElement | null>(null)
@@ -419,11 +492,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
           throwOnError: false,
         },
         onClick: (node, pos) => {
-          setMathTarget({
-            kind: 'inlineMath',
-            pos,
-            latex: String(node.attrs.latex ?? ''),
-          })
+          openMathPopover('inlineMath', pos, String(node.attrs.latex ?? ''))
         },
       }),
       DoubleDollarBlockMath.configure({
@@ -433,11 +502,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
           throwOnError: false,
         },
         onClick: (node, pos) => {
-          setMathTarget({
-            kind: 'blockMath',
-            pos,
-            latex: String(node.attrs.latex ?? ''),
-          })
+          openMathPopover('blockMath', pos, String(node.attrs.latex ?? ''))
         },
       }),
       GithubAlert,
@@ -898,50 +963,56 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         </div>
       )}
 
-      {mathTarget && (
-        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs">
-          <label htmlFor={`${id}-math-input`} className="font-medium text-foreground">
-            {t.editor.editMathTitle}
-          </label>
-          <Input
-            id={`${id}-math-input`}
-            value={mathTarget.latex}
-            onChange={event => setMathTarget(prev => (prev ? { ...prev, latex: event.target.value } : null))}
-            onKeyDown={event => {
-              if (event.key === 'Enter') {
-                event.preventDefault()
-                applyMathEdit()
-              } else if (event.key === 'Escape') {
-                event.preventDefault()
-                setMathTarget(null)
-              }
-            }}
-            placeholder={t.editor.latexPlaceholder}
-            className="h-8 min-w-48 flex-1 font-mono text-xs"
-          />
-          <Button type="button" size="sm" onClick={applyMathEdit}>
-            <CheckIcon />
-            {t.editor.applyBtn}
-          </Button>
-          <Button type="button" size="sm" variant="ghost" onClick={() => setMathTarget(null)}>
-            <XIcon />
-            {t.editor.cancelBtn}
-          </Button>
-          <Button
-            type="button"
-            size="icon-sm"
-            variant="ghost"
-            aria-label={t.common.delete}
-            className="text-destructive hover:text-destructive"
-            onClick={deleteMathNode}
-          >
-            <Trash2Icon />
-          </Button>
-        </div>
-      )}
-
       {editor && (
         <>
+          <BubbleMenu
+            pluginKey="atomicNodeBubbleMenu"
+            editor={editor}
+            updateDelay={50}
+            options={{ placement: 'top', offset: 6 }}
+            shouldShow={({ editor: activeEditor, state }) => {
+              if (!activeEditor.isEditable) return false
+              const sel = state.selection as { node?: { type?: { name?: string } } }
+              const nodeName = sel.node?.type?.name
+              return nodeName === 'image' || nodeName === 'horizontalRule'
+            }}
+          >
+            {(() => {
+              const sel = editor.state.selection as { node?: { type?: { name?: string }; attrs?: Record<string, unknown> } }
+              const isImage = sel.node?.type?.name === 'image'
+              const currentAlt = String(sel.node?.attrs?.alt ?? '')
+              return (
+                <div
+                  role="toolbar"
+                  aria-label={isImage ? t.editor.imageBlock : t.editor.divider}
+                  className="flex flex-wrap items-center gap-1 rounded-xl border border-border bg-popover p-1 text-xs text-popover-foreground shadow-lg"
+                >
+                  {isImage && (
+                    <Input
+                      aria-label={t.editor.imageAltLabel}
+                      value={currentAlt}
+                      onChange={event =>
+                        editor.chain().updateAttributes('image', { alt: event.target.value }).run()
+                      }
+                      placeholder={t.editor.imageAltPlaceholder}
+                      className="h-7 w-40 text-xs"
+                    />
+                  )}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 px-2 text-xs text-destructive hover:text-destructive"
+                    onClick={() => editor.chain().focus().deleteSelection().run()}
+                  >
+                    <Trash2Icon />
+                    {t.editor.deleteBlock}
+                  </Button>
+                </div>
+              )
+            })()}
+          </BubbleMenu>
+
           <BubbleMenu
             pluginKey="tableBubbleMenu"
             editor={editor}
@@ -981,7 +1052,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
                 aria-label={t.editor.addRow}
                 title={t.editor.addRow}
                 className="h-7 px-2 text-xs"
-                onClick={() => editor.chain().focus().addRowAfter().run()}
+                onClick={() => addRowAfterSmart(editor)}
               >
                 <PlusIcon />
                 {t.editor.rowShort}
@@ -993,7 +1064,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
                 aria-label={t.editor.deleteRow}
                 title={t.editor.deleteRow}
                 className="h-7 px-2 text-xs"
-                onClick={() => editor.chain().focus().deleteRow().run()}
+                onClick={() => deleteRowSmart(editor)}
               >
                 <MinusIcon />
                 {t.editor.rowShort}
@@ -1006,7 +1077,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
                 aria-label={t.editor.addColumn}
                 title={t.editor.addColumn}
                 className="h-7 px-2 text-xs"
-                onClick={() => editor.chain().focus().addColumnAfter().run()}
+                onClick={() => addColumnAfterSmart(editor)}
               >
                 <PlusIcon />
                 {t.editor.colShort}
@@ -1018,7 +1089,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
                 aria-label={t.editor.deleteColumn}
                 title={t.editor.deleteColumn}
                 className="h-7 px-2 text-xs"
-                onClick={() => editor.chain().focus().deleteColumn().run()}
+                onClick={() => deleteColumnSmart(editor)}
               >
                 <MinusIcon />
                 {t.editor.colShort}
@@ -1221,6 +1292,65 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       >
         <EditorContent editor={editor} />
       </div>
+
+      {mathTarget && (
+        <div
+          ref={mathPopoverRef}
+          role="dialog"
+          aria-label={t.editor.editMathTitle}
+          style={{ top: mathTarget.top, left: mathTarget.left }}
+          className="fixed z-50 w-[min(26rem,calc(100vw-24px))] space-y-2 rounded-xl border border-border bg-popover p-2.5 text-xs text-popover-foreground shadow-lg"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <label htmlFor={`${id}-math-input`} className="font-medium text-foreground">
+              {t.editor.editMathTitle}
+            </label>
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              aria-label={t.common.delete}
+              title={t.editor.deleteBlock}
+              className="size-6 text-destructive hover:text-destructive"
+              onClick={deleteMathNode}
+            >
+              <Trash2Icon className="size-3.5" />
+            </Button>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Input
+              ref={mathInputRef}
+              id={`${id}-math-input`}
+              value={mathTarget.latex}
+              onChange={event => setMathTarget(prev => (prev ? { ...prev, latex: event.target.value } : null))}
+              onKeyDown={event => {
+                if (event.key === 'Enter') {
+                  event.preventDefault()
+                  applyMathEdit()
+                } else if (event.key === 'Escape') {
+                  event.preventDefault()
+                  setMathTarget(null)
+                }
+              }}
+              placeholder={t.editor.latexPlaceholder}
+              className="h-8 min-w-0 flex-1 font-mono text-xs"
+            />
+            <Button type="button" size="sm" onClick={applyMathEdit}>
+              <CheckIcon />
+              {t.editor.applyBtn}
+            </Button>
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              aria-label={t.editor.cancelBtn}
+              onClick={() => setMathTarget(null)}
+            >
+              <XIcon />
+            </Button>
+          </div>
+        </div>
+      )}
 
       {showSlashMenu && (
         <div

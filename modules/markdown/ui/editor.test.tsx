@@ -484,4 +484,62 @@ describe('Markdown Tiptap WYSIWYG 编辑器', () => {
     expect(warnSpy).not.toHaveBeenCalled()
     warnSpy.mockRestore()
   })
+
+  it('数学公式点击在公式附近弹出浮层而不占用正文顶部流，代码块统一顶栏支持语言互切与一键删除，提示卡片支持解包与删除', async () => {
+    const onChange = vi.fn()
+    const source = [
+      'Inline math $$E = mc^2$$ here.',
+      '',
+      '```mermaid',
+      'flowchart LR',
+      '  A --> B',
+      '```',
+      '',
+      '> [!NOTE]',
+      '> Important callout body.',
+    ].join('\n')
+
+    const { container } = render(
+      <>
+        <label id="body-label">Body</label>
+        <MarkdownEditor id="body" labelId="body-label" variant="inline" chromeless value={source} onChange={onChange} />
+      </>,
+    )
+
+    const dom = await visualTextbox()
+    await waitFor(() => expect(dom.querySelector('[data-type="inline-math"]')).not.toBeNull())
+
+    // 点击公式节点弹出贴身 fixed dialog，正文上方无静态 .mb-3 横条
+    fireEvent.click(dom.querySelector('[data-type="inline-math"]')!)
+    const mathDialog = await screen.findByRole('dialog', { name: 'Edit formula (LaTeX)' })
+    expect(mathDialog.className).toContain('fixed')
+    expect(container.querySelectorAll('.mb-3')).toHaveLength(0)
+
+    const mathInput = within(mathDialog).getByRole('textbox') as HTMLInputElement
+    fireEvent.change(mathInput, { target: { value: 'a^2 + b^2 = c^2' } })
+    fireEvent.click(within(mathDialog).getByRole('button', { name: 'Apply' }))
+    await waitFor(() => {
+      const latest = onChange.mock.calls.at(-1)?.[0] as string | undefined
+      expect(latest).toContain('$$a^2 + b^2 = c^2$$')
+    })
+
+    // Mermaid 代码块复用统一顶栏，语言输入框可直接从 mermaid 切回 markdown，并支持一键删除
+    const langInput = screen.getByLabelText('Code language') as HTMLInputElement
+    expect(langInput.value).toBe('mermaid')
+    fireEvent.change(langInput, { target: { value: 'markdown' } })
+    await waitFor(() => {
+      expect(screen.getByLabelText('Code fence meta')).toBeDefined()
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Delete code block' }))
+    await waitFor(() => {
+      expect(screen.queryByLabelText('Code language')).toBeNull()
+    })
+
+    // 提示卡片支持一键转为普通段落或删除
+    fireEvent.click(screen.getByRole('button', { name: 'Turn callout into paragraph' }))
+    await waitFor(() => {
+      expect(dom.querySelector('.markdown-alert')).toBeNull()
+      expect(dom.textContent).toContain('Important callout body.')
+    })
+  })
 })

@@ -268,14 +268,41 @@
   padding: 0.0625rem 0.25rem;
 }
 
+/* 编辑态表格显露柔和网格线与最小列宽，让新增空白列与单元格边界清晰可辨（公开阅读态保持极简无竖线）。 */
 .ProseMirror table {
   width: 100%;
   border-collapse: collapse;
+  table-layout: auto;
+}
+
+.ProseMirror th,
+.ProseMirror td {
+  min-width: 5.5rem;
+  border: 1px solid var(--border);
+  padding: 0.45rem 0.65rem;
+  vertical-align: top;
+}
+
+.ProseMirror th {
+  background: color-mix(in oklab, var(--muted) 55%, transparent);
+}
+
+.ProseMirror th > p,
+.ProseMirror td > p {
+  margin-top: 0;
+  margin-bottom: 0;
 }
 
 .ProseMirror td.selectedCell,
 .ProseMirror th.selectedCell {
   background: color-mix(in oklab, var(--foreground) 8%, transparent);
+}
+
+/* 原子节点（图片、公式、分隔线等）选中时提供清晰语义描边，便于直观确认并一键删除。 */
+.ProseMirror .ProseMirror-selectednode {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: 0.375rem;
 }
 
 /* 可视化与源码编辑模式的 Git / VS Code 风格左侧差异边栏标记（不改变正文缩进与换行）。 */

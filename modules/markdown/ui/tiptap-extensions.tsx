@@ -7,7 +7,15 @@ import { BlockMath, InlineMath } from '@tiptap/extension-mathematics'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react'
-import { AlertTriangleIcon, InfoIcon, LightbulbIcon, MessageSquareWarningIcon, OctagonAlertIcon } from 'lucide-react'
+import {
+  AlertTriangleIcon,
+  CornerUpLeftIcon,
+  InfoIcon,
+  LightbulbIcon,
+  MessageSquareWarningIcon,
+  OctagonAlertIcon,
+  Trash2Icon,
+} from 'lucide-react'
 import { ALERT_TITLES } from '../alerts'
 import { assignHeadingIds } from '../heading-slugs'
 
@@ -23,33 +31,68 @@ const ALERT_ICONS: Record<AlertKind, typeof InfoIcon> = {
   caution: OctagonAlertIcon,
 }
 
-function GithubAlertNodeView({ node, updateAttributes, editor }: NodeViewProps) {
+function GithubAlertNodeView({ node, updateAttributes, deleteNode, getPos, editor }: NodeViewProps) {
   const rawType = String(node.attrs.alertType ?? 'note').toLowerCase()
   const alertType: AlertKind = (ALERT_KINDS as readonly string[]).includes(rawType) ? (rawType as AlertKind) : 'note'
   const Icon = ALERT_ICONS[alertType]
+
+  function handleUnwrap() {
+    const pos = typeof getPos === 'function' ? getPos() : undefined
+    if (typeof pos !== 'number') return
+    const { state, view } = editor
+    const target = state.doc.nodeAt(pos)
+    if (!target || target.type.name !== 'githubAlert') return
+    const tr = state.tr.replaceWith(pos, pos + target.nodeSize, target.content)
+    view.dispatch(tr.scrollIntoView())
+    view.focus()
+  }
 
   return (
     <NodeViewWrapper
       role="note"
       className={`markdown-alert markdown-alert-${alertType}`}
     >
-      <div contentEditable={false} className="markdown-alert-title select-none">
-        <Icon className="size-3.5 shrink-0" />
-        {editor.isEditable ? (
-          <select
-            aria-label="Alert type"
-            value={alertType}
-            onChange={event => updateAttributes({ alertType: event.target.value })}
-            className="cursor-pointer bg-transparent font-medium text-inherit outline-none"
-          >
-            {ALERT_KINDS.map(kind => (
-              <option key={kind} value={kind} className="bg-background text-foreground">
-                {ALERT_TITLES[kind]}
-              </option>
-            ))}
-          </select>
-        ) : (
-          <span>{ALERT_TITLES[alertType]}</span>
+      <div contentEditable={false} className="markdown-alert-title justify-between select-none">
+        <div className="flex items-center gap-1.5">
+          <Icon className="size-3.5 shrink-0" />
+          {editor.isEditable ? (
+            <select
+              aria-label="Alert type"
+              value={alertType}
+              onChange={event => updateAttributes({ alertType: event.target.value })}
+              className="cursor-pointer bg-transparent font-medium text-inherit outline-none"
+            >
+              {ALERT_KINDS.map(kind => (
+                <option key={kind} value={kind} className="bg-background text-foreground">
+                  {ALERT_TITLES[kind]}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span>{ALERT_TITLES[alertType]}</span>
+          )}
+        </div>
+        {editor.isEditable && (
+          <div className="flex items-center gap-0.5">
+            <button
+              type="button"
+              aria-label="Turn callout into paragraph"
+              title="Turn into paragraph"
+              onClick={handleUnwrap}
+              className="inline-flex size-6 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            >
+              <CornerUpLeftIcon className="size-3.5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              aria-label="Delete callout"
+              title="Delete callout"
+              onClick={() => deleteNode()}
+              className="inline-flex size-6 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            >
+              <Trash2Icon className="size-3.5" aria-hidden="true" />
+            </button>
+          </div>
         )}
       </div>
       <NodeViewContent className="[&_p:first-child]:mt-0 [&_p:last-child]:mb-0" />
@@ -88,6 +131,33 @@ export const GithubAlert = Node.create({
 
   addNodeView() {
     return ReactNodeViewRenderer(GithubAlertNodeView)
+  },
+
+  addKeyboardShortcuts() {
+    return {
+      Backspace: () => {
+        const { state, view } = this.editor
+        const { selection } = state
+        if (!selection.empty) return false
+        const { $from } = selection
+        if ($from.parentOffset !== 0) return false
+        for (let depth = $from.depth; depth >= 1; depth -= 1) {
+          if ($from.node(depth).type.name === this.name) {
+            // 光标位于提示卡片首位（且首段为空或整个卡片仅剩空段）时，按 Backspace 解除包裹还原为普通段落
+            if ($from.index(depth) !== 0) return false
+            const alertPos = $from.before(depth)
+            const alertNode = $from.node(depth)
+            if (alertNode.textContent.trim().length > 0 && $from.parent.textContent.length > 0) {
+              return false
+            }
+            const tr = state.tr.replaceWith(alertPos, alertPos + alertNode.nodeSize, alertNode.content)
+            view.dispatch(tr.scrollIntoView())
+            return true
+          }
+        }
+        return false
+      },
+    }
   },
 
   addInputRules() {
