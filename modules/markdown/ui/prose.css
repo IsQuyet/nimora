@@ -49,24 +49,56 @@
   content: none;
 }
 
-/* 任务清单本身带有复选框，去掉外层无序列表圆点避免符号重叠。 */
-.prose :where(ul.contains-task-list):not(:where(.not-prose, .not-prose *)) {
+/* 任务清单（阅读态 .contains-task-list 与编辑态 ul[data-type='taskList'] 共用同一套列表与复选框视觉）。 */
+.prose :where(ul.contains-task-list, ul[data-type='taskList']):not(:where(.not-prose, .not-prose *)) {
   list-style: none;
   padding-left: 0;
 }
 
-.prose :where(li.task-list-item):not(:where(.not-prose, .not-prose *)) {
+.prose :where(li.task-list-item, li[data-type='taskItem']):not(:where(.not-prose, .not-prose *)) {
   padding-left: 0;
+}
+
+.prose :where(li.task-list-item input[type='checkbox'], li[data-type='taskItem'] > label input[type='checkbox']):not(:where(.not-prose, .not-prose *)) {
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  width: 0.9375rem;
+  height: 0.9375rem;
+  margin: 0;
+  border: 1px solid color-mix(in oklab, var(--muted-foreground) 75%, transparent);
+  border-radius: 0.25rem;
+  background: transparent;
+  vertical-align: middle;
+  transform: translateY(-0.0625rem);
+  flex-shrink: 0;
+}
+
+.prose :where(li.task-list-item input[type='checkbox'], li[data-type='taskItem'] > label input[type='checkbox']):not(:where(.not-prose, .not-prose *)):checked {
+  border-color: var(--foreground);
+  background: var(--foreground);
+}
+
+.prose :where(li.task-list-item input[type='checkbox'], li[data-type='taskItem'] > label input[type='checkbox']):not(:where(.not-prose, .not-prose *)):checked::after {
+  content: '';
+  width: 0.3125rem;
+  height: 0.5625rem;
+  border-right: 1.75px solid var(--background);
+  border-bottom: 1.75px solid var(--background);
+  transform: translateY(-0.0625rem) rotate(42deg);
 }
 
 .prose :where(li.task-list-item input[type='checkbox']):not(:where(.not-prose, .not-prose *)) {
   margin-right: 0.5rem;
-  accent-color: var(--foreground);
-  vertical-align: middle;
 }
 
-/* 宽表格由外层容器横向滚动，内层表格边距交由容器控制。 */
-.prose .markdown-table-wrap > table {
+/* 宽表格由外层容器横向滚动，阅读态 .markdown-table-wrap 与编辑态 .tableWrapper 共用外边距与去边距规则。 */
+.prose :where(.markdown-table-wrap, .tableWrapper) {
+  margin: 1.25rem 0;
+  overflow-x: auto;
+}
+
+.prose :where(.markdown-table-wrap, .tableWrapper) > table {
   margin-top: 0;
   margin-bottom: 0;
 }
@@ -232,16 +264,10 @@
   pointer-events: none;
 }
 
-.ProseMirror ul[data-type='taskList'] {
-  list-style: none;
-  padding-left: 0;
-}
-
 .ProseMirror li[data-type='taskItem'] {
   display: flex;
   align-items: flex-start;
   gap: 0.75rem;
-  padding-left: 0;
 }
 
 .ProseMirror li[data-type='taskItem'] > label {
@@ -250,11 +276,13 @@
   height: 1.75em;
   margin-top: 0;
   flex: 0 0 auto;
+  cursor: pointer;
   user-select: none;
 }
 
 .ProseMirror li[data-type='taskItem'] > label input[type='checkbox'] {
-  accent-color: var(--foreground);
+  transform: none;
+  cursor: pointer;
 }
 
 .ProseMirror li[data-type='taskItem'] > div {
@@ -291,9 +319,9 @@
 }
 
 .ProseMirror div[data-type='block-math'].tiptap-mathematics-render {
-  margin: 1.25rem 0;
+  margin: 1rem 0;
   overflow-x: auto;
-  padding: 0.75rem 1rem;
+  padding: 0;
   text-align: center;
 }
 
@@ -301,37 +329,21 @@
   padding: 0.0625rem 0.25rem;
 }
 
-/* 编辑态表格显露柔和网格线与最小列宽，同时将外边距与行高对齐公开阅读态 .markdown-table-wrap。 */
-.ProseMirror .tableWrapper {
-  margin: 1.25rem 0;
-  overflow-x: auto;
-}
-
+/* 编辑态表格复用阅读态全部边距、字号与横线，仅叠加柔和列分界线与最小列宽便于定位单元格。 */
 .ProseMirror table {
   width: 100%;
-  margin: 1.25rem 0;
   border-collapse: collapse;
   table-layout: auto;
-}
-
-.ProseMirror .tableWrapper > table {
-  margin-top: 0;
-  margin-bottom: 0;
 }
 
 .ProseMirror th,
 .ProseMirror td {
   min-width: 5.5rem;
-  border: 1px solid var(--border);
-  padding: 0.5rem;
-  vertical-align: top;
 }
 
-.ProseMirror th {
-  padding-top: 0.25rem;
-  padding-bottom: 0.25rem;
-  background: color-mix(in oklab, var(--muted) 55%, transparent);
-  vertical-align: middle;
+.ProseMirror th:not(:last-child),
+.ProseMirror td:not(:last-child) {
+  border-right: 1px solid color-mix(in oklab, var(--border) 75%, transparent);
 }
 
 .ProseMirror th > p,

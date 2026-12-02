@@ -142,7 +142,7 @@ function ShikiCodeBlockNodeView({ node, updateAttributes, deleteNode, editor }: 
     <NodeViewWrapper className="not-prose my-5 overflow-hidden rounded-lg bg-code text-code-foreground">
       <div
         contentEditable={false}
-        className="flex items-center justify-between gap-2 border-b border-code-foreground/10 px-3 py-1.5 text-xs text-code-foreground/75"
+        className="flex items-center justify-between gap-2 border-b border-code-foreground/10 px-4 py-1.5 text-xs text-code-foreground/75"
       >
         <div className="flex min-w-0 flex-1 items-center gap-2">
           {editor.isEditable ? (
@@ -234,7 +234,7 @@ function ShikiCodeBlockNodeView({ node, updateAttributes, deleteNode, editor }: 
         className={
           isPreviewing
             ? 'sr-only'
-            : 'overflow-x-auto p-4 font-mono text-sm leading-relaxed'
+            : 'overflow-x-auto px-4 py-3 font-mono text-sm leading-6'
         }
       >
         <NodeViewContent as="div" className="font-mono text-sm whitespace-pre" />
