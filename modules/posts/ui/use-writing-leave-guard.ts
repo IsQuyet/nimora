@@ -25,7 +25,11 @@ function getNavigationTarget(event: Event) {
     : null
 }
 
-export function useWritingLeaveGuard(shouldWarn: boolean, navigate: (href: string) => void) {
+export function useWritingLeaveGuard(
+  shouldWarn: boolean,
+  navigate: (href: string) => void,
+  beforeConfirm?: () => Promise<void> | void,
+) {
   const { t } = useI18n()
   const leaveDescription = t.posts.leaveWarning
   const [pendingNavigation, setPendingNavigation] = useState<PendingNavigation | null>(null)
@@ -49,12 +53,17 @@ export function useWritingLeaveGuard(shouldWarn: boolean, navigate: (href: strin
 
     pendingRef.current = null
     setPendingNavigation(null)
+    try {
+      void beforeConfirm?.()
+    } catch {
+      // 忽略离开前的本地冲刷触发异常，不阻断用户明确确认的离开动作
+    }
     if (pending.kind === 'link') {
       navigate(pending.href)
     } else {
       pending.resolve(true)
     }
-  }, [navigate])
+  }, [beforeConfirm, navigate])
 
   useEffect(() => {
     function requestNavigation(pending: PendingNavigation) {

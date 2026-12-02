@@ -1,9 +1,13 @@
 'use client'
 
 import { useRef, useState, type ComponentType, type ReactNode } from 'react'
+import Link from 'next/link'
+import { ChevronLeftIcon } from 'lucide-react'
 import { MobileDock, MobileDockDivider } from '@/components/layout/mobile-dock'
 import { Panes } from '@/components/layout/panes'
+import { Button } from '@/components/ui/button'
 import { formatDate, useI18n } from '@/lib/i18n'
+import { routes } from '@/lib/routes'
 import type { MarkdownHeading } from '@/modules/markdown/headings'
 import { TableOfContents } from '@/modules/markdown/ui/toc'
 import type { DraftPost, PostContent } from '../model'
@@ -146,6 +150,12 @@ export function BlogPostInlineShell({
         }
       >
         <header ref={headerRef} className="mb-8 max-w-160 space-y-3">
+          <Button asChild variant="quiet" size="text" className="flex w-fit gap-0.5">
+            <Link href={routes.blog}>
+              <ChevronLeftIcon className="-ml-1" aria-hidden="true" />
+              {t.nav.blog}
+            </Link>
+          </Button>
           <div className="flex min-h-8 flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
             <div className="flex flex-wrap items-center gap-2">
               <time dateTime={publishedAt}>
@@ -154,9 +164,12 @@ export function BlogPostInlineShell({
               {publishedContent.category && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span className="rounded-full border border-border px-2.5 py-0.5 text-xs text-foreground">
+                  <Link
+                    href={routes.searchWith(publishedContent.category, 'posts')}
+                    className="rounded-full border border-border px-2.5 py-0.5 text-xs text-foreground transition-colors hover:bg-accent"
+                  >
                     {publishedContent.category}
-                  </span>
+                  </Link>
                 </>
               )}
             </div>
@@ -170,11 +183,13 @@ export function BlogPostInlineShell({
           {publishedContent.tags.length > 0 && (
             <ul className="flex flex-wrap gap-1.5">
               {publishedContent.tags.map(tag => (
-                <li
-                  key={tag}
-                  className="rounded-full bg-muted px-2.5 py-0.5 text-xs text-muted-foreground"
-                >
-                  #{tag}
+                <li key={tag}>
+                  <Link
+                    href={routes.searchWith(tag, 'posts')}
+                    className="inline-block rounded-full bg-muted px-2.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                  >
+                    #{tag}
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -197,6 +212,12 @@ export function BlogPostInlineShell({
             </p>
           )}
         </header>
+
+        {headings.length > 0 && (
+          <div className="mb-6 max-w-160 md:hidden">
+            <TableOfContents headings={headings} variant="inline" />
+          </div>
+        )}
 
         <div ref={articleWrapperRef}>{articleSlot}</div>
         {commentsSlot}

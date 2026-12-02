@@ -138,7 +138,14 @@ export function PostEditor({
   }, [settledBody])
 
   const navigate = useCallback((href: string) => router.push(href as Route, { scroll: false }), [router])
-  const { pendingNavigation, cancelNavigation, confirmNavigation, leaveDescription } = useWritingLeaveGuard(snapshot.shouldWarn, navigate)
+  const flushBeforeLeave = useCallback(async () => {
+    await session.flushLocal()
+  }, [session])
+  const { pendingNavigation, cancelNavigation, confirmNavigation, leaveDescription } = useWritingLeaveGuard(
+    snapshot.shouldWarn,
+    navigate,
+    flushBeforeLeave,
+  )
 
   useEffect(() => {
     publishLiveWritingContext({
@@ -245,6 +252,20 @@ export function PostEditor({
   const decisionBlocked = snapshot.manualBusy || snapshot.recoveryRequired || snapshot.serverStatus === 'conflict'
     || snapshot.serverStatus === 'missing' || snapshot.serverStatus === 'interrupted'
   const blocked = decisionBlocked || pending !== null
+
+  // 桌面与源码编辑器支持 Ctrl/Cmd+S 快捷保存草稿，减少频繁点弹窗的步骤阻力
+  useEffect(() => {
+    function handleSaveShortcut(event: KeyboardEvent) {
+      if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return
+      if (event.key.toLowerCase() !== 's') return
+      event.preventDefault()
+      if (!blocked) {
+        session.submit('save')
+      }
+    }
+    window.addEventListener('keydown', handleSaveShortcut)
+    return () => window.removeEventListener('keydown', handleSaveShortcut)
+  }, [blocked, session])
   const confirmedCurrent = lastConfirmed && samePostContent(content, lastConfirmed.content)
   const errorMessage = feedback && (feedback.status === 'error' || feedback.status === 'invalid') ? feedback.message : null
   const serverLabel = {
@@ -445,12 +466,33 @@ export function PostEditor({
         >
           <div className="max-w-160 space-y-6">
             {!isInline && (
-              <Button asChild variant="quiet" size="text" className="flex w-fit gap-0.5">
-                <Link href={routes.admin.posts}>
-                  <ChevronLeftIcon className="-ml-1" />
-                  {t.posts.backToPosts}
-                </Link>
-              </Button>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Button asChild variant="quiet" size="text" className="flex w-fit gap-0.5">
+                  <Link href={routes.admin.posts}>
+                    <ChevronLeftIcon className="-ml-1" />
+                    {t.posts.backToPosts}
+                  </Link>
+                </Button>
+                {publishedContent && (
+                  <Button asChild variant="quiet" size="text" className="flex w-fit gap-1">
+                    <Link href={routes.post(snapshot.postId)}>
+                      {t.posts.viewPublished}
+                      <ExternalLinkIcon className="size-3.5" aria-hidden="true" />
+                    </Link>
+                  </Button>
+                )}
+              </div>
+            )}
+
+            {(errorMessage || snapshot.localError) && (
+              <p
+                aria-hidden="true"
+                className="rounded-lg border border-destructive/40 bg-destructive/5 px-3.5 py-2.5 text-sm text-destructive md:hidden"
+              >
+                {errorMessage}
+                {errorMessage && snapshot.localError ? ' ' : ''}
+                {snapshot.localError}
+              </p>
             )}
 
             {(snapshot.serverStatus === 'conflict' || snapshot.serverStatus === 'missing') && (
@@ -652,13 +694,24 @@ export function PostEditor({
         hideOnInputFocus={false}
         hideOnScrollDown={false}
       >
-        {viewMode === 'visual' && (
+        {viewMode === 'visual' ? (
           <MobileDockButton
             icon={<PlusIcon />}
             label={t.posts.quickInsertBtn}
             onClick={event => markdownEditorRef.current?.toggleInsertMenu(event.currentTarget)}
           />
+        ) : (
+          <MobileDockButton
+            icon={<ImagePlusIcon />}
+            label={t.editor.imageBlock}
+            onClick={() => setImageDialogOpen(true)}
+          />
         )}
+        <MobileDockButton
+          icon={viewMode === 'visual' ? <Code2Icon /> : <PenLineIcon />}
+          label={viewMode === 'visual' ? t.editor.modeSource : t.editor.modeVisual}
+          onClick={() => setViewMode(viewMode === 'visual' ? 'source' : 'visual')}
+        />
         <MobileDockButton
           icon={<HistoryIcon />}
           label={t.posts.openRevisionsDrawer}

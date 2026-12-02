@@ -408,6 +408,9 @@ export class WritingSession {
     if (this.disposed) return
     if (this.clearPersistTimer() && this.dirty()) {
       void this.recovery.put(this.currentCopy()).catch(() => {})
+    } else if (!this.dirty() && this.pending === null && this.remote !== null) {
+      // 全部改动均已确认落库且无本地脏状态，退出时清理冗余恢复副本避免 IndexedDB 无限堆积
+      void this.recovery.remove(this.sessionId).catch(() => {})
     }
     this.disposed = true
     this.epoch++
