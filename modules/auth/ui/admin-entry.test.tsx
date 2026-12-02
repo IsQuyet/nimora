@@ -44,8 +44,10 @@ describe('页头头像管理入口 AdminEntry', () => {
       ['Posts', '/admin/posts'],
       ['New draft', '/admin/posts/new'],
       ['Import Markdown', '/admin/import'],
-      ['Media', '/admin/media'],
+      ['Media & Gallery', '/admin/media'],
+      ['Comments', '/admin/comments'],
       ['Settings', '/admin/settings/site'],
+      ['Guide', '/admin/guide'],
     ]
     for (const [label, href] of expectedLinks) {
       const item = screen.getByRole('menuitem', { name: label })

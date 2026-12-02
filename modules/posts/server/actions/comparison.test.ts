@@ -28,6 +28,8 @@ const store = {
   listPublications: vi.fn<PostStore['listPublications']>(),
   listPosts: vi.fn<PostStore['listPosts']>(),
   listPublishedPosts: vi.fn<PostStore['listPublishedPosts']>(),
+  unpublishPost: vi.fn<PostStore['unpublishPost']>(),
+  deletePost: vi.fn<PostStore['deletePost']>(),
 } satisfies PostStore
 
 beforeEach(() => {

@@ -26,6 +26,8 @@ export const zhMessages: Messages = {
     blockedLabel: '已限制',
     block: '限制访问',
     unblock: '解除限制',
+    export: '导出',
+    operationFailed: '操作失败，请稍后重试。',
   },
   nav: {
     home: '首页',

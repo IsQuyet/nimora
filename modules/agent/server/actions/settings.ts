@@ -9,7 +9,7 @@ import { withDatabase, type AppDatabase } from '@/lib/server/database'
 import { runAdminAction } from '@/modules/auth/server/admin-action'
 import { withAdmin } from '@/modules/auth/server/admin'
 import {
-  agentProtocolSchema,
+  AGENT_PROTOCOLS,
   type AgentModelConfig,
   type AgentModelInput,
   type AgentProtocol,
@@ -103,7 +103,7 @@ export async function deleteAgentProviderAction(providerId: string): Promise<Age
 
 const testAgentProviderSchema = z.object({
   providerId: z.string().uuid().optional(),
-  protocol: agentProtocolSchema,
+  protocol: z.enum(AGENT_PROTOCOLS),
   baseUrl: z.string().trim().max(500).optional(),
   apiKey: z.string().trim().max(500).optional(),
 })

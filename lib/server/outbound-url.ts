@@ -47,7 +47,7 @@ function isLoopbackOrPrivateIp(host: string): boolean {
  */
 export function validateOutboundEndpointUrl(
   rawUrl: string,
-  environment: NodeJS.ProcessEnv = process.env,
+  environment: Readonly<Record<string, string | undefined>> = process.env,
 ): { ok: true; url: URL } | { ok: false; message: string } {
   let parsed: URL
   try {

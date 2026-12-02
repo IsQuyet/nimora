@@ -153,7 +153,7 @@ export function BlogPostInlineShell({
           <Button asChild variant="quiet" size="text" className="flex w-fit gap-0.5">
             <Link href={routes.blog}>
               <ChevronLeftIcon className="-ml-1" aria-hidden="true" />
-              {t.nav.blog}
+              {t.nav.writing}
             </Link>
           </Button>
           <div className="flex min-h-8 flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">

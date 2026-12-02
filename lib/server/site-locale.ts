@@ -10,10 +10,14 @@ export const getRequestSiteDefaultLocale = cache(async (): Promise<LocalePrefere
   if (!isDatabaseConfigured()) return 'auto'
   try {
     const database = await getSharedDatabase()
-    const result = await database.execute<{ default_locale: string | null }>(
+    const result = await database.execute(
       sql`select value->>'defaultLocale' as default_locale from site_settings where key = 'site' limit 1`,
     )
-    const raw = result.rows[0]?.default_locale ?? null
+    const rows =
+      result && typeof result === 'object' && 'rows' in result && Array.isArray(result.rows)
+        ? (result.rows as Array<{ default_locale?: unknown }>)
+        : []
+    const raw = rows[0]?.default_locale ?? null
     return normalizeLocalePreference(raw)
   } catch {
     return 'auto'

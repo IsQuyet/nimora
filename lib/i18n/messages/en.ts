@@ -24,6 +24,8 @@ export const enMessages = {
     blockedLabel: 'Blocked',
     block: 'Block',
     unblock: 'Unblock',
+    export: 'Export',
+    operationFailed: 'Operation failed. Please try again.',
   },
   nav: {
     home: 'Home',
