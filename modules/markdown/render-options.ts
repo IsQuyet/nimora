@@ -40,16 +40,36 @@ function extractHastText(node: HastLikeNode): string {
 }
 
 /**
- * 将 rehype-pretty-code 解析出的 `title="..."`（<figcaption data-rehype-pretty-code-title>）
- * 收口到 `<pre data-title="...">` 并移除重复的外部 figcaption，交由全站统一 CodeBlock 顶栏展示。
+ * 服务端 HAST 后处理：
+ * 1. 将 rehype-pretty-code 解析出的 `title="..."`（<figcaption data-rehype-pretty-code-title>）
+ *    收口到 `<pre data-title="...">` 并移除重复的外部 figcaption，交由全站统一 CodeBlock 顶栏展示；
+ * 2. 对 `mermaid` 代码块在服务端直接提取源码挂到 `data-mermaid-source` 字符串属性上，
+ *    避免 React 19 RSC Flight 将较大高亮 `<code>` 子树懒序列化为 `$L`（React.lazy）后导致客户端 `textOf(children)` 读空而退回源码。
  */
 function hasPrettyCodeProp(props: Record<string, unknown> | undefined, kebab: string, camel: string): boolean {
   return Boolean(props && (kebab in props || camel in props))
 }
 
+function readPreLanguage(props: Record<string, unknown> | undefined): string {
+  const raw = props?.['data-language'] ?? props?.dataLanguage
+  return typeof raw === 'string' ? raw.trim().toLowerCase() : ''
+}
+
+function attachMermaidSource(pre: HastLikeNode) {
+  if (readPreLanguage(pre.properties) !== 'mermaid') return
+  const source = extractHastText(pre).trim()
+  if (source) {
+    pre.properties = { ...pre.properties, 'data-mermaid-source': source }
+  }
+}
+
 function rehypeLiftPrettyCodeTitle() {
   return (tree: HastLikeNode) => {
     visit(tree, 'element', (node: HastLikeNode, index, parent: HastLikeNode | undefined) => {
+      if (node.tagName === 'pre') {
+        attachMermaidSource(node)
+        return
+      }
       if (
         node.tagName !== 'figure' ||
         !hasPrettyCodeProp(node.properties, 'data-rehype-pretty-code-figure', 'dataRehypePrettyCodeFigure') ||
@@ -71,6 +91,7 @@ function rehypeLiftPrettyCodeTitle() {
           pre.properties = { ...pre.properties, 'data-title': title }
         }
       }
+      attachMermaidSource(pre)
       if (parent && Array.isArray(parent.children) && typeof index === 'number') {
         parent.children[index] = pre
       }
@@ -124,8 +145,13 @@ export function createMarkdownRenderOptions(mermaidSvgs?: MermaidSvgMap): Markdo
   return {
     ...sharedPlugins,
     components: {
-      pre: (props: ComponentPropsWithoutRef<'pre'> & { 'data-language'?: string; 'data-title'?: string }) =>
-        createElement(MarkdownPre, { ...props, mermaidSvgs }),
+      pre: (
+        props: ComponentPropsWithoutRef<'pre'> & {
+          'data-language'?: string
+          'data-title'?: string
+          'data-mermaid-source'?: string
+        },
+      ) => createElement(MarkdownPre, { ...props, mermaidSvgs }),
       table: MarkdownTable,
     },
   }

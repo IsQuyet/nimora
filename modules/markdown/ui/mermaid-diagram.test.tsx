@@ -9,6 +9,7 @@ vi.mock('next-themes', () => ({ useTheme: () => theme }))
 vi.mock('server-only', () => ({}))
 import { hashMermaidSource } from '../mermaid-static'
 import { MarkdownContent } from '../server/content'
+import { MarkdownPre } from './markdown-pre'
 import { MermaidDiagram } from './mermaid-diagram'
 
 const diagramSource = 'graph TD\n  A-->B'
@@ -120,5 +121,33 @@ describe('Mermaid 图表渲染', () => {
       expect(img.getAttribute('src')).toContain('titled-fallback')
     })
     expect(screen.getByText('发布流程').tagName).toBe('FIGCAPTION')
+  })
+
+  it('当 React 19 RSC 将高亮 children 懒序列化为非普通元素时，仍通过 data-mermaid-source 正常命中缓存并渲染图表', () => {
+    const hash = hashMermaidSource(diagramSource)
+    const opaqueLazyChildren = {
+      $$typeof: Symbol.for('react.lazy'),
+      _payload: { status: 'fulfilled' },
+      _init: () => null,
+    } as unknown as React.ReactNode
+    const { container } = render(
+      <MarkdownPre
+        data-language="mermaid"
+        data-mermaid-source={diagramSource}
+        mermaidSvgs={{
+          [hash]: {
+            light: '<svg xmlns="http://www.w3.org/2000/svg" data-theme="rsc-light"></svg>',
+            dark: '<svg xmlns="http://www.w3.org/2000/svg" data-theme="rsc-dark"></svg>',
+          },
+        }}
+      >
+        {opaqueLazyChildren}
+      </MarkdownPre>,
+    )
+
+    const imgs = screen.getAllByRole('img', { name: 'Mermaid diagram' })
+    expect(imgs).toHaveLength(2)
+    expect(imgs[0]?.getAttribute('src')).toContain('rsc-light')
+    expect(container.querySelector('pre')).toBeNull()
   })
 })

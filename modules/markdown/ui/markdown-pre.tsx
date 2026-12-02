@@ -13,6 +13,8 @@ const LazyMermaidDiagram = dynamic(
 type MarkdownPreProps = ComponentPropsWithoutRef<'pre'> & {
   'data-language'?: string
   'data-title'?: string
+  'data-mermaid-source'?: string
+  node?: unknown
   mermaidSvgs?: MermaidSvgMap
 }
 
@@ -28,11 +30,17 @@ function textOf(node: ReactNode): string {
  * - 命中 `post_mermaid_svgs` 预渲染亮/暗 SVG 缓存时，直接输出双主题 `<img>` 沙箱，绝不挂载或下载 `mermaid` 客户端分包；
  * - 仅当数据库缺失缓存（如 Seed 示例文章、导入或 AI 起草尚未进编辑器保存）时，通过 `next/dynamic` 按需在客户端安全沙箱中渲染兜底。
  */
-export function MarkdownPre({ mermaidSvgs, ...props }: MarkdownPreProps) {
+export function MarkdownPre({
+  mermaidSvgs,
+  'data-mermaid-source': dataMermaidSource,
+  node: _node,
+  ...props
+}: MarkdownPreProps) {
+  void _node
   const block = <CodeBlock {...props} />
   if (props['data-language']?.trim().toLowerCase() !== 'mermaid') return block
 
-  const source = textOf(props.children).trim()
+  const source = (dataMermaidSource ?? textOf(props.children)).trim()
   if (!source) return block
 
   const title = props['data-title']?.trim() || undefined
