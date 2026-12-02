@@ -147,9 +147,9 @@ test('手机宽度下 Markdown 编辑、离开和明确发布保持原有写作�
     expect(writes).toHaveLength(1)
   }
   const liveMarkdown = '# Preview heading\n\n**Strong formatting** stays in the editing surface.'
-  await page.getByRole('button', { name: 'Source', exact: true }).click()
+  await page.getByRole('button', { name: 'Source', exact: true }).first().click()
   await page.getByLabel('Body', { exact: true }).fill(liveMarkdown)
-  await page.getByRole('button', { name: 'Visual', exact: true }).click()
+  await page.getByRole('button', { name: 'Visual', exact: true }).first().click()
   const body = page.getByRole('textbox', { name: 'Body', exact: true })
   await expect(body.locator('h1')).toContainText('Preview heading')
   await expect(body.locator('strong')).toContainText('Strong formatting')

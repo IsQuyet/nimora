@@ -118,14 +118,14 @@ for (const input of [
       await expect(visual.locator('[data-footnote-definition]')).toContainText('Footnote body.')
 
       // 切换 Source 模式应看到纯净原始 Markdown
-      await page.getByRole('button', { name: 'Source', exact: true }).click()
+      await page.getByRole('button', { name: 'Source', exact: true }).first().click()
       const sourceBox = page.getByRole('textbox', { name: 'Body', exact: true })
       await expect(sourceBox).toContainText('$$E = mc^2$$')
       await expect(sourceBox).toContainText('> [!NOTE]')
       await expect(sourceBox).toContainText('[^1]: Footnote body.')
 
       // 切回 Visual 并使用 /task 块命令菜单插入任务清单后保存
-      await page.getByRole('button', { name: 'Visual', exact: true }).click()
+      await page.getByRole('button', { name: 'Visual', exact: true }).first().click()
       await visual.click()
       await visual.press('ControlOrMeta+End')
       await page.keyboard.press('Enter')

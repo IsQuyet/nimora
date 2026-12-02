@@ -23,7 +23,7 @@ test('管理员通过 /admin/settings/site 修改站点资料并导出 JSON 后�
   await page.getByLabel('Link', { exact: true }).fill('https://github.com/IsQuyet/nimora')
   await page.getByLabel('Description', { exact: true }).fill('Personal publishing platform.')
 
-  await page.getByRole('button', { name: 'Save site settings', exact: true }).click()
+  await page.getByRole('button', { name: 'Save site settings', exact: true }).first().click()
   await expect(page.getByText('Site settings saved.', { exact: true })).toBeVisible()
 
   // 验证浏览器导出 site.json 结构合法且包含刚保存的数据。
@@ -54,7 +54,8 @@ test('管理员通过 /admin/settings/site 修改站点资料并导出 JSON 后�
     await expect(home.getByText('Software Engineer', { exact: true })).toBeVisible()
     await expect(home.getByRole('link', { name: 'GitHub', exact: true })).toBeVisible()
     await expect(home.getByRole('link', { name: 'quyet@example.com', exact: true })).toBeVisible()
-    await expect(home.getByRole('link', { name: 'Nimora', exact: true })).toBeVisible()
+    await expect(home.getByRole('main').getByRole('link', { name: /Nimora/ })).toBeVisible()
+    await expect(home.getByRole('heading', { name: 'Nimora', level: 3 })).toBeVisible()
   } finally {
     await visitor.close()
   }

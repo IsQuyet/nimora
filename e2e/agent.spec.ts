@@ -29,8 +29,10 @@ test('管理员可通过 Settings → Agent 配置页面与顶栏抽屉联动并
   const adminMenu = page.getByRole('menu')
   await expect(adminMenu.getByRole('menuitem', { name: 'Overview', exact: true })).toBeVisible()
   await expect(adminMenu.getByRole('menuitem', { name: 'Posts', exact: true })).toBeVisible()
-  await expect(adminMenu.getByRole('menuitem', { name: 'Media', exact: true })).toBeVisible()
+  await expect(adminMenu.getByRole('menuitem', { name: 'Media & Gallery', exact: true })).toBeVisible()
+  await expect(adminMenu.getByRole('menuitem', { name: 'Comments', exact: true })).toBeVisible()
   await expect(adminMenu.getByRole('menuitem', { name: 'Settings', exact: true })).toBeVisible()
+  await expect(adminMenu.getByRole('menuitem', { name: 'Guide', exact: true })).toBeVisible()
   await page.keyboard.press('Escape')
 
   await page.goto('/admin/settings/agent')
