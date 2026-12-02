@@ -415,3 +415,28 @@ describe('初始发布素材导入', () => {
     expect(await importPublishedPosts(database, [{ id: firstId, ...content }])).toEqual({ imported: 1, skipped: 0 })
   })
 })
+
+describe('文章撤回发布与删除生命周期', () => {
+  it('撤回发布仅下线公开态并保留草稿与修订历史；删除文章级联清理所有关联记录', async () => {
+    const draft = await createTestDraft(writer, content)
+    const edited = await save(draft, { ...content, title: 'Edited v2' })
+    const restored = await store.restoreRevision(draft.id, draft.revisionId, edited.revisionId)
+    expect(restored.status).toBe('success')
+    if (restored.status !== 'success') throw new Error('Expected restore success')
+
+    await publish(restored.value)
+    expect(await store.getPublishedPost(draft.id)).not.toBeNull()
+    expect(await store.listPublishedPosts()).toHaveLength(1)
+
+    expect(await store.unpublishPost(draft.id)).toBe('unpublished')
+    expect(await store.unpublishPost(draft.id)).toBe('not_published')
+    expect(await store.getPublishedPost(draft.id)).toBeNull()
+    expect(await store.listPublishedPosts()).toHaveLength(0)
+    expect(await store.getDraft(draft.id)).not.toBeNull()
+    expect(await store.listRevisions(draft.id)).toHaveLength(3)
+
+    expect(await store.deletePost(draft.id)).toBe(true)
+    expect(await store.deletePost(draft.id)).toBe(false)
+    expect(await snapshot()).toEqual({ posts: [], revisions: [], drafts: [], publications: [], published: [] })
+  })
+})

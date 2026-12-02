@@ -29,6 +29,8 @@ export type PostStore = {
   listPublications(id: string): Promise<PostPublication[]>
   listPosts(): Promise<PostSummary[]>
   listPublishedPosts(): Promise<PublishedPostSummary[]>
+  unpublishPost(id: string): Promise<'unpublished' | 'not_published' | 'missing'>
+  deletePost(id: string): Promise<boolean>
 }
 
 export async function importPublishedPosts(database: AppDatabase, inputs: ImportPostSeedInput[]) {
@@ -185,6 +187,35 @@ export function createPostStore(database: AppDatabase): PostStore {
       .orderBy(desc(effectivePublishedAt), asc(posts.id))
   }
 
+  async function unpublishPost(id: string): Promise<'unpublished' | 'not_published' | 'missing'> {
+    const parsedId = postIdSchema.parse(id)
+    return database.transaction(async transaction => {
+      const [existing] = await transaction
+        .select({ id: posts.id })
+        .from(posts)
+        .where(eq(posts.id, parsedId))
+        .for('update')
+      if (!existing) return 'missing'
+
+      const deleted = await transaction
+        .delete(postPublished)
+        .where(eq(postPublished.postId, parsedId))
+        .returning({ postId: postPublished.postId })
+      return deleted.length > 0 ? 'unpublished' : 'not_published'
+    })
+  }
+
+  async function deletePost(id: string): Promise<boolean> {
+    const parsedId = postIdSchema.parse(id)
+    return database.transaction(async transaction => {
+      const deleted = await transaction
+        .delete(posts)
+        .where(eq(posts.id, parsedId))
+        .returning({ id: posts.id })
+      return deleted.length > 0
+    })
+  }
+
   return {
     createImportedDraftOnce,
     restoreRevision,
@@ -199,6 +230,8 @@ export function createPostStore(database: AppDatabase): PostStore {
       .orderBy(desc(postPublications.id)),
     listPosts,
     listPublishedPosts,
+    unpublishPost,
+    deletePost,
   }
 }
 

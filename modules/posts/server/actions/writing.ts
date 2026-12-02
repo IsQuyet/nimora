@@ -26,6 +26,7 @@ export async function writeDraftAction(input: unknown): Promise<WritingFeedback>
         revalidatePath(routes.home)
         revalidatePath(routes.blog)
         revalidatePath(routes.post(command.postId))
+        revalidatePath(routes.admin.media)
         revalidatePath('/sitemap.xml')
       }
     }

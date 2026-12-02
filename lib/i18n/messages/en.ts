@@ -450,6 +450,16 @@ export const enMessages = {
     statusModified: 'Unpublished changes',
     updatedAt: (date: string) => `Updated ${date}`,
     viewPublished: 'View published',
+    unpublishBtn: 'Unpublish',
+    unpublishingBtn: 'Unpublishing…',
+    unpublishConfirmTitle: 'Unpublish this post?',
+    unpublishConfirmBody: (title: string) =>
+      `“${title}” will be removed from the public blog, homepage, and search results, while keeping its draft and revision history intact.`,
+    deletePostBtn: 'Delete',
+    deletingPostBtn: 'Deleting…',
+    deletePostConfirmTitle: 'Permanently delete this post?',
+    deletePostConfirmBody: (title: string) =>
+      `“${title}” along with all of its revisions, publications, and comments will be permanently deleted. This cannot be undone.`,
     draftFormLabel: 'Draft',
     savingStatusLabel: 'Saving status',
     draftToolsLabel: 'Draft tools',
@@ -1372,6 +1382,14 @@ export type Messages = {
     statusModified: string
     updatedAt: (date: string) => string
     viewPublished: string
+    unpublishBtn: string
+    unpublishingBtn: string
+    unpublishConfirmTitle: string
+    unpublishConfirmBody: (title: string) => string
+    deletePostBtn: string
+    deletingPostBtn: string
+    deletePostConfirmTitle: string
+    deletePostConfirmBody: (title: string) => string
     draftFormLabel: string
     savingStatusLabel: string
     draftToolsLabel: string
