@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, ilike, or, sql } from 'drizzle-orm'
+import { and, asc, count, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import type { AppDatabase } from '@/lib/server/database'
 import { sanitizeMermaidSvg, type MermaidSvgMap } from '@/modules/markdown/mermaid-static'
@@ -15,7 +15,15 @@ import type {
   PublishedPostSummary,
   PostSummary,
 } from '../model'
-import { postDrafts, postMermaidSvgs, postPublications, postPublished, postRevisions, posts } from './schema'
+import {
+  postDrafts,
+  postMermaidSvgs,
+  postPublications,
+  postPublished,
+  postRevisions,
+  posts,
+  postWriteReceipts,
+} from './schema'
 import { getDraft, getPublishedPost, insertDraft, updateDraft, writePublication } from './storage'
 
 export type PostStore = {
@@ -250,25 +258,29 @@ function escapeSqlLikePattern(value: string): string {
   return value.replace(/[\\%_]/g, '\\$&')
 }
 
-/** 查询匹配检索词的公开版本文章，将词条过滤下推到 PostgreSQL 避免每次全表拉取正文。 */
+/**
+ * 查询匹配检索词的公开版本文章：
+ * 将词条过滤与相关性加权排序（标题 > 分类/标签 > 摘要 > 正文）下推到 PostgreSQL，
+ * 避免仅按发布时间倒序截断导致高相关早期文章被漏召回。
+ */
 export async function listPublishedPostDocuments(
   database: Pick<AppDatabase, 'select'>,
   options: { terms?: string[]; limit?: number } = {},
 ): Promise<PublishedPostSearchDocument[]> {
   const effectivePublishedAt = sql<string>`coalesce(${postRevisions.customPublishedAt}, ${postPublications.publishedAt})`
   const terms = (options.terms ?? []).filter(Boolean).slice(0, 8)
-  const limit = Math.min(Math.max(options.limit ?? 200, 1), 500)
+  const limit = Math.min(Math.max(options.limit ?? 500, 1), 1000)
 
-  const termPredicates = terms.map(term => {
-    const pattern = `%${escapeSqlLikePattern(term)}%`
-    return or(
+  const termPatterns = terms.map(term => `%${escapeSqlLikePattern(term)}%`)
+  const termPredicates = termPatterns.map(pattern =>
+    or(
       ilike(postRevisions.title, pattern),
       ilike(postRevisions.description, pattern),
       ilike(postRevisions.body, pattern),
       ilike(postRevisions.category, pattern),
       sql`array_to_string(${postRevisions.tags}, ' ') ilike ${pattern} escape '\\'`,
-    )
-  })
+    ),
+  )
 
   const query = database
     .select({
@@ -285,8 +297,104 @@ export async function listPublishedPostDocuments(
     .innerJoin(postPublications, eq(postPublications.id, postPublished.publicationId))
     .innerJoin(postRevisions, eq(postRevisions.id, postPublications.revisionId))
 
-  const filtered = termPredicates.length > 0 ? query.where(and(...termPredicates)) : query
-  return filtered.orderBy(desc(effectivePublishedAt), asc(posts.id)).limit(limit)
+  if (termPredicates.length === 0) {
+    return query.orderBy(desc(effectivePublishedAt), asc(posts.id)).limit(limit)
+  }
+
+  const scoreTerms = termPatterns.map(
+    pattern =>
+      sql<number>`(
+        case when ${postRevisions.title} ilike ${pattern} escape '\\' then 100 else 0 end +
+        case when ${postRevisions.category} ilike ${pattern} escape '\\' or array_to_string(${postRevisions.tags}, ' ') ilike ${pattern} escape '\\' then 40 else 0 end +
+        case when ${postRevisions.description} ilike ${pattern} escape '\\' then 25 else 0 end +
+        case when ${postRevisions.body} ilike ${pattern} escape '\\' then 5 else 0 end
+      )`,
+  )
+  const relevanceScore = sql<number>`(${sql.join(scoreTerms, sql` + `)})`
+
+  return query
+    .where(and(...termPredicates))
+    .orderBy(desc(relevanceScore), desc(effectivePublishedAt), asc(posts.id))
+    .limit(limit)
+}
+
+export const DEFAULT_MAX_NON_ANCHOR_REVISIONS = 30
+
+/**
+ * 裁剪单篇文章超出的非锚点历史修订快照，防止高频保存导致 `post_revisions` 无限膨胀：
+ * - 严格保留全部锚点：当前草稿（`post_drafts.revision_id`）、所有历史发布记录（`post_publications.revision_id`）、
+ *   以及任何被保留修订通过 `restored_from_revision_id` 引用的溯源修订（闭包传递保护，绝不破坏外键）；
+ * - 仅裁剪超出 `maxNonAnchorRevisions` 上限的最旧非锚点草稿快照，并先清理指向这些被裁剪修订的陈旧幂等回执。
+ */
+export async function prunePostRevisions(
+  database: Pick<AppDatabase, 'select' | 'delete'>,
+  postId: string,
+  options: { maxNonAnchorRevisions?: number } = {},
+): Promise<number> {
+  const parsedId = postIdSchema.parse(postId)
+  const maxKeep = Math.max(0, Math.trunc(options.maxNonAnchorRevisions ?? DEFAULT_MAX_NON_ANCHOR_REVISIONS))
+
+  const allRevisions = await database
+    .select({
+      id: postRevisions.id,
+      restoredFromRevisionId: postRevisions.restoredFromRevisionId,
+    })
+    .from(postRevisions)
+    .where(eq(postRevisions.postId, parsedId))
+    .orderBy(desc(postRevisions.id))
+
+  if (allRevisions.length <= maxKeep + 1) return 0
+
+  const [draftRow] = await database
+    .select({ revisionId: postDrafts.revisionId })
+    .from(postDrafts)
+    .where(eq(postDrafts.postId, parsedId))
+    .limit(1)
+
+  const publicationRows = await database
+    .select({ revisionId: postPublications.revisionId })
+    .from(postPublications)
+    .where(eq(postPublications.postId, parsedId))
+
+  const keptIds = new Set<number>()
+  if (draftRow) keptIds.add(draftRow.revisionId)
+  for (const pub of publicationRows) keptIds.add(pub.revisionId)
+
+  let nonAnchorKept = 0
+  for (const rev of allRevisions) {
+    if (keptIds.has(rev.id)) continue
+    if (nonAnchorKept < maxKeep) {
+      keptIds.add(rev.id)
+      nonAnchorKept += 1
+    }
+  }
+
+  // 传递闭包：凡是被已保留修订通过 restored_from_revision_id 引用的早期修订一律保留
+  const restoreTargetById = new Map<number, number | null>(
+    allRevisions.map(rev => [rev.id, rev.restoredFromRevisionId]),
+  )
+  const queue = Array.from(keptIds)
+  while (queue.length > 0) {
+    const id = queue.pop()!
+    const target = restoreTargetById.get(id)
+    if (target != null && !keptIds.has(target)) {
+      keptIds.add(target)
+      queue.push(target)
+    }
+  }
+
+  const prunableIds = allRevisions.filter(rev => !keptIds.has(rev.id)).map(rev => rev.id)
+  if (prunableIds.length === 0) return 0
+
+  await database
+    .delete(postWriteReceipts)
+    .where(and(eq(postWriteReceipts.postId, parsedId), inArray(postWriteReceipts.revisionId, prunableIds)))
+
+  await database
+    .delete(postRevisions)
+    .where(and(eq(postRevisions.postId, parsedId), inArray(postRevisions.id, prunableIds)))
+
+  return prunableIds.length
 }
 
 /** 读取文章已缓存的预渲染 Mermaid 静态 SVG 映射（用于公开阅读页 0KB Mermaid 运行时渲染）。 */

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { eq } from 'drizzle-orm'
 import type { AppDatabase } from '@/lib/server/database'
 import { contentOf, getDraft, insertDraft, InvalidPublicationMediaError, updateDraft, writePublication, type PostDatabase } from './storage'
+import { prunePostRevisions } from './store'
 import { postPublications, postRevisions, posts, postWriteReceipts } from './schema'
 import {
   operationIdentitySchema,
@@ -98,6 +99,7 @@ export function createWritingStore(database: AppDatabase): WritingStore {
           revisionId: draft.revisionId,
           publicationId: publication?.id ?? null,
         })
+        await prunePostRevisions(transaction, command.postId)
         return { status: 'success', value: { draft, publication } }
       })
     } catch (error) {
