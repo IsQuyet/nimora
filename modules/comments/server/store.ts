@@ -1,6 +1,6 @@
 import 'server-only'
 import { randomUUID } from 'node:crypto'
-import { and, asc, desc, eq, inArray } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, or } from 'drizzle-orm'
 import type { AppDatabase } from '@/lib/server/database'
 import type { UserControlStatus } from '@/modules/auth/model'
 import { account, user, userControls } from '@/modules/auth/server/schema'
@@ -116,6 +116,22 @@ export function createCommentStore(database: AppDatabase) {
     postId: string,
     viewer: { userId?: string | null; isAdmin?: boolean } = {},
   ): Promise<PublicCommentThread[]> {
+    const isAdmin = Boolean(viewer.isAdmin)
+    const viewerUserId = viewer.userId ?? null
+
+    // 将可见性过滤下推到 SQL，避免匿名访问读取大量 pending/hidden 评论并加安全上限
+    const visibilityCondition = isAdmin
+      ? eq(postComments.postId, postId)
+      : viewerUserId
+        ? and(
+            eq(postComments.postId, postId),
+            or(
+              eq(postComments.status, 'published'),
+              and(eq(postComments.userId, viewerUserId), eq(postComments.status, 'pending')),
+            ),
+          )
+        : and(eq(postComments.postId, postId), eq(postComments.status, 'published'))
+
     const rows = await database
       .select({
         id: postComments.id,
@@ -132,29 +148,25 @@ export function createCommentStore(database: AppDatabase) {
       })
       .from(postComments)
       .innerJoin(user, eq(postComments.userId, user.id))
-      .where(eq(postComments.postId, postId))
+      .where(visibilityCondition)
       .orderBy(asc(postComments.createdAt), asc(postComments.id))
+      .limit(500)
 
-    const [adminUserIds, replyTargetNames] = await Promise.all([
-      resolveAdminAuthorSet(database, rows.map(row => row.userId)),
-      resolveUserNamesById(database, rows.map(row => row.replyToUserId)),
-    ])
+    if (rows.length === 0) return []
 
-    const isAdmin = Boolean(viewer.isAdmin)
-    const viewerUserId = viewer.userId ?? null
-
-    function isRowVisible(row: (typeof rows)[number]): boolean {
-      if (isAdmin) return true
-      if (row.status === 'published') return true
-      if (viewerUserId && row.userId === viewerUserId && row.status === 'pending') return true
-      return false
-    }
+    const adminUserIds = await resolveAdminAuthorSet(
+      database,
+      rows.map(row => row.userId),
+    )
+    const replyTargetNames = await resolveUserNamesById(
+      database,
+      rows.map(row => row.replyToUserId),
+    )
 
     const threadMap = new Map<string, PublicCommentThread>()
     const visibleReplies: Array<(typeof rows)[number]> = []
 
     for (const row of rows) {
-      if (!isRowVisible(row)) continue
       if (!row.parentId) {
         threadMap.set(row.id, {
           ...mapCommentRow(row, adminUserIds, replyTargetNames, viewerUserId),
@@ -220,6 +232,13 @@ export function createCommentStore(database: AppDatabase) {
       }
 
       if (!isAdmin) {
+        // 对当前用户记录加行锁，串行化同一用户的并发发表请求，杜绝 30 秒冷却竞态绕过
+        await tx
+          .select({ id: user.id })
+          .from(user)
+          .where(eq(user.id, input.userId))
+          .for('update')
+
         const [latest] = await tx
           .select({ createdAt: postComments.createdAt })
           .from(postComments)
@@ -402,14 +421,13 @@ export function createCommentStore(database: AppDatabase) {
         .where(eq(postComments.id, parsed.id))
         .returning()
 
-      const [[authorRow], replyNames] = await Promise.all([
-        tx
-          .select({ name: user.name, image: user.image })
-          .from(user)
-          .where(eq(user.id, input.userId))
-          .limit(1),
-        resolveUserNamesById(tx as unknown as AppDatabase, [updated.replyToUserId]),
-      ])
+      // 事务内严格串行查询，避免在同一 pg PoolClient / PGlite 事务连接上并发派发 SQL
+      const [authorRow] = await tx
+        .select({ name: user.name, image: user.image })
+        .from(user)
+        .where(eq(user.id, input.userId))
+        .limit(1)
+      const replyNames = await resolveUserNamesById(tx as unknown as AppDatabase, [updated.replyToUserId])
 
       return {
         status: 'updated',

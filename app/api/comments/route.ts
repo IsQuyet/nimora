@@ -21,7 +21,7 @@ export async function GET(request: Request) {
 
   const [database, session] = await Promise.all([getSharedDatabase(), getAuthSession()])
   const threads = await createCommentStore(database).listVisibleForPost(postId, {
-    userId: session?.user.id ?? null,
+    userId: session?.blocked ? null : (session?.user.id ?? null),
     isAdmin: Boolean(session?.isAdmin),
   })
 
