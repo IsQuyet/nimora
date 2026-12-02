@@ -89,6 +89,7 @@ export async function handleCreateConversation(request: Request, scope: AgentCon
       id: parsed.data.id,
       title: parsed.data.title,
       postId: parsed.data.postId ?? null,
+      publishedOnly: scope === 'public',
       userId: scope === 'public' ? userId ?? undefined : undefined,
       model: defaultModel,
     })

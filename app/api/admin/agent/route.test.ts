@@ -113,6 +113,22 @@ describe('管理员 Agent Route Handler 与会话接口', () => {
 
     expect((await POST(makeRequest('{invalid-json'))).status).toBe(400)
     expect((await POST(makeRequest({ messages: [] }))).status).toBe(400)
+    // 拒绝外链附件 URL（仅允许 inline data URL，阻断 SSRF）
+    expect(
+      (
+        await POST(
+          makeRequest({
+            messages: [
+              {
+                id: 'msg-ssrf',
+                role: 'user',
+                parts: [{ type: 'file', mediaType: 'image/png', url: 'http://169.254.169.254/latest/meta-data/' }],
+              },
+            ],
+          }),
+        )
+      ).status,
+    ).toBe(400)
   })
 
   it('管理员鉴权通过且已配置模型后返回流式 UIMessage 响应并持久化会话与轨迹', async () => {

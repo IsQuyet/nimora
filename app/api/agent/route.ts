@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto'
 import { createAgentUIStreamResponse, createIdGenerator } from 'ai'
 import { connection } from 'next/server'
 import { unstable_rethrow } from 'next/navigation'
-import { z } from 'zod'
 import { getMessages } from '@/lib/i18n'
 import { getRequestLocale } from '@/lib/i18n/server'
 import { getSharedDatabase } from '@/lib/server/database'
@@ -15,31 +14,21 @@ import {
 import { createAgentConversationStore } from '@/modules/agent/server/conversation-store'
 import { resolveConfiguredModelTarget } from '@/modules/agent/server/provider-store'
 import {
+  getAgentQuotaPolicy,
   reserveAgentQuotaSlot,
   settleAgentQuotaUsage,
 } from '@/modules/agent/server/quota-store'
+import {
+  PUBLIC_AGENT_MAX_BODY_BYTES,
+  readBoundedJsonBody,
+  validatePublicAgentRequest,
+} from '@/modules/agent/server/request-validation'
 import { withAuthUser } from '@/modules/auth/server/user'
 import { createPostStore } from '@/modules/posts/server/store'
 import { hasAllowedOrigin, jsonError } from '@/lib/server/request-guards'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
-
-const publicAgentChatRequestSchema = z.object({
-  conversationId: z.string().uuid().optional(),
-  postId: z.string().uuid().nullable().optional(),
-  model: z.string().trim().min(1).max(160).optional(),
-  messages: z.array(z.unknown()).min(1).max(60),
-})
-
-function hasFileAttachmentPart(messages: unknown[]): boolean {
-  return messages.some(message => {
-    if (!message || typeof message !== 'object') return false
-    const parts = (message as { parts?: unknown }).parts
-    if (!Array.isArray(parts)) return false
-    return parts.some(part => Boolean(part && typeof part === 'object' && (part as { type?: unknown }).type === 'file'))
-  })
-}
 
 export async function POST(request: Request) {
   await connection()
@@ -52,25 +41,20 @@ export async function POST(request: Request) {
     }
 
     const authorized = await withAuthUser(async authSession => {
-      let body: unknown
-      try {
-        body = await request.json()
-      } catch {
-        return jsonError('Invalid JSON request body.', 400)
+      const bodyResult = await readBoundedJsonBody(request, PUBLIC_AGENT_MAX_BODY_BYTES)
+      if (!bodyResult.ok) {
+        return jsonError(bodyResult.error, bodyResult.status)
       }
 
-      const parsed = publicAgentChatRequestSchema.safeParse(body)
-      if (!parsed.success) {
-        return jsonError('Messages array must contain between 1 and 60 messages.', 400)
-      }
-      if (hasFileAttachmentPart(parsed.data.messages)) {
-        return jsonError('File attachments are not enabled in public chat.', 400)
+      const validated = validatePublicAgentRequest(bodyResult.value)
+      if (!validated.ok) {
+        return jsonError(validated.error, 400)
       }
 
       const database = await getSharedDatabase()
       const conversationStore = createAgentConversationStore(database)
       const userId = authSession.user.id
-      const conversationId = parsed.data.conversationId ?? randomUUID()
+      const conversationId = validated.data.conversationId ?? randomUUID()
 
       // 若复用已有 conversationId，先校验归属权，防止覆盖管理员或其他访客会话
       const existingConversation = await conversationStore.getConversation(conversationId)
@@ -81,7 +65,19 @@ export async function POST(request: Request) {
         }
       }
 
-      const resolvedTarget = await resolveConfiguredModelTarget(database, parsed.data.model, {
+      const locale = await getRequestLocale()
+      const tAgent = getMessages(locale).agent
+
+      // 优先检查公开对话开关，避免关闭状态仍触发供应商密钥解密
+      const policy = await getAgentQuotaPolicy(database)
+      if (!policy.publicChatEnabled) {
+        return Response.json(
+          { error: tAgent.quotaDisabled, reason: 'disabled' },
+          { status: 503, headers: { 'Cache-Control': 'no-store' } },
+        )
+      }
+
+      const resolvedTarget = await resolveConfiguredModelTarget(database, validated.data.model, {
         publicOnly: true,
       })
       if (!resolvedTarget) {
@@ -89,13 +85,11 @@ export async function POST(request: Request) {
       }
 
       let contextPostId: string | null = null
-      if (parsed.data.postId) {
-        const published = await createPostStore(database).getPublishedPost(parsed.data.postId)
+      if (validated.data.postId) {
+        const published = await createPostStore(database).getPublishedPost(validated.data.postId)
         contextPostId = published?.id ?? null
       }
 
-      const locale = await getRequestLocale()
-      const tAgent = getMessages(locale).agent
       const reservation = await reserveAgentQuotaSlot(database, userId)
       if (!reservation.ok) {
         const localizedMessage =
@@ -124,6 +118,9 @@ export async function POST(request: Request) {
 
       const modelName = resolvedTarget.modelId
       let runMetrics: AgentRunMetrics | null = null
+      let completedStepCount = 0
+      let accumulatedInputTokens = 0
+      let accumulatedOutputTokens = 0
       let settled = false
 
       async function settleOnce(options: {
@@ -152,12 +149,17 @@ export async function POST(request: Request) {
           maxSteps: reservation.policy.maxStepsPerRun,
           contextPostId,
           locale,
+          onStepCompleted(step) {
+            completedStepCount += 1
+            accumulatedInputTokens += step.inputTokens
+            accumulatedOutputTokens += step.outputTokens
+          },
           onRunCompleted(metrics) {
             runMetrics = metrics
           },
         })
 
-        const originalMessages = parsed.data.messages as PublicAgentUIMessage[]
+        const originalMessages = validated.data.messages as PublicAgentUIMessage[]
 
         return createAgentUIStreamResponse({
           agent,
@@ -169,30 +171,39 @@ export async function POST(request: Request) {
             'X-Agent-Conversation-Id': conversationId,
             'Cache-Control': 'no-store',
           },
-          async onEnd({ messages }) {
+          async onEnd({ messages, isAborted, isCancelled }) {
+            const finalStepCount = runMetrics?.stepCount ?? completedStepCount
+            const finalInputTokens = runMetrics?.inputTokens ?? accumulatedInputTokens
+            const finalOutputTokens = runMetrics?.outputTokens ?? accumulatedOutputTokens
+            const wasAborted = Boolean(isAborted || isCancelled || request.signal.aborted)
             try {
               await conversationStore.saveMessages({
                 conversationId,
                 userId,
                 postId: contextPostId,
+                publishedOnly: true,
                 model: modelName,
                 messages: messages as Parameters<typeof conversationStore.saveMessages>[0]['messages'],
               })
-              if (runMetrics) {
+              if (runMetrics || completedStepCount > 0) {
                 await conversationStore.recordRun({
                   conversationId,
                   userId,
                   model: modelName,
-                  ...runMetrics,
+                  stepCount: finalStepCount,
+                  inputTokens: finalInputTokens,
+                  outputTokens: finalOutputTokens,
+                  stoppedBy: runMetrics?.stoppedBy ?? (wasAborted ? 'aborted' : 'model'),
                 })
               }
             } catch (persistError) {
               console.error('[agent:public] Failed to persist conversation:', persistError)
             } finally {
               await settleOnce({
-                inputTokens: runMetrics?.inputTokens ?? 0,
-                outputTokens: runMetrics?.outputTokens ?? 0,
-                refundRequest: !runMetrics || runMetrics.stepCount === 0,
+                inputTokens: finalInputTokens,
+                outputTokens: finalOutputTokens,
+                // 客户端主动中止或断连绝不退还请求配额，防止流式输出后中途取消白嫖模型
+                refundRequest: !wasAborted && finalStepCount === 0,
               })
             }
           },

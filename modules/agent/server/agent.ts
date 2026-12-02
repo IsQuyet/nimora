@@ -40,6 +40,20 @@ export type AgentRunMetrics = {
   stoppedBy: string
 }
 
+export type AgentStepMetrics = {
+  stepNumber: number
+  inputTokens: number
+  outputTokens: number
+}
+
+/** 禁止 AI SDK 自动下载任意远端 URL 附件，所有合法附件均通过 inline data URL 传递。 */
+async function rejectRemoteDownloads(
+  requests: ReadonlyArray<{ url: URL; isUrlSupportedByModel: boolean }>,
+): Promise<Array<{ data: Uint8Array; mediaType: string | undefined } | null>> {
+  if (requests.length === 0) return []
+  throw new Error('Remote URL file downloads are disabled.')
+}
+
 function buildAdminWritingInstructions(contextPostId?: string | null, locale: Locale = 'zh'): string {
   const lines = [
     '你是 Nimora 个人网站（博客、画廊与项目展示平台）的作者写作助手，目前正在管理员后台协助作者工作。',
@@ -97,7 +111,10 @@ export async function getAdminAgentSettingsPageData(): Promise<
   return result.value
 }
 
-function createSharedStepHandlers(onRunCompleted?: (metrics: AgentRunMetrics) => Promise<void> | void) {
+function createSharedStepHandlers(
+  onRunCompleted?: (metrics: AgentRunMetrics) => Promise<void> | void,
+  onStepCompleted?: (metrics: AgentStepMetrics) => void,
+) {
   return {
     prepareStep: async ({ messages }: Parameters<NonNullable<ConstructorParameters<typeof ToolLoopAgent>[0]['prepareStep']>>[0]) => {
       if (messages.length <= AGENT_PRUNE_AFTER_MESSAGES) return {}
@@ -124,8 +141,11 @@ function createSharedStepHandlers(onRunCompleted?: (metrics: AgentRunMetrics) =>
       finishReason: string
       usage: { inputTokens?: number; outputTokens?: number }
     }) {
+      const inputTokens = usage.inputTokens ?? 0
+      const outputTokens = usage.outputTokens ?? 0
+      onStepCompleted?.({ stepNumber, inputTokens, outputTokens })
       console.info(
-        `[agent:step] #${stepNumber} finish=${finishReason} input=${usage.inputTokens ?? 0} output=${usage.outputTokens ?? 0}`,
+        `[agent:step] #${stepNumber} finish=${finishReason} input=${inputTokens} output=${outputTokens}`,
       )
     },
     async onEnd({ steps, usage, stoppedBy }: {
@@ -154,6 +174,7 @@ export function createAdminWritingAgent({
   contextPostId = null,
   locale = 'zh',
   onRunCompleted,
+  onStepCompleted,
 }: {
   database: AppDatabase
   storage: MediaStorage
@@ -163,6 +184,7 @@ export function createAdminWritingAgent({
   contextPostId?: string | null
   locale?: Locale
   onRunCompleted?: (metrics: AgentRunMetrics) => Promise<void> | void
+  onStepCompleted?: (metrics: AgentStepMetrics) => void
 }) {
   return new ToolLoopAgent({
     model,
@@ -178,8 +200,9 @@ export function createAdminWritingAgent({
       }),
     },
     experimental_toolApprovalSecret: approvalSecret,
+    experimental_download: rejectRemoteDownloads,
     stopWhen: isStepCount(AGENT_MAX_STEPS_GUARD),
-    ...createSharedStepHandlers(onRunCompleted),
+    ...createSharedStepHandlers(onRunCompleted, onStepCompleted),
   })
 }
 
@@ -192,6 +215,7 @@ export function createPublicSiteAgent({
   contextPostId = null,
   locale = 'zh',
   onRunCompleted,
+  onStepCompleted,
 }: {
   database: AppDatabase
   model: LanguageModel
@@ -200,13 +224,15 @@ export function createPublicSiteAgent({
   contextPostId?: string | null
   locale?: Locale
   onRunCompleted?: (metrics: AgentRunMetrics) => Promise<void> | void
+  onStepCompleted?: (metrics: AgentStepMetrics) => void
 }) {
   return new ToolLoopAgent({
     model,
     instructions: buildPublicSiteInstructions(contextPostId, locale),
     tools: createPublicAgentTools({ database }),
     ...(providerOptions ? { providerOptions } : {}),
+    experimental_download: rejectRemoteDownloads,
     stopWhen: isStepCount(Math.min(Math.max(Math.trunc(maxSteps), 1), AGENT_MAX_STEPS_GUARD)),
-    ...createSharedStepHandlers(onRunCompleted),
+    ...createSharedStepHandlers(onRunCompleted, onStepCompleted),
   })
 }

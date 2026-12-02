@@ -2,7 +2,7 @@ import 'server-only'
 import { randomUUID } from 'node:crypto'
 import { and, asc, count, desc, eq, isNull, type SQL } from 'drizzle-orm'
 import type { AppDatabase } from '@/lib/server/database'
-import { posts } from '@/modules/posts/server/schema'
+import { postPublished, posts } from '@/modules/posts/server/schema'
 import {
   deriveConversationTitle,
   NEW_CONVERSATION_TITLE,
@@ -13,8 +13,20 @@ import {
 } from '../model'
 import { agentConversations, agentMessages, agentRuns } from './schema'
 
-async function resolveExistingPostId(database: Pick<AppDatabase, 'select'>, postId?: string | null): Promise<string | null> {
+async function resolveExistingPostId(
+  database: Pick<AppDatabase, 'select'>,
+  postId?: string | null,
+  options: { publishedOnly?: boolean } = {},
+): Promise<string | null> {
   if (!postId) return null
+  if (options.publishedOnly) {
+    const [row] = await database
+      .select({ id: postPublished.postId })
+      .from(postPublished)
+      .where(eq(postPublished.postId, postId))
+      .limit(1)
+    return row ? row.id : null
+  }
   const [row] = await database.select({ id: posts.id }).from(posts).where(eq(posts.id, postId)).limit(1)
   return row ? row.id : null
 }
@@ -31,6 +43,7 @@ export type AgentConversationStore = {
     id?: string
     title?: string
     postId?: string | null
+    publishedOnly?: boolean
     userId?: string | null
     model: string
   }): Promise<AgentConversationSummary>
@@ -38,6 +51,7 @@ export type AgentConversationStore = {
     conversationId: string
     userId?: string | null
     postId?: string | null
+    publishedOnly?: boolean
     model: string
     messages: AdminAgentUIMessage[]
   }): Promise<AgentConversationSummary>
@@ -146,13 +160,16 @@ export function createAgentConversationStore(database: AppDatabase): AgentConver
     id?: string
     title?: string
     postId?: string | null
+    publishedOnly?: boolean
     userId?: string | null
     model: string
   }): Promise<AgentConversationSummary> {
     const now = new Date().toISOString()
     const id = input.id ?? randomUUID()
     const title = input.title?.trim() || NEW_CONVERSATION_TITLE
-    const linkedPostId = await resolveExistingPostId(database, input.postId)
+    const linkedPostId = await resolveExistingPostId(database, input.postId, {
+      publishedOnly: input.publishedOnly,
+    })
     const [inserted] = await database
       .insert(agentConversations)
       .values({
@@ -172,6 +189,7 @@ export function createAgentConversationStore(database: AppDatabase): AgentConver
     conversationId: string
     userId?: string | null
     postId?: string | null
+    publishedOnly?: boolean
     model: string
     messages: AdminAgentUIMessage[]
   }): Promise<AgentConversationSummary> {
@@ -190,7 +208,9 @@ export function createAgentConversationStore(database: AppDatabase): AgentConver
       const derived = deriveConversationTitle(input.messages)
       const linkedPostId =
         input.postId !== undefined
-          ? await resolveExistingPostId(transaction as unknown as AppDatabase, input.postId)
+          ? await resolveExistingPostId(transaction as unknown as AppDatabase, input.postId, {
+              publishedOnly: input.publishedOnly,
+            })
           : undefined
       let conversationRow = existing
 
