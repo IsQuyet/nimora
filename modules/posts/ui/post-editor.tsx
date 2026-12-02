@@ -51,12 +51,14 @@ import { routes } from '@/lib/routes'
 import { cn } from '@/lib/utils'
 import { publishLiveWritingContext } from '@/lib/writing-context-bridge'
 import { extractMarkdownHeadings, type MarkdownHeading } from '@/modules/markdown/headings'
+import { extractMermaidBlocks } from '@/modules/markdown/mermaid-static'
 import { MarkdownEditor, type EditorViewMode, type MarkdownEditorHandle } from '@/modules/markdown/ui/editor'
+import { prerenderMermaidBlocks } from '@/modules/markdown/ui/mermaid-prerender'
 import { TableOfContents } from '@/modules/markdown/ui/toc'
 import { formatMarkdownImage, mediaImageFormats } from '@/modules/media/model'
 import { uploadMediaFile } from '@/modules/media/upload-client'
 import { isValidCoverImage, samePostContent, type DraftPost, type PostContent } from '../model'
-import { inspectDraftOperationAction, readDraftAction, writeDraftAction } from '../server/actions/writing'
+import { inspectDraftOperationAction, readDraftAction, savePostMermaidSvgsAction, writeDraftAction } from '../server/actions/writing'
 import type { WritingTransport } from '../writing'
 import { PostImageDialog } from './post-image-dialog'
 import { PostMetadataDialog } from './post-metadata-dialog'
@@ -266,6 +268,26 @@ export function PostEditor({
     window.addEventListener('keydown', handleSaveShortcut)
     return () => window.removeEventListener('keydown', handleSaveShortcut)
   }, [blocked, session])
+
+  // 当保存或发布确认且正文含 Mermaid 代码块时，在作者浏览器端预渲染清洗后的亮/暗双版静态 SVG 落库，使公开阅读页 0KB 运行时且 0 CLS
+  const lastPrerenderedOperationRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (!lastConfirmed || lastConfirmed.operationId === lastPrerenderedOperationRef.current) return
+    if (extractMermaidBlocks(lastConfirmed.content.body).length === 0) return
+    lastPrerenderedOperationRef.current = lastConfirmed.operationId
+    let cancelled = false
+    void prerenderMermaidBlocks(lastConfirmed.content.body)
+      .then(svgs => {
+        if (cancelled || Object.keys(svgs).length === 0) return
+        return savePostMermaidSvgsAction({ postId: snapshot.postId, svgs })
+      })
+      .catch(() => {
+        // 预渲染失败不影响文章保存与发布，公开页自动回退源码块。
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [lastConfirmed, snapshot.postId])
   const confirmedCurrent = lastConfirmed && samePostContent(content, lastConfirmed.content)
   const errorMessage = feedback && (feedback.status === 'error' || feedback.status === 'invalid') ? feedback.message : null
   const serverLabel = {

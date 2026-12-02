@@ -96,3 +96,13 @@ export const postPublished = pgTable('post_published', {
     foreignColumns: [postPublications.postId, postPublications.id],
   }),
 ])
+
+export const postMermaidSvgs = pgTable('post_mermaid_svgs', {
+  postId: text('post_id').notNull().references(() => posts.id, { onDelete: 'cascade' }),
+  sourceHash: text('source_hash').notNull(),
+  lightSvg: text('light_svg').notNull(),
+  darkSvg: text('dark_svg').notNull(),
+  updatedAt: text('updated_at').notNull(),
+}, table => [
+  primaryKey({ name: 'post_mermaid_svgs_pk', columns: [table.postId, table.sourceHash] }),
+])

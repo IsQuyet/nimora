@@ -1,3 +1,4 @@
+import { createElement, type ComponentPropsWithoutRef } from 'react'
 import { defaultUrlTransform, type Options } from 'react-markdown'
 import { markdownRemarkPlugins, markdownRehypeOptions } from './syntax'
 import rehypePrettyCode, { type Options as PrettyCodeOptions } from 'rehype-pretty-code'
@@ -5,6 +6,7 @@ import rehypeKatex, { type Options as KatexOptions } from 'rehype-katex'
 import rehypeSlug from 'rehype-slug'
 import rehypeAutolinkHeadings, { type Options as HeadingLinkOptions } from 'rehype-autolink-headings'
 import { getMarkdownHighlighter, MARKDOWN_CODE_THEME } from './highlighter'
+import type { MermaidSvgMap } from './mermaid-static'
 import { MarkdownPre } from './ui/markdown-pre'
 import { MarkdownTable } from './ui/markdown-table'
 import 'katex/dist/katex.min.css'
@@ -33,7 +35,12 @@ const headingLinkOptions = {
   },
 } satisfies HeadingLinkOptions
 
-export const markdownRenderOptions = {
+type MarkdownRenderOptions = Pick<
+  Options,
+  'remarkPlugins' | 'remarkRehypeOptions' | 'rehypePlugins' | 'skipHtml' | 'urlTransform' | 'components'
+>
+
+const sharedPlugins = {
   remarkPlugins: markdownRemarkPlugins,
   remarkRehypeOptions: markdownRehypeOptions,
   rehypePlugins: [
@@ -45,8 +52,27 @@ export const markdownRenderOptions = {
   ],
   skipHtml: true,
   urlTransform: defaultUrlTransform,
+} satisfies Omit<MarkdownRenderOptions, 'components'>
+
+export const markdownRenderOptions: MarkdownRenderOptions = {
+  ...sharedPlugins,
   components: {
     pre: MarkdownPre,
     table: MarkdownTable,
   },
-} satisfies Pick<Options, 'remarkPlugins' | 'remarkRehypeOptions' | 'rehypePlugins' | 'skipHtml' | 'urlTransform' | 'components'>
+}
+
+/** 构造携带预渲染 Mermaid SVG 映射的渲染选项，使公开阅读页零 Mermaid 运行时且零 CLS。 */
+export function createMarkdownRenderOptions(mermaidSvgs?: MermaidSvgMap): MarkdownRenderOptions {
+  if (!mermaidSvgs || Object.keys(mermaidSvgs).length === 0) {
+    return markdownRenderOptions
+  }
+  return {
+    ...sharedPlugins,
+    components: {
+      pre: (props: ComponentPropsWithoutRef<'pre'> & { 'data-language'?: string }) =>
+        createElement(MarkdownPre, { ...props, mermaidSvgs }),
+      table: MarkdownTable,
+    },
+  }
+}

@@ -64,6 +64,13 @@
       "when": 1795975295207,
       "tag": "0008_ambitious_scorpion",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796209170377,
+      "tag": "0009_daily_quasar",
+      "breakpoints": true
     }
   ]
 }

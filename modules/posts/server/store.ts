@@ -1,6 +1,7 @@
 import { and, asc, count, desc, eq, ilike, or, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import type { AppDatabase } from '@/lib/server/database'
+import { sanitizeMermaidSvg, type MermaidSvgMap } from '@/modules/markdown/mermaid-static'
 import { revisionHistoryQuerySchema, REVISION_PAGE_SIZE, type PostRevisionHistory, type RevisionHistoryQuery } from '../history'
 import { identifiedPostContentSchema, postContentFields, postContentSchema, postIdSchema, postStatusSchema, samePostContent } from '../model'
 import type {
@@ -14,7 +15,7 @@ import type {
   PublishedPostSummary,
   PostSummary,
 } from '../model'
-import { postDrafts, postPublications, postPublished, postRevisions, posts } from './schema'
+import { postDrafts, postMermaidSvgs, postPublications, postPublished, postRevisions, posts } from './schema'
 import { getDraft, getPublishedPost, insertDraft, updateDraft, writePublication } from './storage'
 
 export type PostStore = {
@@ -286,4 +287,79 @@ export async function listPublishedPostDocuments(
 
   const filtered = termPredicates.length > 0 ? query.where(and(...termPredicates)) : query
   return filtered.orderBy(desc(effectivePublishedAt), asc(posts.id)).limit(limit)
+}
+
+/** 读取文章已缓存的预渲染 Mermaid 静态 SVG 映射（用于公开阅读页 0KB Mermaid 运行时渲染）。 */
+export async function getPostMermaidSvgs(
+  database: Pick<AppDatabase, 'select'>,
+  postId: string,
+): Promise<MermaidSvgMap> {
+  const parsed = postIdSchema.safeParse(postId)
+  if (!parsed.success) return {}
+
+  const rows = await database
+    .select({
+      sourceHash: postMermaidSvgs.sourceHash,
+      lightSvg: postMermaidSvgs.lightSvg,
+      darkSvg: postMermaidSvgs.darkSvg,
+    })
+    .from(postMermaidSvgs)
+    .where(eq(postMermaidSvgs.postId, parsed.data))
+
+  const result: MermaidSvgMap = {}
+  for (const row of rows) {
+    const light = sanitizeMermaidSvg(row.lightSvg)
+    const dark = sanitizeMermaidSvg(row.darkSvg)
+    if (light && dark) {
+      result[row.sourceHash] = { light, dark }
+    }
+  }
+  return result
+}
+
+const MERMAID_HASH_PATTERN = /^[0-9a-f]{32}$/
+const MAX_MERMAID_DIAGRAMS_PER_POST = 40
+
+/** 服务端二次清洗并落库文章的预渲染亮/暗 Mermaid SVG 缓存，自动覆盖同文章旧图集合。 */
+export async function savePostMermaidSvgs(
+  database: AppDatabase,
+  postId: string,
+  svgs: MermaidSvgMap,
+): Promise<number> {
+  const parsedId = postIdSchema.parse(postId)
+  const sanitizedEntries: Array<{ sourceHash: string; lightSvg: string; darkSvg: string }> = []
+
+  for (const [sourceHash, pair] of Object.entries(svgs)) {
+    if (sanitizedEntries.length >= MAX_MERMAID_DIAGRAMS_PER_POST) break
+    if (!MERMAID_HASH_PATTERN.test(sourceHash)) continue
+    const lightSvg = sanitizeMermaidSvg(pair?.light ?? '')
+    const darkSvg = sanitizeMermaidSvg(pair?.dark ?? '')
+    if (lightSvg && darkSvg) {
+      sanitizedEntries.push({ sourceHash, lightSvg, darkSvg })
+    }
+  }
+
+  return database.transaction(async tx => {
+    const [existingPost] = await tx
+      .select({ id: posts.id })
+      .from(posts)
+      .where(eq(posts.id, parsedId))
+      .limit(1)
+    if (!existingPost) return 0
+
+    await tx.delete(postMermaidSvgs).where(eq(postMermaidSvgs.postId, parsedId))
+    if (sanitizedEntries.length === 0) return 0
+
+    const now = new Date().toISOString()
+    await tx.insert(postMermaidSvgs).values(
+      sanitizedEntries.map(entry => ({
+        postId: parsedId,
+        sourceHash: entry.sourceHash,
+        lightSvg: entry.lightSvg,
+        darkSvg: entry.darkSvg,
+        updatedAt: now,
+      })),
+    )
+    return sanitizedEntries.length
+  })
 }

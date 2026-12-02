@@ -13,7 +13,7 @@ import {
 import { MarkdownContent } from '@/modules/markdown/server/content'
 import { extractMarkdownHeadings } from '@/modules/markdown/headings'
 import { MarkdownProse } from '@/modules/markdown/ui/prose'
-import { getBlogPost } from '@/modules/posts/server/public'
+import { getBlogPost, getBlogPostMermaidSvgs } from '@/modules/posts/server/public'
 import { BlogPostInlineShell } from '@/modules/posts/ui/blog-post-inline-shell'
 import { getRequestLocale } from '@/lib/i18n/server'
 import { routes } from '@/lib/routes'
@@ -41,9 +41,10 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
   const { id } = await params
   const post = await getBlogPost(id)
   if (!post) notFound()
-  const [headings, initialComments, , { site }] = await Promise.all([
+  const [headings, initialComments, mermaidSvgs, , { site }] = await Promise.all([
     Promise.resolve(extractMarkdownHeadings(post.body)),
     getPublishedCommentsForPost(post.id),
+    getBlogPostMermaidSvgs(post.id),
     getRequestLocale(),
     getSiteShell(),
   ])
@@ -69,7 +70,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
             headings={headings}
             articleSlot={
               <MarkdownProse as="main" className="max-w-160">
-                <MarkdownContent source={post.body} />
+                <MarkdownContent source={post.body} mermaidSvgs={mermaidSvgs} />
               </MarkdownProse>
             }
             commentActionSlot={<PostCommentsSidebarTrigger />}

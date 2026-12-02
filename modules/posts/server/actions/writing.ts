@@ -1,8 +1,12 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { z } from 'zod'
+import { withDatabase } from '@/lib/server/database'
+import { withAdmin } from '@/modules/auth/server/admin'
 import { postIdSchema } from '../../model'
 import { withAdminWritingStore } from '../admin'
+import { savePostMermaidSvgs } from '../store'
 import { operationIdentitySchema, writingCommandSchema, type ReceiptFeedback, type WritingFeedback, type WritingTransport } from '../../writing'
 import { routes } from '@/lib/routes'
 import { runAdminAction } from './run'
@@ -57,4 +61,32 @@ export async function inspectDraftOperationAction(input: unknown): Promise<Recei
       ? await store.inspect(parsed.data)
       : { status: 'invalid' as const, message: parsed.error.issues[0].message }
   })
+}
+
+const saveMermaidSvgsInputSchema = z.object({
+  postId: postIdSchema,
+  svgs: z.record(
+    z.string().regex(/^[0-9a-f]{32}$/),
+    z.object({
+      light: z.string().min(1).max(512 * 1024),
+      dark: z.string().min(1).max(512 * 1024),
+    }),
+  ),
+})
+
+export async function savePostMermaidSvgsAction(
+  input: unknown,
+): Promise<{ status: 'success'; saved: number } | { status: 'error'; message: string; signInRequired?: boolean }> {
+  const parsed = saveMermaidSvgsInputSchema.safeParse(input)
+  if (!parsed.success) {
+    return { status: 'error', message: parsed.error.issues[0]?.message ?? 'Invalid Mermaid SVG payload.' }
+  }
+  const result = await withAdmin(() =>
+    withDatabase(database => savePostMermaidSvgs(database, parsed.data.postId, parsed.data.svgs)),
+  )
+  if (!result.authorized) {
+    return { status: 'error', message: 'Sign in as admin first.', signInRequired: true }
+  }
+  revalidatePath(routes.post(parsed.data.postId))
+  return { status: 'success', saved: result.value }
 }
