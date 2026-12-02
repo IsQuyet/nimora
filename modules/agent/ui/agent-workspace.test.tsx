@@ -436,4 +436,104 @@ describe('AgentWorkspace 组件', () => {
 
     expect(screen.getByRole('button', { name: 'Select model' }).textContent).toContain('Claude Sonnet 4.5')
   })
+
+  it('抽屉模式切换历史会话时同步将加载的消息与新 id 传给 useChat，且支持在抽屉删除历史对话', async () => {
+    const clearError = vi.fn()
+    const loadedMessages: AdminAgentUIMessage[] = [
+      { id: 'hist-u1', role: 'user', parts: [{ type: 'text', text: '旧会话提问' }] },
+      { id: 'hist-a1', role: 'assistant', parts: [{ type: 'text', text: '旧会话回复' }] },
+    ]
+    const conversationId = '55555555-5555-4555-8555-555555555555'
+
+    mockUseChat.mockImplementation((options?: { messages?: AdminAgentUIMessage[] }) => ({
+      messages: options?.messages ?? [],
+      status: 'ready',
+      error: undefined,
+      sendMessage,
+      addToolApprovalResponse,
+      stop,
+      setMessages,
+      clearError,
+    }))
+
+    const savedSummary = {
+      id: conversationId,
+      title: 'Saved drawer chat',
+      postId: null,
+      model: 'gpt-4.1-mini',
+      createdAt: '2026-11-28T00:00:00Z',
+      updatedAt: '2026-11-28T00:00:00Z',
+      messageCount: 2,
+    }
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (init?.method === 'DELETE') {
+        return new Response(JSON.stringify({ deleted: true, id: conversationId }), { status: 200 })
+      }
+      if (url.endsWith(`/conversations/${conversationId}`)) {
+        return new Response(
+          JSON.stringify({
+            conversation: savedSummary,
+            messages: loadedMessages,
+            runs: [],
+          }),
+          { status: 200 },
+        )
+      }
+      return new Response(JSON.stringify({ conversations: [savedSummary] }), { status: 200 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    try {
+      render(
+        <AgentWorkspace
+          configured
+          databaseConfigured
+          variant="drawer"
+          model="gpt-4.1-mini"
+          initialConversations={[
+            {
+              id: conversationId,
+              title: 'Saved drawer chat',
+              postId: null,
+              model: 'gpt-4.1-mini',
+              createdAt: '2026-11-28T00:00:00Z',
+              updatedAt: '2026-11-28T00:00:00Z',
+              messageCount: 2,
+            },
+          ]}
+        />,
+      )
+
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Conversation history' }), { key: 'Enter' })
+      fireEvent.click(screen.getByText('Saved drawer chat'))
+
+      await waitFor(() => {
+        expect(mockUseChat).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            id: conversationId,
+            messages: loadedMessages,
+          }),
+        )
+      })
+      expect(clearError).toHaveBeenCalled()
+      expect(screen.getByText('旧会话回复')).toBeDefined()
+
+      // 抽屉历史菜单中也可触发删除确认并调用 DELETE
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Conversation history' }), { key: 'Enter' })
+      fireEvent.click(screen.getByRole('button', { name: 'Delete conversation Saved drawer chat' }))
+      expect(screen.getByText('Delete this conversation?')).toBeDefined()
+      fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+
+      await waitFor(() => {
+        expect(fetchMock).toHaveBeenCalledWith(
+          `/api/admin/agent/conversations/${conversationId}`,
+          { method: 'DELETE' },
+        )
+      })
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
 })

@@ -450,9 +450,15 @@ function AgentWorkspaceInner({
 
   const promptController = usePromptInputController()
   const [conversations, setConversations] = useState<AgentConversationSummary[]>(initialConversations)
-  const [activeConversationId, setActiveConversationId] = useState<string>(
-    () => initialDetail?.conversation.id ?? createConversationUuid(),
-  )
+  // 将当前会话 id 与其初始消息绑定为单一状态，切换会话时由 useChat 按新 id 初始化对应历史消息
+  const [activeSession, setActiveSession] = useState<{
+    id: string
+    messages: SharedAgentUIMessage[]
+  }>(() => ({
+    id: initialDetail?.conversation.id ?? createConversationUuid(),
+    messages: (initialDetail?.messages ?? []) as SharedAgentUIMessage[],
+  }))
+  const activeConversationId = activeSession.id
   const [selectedModel, setSelectedModel] = useState<string>(() => initialDetail?.conversation.model || model)
   const effectiveModel = selectedModel || model
   const [loadingConversation, setLoadingConversation] = useState(false)
@@ -502,43 +508,50 @@ function AgentWorkspaceInner({
     }
   }
 
-  const { messages, status, error, sendMessage, addToolApprovalResponse, stop, setMessages } =
-    useChat<SharedAgentUIMessage>({
-      id: activeConversationId,
-      messages: (initialDetail?.messages ?? []) as SharedAgentUIMessage[],
-      transport,
-      sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
-      onFinish({ isAbort, message }) {
-        if (isAbort) {
-          if (message?.id) {
-            setStoppedMessageIds(current => {
-              const next = new Set(current)
-              next.add(message.id)
-              return next
-            })
-          } else {
-            setAbortedWithoutMessage(true)
+  const {
+    messages,
+    status,
+    error,
+    sendMessage,
+    addToolApprovalResponse,
+    stop,
+    clearError,
+  } = useChat<SharedAgentUIMessage>({
+    id: activeSession.id,
+    messages: activeSession.messages,
+    transport,
+    sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
+    onFinish({ isAbort, message }) {
+      if (isAbort) {
+        if (message?.id) {
+          setStoppedMessageIds(current => {
+            const next = new Set(current)
+            next.add(message.id)
+            return next
+          })
+        } else {
+          setAbortedWithoutMessage(true)
+        }
+      }
+      if (message && onDraftSaved) {
+        for (const part of message.parts) {
+          if (
+            part.type === 'tool-save_post_draft' &&
+            part.state === 'output-available' &&
+            part.output.status === 'saved' &&
+            !notifiedSaveCallIdsRef.current.has(part.toolCallId)
+          ) {
+            notifiedSaveCallIdsRef.current.add(part.toolCallId)
+            onDraftSaved(part.output.draft)
           }
         }
-        if (message && onDraftSaved) {
-          for (const part of message.parts) {
-            if (
-              part.type === 'tool-save_post_draft' &&
-              part.state === 'output-available' &&
-              part.output.status === 'saved' &&
-              !notifiedSaveCallIdsRef.current.has(part.toolCallId)
-            ) {
-              notifiedSaveCallIdsRef.current.add(part.toolCallId)
-              onDraftSaved(part.output.draft)
-            }
-          }
-        }
-        void refreshConversationList()
-        if (isPublic) {
-          onQuotaRefresh?.()
-        }
-      },
-    })
+      }
+      void refreshConversationList()
+      if (isPublic) {
+        onQuotaRefresh?.()
+      }
+    },
+  })
 
   const isBusy = status === 'submitted' || status === 'streaming'
   const ready = configured && databaseConfigured && (!isPublic || !quotaStatus?.blocked)
@@ -557,11 +570,14 @@ function AgentWorkspaceInner({
         return
       }
       const detail = (await response.json()) as AgentConversationDetail
-      setActiveConversationId(detail.conversation.id)
+      clearError?.()
+      setActiveSession({
+        id: detail.conversation.id,
+        messages: detail.messages as SharedAgentUIMessage[],
+      })
       if (detail.conversation.model) {
         setSelectedModel(detail.conversation.model)
       }
-      setMessages(detail.messages as SharedAgentUIMessage[])
       setStoppedMessageIds(new Set())
       setAbortedWithoutMessage(false)
     } catch {
@@ -573,8 +589,11 @@ function AgentWorkspaceInner({
 
   function startNewConversation() {
     if (isBusy) return
-    setActiveConversationId(createConversationUuid())
-    setMessages([])
+    clearError?.()
+    setActiveSession({
+      id: createConversationUuid(),
+      messages: [],
+    })
     setStoppedMessageIds(new Set())
     setAbortedWithoutMessage(false)
     promptController.attachments.clear()
@@ -758,7 +777,7 @@ function AgentWorkspaceInner({
             <div className="flex items-center gap-1">
               <DropdownMenu
                 onOpenChange={open => {
-                  if (open && conversations.length === 0) {
+                  if (open) {
                     void refreshConversationList()
                   }
                 }}
@@ -775,30 +794,40 @@ function AgentWorkspaceInner({
                     {t.agent.history}
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent className="w-64">
+                <DropdownMenuContent className="w-72">
                   <DropdownMenuLabel>{t.agent.recentConversations}</DropdownMenuLabel>
                   <DropdownMenuSeparator />
                   {conversations.length > 0 ? (
                     conversations.slice(0, 12).map(item => {
                       const selected = item.id === activeConversationId
                       return (
-                        <DropdownMenuItem
-                          key={item.id}
-                          data-active={selected ? 'true' : undefined}
-                          onSelect={() => void selectConversation(item.id)}
-                          className="flex items-center justify-between gap-2"
-                        >
-                          <span className="flex min-w-0 items-center gap-2">
-                            <CheckIcon
-                              className={cn('size-4 shrink-0', selected ? 'opacity-100' : 'opacity-0')}
-                              aria-hidden="true"
-                            />
-                            <span className="truncate">{item.title}</span>
-                          </span>
-                          <span className="shrink-0 text-xs text-muted-foreground">
-                            {item.messageCount}
-                          </span>
-                        </DropdownMenuItem>
+                        <div key={item.id} className="flex items-center gap-1">
+                          <DropdownMenuItem
+                            data-active={selected ? 'true' : undefined}
+                            onSelect={() => void selectConversation(item.id)}
+                            className="flex min-w-0 flex-1 items-center justify-between gap-2"
+                          >
+                            <span className="flex min-w-0 items-center gap-2">
+                              <CheckIcon
+                                className={cn('size-4 shrink-0', selected ? 'opacity-100' : 'opacity-0')}
+                                aria-hidden="true"
+                              />
+                              <span className="truncate">{item.title}</span>
+                            </span>
+                            <span className="shrink-0 text-xs text-muted-foreground">
+                              {item.messageCount}
+                            </span>
+                          </DropdownMenuItem>
+                          <button
+                            type="button"
+                            aria-label={t.agent.deleteConversation(item.title)}
+                            disabled={isBusy || deletingConversationId === item.id}
+                            onClick={() => setPendingDeleteConversation({ id: item.id, title: item.title })}
+                            className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors outline-offset-2 outline-ring hover:bg-muted hover:text-destructive focus-visible:outline-2"
+                          >
+                            <Trash2Icon className="size-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
                       )
                     })
                   ) : (
