@@ -267,7 +267,7 @@ export function PostEditor({
 
   const headerActionControls = (
     <div className="flex shrink-0 items-center gap-1.5">
-      <Button
+      <MagneticButton
         type="button"
         size="sm"
         variant="outline"
@@ -279,12 +279,12 @@ export function PostEditor({
       >
         <SlidersHorizontalIcon />
         <span>{t.posts.metadataToggle}</span>
-      </Button>
+      </MagneticButton>
       {isInline && onExitInline && (
-        <Button
+        <MagneticButton
           type="button"
           size="sm"
-          variant="ghost"
+          variant="outline"
           aria-label={t.editor.exitInline}
           title={t.editor.exitInline}
           onClick={() => void handleRequestExitInline()}
@@ -292,7 +292,7 @@ export function PostEditor({
         >
           <ArrowLeftIcon />
           <span>{t.editor.exitInlineShort}</span>
-        </Button>
+        </MagneticButton>
       )}
     </div>
   )

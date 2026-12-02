@@ -231,10 +231,10 @@ export function SiteAdmin({
 
       <div className="flex flex-wrap items-center justify-between gap-4 border-y py-4">
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="outline" onClick={handleExportJson} disabled={saving || importing}>
+          <MagneticButton type="button" variant="outline" onClick={handleExportJson} disabled={saving || importing}>
             <DownloadIcon />
             {t.siteSettings.exportJson}
-          </Button>
+          </MagneticButton>
           <input
             ref={fileInputRef}
             type="file"
@@ -243,7 +243,7 @@ export function SiteAdmin({
             className="sr-only"
             aria-label={t.siteSettings.importJson}
           />
-          <Button
+          <MagneticButton
             type="button"
             variant="outline"
             onClick={() => fileInputRef.current?.click()}
@@ -251,7 +251,7 @@ export function SiteAdmin({
           >
             <UploadIcon />
             {importing ? t.siteSettings.importingJson : t.siteSettings.importJson}
-          </Button>
+          </MagneticButton>
         </div>
 
         <MagneticButton type="button" onClick={handleSave} disabled={saving || importing}>

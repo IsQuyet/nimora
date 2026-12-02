@@ -329,7 +329,7 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
             </div>
 
             <div className="flex flex-wrap items-center gap-3 pt-2">
-              <Button
+              <MagneticButton
                 type="button"
                 variant="outline"
                 disabled={saving || uploading}
@@ -337,7 +337,7 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
               >
                 {saving ? <Loader2Icon className="animate-spin" /> : <SaveIcon />}
                 {saving ? t.mediaAdmin.saving : t.mediaAdmin.saveDraftBtn}
-              </Button>
+              </MagneticButton>
               <MagneticButton
                 type="button"
                 disabled={saving || uploading}

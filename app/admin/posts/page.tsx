@@ -4,7 +4,6 @@ import { FilePlusIcon, FileUpIcon, MessageSquareIcon } from 'lucide-react'
 import { Canvas } from '@/components/layout/canvas'
 import { PageHeader } from '@/components/layout/page-header'
 import { MagneticButton } from '@/components/motion/magnetic-button'
-import { Button } from '@/components/ui/button'
 import { getMessages } from '@/lib/i18n'
 import { getRequestLocale } from '@/lib/i18n/server'
 import { routes } from '@/lib/routes'
@@ -36,18 +35,18 @@ export default async function AdminPostsPage() {
                   <span>{t.admin.newDraft}</span>
                 </Link>
               </MagneticButton>
-              <Button asChild variant="outline">
+              <MagneticButton asChild variant="outline">
                 <Link href={routes.admin.comments}>
                   <MessageSquareIcon aria-hidden="true" />
                   <span>{t.admin.comments}</span>
                 </Link>
-              </Button>
-              <Button asChild variant="outline">
+              </MagneticButton>
+              <MagneticButton asChild variant="outline">
                 <Link href={routes.admin.import}>
                   <FileUpIcon aria-hidden="true" />
                   <span>{t.admin.importMarkdown}</span>
                 </Link>
-              </Button>
+              </MagneticButton>
             </>
           }
         />

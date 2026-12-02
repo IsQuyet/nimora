@@ -372,7 +372,7 @@ export function PostVersionsDrawer({
                 </h3>
                 {hasRemote && (
                   <div className="flex flex-wrap items-center gap-2">
-                    <Button asChild size="sm" variant="ghost" className="h-7 px-2 text-xs">
+                    <Button asChild size="sm" variant="outline" className="h-7 px-2.5 text-xs">
                       <a href={routes.admin.postExport(postId)} download>
                         <DownloadIcon className="size-3.5" aria-hidden="true" />
                         <span>{t.posts.downloadSavedDraft}</span>

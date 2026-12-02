@@ -402,12 +402,12 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <Button asChild variant="outline">
+          <MagneticButton asChild variant="outline">
             <Link href={routes.home}>
               <ExternalLinkIcon />
               {t.homeAdmin.viewHomepage}
             </Link>
-          </Button>
+          </MagneticButton>
           <MagneticButton type="button" disabled={saving} onClick={() => { void handleSave() }}>
             {saving ? <Loader2Icon className="animate-spin" /> : <SaveIcon />}
             {saving ? t.homeAdmin.savingBtn : t.homeAdmin.saveHomepageBtn}

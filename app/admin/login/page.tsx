@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation'
 import { HomeIcon } from 'lucide-react'
 import { Focus } from '@/components/layout/canvas'
 import { PageHeader } from '@/components/layout/page-header'
-import { Button } from '@/components/ui/button'
+import { MagneticButton } from '@/components/motion/magnetic-button'
 import { getMessages, type Messages } from '@/lib/i18n'
 import { getRequestLocale } from '@/lib/i18n/server'
 import { getAuthOptions, getAuthSession } from '@/modules/auth/server/auth'
@@ -72,12 +72,12 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           />
           <div className="flex flex-wrap items-center gap-3">
             <AuthButton action="sign-out" label={t.common.signOut} />
-            <Button asChild variant="ghost">
+            <MagneticButton asChild variant="outline">
               <Link href={routes.home}>
                 <HomeIcon aria-hidden="true" />
                 <span>{t.admin.backToHome}</span>
               </Link>
-            </Button>
+            </MagneticButton>
           </div>
         </main>
       </Focus>

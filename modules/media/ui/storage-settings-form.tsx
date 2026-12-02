@@ -254,7 +254,7 @@ export function StorageSettingsForm({ initial }: { initial: MediaStorageSettings
         )}
 
         <div className="flex flex-wrap items-center justify-end gap-3 border-t pt-4">
-          <Button
+          <MagneticButton
             type="button"
             variant="outline"
             disabled={testing || saving}
@@ -262,7 +262,7 @@ export function StorageSettingsForm({ initial }: { initial: MediaStorageSettings
           >
             {testing ? <Loader2Icon className="size-4 animate-spin" /> : <PlugZapIcon className="size-4" />}
             {testing ? t.mediaAdmin.storageTesting : t.mediaAdmin.storageTestBtn}
-          </Button>
+          </MagneticButton>
           <MagneticButton
             type="button"
             disabled={saving || testing || (mode === 's3' && !settings.encryptionReady)}
