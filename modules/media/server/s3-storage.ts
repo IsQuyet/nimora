@@ -1,6 +1,6 @@
-import { createHash } from 'node:crypto'
+import { createHash, createHmac } from 'node:crypto'
 import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
-import { mediaIdSchema, mediaImageFormats, mediaTypeSchema, type MediaAsset } from '../model'
+import { MAX_MEDIA_UPLOAD_BYTES, mediaIdSchema, mediaImageFormats, mediaTypeSchema, type MediaAsset } from '../model'
 import type { MediaStorage } from './storage'
 
 export type S3MediaStorageConfig = {
@@ -19,13 +19,163 @@ function sha256(bytes: Uint8Array) {
   return createHash('sha256').update(bytes).digest('hex')
 }
 
-function objectKey(prefix: string, asset: Pick<MediaAsset, 'id' | 'mediaType'>) {
+export function resolveS3ObjectKey(prefix: string, asset: Pick<MediaAsset, 'id' | 'mediaType'>) {
   const id = mediaIdSchema.parse(asset.id)
   const mediaType = mediaTypeSchema.parse(asset.mediaType)
   const format = mediaImageFormats.find(item => item.mediaType === mediaType)
   if (!format) throw new Error('Unsupported media storage format.')
   const normalizedPrefix = prefix.replace(/^\/+|\/+$/g, '')
   return normalizedPrefix ? `${normalizedPrefix}/${id}.${format.extension}` : `${id}.${format.extension}`
+}
+
+function encodeRfc3986(value: string): string {
+  return encodeURIComponent(value).replace(/[!'()*]/g, ch => `%${ch.charCodeAt(0).toString(16).toUpperCase()}`)
+}
+
+function encodeS3Path(path: string): string {
+  return path
+    .split('/')
+    .map(segment => encodeRfc3986(segment))
+    .join('/')
+}
+
+function hmacSha256(key: Buffer | string, data: string): Buffer {
+  return createHmac('sha256', key).update(data, 'utf8').digest()
+}
+
+function formatAmzDate(date: Date): { amzDate: string; dateStamp: string } {
+  const iso = date.toISOString().replace(/[:-]|\.\d{3}/g, '')
+  return {
+    amzDate: iso,
+    dateStamp: iso.slice(0, 8),
+  }
+}
+
+/**
+ * 使用纯 `node:crypto` 生成 AWS Signature V4 预签名 PUT URL（兼容 Cloudflare R2、AWS S3 与 MinIO），
+ * 供浏览器直传对象存储，绕开 Serverless 函数请求体上限。
+ */
+export function createPresignedS3PutUrl(
+  config: S3MediaStorageConfig,
+  input: {
+    id: string
+    mediaType: MediaAsset['mediaType']
+    expiresInSeconds?: number
+    now?: Date
+  },
+): { url: string; key: string; expiresInSeconds: number; headers: { 'Content-Type': string } } {
+  const prefix = config.keyPrefix ?? 'media'
+  const key = resolveS3ObjectKey(prefix, { id: input.id, mediaType: input.mediaType })
+  const expiresInSeconds = Math.min(Math.max(Math.trunc(input.expiresInSeconds ?? 300), 30), 900)
+  const { amzDate, dateStamp } = formatAmzDate(input.now ?? new Date())
+  const region = config.region.trim() || 'auto'
+
+  let targetUrl: URL
+  if (config.endpoint?.trim()) {
+    const base = new URL(config.endpoint.trim())
+    const basePath = base.pathname.replace(/\/+$/, '')
+    const usePathStyle =
+      Boolean(config.forcePathStyle) ||
+      base.hostname.endsWith('.r2.cloudflarestorage.com') ||
+      base.hostname === 'localhost' ||
+      base.hostname === '127.0.0.1'
+    if (usePathStyle) {
+      base.pathname = `${basePath}/${encodeRfc3986(config.bucket)}/${encodeS3Path(key)}`
+    } else {
+      base.hostname = `${config.bucket}.${base.hostname}`
+      base.pathname = `${basePath}/${encodeS3Path(key)}`
+    }
+    targetUrl = base
+  } else {
+    targetUrl = new URL(`https://${config.bucket}.s3.${region}.amazonaws.com/${encodeS3Path(key)}`)
+  }
+
+  const host = targetUrl.host
+  const canonicalUri = targetUrl.pathname
+  const credentialScope = `${dateStamp}/${region}/s3/aws4_request`
+  const signedHeaders = 'content-type;host'
+
+  const queryParams: Array<[string, string]> = [
+    ['X-Amz-Algorithm', 'AWS4-HMAC-SHA256'],
+    ['X-Amz-Credential', `${config.accessKeyId}/${credentialScope}`],
+    ['X-Amz-Date', amzDate],
+    ['X-Amz-Expires', String(expiresInSeconds)],
+    ['X-Amz-SignedHeaders', signedHeaders],
+  ]
+  queryParams.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+
+  const canonicalQueryString = queryParams
+    .map(([k, v]) => `${encodeRfc3986(k)}=${encodeRfc3986(v)}`)
+    .join('&')
+
+  const canonicalHeaders = `content-type:${input.mediaType}\nhost:${host}\n`
+  const canonicalRequest = [
+    'PUT',
+    canonicalUri,
+    canonicalQueryString,
+    canonicalHeaders,
+    signedHeaders,
+    'UNSIGNED-PAYLOAD',
+  ].join('\n')
+
+  const stringToSign = [
+    'AWS4-HMAC-SHA256',
+    amzDate,
+    credentialScope,
+    createHash('sha256').update(canonicalRequest, 'utf8').digest('hex'),
+  ].join('\n')
+
+  const kDate = hmacSha256(`AWS4${config.secretAccessKey}`, dateStamp)
+  const kRegion = hmacSha256(kDate, region)
+  const kService = hmacSha256(kRegion, 's3')
+  const kSigning = hmacSha256(kService, 'aws4_request')
+  const signature = createHmac('sha256', kSigning).update(stringToSign, 'utf8').digest('hex')
+
+  const finalUrl = `${targetUrl.origin}${canonicalUri}?${canonicalQueryString}&X-Amz-Signature=${signature}`
+  return {
+    url: finalUrl,
+    key,
+    expiresInSeconds,
+    headers: { 'Content-Type': input.mediaType },
+  }
+}
+
+/** 读取已直传至对象存储的原始字节（带大小上限保护），供 finalize 接口核验图片魔数、尺寸与 SHA-256。 */
+export async function readRawS3MediaObject(
+  config: S3MediaStorageConfig,
+  asset: Pick<MediaAsset, 'id' | 'mediaType'>,
+  client: S3Sender = getOrCreateS3Client(config),
+): Promise<{ status: 'ok'; bytes: Uint8Array } | { status: 'missing' } | { status: 'too_large' }> {
+  const key = resolveS3ObjectKey(config.keyPrefix ?? 'media', asset)
+  try {
+    const response = await client.send(new GetObjectCommand({ Bucket: config.bucket, Key: key }))
+    if (typeof response.ContentLength === 'number' && response.ContentLength > MAX_MEDIA_UPLOAD_BYTES) {
+      return { status: 'too_large' }
+    }
+    if (!response.Body) return { status: 'missing' }
+    const bytes = await response.Body.transformToByteArray()
+    if (bytes.byteLength > MAX_MEDIA_UPLOAD_BYTES) {
+      return { status: 'too_large' }
+    }
+    return { status: 'ok', bytes }
+  } catch (error) {
+    if (isMissingObject(error)) return { status: 'missing' }
+    throw error
+  }
+}
+
+/** 清理校验失败或孤儿直传对象。 */
+export async function deleteRawS3MediaObject(
+  config: S3MediaStorageConfig,
+  asset: Pick<MediaAsset, 'id' | 'mediaType'>,
+  client: S3Sender = getOrCreateS3Client(config),
+): Promise<void> {
+  const key = resolveS3ObjectKey(config.keyPrefix ?? 'media', asset)
+  try {
+    await client.send(new DeleteObjectCommand({ Bucket: config.bucket, Key: key }))
+  } catch (error) {
+    if (!isMissingObject(error)) throw error
+  }
 }
 
 function hasStatusCode(error: unknown, codes: number[], names: string[]) {
@@ -107,7 +257,7 @@ export function createS3MediaStorage(
   return {
     async put(asset, bytes) {
       if (sha256(bytes) !== asset.sha256) throw new Error('Media content hash does not match its metadata.')
-      const key = objectKey(prefix, asset)
+      const key = resolveS3ObjectKey(prefix, asset)
       try {
         await client.send(new PutObjectCommand({
           Bucket: config.bucket,
@@ -127,7 +277,7 @@ export function createS3MediaStorage(
     },
 
     async read(asset) {
-      const bytes = await readRaw(objectKey(prefix, asset))
+      const bytes = await readRaw(resolveS3ObjectKey(prefix, asset))
       if (!bytes) return null
       if (sha256(bytes) !== asset.sha256) throw new Error('Stored media failed its content integrity check.')
       return bytes
@@ -137,7 +287,7 @@ export function createS3MediaStorage(
       try {
         await client.send(new DeleteObjectCommand({
           Bucket: config.bucket,
-          Key: objectKey(prefix, asset),
+          Key: resolveS3ObjectKey(prefix, asset),
         }))
       } catch (error) {
         if (!isMissingObject(error)) throw error

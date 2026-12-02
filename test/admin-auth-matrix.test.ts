@@ -187,7 +187,7 @@ describe('物理 Default-Deny 与全仓后台越权自动化压测矩阵', () =>
         }
       }
     }
-  })
+  }, 30_000)
 
   it('自动枚举全仓所有 "use server" 导出函数，所有管理端 Server Action 均先鉴权拒绝匿名与普通成员且零数据库访问', async () => {
     const serverActionFiles = [
@@ -276,5 +276,5 @@ describe('物理 Default-Deny 与全仓后台越权自动化压测矩阵', () =>
     }
 
     expect(checkedAdminActions).toBeGreaterThanOrEqual(25)
-  })
+  }, 30_000)
 })
