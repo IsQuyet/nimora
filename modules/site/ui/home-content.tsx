@@ -188,7 +188,7 @@ export function HomeContent({ data }: HomeContentProps) {
             {writing.section.title}
           </SectionHeading>
           {writing.posts.length > 0 ? (
-            <div className="flex flex-col">
+            <div className="-mx-3 flex flex-col">
               <AnimatedBackground
                 enableHover
                 fullWidth
@@ -202,7 +202,7 @@ export function HomeContent({ data }: HomeContentProps) {
                 {writing.posts.map((post) => (
                   <Link
                     key={post.id}
-                    className="-mx-3 select-none rounded-xl px-3 py-3 outline-offset-2 outline-ring focus-visible:outline-2"
+                    className="select-none rounded-xl px-3 py-3 outline-offset-2 outline-ring focus-visible:outline-2"
                     href={routes.post(post.id)}
                     data-id={post.id}
                   >
@@ -245,7 +245,7 @@ export function HomeContent({ data }: HomeContentProps) {
           return (
             <Section key="projects" className="col-span-full">
               <SectionHeading>{entry.section.title}</SectionHeading>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
+              <div className="-mx-3 grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3">
                 <AnimatedBackground
                   enableHover
                   fullWidth
@@ -258,7 +258,7 @@ export function HomeContent({ data }: HomeContentProps) {
                 >
                   {entry.items.map((project) => {
                     const cardContent = (
-                      <div className="flex flex-1 flex-col space-y-1 px-1">
+                      <div className="flex flex-1 flex-col space-y-1">
                         <h3 className="inline-flex items-center gap-1 font-medium text-foreground">
                           {project.video ? (
                             <a
@@ -297,7 +297,7 @@ export function HomeContent({ data }: HomeContentProps) {
                           href={project.link}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="group -m-2 flex h-full select-none flex-col rounded-2xl p-2 outline-offset-2 outline-ring focus-visible:outline-2"
+                          className="group flex h-full select-none flex-col rounded-2xl p-3 outline-offset-2 outline-ring focus-visible:outline-2"
                         >
                           {cardContent}
                         </a>
@@ -313,7 +313,7 @@ export function HomeContent({ data }: HomeContentProps) {
                           if ((event.target as HTMLElement).closest('a, button')) return
                           window.open(project.link, '_blank', 'noopener,noreferrer')
                         }}
-                        className="group relative -m-2 flex h-full cursor-pointer select-none flex-col rounded-2xl p-2 outline-offset-2 outline-ring has-[h3_a:focus-visible]:outline-2"
+                        className="group relative flex h-full cursor-pointer select-none flex-col rounded-2xl p-3 outline-offset-2 outline-ring has-[h3_a:focus-visible]:outline-2"
                       >
                         <div className="flex h-full flex-col gap-3">
                           <div className="relative z-20 rounded-xl bg-muted/40 p-1 ring-1 ring-border/50 ring-inset">

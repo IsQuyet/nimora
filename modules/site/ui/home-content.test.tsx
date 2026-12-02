@@ -60,12 +60,14 @@ function createFixture(): HomepageData {
 }
 
 describe('HomeContent Selected projects 整卡点击热区', () => {
-  it('无视频的项目整张卡片本身就是单个外部链接，同时包含标题与描述', () => {
+  it('无视频的项目整张卡片本身就是单个外部链接，且不带负外边距防止高亮裁切文本或左偏', () => {
     render(<HomeContent data={createFixture()} />)
 
     const textOnlyLink = screen.getByRole('link', { name: /Nimora PostgreSQL-backed personal publishing site\./ })
     expect(textOnlyLink.getAttribute('href')).toBe('https://example.com/nimora')
     expect(textOnlyLink.className).toContain('focus-visible:outline-2')
+    expect(textOnlyLink.className).toContain('p-3')
+    expect(textOnlyLink.className).not.toContain('-m-')
   })
 
   it('带视频预览的项目保留弹窗触发按钮并用卡片级焦点环覆盖整卡', () => {
