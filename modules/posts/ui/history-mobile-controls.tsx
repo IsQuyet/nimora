@@ -74,7 +74,7 @@ export function HistoryMobileControls({
                   <li
                     key={revision.id}
                     className={cn(
-                      'relative -ml-px space-y-1 rounded-r-xl border-l-2 py-2.5 pr-3 pl-4 transition-colors hover:bg-accent/50',
+                      'relative -ml-px space-y-1 rounded-r-xl border-l-2 py-2.5 pr-3 pl-4 transition-colors outline-offset-2 outline-ring hover:bg-accent/50 has-focus-visible:bg-accent/50 has-[>a:focus-visible]:outline-2',
                       selected ? 'border-foreground bg-accent/40' : 'border-transparent',
                     )}
                   >

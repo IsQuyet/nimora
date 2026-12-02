@@ -42,17 +42,18 @@ export function AdminPostList({
             <li key={post.id} data-id={post.id} className="-mx-3 rounded-2xl">
               <div
                 onClick={event => {
+                  if (!event.currentTarget.contains(event.target as Node)) return
                   if ((event.target as HTMLElement).closest('a, button')) return
                   router.push(targetHref)
                 }}
-                className="relative cursor-pointer px-3 py-5"
+                className="relative cursor-pointer select-none px-3 py-5 outline-offset-2 outline-ring has-[h2_a:focus-visible]:rounded-2xl has-[h2_a:focus-visible]:outline-2"
               >
                 <div className="canvas-grid gap-y-2">
                   <div className="col-span-full space-y-1 md:col-span-8">
                     <h2 className="font-medium text-foreground">
                       <Link
                         href={targetHref}
-                        className="outline-none after:absolute after:inset-0 after:rounded-2xl after:content-[''] focus-visible:underline"
+                        className="outline-none after:absolute after:inset-0 after:rounded-2xl after:content-['']"
                       >
                         {post.title}
                       </Link>

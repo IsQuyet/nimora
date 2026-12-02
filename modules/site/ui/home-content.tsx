@@ -256,38 +256,74 @@ export function HomeContent({ data }: HomeContentProps) {
                     duration: 0.2,
                   }}
                 >
-                  {entry.items.map((project) => (
-                    <div
-                      key={project.id}
-                      data-id={project.id}
-                      className="group relative -m-2 flex h-full flex-col rounded-2xl p-2"
-                    >
-                      <div className="flex h-full flex-col gap-3">
-                        {project.video && (
-                          <div className="relative z-10 rounded-xl bg-muted/40 p-1 ring-1 ring-border/50 ring-inset">
+                  {entry.items.map((project) => {
+                    const cardContent = (
+                      <div className="flex flex-1 flex-col space-y-1 px-1">
+                        <h3 className="inline-flex items-center gap-1 font-medium text-foreground">
+                          {project.video ? (
+                            <a
+                              className="inline-flex items-center gap-1 outline-none after:absolute after:inset-0 after:rounded-2xl after:content-['']"
+                              href={project.link}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              <span>{project.name}</span>
+                              <ArrowUpRightIcon
+                                className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-foreground"
+                                aria-hidden="true"
+                              />
+                            </a>
+                          ) : (
+                            <>
+                              <span>{project.name}</span>
+                              <ArrowUpRightIcon
+                                className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-foreground"
+                                aria-hidden="true"
+                              />
+                            </>
+                          )}
+                        </h3>
+                        <p className="text-sm leading-relaxed text-muted-foreground">
+                          {project.description}
+                        </p>
+                      </div>
+                    )
+
+                    if (!project.video) {
+                      return (
+                        <a
+                          key={project.id}
+                          data-id={project.id}
+                          href={project.link}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="group -m-2 flex h-full select-none flex-col rounded-2xl p-2 outline-offset-2 outline-ring focus-visible:outline-2"
+                        >
+                          {cardContent}
+                        </a>
+                      )
+                    }
+
+                    return (
+                      <div
+                        key={project.id}
+                        data-id={project.id}
+                        onClick={event => {
+                          if (!event.currentTarget.contains(event.target as Node)) return
+                          if ((event.target as HTMLElement).closest('a, button')) return
+                          window.open(project.link, '_blank', 'noopener,noreferrer')
+                        }}
+                        className="group relative -m-2 flex h-full cursor-pointer select-none flex-col rounded-2xl p-2 outline-offset-2 outline-ring has-[h3_a:focus-visible]:outline-2"
+                      >
+                        <div className="flex h-full flex-col gap-3">
+                          <div className="relative z-20 rounded-xl bg-muted/40 p-1 ring-1 ring-border/50 ring-inset">
                             <ProjectVideo src={project.video} />
                           </div>
-                        )}
-                        <div className="flex flex-1 flex-col space-y-1 px-1">
-                          <a
-                            className="inline-flex items-center gap-1 font-medium text-foreground outline-none after:absolute after:inset-0 after:rounded-2xl after:content-[''] focus-visible:underline"
-                            href={project.link}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            <span>{project.name}</span>
-                            <ArrowUpRightIcon
-                              className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-foreground"
-                              aria-hidden="true"
-                            />
-                          </a>
-                          <p className="text-sm leading-relaxed text-muted-foreground">
-                            {project.description}
-                          </p>
+                          {cardContent}
                         </div>
                       </div>
-                    </div>
-                  ))}
+                    )
+                  })}
                 </AnimatedBackground>
               </div>
             </Section>
