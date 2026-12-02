@@ -73,7 +73,7 @@ export function AdminOverviewPanels({
               key={card.id}
               data-id={card.id}
               href={card.href as Route}
-              className="group block h-full rounded-2xl border p-4 transition-colors outline-offset-2 outline-ring focus-visible:outline-2"
+              className="group h-full flex-col rounded-2xl border p-4 transition-colors outline-offset-2 outline-ring focus-visible:outline-2"
             >
               <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
                 <span className="inline-flex items-center gap-1.5">

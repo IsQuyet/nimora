@@ -93,4 +93,21 @@ describe('背景选中状态', () => {
     fireEvent.click(screen.getByRole('button', { name: 'X' }))
     expect(childClick).toHaveBeenCalledOnce()
   })
+
+  it('即使子元素传入 block 覆盖了 flex，前景内容包装层仍保持 relative 与 z-10', () => {
+    render(
+      <AnimatedBackground enableHover fullWidth className="rounded-2xl bg-accent">
+        <a data-id="card" href="#card" className="block p-4">
+          <span>Summary title</span>
+        </a>
+      </AnimatedBackground>,
+    )
+
+    const link = screen.getByRole('link', { name: 'Summary title' })
+    const wrapper = screen.getByText('Summary title').parentElement
+
+    expect(link.className).toContain('block')
+    expect(wrapper?.className).toContain('relative')
+    expect(wrapper?.className).toContain('z-10')
+  })
 })
