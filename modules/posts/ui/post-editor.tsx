@@ -110,6 +110,7 @@ export function PostEditor({
   const headerRef = useRef<HTMLElement>(null)
   const markdownEditorRef = useRef<MarkdownEditorHandle>(null)
   const lastRefreshedRevisionRef = useRef<number | null>(initial?.revisionId ?? null)
+  const pendingMermaidSyncRef = useRef<Promise<void> | null>(null)
 
   const [pendingDeleteCopySessionId, setPendingDeleteCopySessionId] = useState<string | null>(null)
   const [exitConfirmOpen, setExitConfirmOpen] = useState(false)
@@ -239,6 +240,14 @@ export function PostEditor({
     if (!onExitInline) return
     if (!snapshot.manualBusy && snapshot.pending === null && snapshot.localStatus !== 'failed') {
       await session.flushLocal()
+      if (pendingMermaidSyncRef.current) {
+        await Promise.race([
+          pendingMermaidSyncRef.current,
+          new Promise<void>(resolve => {
+            window.setTimeout(resolve, 4_000)
+          }),
+        ])
+      }
       onExitInline()
       return
     }
@@ -269,25 +278,35 @@ export function PostEditor({
     return () => window.removeEventListener('keydown', handleSaveShortcut)
   }, [blocked, session])
 
-  // 当保存或发布确认且正文含 Mermaid 代码块时，在作者浏览器端预渲染清洗后的亮/暗双版静态 SVG 落库，使公开阅读页 0KB 运行时且 0 CLS
+  // 当保存或发布确认且正文含 Mermaid 代码块时，在作者浏览器端预渲染清洗后的亮/暗双版静态 SVG 落库，使公开阅读页 0KB 运行时且 0 CLS。
+  // 不在组件卸载时取消进行中的落库任务，并在落库成功后主动刷新路由以防立即退出编辑导致旧缓存残留。
   const lastPrerenderedOperationRef = useRef<string | null>(null)
   useEffect(() => {
     if (!lastConfirmed || lastConfirmed.operationId === lastPrerenderedOperationRef.current) return
     if (extractMermaidBlocks(lastConfirmed.content.body).length === 0) return
     lastPrerenderedOperationRef.current = lastConfirmed.operationId
-    let cancelled = false
-    void prerenderMermaidBlocks(lastConfirmed.content.body)
-      .then(svgs => {
-        if (cancelled || Object.keys(svgs).length === 0) return
-        return savePostMermaidSvgsAction({ postId: snapshot.postId, svgs })
+
+    const targetPostId = snapshot.postId
+    const targetBody = lastConfirmed.content.body
+    const syncTask = prerenderMermaidBlocks(targetBody)
+      .then(async svgs => {
+        if (Object.keys(svgs).length === 0) return
+        const result = await savePostMermaidSvgsAction({ postId: targetPostId, svgs })
+        if (result.status === 'success') {
+          router.refresh()
+        }
       })
       .catch(() => {
-        // 预渲染失败不影响文章保存与发布，公开页自动回退源码块。
+        // 预渲染失败不影响文章保存与发布，公开页自动走按需兜底渲染。
       })
-    return () => {
-      cancelled = true
-    }
-  }, [lastConfirmed, snapshot.postId])
+      .finally(() => {
+        if (pendingMermaidSyncRef.current === syncTask) {
+          pendingMermaidSyncRef.current = null
+        }
+      })
+
+    pendingMermaidSyncRef.current = syncTask
+  }, [lastConfirmed, router, snapshot.postId])
   const confirmedCurrent = lastConfirmed && samePostContent(content, lastConfirmed.content)
   const errorMessage = feedback && (feedback.status === 'error' || feedback.status === 'invalid') ? feedback.message : null
   const serverLabel = {

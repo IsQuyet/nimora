@@ -448,3 +448,77 @@ test('公开 Markdown 多语言高亮并安全渲染，不请求 WASM', async ({
   await publicPage.setViewportSize({ width: 390, height: 844 })
   await publicPage.screenshot({ path: testInfo.outputPath('multilingual-public-mobile.png'), fullPage: true })
 })
+
+test('Mermaid 方案 B：缺缓存时按需懒加载兜底出图，编辑器发布并立即退出稳定落库后公开页零 Mermaid JS 分包请求', async ({
+  browser,
+  page,
+  runtime,
+}) => {
+  const mermaidPost = await withWritingStore(runtime, async writer => {
+    const draft = await createTestDraft(writer, {
+      title: 'Mermaid Scheme B Proof',
+      description: 'Verify lazy fallback and zero-JS static cache.',
+      body: ['## Diagram', '', '```mermaid', 'flowchart LR', '  A[Write] --> B[Publish]', '```'].join('\n'),
+    })
+    return publishTestDraft(writer, draft)
+  })
+
+  async function inspectPublicMermaidVisit(url: string) {
+    const freshContext = await browser.newContext()
+    const freshPage = await freshContext.newPage()
+    const scriptUrls: string[] = []
+    const mermaidChunks: string[] = []
+    const pendingChecks: Array<Promise<void>> = []
+
+    freshPage.on('response', response => {
+      if (response.request().resourceType() !== 'script') return
+      const reqUrl = response.url()
+      scriptUrls.push(reqUrl)
+      if (/mermaid/i.test(reqUrl)) {
+        mermaidChunks.push(reqUrl)
+        return
+      }
+      pendingChecks.push(
+        response
+          .text()
+          .then(text => {
+            if (/mermaidAPI|Diagram could not be rendered|suppressErrorRendering/i.test(text)) {
+              mermaidChunks.push(reqUrl)
+            }
+          })
+          .catch(() => {}),
+      )
+    })
+
+    await freshPage.goto(url)
+    await expect(freshPage.locator('img[alt="Mermaid diagram"]').first()).toBeVisible({ timeout: 15_000 })
+    await freshPage.waitForLoadState('networkidle')
+    await Promise.all(pendingChecks)
+    const imgCount = await freshPage.locator('img[alt="Mermaid diagram"]').count()
+    const firstSrc = await freshPage.locator('img[alt="Mermaid diagram"]').first().getAttribute('src')
+    await freshContext.close()
+    return { imgCount, firstSrc, scriptUrls, mermaidChunks }
+  }
+
+  // 1. 刚通过服务端 Seed/写入、尚未进编辑器保存的文章（post_mermaid_svgs 为空）：公开页按需懒加载渲染出图
+  const uncachedVisit = await inspectPublicMermaidVisit(`${runtime.origin}/blog/${mermaidPost.id}`)
+  expect(uncachedVisit.firstSrc).toContain('data:image/svg+xml;charset=utf-8,')
+  expect(uncachedVisit.mermaidChunks.length).toBeGreaterThan(0)
+
+  // 2. 管理员进入就地编辑，点发布后立刻点「退出编辑」：预渲染 SVG 落库不得被卸载掐断，且返回阅读态立即可见静态双版图
+  await page.goto(runtime.origin)
+  await signIn(page, runtime.origin)
+  await page.goto(`${runtime.origin}/blog/${mermaidPost.id}`)
+  await page.getByRole('button', { name: 'Edit inline', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Exit editing', exact: true })).toBeVisible()
+  await uploadPost(page, 'publish')
+  await expect(page.getByText('Post published.', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Exit editing', exact: true }).click()
+  await expect(page.locator('img[alt="Mermaid diagram"]')).toHaveCount(2)
+
+  // 3. 全新访客浏览器上下文访问已命中 post_mermaid_svgs 缓存的文章：直接呈现双主题静态图且 0 Mermaid JS 分包请求
+  const cachedVisit = await inspectPublicMermaidVisit(`${runtime.origin}/blog/${mermaidPost.id}`)
+  expect(cachedVisit.imgCount).toBe(2)
+  expect(cachedVisit.firstSrc).toContain('data:image/svg+xml;charset=utf-8,')
+  expect(cachedVisit.mermaidChunks).toEqual([])
+})

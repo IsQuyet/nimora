@@ -1,8 +1,14 @@
 'use client'
 
 import { isValidElement, type ComponentPropsWithoutRef, type ReactNode } from 'react'
+import dynamic from 'next/dynamic'
 import { hashMermaidSource, toMermaidSvgDataUri, type MermaidSvgMap } from '../mermaid-static'
 import { CodeBlock } from './code-block'
+
+const LazyMermaidDiagram = dynamic(
+  () => import('./mermaid-diagram').then(module => module.MermaidDiagram),
+  { ssr: false },
+)
 
 type MarkdownPreProps = ComponentPropsWithoutRef<'pre'> & {
   'data-language'?: string
@@ -17,19 +23,21 @@ function textOf(node: ReactNode): string {
 }
 
 /**
- * 正文里 `<pre>` 的统一入口：
- * - 若 `mermaid` 围栏已有后台预渲染的亮/暗静态 SVG，直接输出零 JS、零 CLS 静态图；
- * - 否则（如 CLI 导入或未预渲染）自动降级为带复制按钮的高亮源码块，公开阅读页永不加载 `mermaid` 运行时。
+ * 正文里 `<pre>` 的统一入口（方案 B：静态缓存优先 + 缺缓存按需懒加载兜底）：
+ * - 命中 `post_mermaid_svgs` 预渲染亮/暗 SVG 缓存时，直接输出双主题 `<img>` 沙箱，绝不挂载或下载 `mermaid` 客户端分包；
+ * - 仅当数据库缺失缓存（如 Seed 示例文章、导入或 AI 起草尚未进编辑器保存）时，通过 `next/dynamic` 按需在客户端安全沙箱中渲染兜底。
  */
 export function MarkdownPre({ mermaidSvgs, ...props }: MarkdownPreProps) {
   const block = <CodeBlock {...props} />
   if (props['data-language']?.trim().toLowerCase() !== 'mermaid') return block
 
   const source = textOf(props.children).trim()
-  if (!source || !mermaidSvgs) return block
+  if (!source) return block
 
-  const pair = mermaidSvgs[hashMermaidSource(source)]
-  if (!pair) return block
+  const pair = mermaidSvgs?.[hashMermaidSource(source)]
+  if (!pair) {
+    return <LazyMermaidDiagram source={source} fallback={block} />
+  }
 
   return (
     <figure

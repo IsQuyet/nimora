@@ -45,13 +45,17 @@ describe('Mermaid 图表渲染', () => {
     expect(mermaid.render).not.toHaveBeenCalled()
   })
 
-  it('公开阅读页在无预渲染缓存时（如 CLI 导入）自动降级为高亮源码块且不加载 mermaid', async () => {
+  it('公开阅读页在无预渲染缓存时（如 Seed 或 CLI 导入）按需懒加载客户端安全沙箱渲染兜底', async () => {
+    mermaid.render.mockResolvedValue({ svg: '<svg data-theme="fallback-diagram"></svg>' })
     const { container } = render(await MarkdownContent({ source: `前文\n\n${diagramMarkdown}\n\n后文 **加粗**` }))
 
-    expect(screen.queryByRole('img', { name: 'Mermaid diagram' })).toBeNull()
-    expect(container.querySelector('pre code')?.textContent?.trimEnd()).toBe(diagramSource)
     expect(container.querySelector('strong')?.textContent).toBe('加粗')
-    expect(mermaid.render).not.toHaveBeenCalled()
+    await waitFor(() => {
+      const img = screen.getByRole('img', { name: 'Mermaid diagram' })
+      expect(img.getAttribute('src')).toContain('data:image/svg+xml;charset=utf-8,')
+      expect(img.getAttribute('src')).toContain('fallback-diagram')
+    })
+    expect(mermaid.render).toHaveBeenCalledTimes(1)
   })
 
   it('其他语言的代码块与空 mermaid 围栏保持普通代码块', async () => {
