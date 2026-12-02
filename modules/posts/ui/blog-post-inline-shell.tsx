@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState, type ComponentType, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import Link from 'next/link'
 import { ChevronLeftIcon } from 'lucide-react'
 import { MobileDock, MobileDockDivider } from '@/components/layout/mobile-dock'
@@ -8,10 +8,12 @@ import { Panes } from '@/components/layout/panes'
 import { Button } from '@/components/ui/button'
 import { formatDate, useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
+import { authClient } from '@/modules/auth/client'
+import { isAdminViewer, type ViewerSessionShape } from '@/modules/auth/model'
 import type { MarkdownHeading } from '@/modules/markdown/headings'
 import { TableOfContents } from '@/modules/markdown/ui/toc'
 import type { DraftPost, PostContent } from '../model'
-import { readDraftAction } from '../server/actions/writing'
+import { readDraftAction, savePostMermaidSvgsAction } from '../server/actions/writing'
 import type { InlinePostLoaderProps } from './inline-post-loader'
 import {
   CopyLinkDockButton,
@@ -26,6 +28,7 @@ type BlogPostInlineShellProps = {
   publishedAt: string
   publishedContent: PostContent
   showDiffGutter?: boolean
+  hasMissingMermaidCache?: boolean
   headings: MarkdownHeading[]
   articleSlot: ReactNode
   commentsSlot: ReactNode
@@ -59,6 +62,7 @@ export function BlogPostInlineShell({
   publishedAt,
   publishedContent,
   showDiffGutter = true,
+  hasMissingMermaidCache = false,
   headings,
   articleSlot,
   commentsSlot,
@@ -66,10 +70,32 @@ export function BlogPostInlineShell({
   commentDockSlot,
 }: BlogPostInlineShellProps) {
   const { locale, t } = useI18n()
+  const session = authClient.useSession()
+  const isAdmin = isAdminViewer(session.data as ViewerSessionShape | null | undefined)
   const headerRef = useRef<HTMLElement>(null)
   const articleWrapperRef = useRef<HTMLDivElement>(null)
+  const backfilledMermaidKeyRef = useRef<string | null>(null)
   const [inlineState, setInlineState] = useState<InlinePhaseState>({ phase: 'reading' })
   const [loadError, setLoadError] = useState<string | null>(null)
+
+  // 当缺缓存的 Mermaid 文章被管理员以普通阅读态浏览时，静默按需预渲染亮/暗双版 SVG 并通过受 withAdmin 鉴权的 Action 幂等回填；
+  // 普通匿名访客永不进入此分支，不发任何写请求。
+  useEffect(() => {
+    if (!hasMissingMermaidCache || !isAdmin || inlineState.phase !== 'reading') return
+    const key = `${postId}\0${publishedContent.body}`
+    if (backfilledMermaidKeyRef.current === key) return
+    backfilledMermaidKeyRef.current = key
+
+    void import('@/modules/markdown/ui/mermaid-prerender')
+      .then(({ prerenderMermaidBlocks }) => prerenderMermaidBlocks(publishedContent.body))
+      .then(svgs => {
+        if (Object.keys(svgs).length === 0) return
+        return savePostMermaidSvgsAction({ postId, svgs })
+      })
+      .catch(() => {
+        // 静默兜底：回填失败不影响当前页面图表正常展示。
+      })
+  }, [hasMissingMermaidCache, inlineState.phase, isAdmin, postId, publishedContent.body])
 
   async function enterInlineEdit() {
     if (inlineState.phase === 'loading') return

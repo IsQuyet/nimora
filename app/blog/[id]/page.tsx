@@ -12,6 +12,7 @@ import {
 } from '@/modules/comments/ui/post-comments'
 import { MarkdownContent } from '@/modules/markdown/server/content'
 import { extractMarkdownHeadings } from '@/modules/markdown/headings'
+import { extractMermaidBlocks, hashMermaidSource } from '@/modules/markdown/mermaid-static'
 import { MarkdownProse } from '@/modules/markdown/ui/prose'
 import { getBlogPost, getBlogPostMermaidSvgs } from '@/modules/posts/server/public'
 import { BlogPostInlineShell } from '@/modules/posts/ui/blog-post-inline-shell'
@@ -48,6 +49,9 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
     getRequestLocale(),
     getSiteShell(),
   ])
+  const hasMissingMermaidCache = extractMermaidBlocks(post.body).some(
+    block => !mermaidSvgs[hashMermaidSource(block)],
+  )
 
   return (
     <>
@@ -58,6 +62,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
             postId={post.id}
             publishedAt={post.publishedAt}
             showDiffGutter={site.editorDiffGutter !== false}
+            hasMissingMermaidCache={hasMissingMermaidCache}
             publishedContent={{
               title: post.title,
               description: post.description,

@@ -522,3 +522,75 @@ test('Mermaid 方案 B：缺缓存时按需懒加载兜底出图，编辑器发�
   expect(cachedVisit.firstSrc).toContain('data:image/svg+xml;charset=utf-8,')
   expect(cachedVisit.mermaidChunks).toEqual([])
 })
+
+test('管理员普通浏览缺缓存的 Mermaid 文章自动幂等回填 SVG，随后匿名访客零 Mermaid JS 分包直出静态图', async ({
+  browser,
+  page,
+  runtime,
+}) => {
+  const uncachedPost = await withWritingStore(runtime, async writer => {
+    const draft = await createTestDraft(writer, {
+      title: 'Mermaid Admin Passive Backfill',
+      description: 'Verify passive admin read backfill and guest zero-JS static render.',
+      body: ['## Flow', '', '```mermaid', 'flowchart LR', '  Seed --> Backfill --> Static', '```'].join('\n'),
+    })
+    return publishTestDraft(writer, draft)
+  })
+
+  // 1. 匿名访客首次访问缺缓存文章：纯只读懒加载渲染，绝不发送任何 POST 写请求
+  const guestBeforeCtx = await browser.newContext()
+  const guestBeforePage = await guestBeforeCtx.newPage()
+  const guestPostRequests: string[] = []
+  guestBeforePage.on('request', req => {
+    if (req.method() === 'POST') guestPostRequests.push(req.url())
+  })
+  await guestBeforePage.goto(`${runtime.origin}/blog/${uncachedPost.id}`)
+  await expect(guestBeforePage.locator('img[alt="Mermaid diagram"]').first()).toBeVisible({ timeout: 15_000 })
+  await guestBeforePage.waitForLoadState('networkidle')
+  expect(guestPostRequests).toEqual([])
+  await guestBeforeCtx.close()
+
+  // 2. 管理员以普通阅读态访问（不点就地编辑、不进后台）：触发受 withAdmin 鉴权的自动幂等回填落库
+  await page.goto(runtime.origin)
+  await signIn(page, runtime.origin)
+  const backfillPostPromise = page.waitForResponse(
+    res =>
+      res.request().method() === 'POST' &&
+      res.url().includes(`/blog/${uncachedPost.id}`) &&
+      res.status() === 200,
+    { timeout: 20_000 },
+  )
+  await page.goto(`${runtime.origin}/blog/${uncachedPost.id}`)
+  await expect(page.locator('img[alt="Mermaid diagram"]').first()).toBeVisible({ timeout: 15_000 })
+  await backfillPostPromise
+
+  // 3. 随后全新匿名访客访问同一文章：直接命中静态 SVG 缓存（2 个双主题 <img>）且 0 个 Mermaid JS 分包请求
+  const guestAfterCtx = await browser.newContext()
+  const guestAfterPage = await guestAfterCtx.newPage()
+  const mermaidChunks: string[] = []
+  const pendingChecks: Array<Promise<void>> = []
+  guestAfterPage.on('response', response => {
+    if (response.request().resourceType() !== 'script') return
+    const reqUrl = response.url()
+    if (/mermaid/i.test(reqUrl)) {
+      mermaidChunks.push(reqUrl)
+      return
+    }
+    pendingChecks.push(
+      response
+        .text()
+        .then(text => {
+          if (/mermaidAPI|Diagram could not be rendered|suppressErrorRendering/i.test(text)) {
+            mermaidChunks.push(reqUrl)
+          }
+        })
+        .catch(() => {}),
+    )
+  })
+  await guestAfterPage.goto(`${runtime.origin}/blog/${uncachedPost.id}`)
+  await expect(guestAfterPage.locator('img[alt="Mermaid diagram"]')).toHaveCount(2)
+  await guestAfterPage.waitForLoadState('networkidle')
+  await Promise.all(pendingChecks)
+  expect(mermaidChunks).toEqual([])
+  await guestAfterCtx.close()
+})

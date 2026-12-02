@@ -15,7 +15,7 @@ type RenderResult = { key: string; svg?: string }
 let mermaidRenderCounter = 0
 let mermaidRenderQueue: Promise<unknown> = Promise.resolve()
 
-function enqueueMermaidRender<T>(task: () => Promise<T>): Promise<T> {
+export function enqueueMermaidRender<T>(task: () => Promise<T>): Promise<T> {
   const next = mermaidRenderQueue.then(task, task)
   mermaidRenderQueue = next.catch(() => {})
   return next
