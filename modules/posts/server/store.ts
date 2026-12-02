@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, sql } from 'drizzle-orm'
+import { and, asc, count, desc, eq, ilike, or, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import type { AppDatabase } from '@/lib/server/database'
 import { revisionHistoryQuerySchema, REVISION_PAGE_SIZE, type PostRevisionHistory, type RevisionHistoryQuery } from '../history'
@@ -239,22 +239,51 @@ export type PublishedPostSearchDocument = {
   id: string
   title: string
   description: string
+  category: string
+  tags: string[]
   body: string
   publishedAt: string
 }
 
-/** 查询所有公开版本文章及其正文，供跨内容站内检索使用。 */
-export async function listPublishedPostDocuments(database: Pick<AppDatabase, 'select'>): Promise<PublishedPostSearchDocument[]> {
+function escapeSqlLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, '\\$&')
+}
+
+/** 查询匹配检索词的公开版本文章，将词条过滤下推到 PostgreSQL 避免每次全表拉取正文。 */
+export async function listPublishedPostDocuments(
+  database: Pick<AppDatabase, 'select'>,
+  options: { terms?: string[]; limit?: number } = {},
+): Promise<PublishedPostSearchDocument[]> {
   const effectivePublishedAt = sql<string>`coalesce(${postRevisions.customPublishedAt}, ${postPublications.publishedAt})`
-  return database.select({
-    id: posts.id,
-    title: postRevisions.title,
-    description: postRevisions.description,
-    body: postRevisions.body,
-    publishedAt: effectivePublishedAt,
-  }).from(posts)
+  const terms = (options.terms ?? []).filter(Boolean).slice(0, 8)
+  const limit = Math.min(Math.max(options.limit ?? 200, 1), 500)
+
+  const termPredicates = terms.map(term => {
+    const pattern = `%${escapeSqlLikePattern(term)}%`
+    return or(
+      ilike(postRevisions.title, pattern),
+      ilike(postRevisions.description, pattern),
+      ilike(postRevisions.body, pattern),
+      ilike(postRevisions.category, pattern),
+      sql`array_to_string(${postRevisions.tags}, ' ') ilike ${pattern} escape '\\'`,
+    )
+  })
+
+  const query = database
+    .select({
+      id: posts.id,
+      title: postRevisions.title,
+      description: postRevisions.description,
+      category: postRevisions.category,
+      tags: postRevisions.tags,
+      body: postRevisions.body,
+      publishedAt: effectivePublishedAt,
+    })
+    .from(posts)
     .innerJoin(postPublished, eq(postPublished.postId, posts.id))
     .innerJoin(postPublications, eq(postPublications.id, postPublished.publicationId))
     .innerJoin(postRevisions, eq(postRevisions.id, postPublications.revisionId))
-    .orderBy(desc(effectivePublishedAt), asc(posts.id))
+
+  const filtered = termPredicates.length > 0 ? query.where(and(...termPredicates)) : query
+  return filtered.orderBy(desc(effectivePublishedAt), asc(posts.id)).limit(limit)
 }

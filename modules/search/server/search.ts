@@ -1,7 +1,7 @@
 import type { AppDatabase } from '@/lib/server/database'
 import { createGalleryStore } from '@/modules/gallery/server/store'
 import { listPublishedPostDocuments } from '@/modules/posts/server/store'
-import { executeSiteSearch } from '../engine'
+import { executeSiteSearch, parseSearchTerms } from '../engine'
 import { searchQuerySchema, type SearchResponse } from '../model'
 
 export type SearchQueryInput = {
@@ -18,7 +18,8 @@ export async function searchSiteDatabase(database: AppDatabase, input: SearchQue
     limit: input.limit ?? undefined,
   })
 
-  if (!parsed.q) {
+  const terms = parseSearchTerms(parsed.q)
+  if (terms.length === 0) {
     return {
       query: '',
       scope: parsed.scope,
@@ -29,10 +30,9 @@ export async function searchSiteDatabase(database: AppDatabase, input: SearchQue
     }
   }
 
-  const [posts, gallery] = await Promise.all([
-    listPublishedPostDocuments(database),
-    createGalleryStore(database).listPublished(),
-  ])
+  // 顺序读取以兼容 PGlite 单连接约束，同时通过 SQL 词条过滤下推减少正文加载量
+  const posts = await listPublishedPostDocuments(database, { terms })
+  const gallery = await createGalleryStore(database).listPublished()
 
   return executeSiteSearch({
     query: parsed.q,

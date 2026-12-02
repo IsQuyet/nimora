@@ -14,6 +14,8 @@ export type SearchablePost = {
   id: string
   title: string
   description: string
+  category?: string
+  tags?: string[]
   body: string
   publishedAt: string
 }
@@ -41,17 +43,19 @@ export function parseSearchTerms(rawQuery: string): string[] {
   return terms
 }
 
-/** 剥离 Markdown 控制语法与站内媒体地址，仅保留可读文本参与检索和摘录。 */
+/** 剥离 Markdown 控制语法、引用定义与站内媒体地址，保留可读文本与代码标识符参与检索和摘录。 */
 export function stripMarkdownForSearch(markdown: string): string {
   return markdown
     .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/^\s{0,3}\[[^\]]+\]:\s*\S+.*$/gm, ' ')
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/```[^\n]*\n([\s\S]*?)```/g, ' $1 ')
     .replace(/~~~[^\n]*\n([\s\S]*?)~~~/g, ' $1 ')
     .replace(/`([^`]*)`/g, '$1')
     .replace(/^\s{0,3}(?:#{1,6}\s+|>\s+|(?:[-*+]|\d+\.)\s+)/gm, '')
-    .replace(/[*_~]+/g, '')
+    .replace(/[*~]+/g, '')
+    .replace(/(^|[\s(])_+|_+($|[\s).,!?;:])/g, '$1$2')
     .replace(/\s+/g, ' ')
     .trim()
 }
@@ -211,7 +215,12 @@ export function executeSiteSearch({
   const postHits: SearchPostHit[] = []
   for (const post of posts) {
     const plainBody = stripMarkdownForSearch(post.body)
-    const score = scoreTextFields(queryLower, termsLower, post.title, [post.description], plainBody)
+    const secondaryFields = [
+      post.description,
+      post.category ?? '',
+      ...(post.tags ?? []),
+    ].filter(Boolean)
+    const score = scoreTextFields(queryLower, termsLower, post.title, secondaryFields, plainBody)
     if (score === null) continue
 
     const descMatched = collectMatches(post.description, terms).length > 0

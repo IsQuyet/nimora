@@ -28,35 +28,43 @@ export function BlogPostList({
       >
         {posts.map(post => (
           <li key={post.id} data-id={post.id} className="group -mx-3 rounded-2xl">
-            <Link
-              href={routes.post(post.id)}
-              className="block w-full rounded-2xl px-3 py-5 outline-offset-2 outline-ring focus-visible:outline-2"
-            >
+            <div className="relative w-full rounded-2xl px-3 py-5 outline-offset-2 outline-ring has-[h2_a:focus-visible]:outline-2">
               <div className="canvas-grid gap-y-3">
                 <div className="col-span-full flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm text-muted-foreground md:col-span-2 md:flex-col md:pt-0.5">
                   <time dateTime={post.publishedAt}>
                     {formatDate(post.publishedAt, locale)}
                   </time>
                   {post.category && (
-                    <span className="inline-flex w-fit rounded-full border border-border px-2.5 py-0.5 text-xs text-muted-foreground">
+                    <Link
+                      href={routes.searchWith(post.category, 'posts')}
+                      className="relative z-10 inline-flex w-fit rounded-full border border-border px-2.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
+                    >
                       {post.category}
-                    </span>
+                    </Link>
                   )}
                 </div>
                 <div className="col-span-full space-y-2 md:col-span-8">
-                  <h2 className="font-medium text-foreground">{post.title}</h2>
+                  <h2 className="font-medium text-foreground">
+                    <Link
+                      href={routes.post(post.id)}
+                      className="outline-none after:absolute after:inset-0 after:rounded-2xl after:content-['']"
+                    >
+                      {post.title}
+                    </Link>
+                  </h2>
                   {post.description && (
                     <p className="text-sm leading-relaxed text-muted-foreground">{post.description}</p>
                   )}
                   {post.tags.length > 0 && (
                     <div className="flex flex-wrap gap-1.5 pt-0.5">
                       {post.tags.map(tag => (
-                        <span
+                        <Link
                           key={tag}
-                          className="rounded-full bg-muted px-2.5 py-0.5 text-xs text-muted-foreground"
+                          href={routes.searchWith(tag, 'posts')}
+                          className="relative z-10 rounded-full bg-muted px-2.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
                         >
                           #{tag}
-                        </span>
+                        </Link>
                       ))}
                     </div>
                   )}
@@ -71,7 +79,7 @@ export function BlogPostList({
                   </div>
                 )}
               </div>
-            </Link>
+            </div>
           </li>
         ))}
       </AnimatedBackground>

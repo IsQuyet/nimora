@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArchiveRestoreIcon, ExternalLinkIcon, HistoryIcon, Trash2Icon } from 'lucide-react'
+import { ArchiveRestoreIcon, DownloadIcon, ExternalLinkIcon, HistoryIcon, Trash2Icon } from 'lucide-react'
 import { AnimatedBackground } from '@/components/motion/animated-background'
 import {
   AlertDialog,
@@ -148,6 +148,14 @@ export function AdminPostList({
                           <HistoryIcon className="size-3.5" aria-hidden="true" />
                           <span>{t.posts.revisionHistory}</span>
                         </Link>
+                        <a
+                          href={routes.admin.postExport(post.id)}
+                          download
+                          className="relative z-10 inline-flex items-center gap-1 underline underline-offset-4 transition-colors hover:text-foreground"
+                        >
+                          <DownloadIcon className="size-3.5" aria-hidden="true" />
+                          <span>{t.common.export}</span>
+                        </a>
                         {post.status !== 'draft' && (
                           <Link
                             href={routes.post(post.id)}
