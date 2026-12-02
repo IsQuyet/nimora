@@ -969,11 +969,33 @@ export function MarkdownComparison({
     [customBaseline, formatDate, published, t.posts],
   )
 
-  const normalizedCompared = useMemo(() => postContentSchema.parse(compared), [compared])
-  const normalizedBaseline = useMemo(
-    () => (baselinePanelProps ? postContentSchema.parse(baselinePanelProps) : null),
-    [baselinePanelProps],
-  )
+  const normalizedCompared = useMemo(() => {
+    const parsed = postContentSchema.safeParse(compared)
+    if (parsed.success) return parsed.data
+    return {
+      title: compared.title ?? '',
+      description: compared.description ?? '',
+      body: compared.body ?? '',
+      category: compared.category ?? '',
+      tags: Array.isArray(compared.tags) ? compared.tags : [],
+      coverImage: compared.coverImage ?? '',
+      customPublishedAt: compared.customPublishedAt ?? null,
+    } satisfies PostContent
+  }, [compared])
+  const normalizedBaseline = useMemo(() => {
+    if (!baselinePanelProps) return null
+    const parsed = postContentSchema.safeParse(baselinePanelProps)
+    if (parsed.success) return parsed.data
+    return {
+      title: baselinePanelProps.title ?? '',
+      description: baselinePanelProps.description ?? '',
+      body: baselinePanelProps.body ?? '',
+      category: baselinePanelProps.category ?? '',
+      tags: Array.isArray(baselinePanelProps.tags) ? baselinePanelProps.tags : [],
+      coverImage: baselinePanelProps.coverImage ?? '',
+      customPublishedAt: baselinePanelProps.customPublishedAt ?? null,
+    } satisfies PostContent
+  }, [baselinePanelProps])
   const same = normalizedBaseline
     ? samePostContent(normalizedBaseline, normalizedCompared)
     : false

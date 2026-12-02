@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
 import { eq } from 'drizzle-orm'
 import type { AppDatabase } from '@/lib/server/database'
+import { validateOutboundEndpointUrl } from '@/lib/server/outbound-url'
 import { resolvePlatformEnvironment } from '@/lib/server/platform'
 import {
   decryptStoredSecret,
@@ -180,11 +181,25 @@ export async function testMediaStorageConnection(
       : { ok: false, message: 'Serverless 环境没有持久化本地盘，请切换为 S3 / R2 对象存储。' }
   }
 
+  if (input.endpoint) {
+    const checkedEndpoint = validateOutboundEndpointUrl(input.endpoint)
+    if (!checkedEndpoint.ok) {
+      return { ok: false, message: checkedEndpoint.message }
+    }
+  }
+
   const existing = await getRow(database)
   let secretAccessKey = input.secretAccessKey?.trim() || ''
   if (!secretAccessKey) {
     if (!existing?.encryptedSecretAccessKey) {
       return { ok: false, message: '请填写 Secret Access Key 后再测试连接。' }
+    }
+    const storedEndpoint = (existing.endpoint ?? '').trim()
+    if ((input.endpoint ?? '').trim() !== storedEndpoint) {
+      return {
+        ok: false,
+        message: '更改 Endpoint 后请重新填写 Secret Access Key 或先保存配置再测试连接。',
+      }
     }
     try {
       secretAccessKey = decryptStoredSecret(

@@ -64,7 +64,7 @@ export type SiteEnvironmentStatus = {
 
 function isSafeLink(value: string) {
   if (!value) return false
-  if (value.startsWith('/') || value.startsWith('#')) return true
+  if ((value.startsWith('/') && !value.startsWith('//')) || value.startsWith('#')) return true
   try {
     const parsed = new URL(value)
     return parsed.protocol === 'http:' || parsed.protocol === 'https:'
@@ -132,13 +132,28 @@ export const workExperienceEntrySchema = z.object({
   link: safeLinkSchema,
 }).strict()
 
-function ensureUniqueIds(items: ReadonlyArray<{ id: string }>, pathKey: 'projects' | 'workExperience', context: z.RefinementCtx) {
+function ensureUniqueEntryIds(
+  projects: ReadonlyArray<{ id: string }>,
+  workExperience: ReadonlyArray<{ id: string }>,
+  context: z.RefinementCtx,
+) {
   const seen = new Set<string>()
-  for (const item of items) {
+  for (const item of projects) {
     if (seen.has(item.id)) {
       context.addIssue({
         code: 'custom',
-        path: [pathKey],
+        path: ['projects'],
+        message: `Duplicate entry ID "${item.id}".`,
+      })
+      return
+    }
+    seen.add(item.id)
+  }
+  for (const item of workExperience) {
+    if (seen.has(item.id)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['workExperience'],
         message: `Duplicate entry ID "${item.id}".`,
       })
       return
@@ -153,8 +168,7 @@ export const siteConfigInputSchema = z.object({
   projects: z.array(projectEntrySchema).max(50),
   workExperience: z.array(workExperienceEntrySchema).max(50),
 }).strict().superRefine((value, context) => {
-  ensureUniqueIds(value.projects, 'projects', context)
-  ensureUniqueIds(value.workExperience, 'workExperience', context)
+  ensureUniqueEntryIds(value.projects, value.workExperience, context)
 })
 
 export const siteConfigBundleSchema = z.object({
@@ -164,8 +178,7 @@ export const siteConfigBundleSchema = z.object({
   projects: z.array(projectEntrySchema).max(50).default([]),
   workExperience: z.array(workExperienceEntrySchema).max(50).default([]),
 }).strict().superRefine((value, context) => {
-  ensureUniqueIds(value.projects, 'projects', context)
-  ensureUniqueIds(value.workExperience, 'workExperience', context)
+  ensureUniqueEntryIds(value.projects, value.workExperience, context)
 })
 
 export const bootstrapSeedStateSchema = z.object({

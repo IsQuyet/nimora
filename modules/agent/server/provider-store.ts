@@ -245,6 +245,14 @@ export async function probeAgentProviderModels(
       return { ok: false, models: [], message: '找不到对应的 AI 供应商记录。' }
     }
     if (!apiKey) {
+      const storedBaseUrl = (existing.baseUrl ?? '').trim()
+      if (baseUrl && baseUrl !== storedBaseUrl) {
+        return {
+          ok: false,
+          models: [],
+          message: '更改 Base URL 后请重新填写 API Key 或先保存供应商配置再测试连接。',
+        }
+      }
       try {
         apiKey = decryptStoredSecret(
           existing.encryptedApiKey,
@@ -430,11 +438,30 @@ export async function setDefaultAgentModel(database: AppDatabase, id: string): P
 }
 
 export async function deleteAgentModel(database: AppDatabase, id: string): Promise<boolean> {
-  const deleted = await database
-    .delete(agentModels)
-    .where(eq(agentModels.id, id))
-    .returning({ id: agentModels.id })
-  return deleted.length > 0
+  return database.transaction(async transaction => {
+    const [deleted] = await transaction
+      .delete(agentModels)
+      .where(eq(agentModels.id, id))
+      .returning({ id: agentModels.id, isDefault: agentModels.isDefault })
+    if (!deleted) return false
+
+    if (deleted.isDefault) {
+      const [fallback] = await transaction
+        .select({ id: agentModels.id })
+        .from(agentModels)
+        .where(eq(agentModels.enabled, true))
+        .orderBy(asc(agentModels.sortOrder), asc(agentModels.createdAt), asc(agentModels.id))
+        .limit(1)
+      if (fallback) {
+        await transaction
+          .update(agentModels)
+          .set({ isDefault: true })
+          .where(eq(agentModels.id, fallback.id))
+      }
+    }
+
+    return true
+  })
 }
 
 /** 按前端传入的模型标识（优先匹配模型记录 UUID，其次匹配 modelId，最后回退默认已启用模型）解析运行时模型与协议策略。 */

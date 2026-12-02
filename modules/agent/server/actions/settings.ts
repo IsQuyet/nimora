@@ -1,20 +1,22 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { z } from 'zod'
 import { getMessages } from '@/lib/i18n'
 import { getRequestLocale } from '@/lib/i18n/server'
 import { routes } from '@/lib/routes'
 import { withDatabase, type AppDatabase } from '@/lib/server/database'
 import { runAdminAction } from '@/modules/auth/server/admin-action'
 import { withAdmin } from '@/modules/auth/server/admin'
-import type {
-  AgentModelConfig,
-  AgentModelInput,
-  AgentProtocol,
-  AgentProviderInput,
-  AgentProviderPublic,
-  AgentQuotaPolicyInput,
-  AgentSettingsData,
+import {
+  agentProtocolSchema,
+  type AgentModelConfig,
+  type AgentModelInput,
+  type AgentProtocol,
+  type AgentProviderInput,
+  type AgentProviderPublic,
+  type AgentQuotaPolicyInput,
+  type AgentSettingsData,
 } from '../../model'
 import type { UpstreamModelDiscovery } from '../provider'
 import {
@@ -99,6 +101,13 @@ export async function deleteAgentProviderAction(providerId: string): Promise<Age
   })
 }
 
+const testAgentProviderSchema = z.object({
+  providerId: z.string().uuid().optional(),
+  protocol: agentProtocolSchema,
+  baseUrl: z.string().trim().max(500).optional(),
+  apiKey: z.string().trim().max(500).optional(),
+})
+
 export async function testAgentProviderAction(input: {
   providerId?: string
   protocol: AgentProtocol
@@ -106,7 +115,15 @@ export async function testAgentProviderAction(input: {
   apiKey?: string
 }): Promise<UpstreamModelDiscovery & { signInRequired?: boolean }> {
   const t = getMessages(await getRequestLocale())
-  const result = await withAdminAgentDatabase(database => probeAgentProviderModels(database, input))
+  const parsed = testAgentProviderSchema.safeParse(input)
+  if (!parsed.success) {
+    return {
+      ok: false,
+      models: [],
+      message: parsed.error.issues[0]?.message ?? 'Invalid provider test parameters.',
+    }
+  }
+  const result = await withAdminAgentDatabase(database => probeAgentProviderModels(database, parsed.data))
   if (!result.authorized) {
     return { ok: false, models: [], message: t.comments.adminRequired, signInRequired: true }
   }

@@ -3,6 +3,7 @@ import { createAnthropic } from '@ai-sdk/anthropic'
 import { createGoogleGenerativeAI } from '@ai-sdk/google'
 import { createOpenAI } from '@ai-sdk/openai'
 import type { LanguageModel } from 'ai'
+import { validateOutboundEndpointUrl } from '@/lib/server/outbound-url'
 import type { AgentProtocol } from '../model'
 
 const DEFAULT_BASE_URLS: Record<AgentProtocol, string> = {
@@ -133,10 +134,16 @@ export async function fetchUpstreamModels(
   }
 
   const endpoint = resolveModelsEndpoint(config.protocol, config.baseURL)
+  const checkedUrl = validateOutboundEndpointUrl(endpoint)
+  if (!checkedUrl.ok) {
+    return { ok: false, models: [], message: checkedUrl.message }
+  }
+
   try {
-    const response = await fetchImpl(endpoint, {
+    const response = await fetchImpl(checkedUrl.url.toString(), {
       method: 'GET',
       headers: buildModelsRequestHeaders(config.protocol, apiKey),
+      redirect: 'error',
       signal: AbortSignal.timeout(10_000),
       cache: 'no-store',
     })
