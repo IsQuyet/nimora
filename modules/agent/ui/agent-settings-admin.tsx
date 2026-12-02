@@ -8,6 +8,7 @@ import {
   CheckCircle2Icon,
   DownloadIcon,
   ExternalLinkIcon,
+  KeyRoundIcon,
   Loader2Icon,
   PencilIcon,
   PlugZapIcon,
@@ -50,6 +51,7 @@ import {
   deleteAgentModelAction,
   deleteAgentProviderAction,
   importAgentModelsAction,
+  reencryptStoredSecretsAction,
   resetTodayPublicUsageAction,
   saveAgentModelAction,
   saveAgentProviderAction,
@@ -680,6 +682,23 @@ export function AgentSettingsAdmin({
     setFeedback(null)
     try {
       const result = await unblockPublicIpAction(ip)
+      if (result.status === 'error') {
+        setFeedback({ status: 'error', message: result.message, signInRequired: result.signInRequired })
+        return
+      }
+      syncSettings(result.settings, result.message)
+    } catch {
+      reportUnexpectedError()
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  async function handleReencryptSecrets() {
+    setBusyKey('reencrypt-secrets')
+    setFeedback(null)
+    try {
+      const result = await reencryptStoredSecretsAction()
       if (result.status === 'error') {
         setFeedback({ status: 'error', message: result.message, signInRequired: result.signInRequired })
         return
@@ -1631,6 +1650,52 @@ export function AgentSettingsAdmin({
           </p>
         )}
       </section>
+
+      {/* 加密凭据与 AUTH_SECRET 密钥轮换 */}
+      {data.secretRotation && (
+        <section className="space-y-3">
+          <div className="space-y-1">
+            <h2 className="font-medium">{t.agentSettings.keyRotationHeading}</h2>
+            <p className="text-sm text-muted-foreground">{t.agentSettings.keyRotationDesc}</p>
+          </div>
+          <div className="space-y-3 rounded-2xl border p-5 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs text-muted-foreground sm:text-sm">
+                {t.agentSettings.keyRotationSummary(
+                  data.secretRotation.primaryKeyId ?? '—',
+                  data.secretRotation.currentSecrets,
+                  data.secretRotation.totalSecrets,
+                  data.secretRotation.legacySecrets,
+                  data.secretRotation.fallbackKeyCount,
+                )}
+              </p>
+              <Button
+                type="button"
+                size="sm"
+                variant={data.secretRotation.legacySecrets > 0 ? 'default' : 'outline'}
+                disabled={
+                  !data.secretRotation.encryptionReady ||
+                  data.secretRotation.totalSecrets === 0 ||
+                  busyKey === 'reencrypt-secrets'
+                }
+                onClick={() => void handleReencryptSecrets()}
+              >
+                {busyKey === 'reencrypt-secrets' ? (
+                  <Loader2Icon className="animate-spin" aria-hidden="true" />
+                ) : (
+                  <KeyRoundIcon aria-hidden="true" />
+                )}
+                {busyKey === 'reencrypt-secrets'
+                  ? t.agentSettings.keyRotationRunningBtn
+                  : t.agentSettings.keyRotationActionBtn}
+              </Button>
+            </div>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {t.agentSettings.keyRotationToolApprovalNote(data.secretRotation.hasDedicatedToolApprovalSecret)}
+            </p>
+          </div>
+        </section>
+      )}
 
       {/* 运行记录 */}
       <section className="space-y-3">

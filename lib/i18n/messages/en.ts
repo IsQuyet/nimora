@@ -440,6 +440,17 @@ export const enMessages = {
     unblockIpBtn: 'Unblock',
     noBlockedIps: 'No blocked IPs.',
     ipBlockedBadge: 'Blocked',
+    keyRotationHeading: 'Encrypted Secrets & AUTH_SECRET Rotation',
+    keyRotationDesc:
+      'AI provider keys, S3/R2 secret access keys, and comment webhook URLs are stored as AES-256-GCM ciphertexts. To rotate AUTH_SECRET safely: place the previous key in AUTH_SECRET_PREVIOUS, run re-encryption until legacy count reaches 0, then remove AUTH_SECRET_PREVIOUS.',
+    keyRotationSummary: (kid: string, current: number, total: number, legacy: number, fallback: number) =>
+      `Primary key ID ${kid} · Current v2 ${current}/${total} · Legacy needing re-encryption ${legacy} · Fallback keys configured ${fallback}`,
+    keyRotationActionBtn: 'Re-encrypt all secrets with primary AUTH_SECRET',
+    keyRotationRunningBtn: 'Re-encrypting…',
+    keyRotationToolApprovalNote: (dedicated: boolean) =>
+      dedicated
+        ? 'Dedicated TOOL_APPROVAL_SECRET is configured, so rotating AUTH_SECRET will not invalidate pending draft approvals. Existing login sessions will sign out and require re-authentication.'
+        : 'TOOL_APPROVAL_SECRET is not set separately (falls back to AUTH_SECRET). Rotating AUTH_SECRET invalidates active sessions and pending draft-approval cards (saved drafts are unaffected); set TOOL_APPROVAL_SECRET to decouple them.',
     signedInUsers: 'Signed-in users',
     noSignedInUsers: 'No signed-in users yet.',
     recentRuns: 'Recent runs',
@@ -1418,6 +1429,12 @@ export type Messages = {
     unblockIpBtn: string
     noBlockedIps: string
     ipBlockedBadge: string
+    keyRotationHeading: string
+    keyRotationDesc: string
+    keyRotationSummary: (kid: string, current: number, total: number, legacy: number, fallback: number) => string
+    keyRotationActionBtn: string
+    keyRotationRunningBtn: string
+    keyRotationToolApprovalNote: (dedicated: boolean) => string
     signedInUsers: string
     noSignedInUsers: string
     recentRuns: string

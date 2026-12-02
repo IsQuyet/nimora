@@ -3,9 +3,16 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { getAuthSecretPath } from '@/lib/server/data-paths'
 import { resolvePlatformEnvironment } from '@/lib/server/platform'
-import { decryptSecret, encryptSecret, maskSecret } from '@/lib/server/secret-box'
+import {
+  computeSecretKeyId,
+  decryptSecret,
+  encryptSecret,
+  inspectSecretCiphertext,
+  maskSecret,
+  type SecretCiphertextInspection,
+} from '@/lib/server/secret-box'
 
-export { maskSecret }
+export { maskSecret, type SecretCiphertextInspection }
 
 export function getAuthSecret() {
   const configured = process.env.AUTH_SECRET?.trim()
@@ -64,6 +71,17 @@ export function encryptStoredSecret(
     throw new Error('缺少 AUTH_SECRET，无法加密保存凭据。')
   }
   return encryptSecret(plaintext, masterSecret, context, options)
+}
+
+export function getPrimaryAuthKeyId(masterSecret: string | null = getAuthSecret()): string | null {
+  return masterSecret ? computeSecretKeyId(masterSecret) : null
+}
+
+export function inspectStoredSecretStatus(
+  ciphertext: string,
+  masterSecret: string | null = getAuthSecret(),
+): SecretCiphertextInspection {
+  return inspectSecretCiphertext(ciphertext, masterSecret)
 }
 
 /** 解密数据库里保存的第三方凭据（支持 v1 历史密文、v2 AAD 绑定及 AUTH_SECRET_PREVIOUS 密钥轮换回退）。 */

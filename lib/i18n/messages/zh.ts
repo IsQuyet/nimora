@@ -436,6 +436,17 @@ export const zhMessages: Messages = {
     unblockIpBtn: '解封',
     noBlockedIps: '当前没有被拉黑的 IP。',
     ipBlockedBadge: '已拉黑',
+    keyRotationHeading: '加密凭据与 AUTH_SECRET 密钥轮换',
+    keyRotationDesc:
+      'AI 供应商 API Key、S3/R2 Secret Access Key 与新评论 Webhook URL 均以 AES-256-GCM 密文存入 PostgreSQL。轮换 AUTH_SECRET 时请将旧密钥暂存于 AUTH_SECRET_PREVIOUS，执行重加密清零历史密文后再移除旧密钥。',
+    keyRotationSummary: (kid: string, current: number, total: number, legacy: number, fallback: number) =>
+      `当前主密钥指纹 ${kid} · 已对齐最新密文 ${current}/${total} · 待重加密历史密文 ${legacy} · 已配置回退密钥 ${fallback} 个`,
+    keyRotationActionBtn: '使用当前主密钥重加密全部凭据',
+    keyRotationRunningBtn: '正在重加密…',
+    keyRotationToolApprovalNote: (dedicated: boolean) =>
+      dedicated
+        ? '草稿审批签名已启用独立 TOOL_APPROVAL_SECRET，轮换 AUTH_SECRET 不会中断正在进行的审批；所有用户会话 Cookie 会随 AUTH_SECRET 轮换失效，重新登录即可。'
+        : '未单独配置 TOOL_APPROVAL_SECRET，草稿审批 HMAC 默认跟随 AUTH_SECRET：轮换 AUTH_SECRET 会使已有登录会话与尚未提交的审批卡片失效（已保存草稿不受影响），也可通过环境变量单独指定 TOOL_APPROVAL_SECRET 解耦。',
     signedInUsers: '已登录用户权限',
     noSignedInUsers: '暂无已登录用户记录。',
     recentRuns: '最近运行记录',

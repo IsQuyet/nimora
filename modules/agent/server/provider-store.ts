@@ -24,6 +24,7 @@ import {
   listBlockedPublicIps,
   listTopPublicIps,
 } from './quota-store'
+import { getSecretRotationSummary } from './reencrypt'
 import { listEnabledModelOptions } from './runtime-status'
 import { agentModels, agentProviders, agentRuns } from './schema'
 
@@ -142,6 +143,7 @@ export async function getAgentSettingsData(database: AppDatabase): Promise<Agent
   const todayGlobalUsage = await getTodayGlobalPublicUsage(database)
   const topPublicIps = await listTopPublicIps(database)
   const blockedIps = await listBlockedPublicIps(database)
+  const secretRotation = await getSecretRotationSummary(database)
 
   return {
     encryptionReady: hasEncryptionSecret(),
@@ -152,6 +154,7 @@ export async function getAgentSettingsData(database: AppDatabase): Promise<Agent
     todayGlobalUsage,
     topPublicIps,
     blockedIps,
+    secretRotation,
   }
 }
 

@@ -21,11 +21,54 @@ export type DecryptSecretOptions = {
   fallbackMasterSecrets?: readonly string[]
 }
 
-function computeKeyId(masterSecret: string): string {
+export function computeSecretKeyId(masterSecret: string): string {
   return createHash('sha256')
     .update(`nimora:kid:${masterSecret}`)
     .digest('base64url')
     .slice(0, 8)
+}
+
+export type SecretCiphertextInspection = {
+  version: 'v1' | 'v2' | 'unknown'
+  keyId: string | null
+  isPrimaryCurrent: boolean
+  needsReencryption: boolean
+}
+
+/**
+ * 检查数据库密文头部的版本与密钥短指纹，用于识别需要重加密的历史 `v1` 或旧 `AUTH_SECRET` 密文。
+ */
+export function inspectSecretCiphertext(
+  payload: string,
+  primaryMasterSecret: string | null | undefined,
+): SecretCiphertextInspection {
+  const segments = payload.split(':')
+  const version = segments[0]
+  if (version === SECRET_VERSION_V1 && segments.length === 4) {
+    return {
+      version: 'v1',
+      keyId: null,
+      isPrimaryCurrent: false,
+      needsReencryption: true,
+    }
+  }
+  if (version === SECRET_VERSION_V2 && segments.length === 5) {
+    const keyId = segments[1] || null
+    const expectedKid = primaryMasterSecret ? computeSecretKeyId(primaryMasterSecret) : null
+    const isPrimaryCurrent = Boolean(keyId && expectedKid && keyId === expectedKid)
+    return {
+      version: 'v2',
+      keyId,
+      isPrimaryCurrent,
+      needsReencryption: !isPrimaryCurrent,
+    }
+  }
+  return {
+    version: 'unknown',
+    keyId: null,
+    isPrimaryCurrent: false,
+    needsReencryption: true,
+  }
 }
 
 function deriveKey(masterSecret: string, context: string): Buffer {
@@ -66,7 +109,7 @@ export function encryptSecret(
   const tag = cipher.getAuthTag()
 
   if (useV2) {
-    const kid = options.keyId?.trim() || computeKeyId(masterSecret)
+    const kid = options.keyId?.trim() || computeSecretKeyId(masterSecret)
     return [
       SECRET_VERSION_V2,
       kid,
@@ -149,8 +192,8 @@ export function decryptSecret(
   const orderedCandidates =
     kid && candidates.length > 1
       ? [
-          ...candidates.filter(secret => computeKeyId(secret) === kid),
-          ...candidates.filter(secret => computeKeyId(secret) !== kid),
+          ...candidates.filter(secret => computeSecretKeyId(secret) === kid),
+          ...candidates.filter(secret => computeSecretKeyId(secret) !== kid),
         ]
       : candidates
 
