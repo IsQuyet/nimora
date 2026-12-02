@@ -184,9 +184,20 @@ export function validatePublicAgentRequest(
   return { ok: true, data: parsed.data }
 }
 
+export const adminLiveDraftSchema = z.object({
+  id: z.string().uuid(),
+  title: z.string().max(300),
+  description: z.string().max(1_000),
+  body: z.string().max(80_000),
+  revisionId: z.number().int().positive().nullable(),
+})
+
+export type AdminLiveDraftContext = z.infer<typeof adminLiveDraftSchema>
+
 const adminChatBaseSchema = z.object({
   conversationId: z.string().uuid().optional(),
   postId: z.string().uuid().nullable().optional(),
+  liveDraft: adminLiveDraftSchema.nullable().optional(),
   model: z.string().trim().min(1).max(160).optional(),
   messages: z.array(z.unknown()).min(1).max(ADMIN_AGENT_MAX_MESSAGES),
 })

@@ -228,31 +228,74 @@ export function computeLineDiff(before: string, after: string): LineDiffResult {
 
   const oldLines = before === '' ? [] : before.split('\n')
   const newLines = after === '' ? [] : after.split('\n')
-  const ops = computeLcsOps(oldLines, newLines, (a, b) => a === b, MAX_DIFF_MATRIX_CELLS)
+
+  // 先裁剪首尾公共前后缀，大幅缩小长文章局部编辑时的 LCS 矩阵规模，避免超 200 行直接退化
+  let prefixCount = 0
+  const maxPrefix = Math.min(oldLines.length, newLines.length)
+  while (prefixCount < maxPrefix && oldLines[prefixCount] === newLines[prefixCount]) {
+    prefixCount += 1
+  }
+
+  let suffixCount = 0
+  const maxSuffix = Math.min(oldLines.length - prefixCount, newLines.length - prefixCount)
+  while (
+    suffixCount < maxSuffix &&
+    oldLines[oldLines.length - 1 - suffixCount] === newLines[newLines.length - 1 - suffixCount]
+  ) {
+    suffixCount += 1
+  }
+
+  const oldMiddle = oldLines.slice(prefixCount, oldLines.length - suffixCount)
+  const newMiddle = newLines.slice(prefixCount, newLines.length - suffixCount)
+  const ops = computeLcsOps(oldMiddle, newMiddle, (a, b) => a === b, MAX_DIFF_MATRIX_CELLS)
+
+  const prefixLines: DiffLine[] = []
+  for (let i = 0; i < prefixCount; i++) {
+    prefixLines.push({
+      kind: 'context',
+      text: oldLines[i],
+      oldLine: i + 1,
+      newLine: i + 1,
+    })
+  }
+
+  const suffixLines: DiffLine[] = []
+  for (let i = 0; i < suffixCount; i++) {
+    const oldIndex = oldLines.length - suffixCount + i
+    const newIndex = newLines.length - suffixCount + i
+    suffixLines.push({
+      kind: 'context',
+      text: oldLines[oldIndex],
+      oldLine: oldIndex + 1,
+      newLine: newIndex + 1,
+    })
+  }
 
   if (!ops) {
     const fallback: DiffLine[] = [
-      ...oldLines.slice(0, 80).map((text, index) => ({
+      ...prefixLines,
+      ...oldMiddle.slice(0, 80).map((text, index) => ({
         kind: 'remove' as const,
         text,
-        oldLine: index + 1,
+        oldLine: prefixCount + index + 1,
       })),
-      ...newLines.slice(0, 80).map((text, index) => ({
+      ...newMiddle.slice(0, 80).map((text, index) => ({
         kind: 'add' as const,
         text,
-        newLine: index + 1,
+        newLine: prefixCount + index + 1,
       })),
+      ...suffixLines,
     ]
     return {
       lines: fallback,
-      added: newLines.length,
-      removed: oldLines.length,
+      added: newMiddle.length,
+      removed: oldMiddle.length,
       hasChanges: true,
-      truncated: oldLines.length > 80 || newLines.length > 80,
+      truncated: oldMiddle.length > 80 || newMiddle.length > 80,
     }
   }
 
-  const lines: DiffLine[] = []
+  const lines: DiffLine[] = [...prefixLines]
   let added = 0
   let removed = 0
 
@@ -260,26 +303,27 @@ export function computeLineDiff(before: string, after: string): LineDiffResult {
     if (op.kind === 'context') {
       lines.push({
         kind: 'context',
-        text: oldLines[op.oldIndex],
-        oldLine: op.oldIndex + 1,
-        newLine: op.newIndex + 1,
+        text: oldMiddle[op.oldIndex],
+        oldLine: prefixCount + op.oldIndex + 1,
+        newLine: prefixCount + op.newIndex + 1,
       })
     } else if (op.kind === 'remove') {
       lines.push({
         kind: 'remove',
-        text: oldLines[op.oldIndex],
-        oldLine: op.oldIndex + 1,
+        text: oldMiddle[op.oldIndex],
+        oldLine: prefixCount + op.oldIndex + 1,
       })
       removed += 1
     } else {
       lines.push({
         kind: 'add',
-        text: newLines[op.newIndex],
-        newLine: op.newIndex + 1,
+        text: newMiddle[op.newIndex],
+        newLine: prefixCount + op.newIndex + 1,
       })
       added += 1
     }
   }
+  lines.push(...suffixLines)
 
   return { lines, added, removed, hasChanges: added > 0 || removed > 0 }
 }

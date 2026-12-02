@@ -243,6 +243,12 @@ export function createAdminAgentTools({
             message: '更新已有草稿前请先调用 read_post_draft 获取最新 revisionId 并传入 expectedRevisionId。',
           }
         }
+        if (body.includes('...(正文已截断')) {
+          return {
+            status: 'invalid',
+            message: '检测到正文中包含截断占位标记，已拒绝整篇覆盖保存以免丢失长文章后半段内容。',
+          }
+        }
 
         const isCreating = postId === null
         const targetPostId = postId ?? deterministicUuid(`nimora:agent-post:${toolCallId}`)

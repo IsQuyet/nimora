@@ -145,6 +145,7 @@ export class WritingSession {
   private recoveryGate = false
   private needsList = false
   private needsCheck = false
+  private acceptCleanRemoteOnCheck = false
   private sending = false
   private checking = false
   private switching = false
@@ -273,9 +274,10 @@ export class WritingSession {
     else void this.pump()
   }
 
-  checkServer(): Promise<void> {
+  checkServer(options?: { acceptIfClean?: boolean }): Promise<void> {
     if (this.disposed) return Promise.resolve()
     this.interrupted = false
+    if (options?.acceptIfClean) this.acceptCleanRemoteOnCheck = true
     if (!this.started) return this.start()
     this.needsCheck = true
     return this.pump()
@@ -721,6 +723,8 @@ export class WritingSession {
 
   private async readRemote(epoch: number): Promise<void> {
     const postId = this.postId
+    const acceptIfClean = this.acceptCleanRemoteOnCheck
+    this.acceptCleanRemoteOnCheck = false
     this.checking = true
     this.emit()
     try {
@@ -737,9 +741,20 @@ export class WritingSession {
         this.signInRequired = false
         if (this.serverIssue !== 'invalid') this.serverIssue = null
         if ((!current && this.remote) || (current && (!this.remote || current.revisionId !== this.remote.revisionId))) {
-          this.conflict = Object.freeze({ current })
-          this.feedback = Object.freeze({ status: 'conflict', current })
-          this.manual = null
+          // 当外部变更来自作者本人审批（如 AI 抽屉批准保存）且当前编辑器无本地未保存改动时，直接静默同步，避免误弹冲突横幅
+          if (acceptIfClean && current && !this.dirty() && !this.pending && !this.manual) {
+            this.content = contentOf(current)
+            this.remote = current
+            this.cleanBaseline = contentOf(current)
+            this.conflict = null
+            this.feedback = null
+            this.revision++
+            this.schedulePersist()
+          } else {
+            this.conflict = Object.freeze({ current })
+            this.feedback = Object.freeze({ status: 'conflict', current })
+            this.manual = null
+          }
         } else if (current && this.remote && !samePostContent(current, this.remote)) {
           throw new Error('同一服务器修订返回了不同内容，原编辑基线已保留。')
         } else {

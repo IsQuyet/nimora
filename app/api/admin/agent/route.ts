@@ -68,6 +68,7 @@ export async function POST(request: Request) {
 
       const storage = await createConfiguredMediaStorage(database)
       const contextPostId = validated.data.postId ?? null
+      const liveDraft = validated.data.liveDraft ?? null
       const modelName = resolvedTarget.modelId
 
       let runMetrics: AgentRunMetrics | null = null
@@ -81,6 +82,7 @@ export async function POST(request: Request) {
         model: resolvedTarget.languageModel,
         providerOptions: resolvedTarget.providerOptions,
         contextPostId,
+        liveDraft,
         locale,
         onStepCompleted(step) {
           completedStepCount += 1

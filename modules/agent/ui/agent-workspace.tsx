@@ -69,6 +69,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useI18n } from '@/lib/i18n'
+import { getCurrentLiveWritingContext } from '@/lib/writing-context-bridge'
 import { routes } from '@/lib/routes'
 import { cn } from '@/lib/utils'
 import {
@@ -479,16 +480,33 @@ function AgentWorkspaceInner({
     () =>
       new DefaultChatTransport({
         api: chatApi,
-        prepareSendMessagesRequest: ({ id, messages }) => ({
-          body: {
-            conversationId: id,
-            postId: contextPostId,
-            model: effectiveModel,
-            messages,
-          },
-        }),
+        prepareSendMessagesRequest: ({ id, messages }) => {
+          const bridgeDraft = !isPublic ? getCurrentLiveWritingContext() : null
+          const live =
+            bridgeDraft && (!contextPostId || bridgeDraft.id === contextPostId)
+              ? bridgeDraft
+              : null
+          const liveDraft = live
+            ? {
+                id: live.id,
+                title: live.title,
+                description: live.description,
+                body: live.body,
+                revisionId: live.revisionId,
+              }
+            : undefined
+          return {
+            body: {
+              conversationId: id,
+              postId: contextPostId,
+              ...(liveDraft ? { liveDraft } : {}),
+              model: effectiveModel,
+              messages,
+            },
+          }
+        },
       }),
-    [chatApi, contextPostId, effectiveModel],
+    [chatApi, contextPostId, effectiveModel, isPublic],
   )
 
   async function refreshConversationList() {

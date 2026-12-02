@@ -167,7 +167,7 @@ export function PostEditor({
     const handleAgentDraftSaved = (event: Event) => {
       const detail = (event as CustomEvent<{ postId?: string }>).detail
       if (detail?.postId === snapshot.postId) {
-        void session.checkServer()
+        void session.checkServer({ acceptIfClean: true })
       }
     }
     window.addEventListener('online', check)
