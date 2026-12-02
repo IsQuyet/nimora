@@ -134,12 +134,64 @@ function cleanSerializedMarkdown(markdown: string): string {
     .join('\n')
 }
 
-function findFirstDisallowedImageSrc(markdown: string): string | null {
+function stripInlineCodeSpans(line: string): string {
+  let result = ''
+  let index = 0
+  while (index < line.length) {
+    if (line[index] === '`') {
+      let tickCount = 1
+      while (index + tickCount < line.length && line[index + tickCount] === '`') {
+        tickCount += 1
+      }
+      const delimiter = '`'.repeat(tickCount)
+      const closeIndex = line.indexOf(delimiter, index + tickCount)
+      if (closeIndex !== -1) {
+        index = closeIndex + tickCount
+        continue
+      }
+      result += delimiter
+      index += tickCount
+      continue
+    }
+    result += line[index]
+    index += 1
+  }
+  return result
+}
+
+/** 扫描 Markdown 正文中的非法图片路径，跳过围栏代码块与行内代码片段以避免误报语法示例。 */
+export function findFirstDisallowedImageSrc(markdown: string): string | null {
+  const lines = markdown.replaceAll('\r\n', '\n').split('\n')
+  let activeFenceChar: '`' | '~' | null = null
+  let activeFenceLength = 0
   const pattern = /!\[[^\]]*\]\(([^)\s]+)\)/g
-  let match: RegExpExecArray | null
-  while ((match = pattern.exec(markdown)) !== null) {
-    const src = match[1]
-    if (!isAllowedImageSrc(src)) return src
+
+  for (const rawLine of lines) {
+    const line = rawLine.replace(/^(?:[ \t]{0,3}>[ \t]?)+/, '')
+    if (!activeFenceChar) {
+      const openMatch = /^[ \t]{0,3}(`{3,}|~{3,})/.exec(line)
+      if (openMatch) {
+        activeFenceChar = openMatch[1][0] as '`' | '~'
+        activeFenceLength = openMatch[1].length
+        continue
+      }
+      const outsideCode = stripInlineCodeSpans(line)
+      pattern.lastIndex = 0
+      let match: RegExpExecArray | null
+      while ((match = pattern.exec(outsideCode)) !== null) {
+        const src = match[1]
+        if (!isAllowedImageSrc(src)) return src
+      }
+      continue
+    }
+    const closePattern =
+      activeFenceChar === '`'
+        ? new RegExp(`^[ \\t]{0,3}\`{${activeFenceLength},}[ \\t]*$`)
+        : new RegExp(`^[ \\t]{0,3}~{${activeFenceLength},}[ \\t]*$`)
+    if (closePattern.test(line)) {
+      activeFenceChar = null
+      activeFenceLength = 0
+    }
   }
   return null
 }

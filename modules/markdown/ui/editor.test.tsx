@@ -1,7 +1,11 @@
 import { createRef } from 'react'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
-import { MarkdownEditor, type MarkdownEditorHandle } from './editor'
+import {
+  findFirstDisallowedImageSrc,
+  MarkdownEditor,
+  type MarkdownEditorHandle,
+} from './editor'
 
 beforeAll(() => {
   if (typeof Range !== 'undefined') {
@@ -435,5 +439,42 @@ describe('Markdown Tiptap WYSIWYG 编辑器', () => {
     expect(within(tableToolbar).getByRole('button', { name: 'Delete table' })).toBeDefined()
     // 验证 EditorContent 上方不存在静态流式表格工具栏
     expect(container.querySelectorAll('.mb-3')).toHaveLength(0)
+  })
+
+  it('围栏代码块与行内代码中的图片语法示例不触发非法图片路径告警，正文真实非法路径仍拦截', async () => {
+    const safeWithCodeExample = [
+      '## 图片语法示例',
+      '',
+      '行内写法 `![示例](/media/<media-uuid>)` 与下方代码块都不应触发告警：',
+      '',
+      '```markdown',
+      '![图片说明](/media/<media-uuid>)',
+      '```',
+      '',
+      '~~~markdown',
+      '![相对路径](./local.png)',
+      '~~~',
+    ].join('\n')
+
+    expect(findFirstDisallowedImageSrc(safeWithCodeExample)).toBeNull()
+    expect(findFirstDisallowedImageSrc('真实非法图：![bad](/media/<media-uuid>)')).toBe(
+      '/media/<media-uuid>',
+    )
+
+    render(
+      <>
+        <label id="body-label">Body</label>
+        <MarkdownEditor
+          id="body"
+          labelId="body-label"
+          value={safeWithCodeExample}
+          onChange={() => {}}
+        />
+      </>,
+    )
+
+    const dom = await visualTextbox()
+    await waitFor(() => expect(dom.textContent).toContain('图片语法示例'))
+    expect(screen.queryByRole('status')).toBeNull()
   })
 })
