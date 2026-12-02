@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { useTheme } from 'next-themes'
+import { sanitizeMermaidSvg, toMermaidSvgDataUri } from '../mermaid-static'
 
 type MermaidDiagramProps = {
   source: string
@@ -42,11 +43,14 @@ export function MermaidDiagram({ source, fallback }: MermaidDiagramProps) {
           startOnLoad: false,
           securityLevel: 'strict',
           suppressErrorRendering: true,
+          htmlLabels: false,
+          flowchart: { htmlLabels: false },
           theme,
           fontFamily: 'inherit',
         })
         const { svg } = await mermaid.render(renderId, source)
-        if (!cancelled) setResult({ key, svg })
+        const clean = sanitizeMermaidSvg(svg)
+        if (!cancelled) setResult(clean ? { key, svg: clean } : { key })
       } catch {
         if (!cancelled) setResult({ key })
       }
@@ -62,11 +66,15 @@ export function MermaidDiagram({ source, fallback }: MermaidDiagramProps) {
   if (current?.svg) {
     return (
       <figure
-        role="img"
         aria-label="Mermaid diagram"
-        className="not-prose my-5 overflow-x-auto rounded-lg border bg-background p-4 [&_svg]:mx-auto [&_svg]:h-auto [&_svg]:max-w-full"
-        dangerouslySetInnerHTML={{ __html: current.svg }}
-      />
+        className="not-prose my-5 overflow-x-auto rounded-lg border bg-background p-4"
+      >
+        <img
+          src={toMermaidSvgDataUri(current.svg)}
+          alt="Mermaid diagram"
+          className="mx-auto h-auto max-w-full"
+        />
+      </figure>
     )
   }
 

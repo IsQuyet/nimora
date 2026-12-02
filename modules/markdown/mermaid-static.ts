@@ -85,19 +85,55 @@ export function extractMermaidBlocks(markdown: string): string[] {
   return blocks
 }
 
-const FORBIDDEN_TAG_PAIR_PATTERN =
-  /<\s*(script|foreignObject|iframe|object|embed|link|meta|base|audio|video|canvas|form|input|button|textarea|select|animate|animateMotion|animateTransform|set)\b[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi
-const FORBIDDEN_TAG_SELF_PATTERN =
-  /<\s*(script|foreignObject|iframe|object|embed|link|meta|base|audio|video|canvas|form|input|button|textarea|select|animate|animateMotion|animateTransform|set)\b[^>]*\/?>/gi
-const INLINE_EVENT_ATTR_PATTERN = /\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi
+const FORBIDDEN_TAG_NAMES =
+  'script|foreignObject|iframe|object|embed|link|meta|base|audio|video|canvas|form|input|button|textarea|select|animate|animateMotion|animateTransform|set'
+const FORBIDDEN_TAG_PAIR_PATTERN = new RegExp(
+  `<\\s*(${FORBIDDEN_TAG_NAMES})(?=[\\s/>])[^>]*>[\\s\\S]*?<\\s*\\/\\s*\\1\\s*>`,
+  'gi',
+)
+const FORBIDDEN_TAG_SELF_PATTERN = new RegExp(
+  `<\\s*\\/?\\s*(${FORBIDDEN_TAG_NAMES})(?=[\\s/>])[^>]*\\/?>`,
+  'gi',
+)
+const INLINE_EVENT_ATTR_PATTERN = /[\s/]+on[a-z0-9_-]*\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi
 const DANGEROUS_URI_ATTR_PATTERN =
-  /\s+(?:xlink:)?(?:href|src)\s*=\s*(?:"\s*(?:javascript|vbscript|data|https?:|\/\/)[^"]*"|'\s*(?:javascript|vbscript|data|https?:|\/\/)[^']*'|[^\s>]*(?:javascript|vbscript|data):[^\s>]*)/gi
-const DANGEROUS_CSS_PATTERN = /expression\s*\(|@import\b|javascript\s*:|url\s*\(\s*["']?\s*(?:https?:|\/\/|data:|javascript:)/gi
+  /[\s/]+(?:xlink:)?(?:href|src)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi
+const DANGEROUS_CSS_PATTERN = /expression\s*\(|@import\b|javascript\s*:|vbscript\s*:|url\s*\(\s*["']?\s*(?:https?:|\/\/|data:|javascript:)/gi
+
+function decodeEntitiesForInspection(input: string): string {
+  return input
+    .replace(/&#x([0-9a-f]+);?/gi, (_, hex) => {
+      const code = Number.parseInt(hex, 16)
+      return Number.isFinite(code) && code > 0 ? String.fromCodePoint(Math.min(code, 0x10ffff)) : ''
+    })
+    .replace(/&#(\d+);?/g, (_, dec) => {
+      const code = Number.parseInt(dec, 10)
+      return Number.isFinite(code) && code > 0 ? String.fromCodePoint(Math.min(code, 0x10ffff)) : ''
+    })
+    .replace(/[\u0000-\u001f\u007f]+/g, '')
+}
+
+function stripDangerousCssInStyleTags(svg: string): string {
+  return svg.replace(/<style\b[^>]*>([\s\S]*?)<\/style>/gi, (full, css: string) => {
+    const cleaned = css
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/\\([0-9a-f]{1,6})\s?/gi, (_, hex) => {
+        const code = Number.parseInt(hex, 16)
+        return Number.isFinite(code) && code > 0 ? String.fromCodePoint(Math.min(code, 0x10ffff)) : ''
+      })
+    if (DANGEROUS_CSS_PATTERN.test(cleaned)) {
+      return ''
+    }
+    return full
+  })
+}
 
 /**
- * 严格清洗预渲染的 Mermaid SVG 字符串，用于服务端入库与公开阅读页 SSR 输出：
+ * 严格清洗预渲染的 Mermaid SVG 字符串，用于服务端入库与公开阅读页静态输出：
  * - 校验必须为单一 `<svg ...>...</svg>` 根节点且不超过体积上限；
- * - 剥离 `<script>`、`<foreignObject>`、`<iframe>` 等危险标签、全部 `on*` 事件属性与 `javascript:` URI。
+ * - 循环剥离 `<script>`、`<foreignObject>`、`<iframe>`、SMIL 动画等危险标签，
+ *   剥离空白或斜杠分隔的 `on*` 事件属性与外链/脚本 URI 属性，并拦截实体编码与 CSS `@import`/外链 `url()` 绕过；
+ * - 确保携带 `xmlns="http://www.w3.org/2000/svg"` 以便通过 `<img src="data:image/svg+xml,...">` 在浏览器无脚本沙箱中渲染。
  */
 export function sanitizeMermaidSvg(raw: string): string | null {
   if (typeof raw !== 'string') return null
@@ -109,14 +145,40 @@ export function sanitizeMermaidSvg(raw: string): string | null {
   if (start < 0 || end < 0 || end <= start) return null
 
   let svg = trimmed.slice(start, end + '</svg>'.length)
-  svg = svg
-    .replace(FORBIDDEN_TAG_PAIR_PATTERN, '')
-    .replace(FORBIDDEN_TAG_SELF_PATTERN, '')
-    .replace(INLINE_EVENT_ATTR_PATTERN, '')
-    .replace(DANGEROUS_URI_ATTR_PATTERN, '')
-    .replace(DANGEROUS_CSS_PATTERN, '')
+
+  // 循环剥离直至不动点，杜绝嵌套重组绕过（如 `<scr<script>ipt>`）
+  for (let pass = 0; pass < 5; pass += 1) {
+    const next = svg
+      .replace(FORBIDDEN_TAG_PAIR_PATTERN, '')
+      .replace(FORBIDDEN_TAG_SELF_PATTERN, '')
+      .replace(INLINE_EVENT_ATTR_PATTERN, '')
+      .replace(DANGEROUS_URI_ATTR_PATTERN, match => {
+        const decoded = decodeEntitiesForInspection(match).toLowerCase()
+        return /(?:javascript:|vbscript:|data:|https?:|\/\/)/i.test(decoded) ? '' : match
+      })
+    if (next === svg) break
+    svg = next
+  }
+
+  svg = stripDangerousCssInStyleTags(svg).replace(DANGEROUS_CSS_PATTERN, '')
 
   if (!/^<svg[\s>]/i.test(svg) || !/<\/svg>$/i.test(svg)) return null
-  if (/<\s*script\b/i.test(svg) || /\son[a-z]+\s*=/i.test(svg)) return null
+
+  const inspected = decodeEntitiesForInspection(svg)
+  if (new RegExp(`<\\s*(?:${FORBIDDEN_TAG_NAMES})(?=[\\s/>])`, 'i').test(inspected)) return null
+  if (/[\s/]on[a-z0-9_-]*\s*=/i.test(inspected)) return null
+  if (/(?:javascript|vbscript)\s*:/i.test(inspected)) return null
+
+  if (!/\bxmlns\s*=/i.test(svg.slice(0, svg.indexOf('>') + 1))) {
+    svg = svg.replace(/^<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"')
+  }
+
   return svg
+}
+
+/**
+ * 将已消毒的 SVG 转为 `data:image/svg+xml` URI，配合 `<img>` 在浏览器强制无脚本、无外联、无宿主 CSS 污染沙箱中展示。
+ */
+export function toMermaidSvgDataUri(svg: string): string {
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
 }

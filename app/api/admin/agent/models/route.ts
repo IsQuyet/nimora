@@ -11,14 +11,10 @@ export const runtime = 'nodejs'
 
 export async function GET() {
   await connection()
-  if (!isDatabaseConfigured()) {
-    return NextResponse.json(
-      { configured: false, defaultModel: '', models: [] },
-      { headers: { 'Cache-Control': 'no-store' } },
-    )
-  }
-
   const authorized = await withAdmin(async () => {
+    if (!isDatabaseConfigured()) {
+      return { configured: false, defaultModel: '', models: [] }
+    }
     const database = await getSharedDatabase()
     const options = await listEnabledModelOptions(database)
     const defaultOption = options.find(item => item.isDefault) ?? options[0] ?? null

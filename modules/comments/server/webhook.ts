@@ -164,6 +164,7 @@ async function sendWebhookJson(
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
+      redirect: 'error',
       signal: controller.signal,
     })
     return { ok: response.ok, status: response.status }

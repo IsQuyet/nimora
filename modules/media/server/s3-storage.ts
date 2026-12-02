@@ -140,7 +140,7 @@ export function createPresignedS3PutUrl(
   }
 }
 
-/** 读取已直传至对象存储的原始字节（带大小上限保护），供 finalize 接口核验图片魔数、尺寸与 SHA-256。 */
+/** 读取已直传至对象存储的原始字节（带流式大小上限保护，防缺失 Content-Length 时 OOM），供 finalize 核验图片魔数、尺寸与 SHA-256。 */
 export async function readRawS3MediaObject(
   config: S3MediaStorageConfig,
   asset: Pick<MediaAsset, 'id' | 'mediaType'>,
@@ -150,9 +150,40 @@ export async function readRawS3MediaObject(
   try {
     const response = await client.send(new GetObjectCommand({ Bucket: config.bucket, Key: key }))
     if (typeof response.ContentLength === 'number' && response.ContentLength > MAX_MEDIA_UPLOAD_BYTES) {
+      const bodyWithDestroy = response.Body as { destroy?: () => void } | undefined
+      bodyWithDestroy?.destroy?.()
       return { status: 'too_large' }
     }
     if (!response.Body) return { status: 'missing' }
+
+    if (typeof response.Body.transformToWebStream === 'function') {
+      const reader = response.Body.transformToWebStream().getReader()
+      const chunks: Uint8Array[] = []
+      let total = 0
+      try {
+        while (true) {
+          const { done, value } = await reader.read()
+          if (done) break
+          if (!value) continue
+          total += value.byteLength
+          if (total > MAX_MEDIA_UPLOAD_BYTES) {
+            await reader.cancel()
+            return { status: 'too_large' }
+          }
+          chunks.push(value)
+        }
+      } finally {
+        reader.releaseLock()
+      }
+      const combined = new Uint8Array(total)
+      let offset = 0
+      for (const chunk of chunks) {
+        combined.set(chunk, offset)
+        offset += chunk.byteLength
+      }
+      return { status: 'ok', bytes: combined }
+    }
+
     const bytes = await response.Body.transformToByteArray()
     if (bytes.byteLength > MAX_MEDIA_UPLOAD_BYTES) {
       return { status: 'too_large' }

@@ -1,7 +1,7 @@
 'use client'
 
 import { isValidElement, type ComponentPropsWithoutRef, type ReactNode } from 'react'
-import { hashMermaidSource, type MermaidSvgMap } from '../mermaid-static'
+import { hashMermaidSource, toMermaidSvgDataUri, type MermaidSvgMap } from '../mermaid-static'
 import { CodeBlock } from './code-block'
 
 type MarkdownPreProps = ComponentPropsWithoutRef<'pre'> & {
@@ -33,12 +33,19 @@ export function MarkdownPre({ mermaidSvgs, ...props }: MarkdownPreProps) {
 
   return (
     <figure
-      role="img"
       aria-label="Mermaid diagram"
-      className="not-prose my-5 overflow-x-auto rounded-lg border bg-background p-4 [&_svg]:mx-auto [&_svg]:h-auto [&_svg]:max-w-full"
+      className="not-prose my-5 overflow-x-auto rounded-lg border bg-background p-4"
     >
-      <div className="dark:hidden" dangerouslySetInnerHTML={{ __html: pair.light }} />
-      <div className="hidden dark:block" dangerouslySetInnerHTML={{ __html: pair.dark }} />
+      <img
+        src={toMermaidSvgDataUri(pair.light)}
+        alt="Mermaid diagram"
+        className="mx-auto h-auto max-w-full dark:hidden"
+      />
+      <img
+        src={toMermaidSvgDataUri(pair.dark)}
+        alt="Mermaid diagram"
+        className="mx-auto hidden h-auto max-w-full dark:block"
+      />
     </figure>
   )
 }

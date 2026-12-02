@@ -65,6 +65,16 @@ export async function POST(request: Request) {
       }
 
       return withDatabase(async database => {
+        // 先检查数据库记录状态，严禁对已 ready 资产执行任何对象删除操作（阻断 TOCTOU 误删）
+        const [existingAsset] = await database
+          .select({ id: mediaAssets.id, state: mediaAssets.state })
+          .from(mediaAssets)
+          .where(eq(mediaAssets.id, parsed.data.id))
+          .limit(1)
+        if (existingAsset?.state === 'ready') {
+          return jsonError('This upload ID already belongs to a finalized image.', 409)
+        }
+
         const s3Config = await resolveConfiguredS3Config(database)
         if (!s3Config) {
           return jsonError('Object storage is not configured.', 503)
@@ -83,21 +93,29 @@ export async function POST(request: Request) {
         let width = 0
         let height = 0
         try {
-          const metadata = await sharp(fetched.bytes, {
+          const decoded = sharp(fetched.bytes, {
             animated: true,
             failOn: 'warning',
             limitInputPixels: MAX_MEDIA_IMAGE_PIXELS,
-          }).metadata()
-          if (metadata.format !== 'webp' || !metadata.width || !metadata.height) {
+          })
+          const metadata = await decoded.metadata()
+          const frameHeight = metadata.pageHeight ?? metadata.height
+          if (metadata.format !== 'webp' || !metadata.width || !frameHeight) {
             await deleteRawS3MediaObject(s3Config, assetRef)
             return jsonError('Direct upload object must be a valid WebP image.', 400)
           }
-          if (metadata.width * metadata.height > MAX_MEDIA_IMAGE_PIXELS) {
+          if (metadata.exif) {
+            await deleteRawS3MediaObject(s3Config, assetRef)
+            return jsonError('Direct upload image must not contain EXIF metadata.', 400)
+          }
+          if (metadata.width * frameHeight > MAX_MEDIA_IMAGE_PIXELS) {
             await deleteRawS3MediaObject(s3Config, assetRef)
             return jsonError('The image dimensions exceed the 40 megapixel limit.', 400)
           }
+          // 强制全像素解码验证完整性（防截断或畸形尾随帧）
+          await decoded.stats()
           width = metadata.width
-          height = metadata.pageHeight ?? metadata.height
+          height = frameHeight
         } catch {
           await deleteRawS3MediaObject(s3Config, assetRef)
           return jsonError('The uploaded WebP object is invalid or corrupted.', 400)

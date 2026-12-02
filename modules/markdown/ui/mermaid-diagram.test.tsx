@@ -21,24 +21,27 @@ describe('Mermaid 图表渲染', () => {
     theme.resolvedTheme = 'light'
   })
 
-  it('公开阅读页在有预渲染 SVG 缓存时直接 SSR 输出亮/暗静态图，绝不触发客户端 mermaid 运行时', async () => {
+  it('公开阅读页在有预渲染 SVG 缓存时通过无脚本 img 沙箱直接输出亮/暗静态图，绝不触发客户端 mermaid 运行时', async () => {
     const hash = hashMermaidSource(diagramSource)
     const { container } = render(
       await MarkdownContent({
         source: diagramMarkdown,
         mermaidSvgs: {
           [hash]: {
-            light: '<svg data-testid="static-light"></svg>',
-            dark: '<svg data-testid="static-dark"></svg>',
+            light: '<svg xmlns="http://www.w3.org/2000/svg" data-theme="light"></svg>',
+            dark: '<svg xmlns="http://www.w3.org/2000/svg" data-theme="dark"></svg>',
           },
         },
       }),
     )
 
-    expect(screen.getByRole('img', { name: 'Mermaid diagram' })).toBeDefined()
-    expect(screen.getByTestId('static-light')).toBeDefined()
-    expect(screen.getByTestId('static-dark')).toBeDefined()
+    const imgs = screen.getAllByRole('img', { name: 'Mermaid diagram' })
+    expect(imgs).toHaveLength(2)
+    expect(imgs[0]?.getAttribute('src')).toContain('data:image/svg+xml;charset=utf-8,')
+    expect(imgs[0]?.getAttribute('src')).toContain('light')
+    expect(imgs[1]?.getAttribute('src')).toContain('dark')
     expect(container.querySelector('pre')).toBeNull()
+    expect(container.querySelector('svg')).toBeNull()
     expect(mermaid.render).not.toHaveBeenCalled()
   })
 
@@ -58,18 +61,22 @@ describe('Mermaid 图表渲染', () => {
   })
 
   it('编辑器内 MermaidDiagram 组件按严格安全级别与主题动态预览并在语法错误时回退源码', async () => {
-    mermaid.render.mockResolvedValue({ svg: '<svg data-testid="editor-diagram"></svg>' })
+    mermaid.render.mockResolvedValue({ svg: '<svg data-theme="editor-diagram"></svg>' })
     theme.resolvedTheme = 'dark'
 
     const { rerender } = render(
       <MermaidDiagram source={diagramSource} fallback={<pre><code>{diagramSource}</code></pre>} />,
     )
 
-    await waitFor(() => expect(screen.getByTestId('editor-diagram')).toBeDefined())
+    await waitFor(() => {
+      const img = screen.getByRole('img', { name: 'Mermaid diagram' })
+      expect(img.getAttribute('src')).toContain('editor-diagram')
+    })
     expect(mermaid.initialize).toHaveBeenCalledWith(expect.objectContaining({
       startOnLoad: false,
       securityLevel: 'strict',
       suppressErrorRendering: true,
+      htmlLabels: false,
       theme: 'dark',
     }))
 

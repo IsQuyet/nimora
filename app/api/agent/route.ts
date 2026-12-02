@@ -139,6 +139,13 @@ export async function POST(request: Request) {
     let accumulatedOutputTokens = 0
     let recordedTokens = 0
     let flushChain: Promise<void> = Promise.resolve()
+    const runAbortController = new AbortController()
+    const forwardAbort = () => runAbortController.abort()
+    if (request.signal.aborted) {
+      runAbortController.abort()
+    } else {
+      request.signal.addEventListener('abort', forwardAbort, { once: true })
+    }
 
     const agent = createPublicSiteAgent({
       database,
@@ -156,13 +163,17 @@ export async function POST(request: Request) {
         const snapshotOutput = accumulatedOutputTokens
         flushChain = flushChain
           .then(async () => {
-            const { addedTokens } = await recordIncrementalPublicTokens(database, {
+            const { addedTokens, tripped } = await recordIncrementalPublicTokens(database, {
               usageDate,
               clientIp,
               inputTokens: step.inputTokens,
               outputTokens: step.outputTokens,
             })
             recordedTokens += addedTokens
+            if (tripped) {
+              // 断路器中途跳闸后立刻中止当前多步执行，防止继续消耗后续步骤预算
+              runAbortController.abort()
+            }
             if (userId) {
               await conversationStore.recordRun({
                 runId,
@@ -172,7 +183,7 @@ export async function POST(request: Request) {
                 stepCount: snapshotSteps,
                 inputTokens: snapshotInput,
                 outputTokens: snapshotOutput,
-                stoppedBy: 'running',
+                stoppedBy: tripped ? 'circuit_tripped' : 'running',
               })
             }
           })
@@ -192,12 +203,13 @@ export async function POST(request: Request) {
       uiMessages: originalMessages,
       originalMessages,
       generateMessageId: createIdGenerator({ prefix: 'msg', size: 16 }),
-      abortSignal: request.signal,
+      abortSignal: runAbortController.signal,
       headers: {
         'X-Agent-Conversation-Id': conversationId,
         'Cache-Control': 'no-store',
       },
       async onEnd({ messages, isAborted, isCancelled }) {
+        request.signal.removeEventListener('abort', forwardAbort)
         await flushChain
         const finalStepCount = runMetrics?.stepCount ?? completedStepCount
         const finalInputTokens = runMetrics?.inputTokens ?? accumulatedInputTokens

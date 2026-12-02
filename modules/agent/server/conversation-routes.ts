@@ -37,17 +37,17 @@ async function runWithScope(
 
 export async function handleListConversations(request: Request, scope: AgentConversationScope) {
   await connection()
-  if (!isDatabaseConfigured()) {
-    return jsonError('Database (DATABASE_URL) is not configured.', 503)
-  }
-
-  const postIdParam = new URL(request.url).searchParams.get('postId')
-  const postIdParsed = postIdParam ? z.string().uuid().safeParse(postIdParam) : null
-  if (postIdParsed && !postIdParsed.success) {
-    return jsonError('Invalid postId query parameter.', 400)
-  }
-
   return runWithScope(scope, async userId => {
+    if (!isDatabaseConfigured()) {
+      return jsonError('Database (DATABASE_URL) is not configured.', 503)
+    }
+
+    const postIdParam = new URL(request.url).searchParams.get('postId')
+    const postIdParsed = postIdParam ? z.string().uuid().safeParse(postIdParam) : null
+    if (postIdParsed && !postIdParsed.success) {
+      return jsonError('Invalid postId query parameter.', 400)
+    }
+
     const database = await getSharedDatabase()
     const conversations = await createAgentConversationStore(database).listConversations({
       postId: postIdParsed?.data,
@@ -62,11 +62,12 @@ export async function handleCreateConversation(request: Request, scope: AgentCon
   if (!hasAllowedOrigin(request)) {
     return jsonError('This agent request origin is not allowed.', 403)
   }
-  if (!isDatabaseConfigured()) {
-    return jsonError('Database (DATABASE_URL) is not configured.', 503)
-  }
 
   return runWithScope(scope, async userId => {
+    if (!isDatabaseConfigured()) {
+      return jsonError('Database (DATABASE_URL) is not configured.', 503)
+    }
+
     let body: unknown = {}
     try {
       const text = await request.text()
@@ -99,14 +100,14 @@ export async function handleCreateConversation(request: Request, scope: AgentCon
 
 export async function handleGetConversation(id: string, scope: AgentConversationScope) {
   await connection()
-  if (!isDatabaseConfigured()) {
-    return jsonError('Database (DATABASE_URL) is not configured.', 503)
-  }
-  if (!z.string().uuid().safeParse(id).success) {
-    return jsonError('Invalid conversation ID.', 400)
-  }
-
   return runWithScope(scope, async userId => {
+    if (!isDatabaseConfigured()) {
+      return jsonError('Database (DATABASE_URL) is not configured.', 503)
+    }
+    if (!z.string().uuid().safeParse(id).success) {
+      return jsonError('Invalid conversation ID.', 400)
+    }
+
     const database = await getSharedDatabase()
     const detail = await createAgentConversationStore(database).getConversation(id, { userId })
     if (!detail) return jsonError('Conversation not found.', 404)
@@ -123,14 +124,15 @@ export async function handleDeleteConversation(
   if (!hasAllowedOrigin(request)) {
     return jsonError('This agent request origin is not allowed.', 403)
   }
-  if (!isDatabaseConfigured()) {
-    return jsonError('Database (DATABASE_URL) is not configured.', 503)
-  }
-  if (!z.string().uuid().safeParse(id).success) {
-    return jsonError('Invalid conversation ID.', 400)
-  }
 
   return runWithScope(scope, async userId => {
+    if (!isDatabaseConfigured()) {
+      return jsonError('Database (DATABASE_URL) is not configured.', 503)
+    }
+    if (!z.string().uuid().safeParse(id).success) {
+      return jsonError('Invalid conversation ID.', 400)
+    }
+
     const database = await getSharedDatabase()
     const deleted = await createAgentConversationStore(database).deleteConversation(id, { userId })
     if (!deleted) return jsonError('Conversation not found.', 404)

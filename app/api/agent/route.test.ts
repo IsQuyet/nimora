@@ -47,6 +47,7 @@ beforeEach(async () => {
   vi.stubEnv('DATABASE_URL', filename)
   vi.stubEnv('SITE_URL', origin)
   vi.stubEnv('AUTH_SECRET', masterSecret)
+  vi.stubEnv('TRUST_PROXY', '1')
 })
 
 afterEach(async () => {

@@ -98,6 +98,7 @@ export async function uploadMediaFile({
 
   const cleanWebp = await transcodeToCleanWebp(file)
   if (cleanWebp) {
+    let putSucceeded = false
     try {
       const presignRes = await fetch(routes.admin.mediaPresign, {
         method: 'POST',
@@ -121,6 +122,7 @@ export async function uploadMediaFile({
             signal,
           })
           if (putRes.ok) {
+            putSucceeded = true
             const finalizeRes = await fetch(routes.admin.mediaFinalize, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -146,8 +148,9 @@ export async function uploadMediaFile({
         }
       }
     } catch (error) {
-      if (signal?.aborted) throw error
-      // 若 S3/R2 尚未配置浏览器直传 CORS 或临时网络异常，回退到服务端上传通道
+      // 若对象已直传成功但 finalize 失败，直接向用户报错，避免回退服务端通道导致同 ID 哈希冲突（409）
+      if (signal?.aborted || putSucceeded) throw error
+      // 若 S3/R2 尚未配置浏览器直传 CORS 或预签名阶段异常，平滑回退到服务端上传通道
     }
   }
 

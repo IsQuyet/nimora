@@ -1,6 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { after } from 'next/server'
 import { getMessages } from '@/lib/i18n'
 import { getRequestLocale } from '@/lib/i18n/server'
 import { routes } from '@/lib/routes'
@@ -62,23 +63,32 @@ function mapUpdateErrorMessage(
   }
 }
 
+function scheduleBackgroundTask(task: () => Promise<void>) {
+  try {
+    after(task)
+  } catch {
+    // 测试环境或非 Next 请求作用域下安全退回异步执行
+    void task()
+  }
+}
+
 export async function createCommentAction(input: {
   postId: string
   parentId?: string | null
   body: string
 }): Promise<CommentActionResult> {
   const messages = getMessages(await getRequestLocale()).comments
-  const parsed = createCommentInputSchema.safeParse({
-    postId: input.postId,
-    parentId: input.parentId ?? null,
-    body: input.body,
-  })
-  if (!parsed.success) {
-    return { status: 'error', message: messages.invalidBody }
-  }
+  const result = await withAuthUser(async authSession => {
+    const parsed = createCommentInputSchema.safeParse({
+      postId: input?.postId,
+      parentId: input?.parentId ?? null,
+      body: input?.body,
+    })
+    if (!parsed.success) {
+      return { status: 'error' as const, message: messages.invalidBody }
+    }
 
-  const result = await withAuthUser(async authSession =>
-    withDatabase(async database => {
+    return withDatabase(async database => {
       const store = createCommentStore(database)
       const outcome = await store.createComment({
         postId: parsed.data.postId,
@@ -106,8 +116,12 @@ export async function createCommentAction(input: {
           body: outcome.comment.body,
           createdAt: outcome.comment.createdAt,
         }
-        void withDatabase(db => dispatchPendingCommentWebhook(db, notificationPayload)).catch(err => {
-          console.error('[comments:webhook] Failed to dispatch pending comment notification:', err)
+        scheduleBackgroundTask(async () => {
+          try {
+            await withDatabase(db => dispatchPendingCommentWebhook(db, notificationPayload))
+          } catch (err) {
+            console.error('[comments:webhook] Failed to dispatch pending comment notification:', err)
+          }
         })
       }
 
@@ -116,8 +130,8 @@ export async function createCommentAction(input: {
         threads,
         message: authSession.isAdmin ? messages.submittedPublished : messages.submittedPending,
       }
-    }),
-  )
+    })
+  })
 
   if (!result.authorized) {
     return {
@@ -135,13 +149,13 @@ export async function updateOwnCommentAction(input: {
   body: string
 }): Promise<CommentActionResult> {
   const messages = getMessages(await getRequestLocale()).comments
-  const parsed = updateCommentInputSchema.safeParse({ id: input.id, body: input.body })
-  if (!parsed.success) {
-    return { status: 'error', message: messages.invalidBody }
-  }
+  const result = await withAuthUser(async authSession => {
+    const parsed = updateCommentInputSchema.safeParse({ id: input?.id, body: input?.body })
+    if (!parsed.success) {
+      return { status: 'error' as const, message: messages.invalidBody }
+    }
 
-  const result = await withAuthUser(async authSession =>
-    withDatabase(async database => {
+    return withDatabase(async database => {
       const store = createCommentStore(database)
       const outcome = await store.updateOwnComment({
         id: parsed.data.id,
@@ -164,8 +178,8 @@ export async function updateOwnCommentAction(input: {
         threads,
         message: authSession.isAdmin ? messages.updatedAdmin : messages.updatedMember,
       }
-    }),
-  )
+    })
+  })
 
   if (!result.authorized) {
     return {
@@ -182,13 +196,13 @@ export async function deleteCommentAction(input: {
   postId: string
 }): Promise<CommentActionResult> {
   const messages = getMessages(await getRequestLocale()).comments
-  const idParsed = moderateCommentInputSchema.shape.id.safeParse(input.id)
-  if (!idParsed.success) {
-    return { status: 'error', message: messages.notFound }
-  }
+  const result = await withAuthUser(async authSession => {
+    const idParsed = moderateCommentInputSchema.shape.id.safeParse(input?.id)
+    if (!idParsed.success) {
+      return { status: 'error' as const, message: messages.notFound }
+    }
 
-  const result = await withAuthUser(async authSession =>
-    withDatabase(async database => {
+    return withDatabase(async database => {
       const store = createCommentStore(database)
       const outcome = await store.deleteComment({
         id: idParsed.data,
@@ -208,8 +222,8 @@ export async function deleteCommentAction(input: {
       })
       revalidateCommentPaths(outcome.postId)
       return { status: 'success' as const, threads, message: messages.deletedMessage }
-    }),
-  )
+    })
+  })
 
   if (!result.authorized) {
     return {

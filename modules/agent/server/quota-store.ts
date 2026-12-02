@@ -457,7 +457,9 @@ export async function recordIncrementalPublicTokens(
     Math.max(0, Math.trunc(input.inputTokens ?? 0)) + Math.max(0, Math.trunc(input.outputTokens ?? 0))
   if (addedTokens <= 0) return { addedTokens: 0, tripped: false }
 
-  const nowIso = (input.now ?? new Date()).toISOString()
+  const now = input.now ?? new Date()
+  const nowIso = now.toISOString()
+  const currentUtcDate = getUtcUsageDateKey(now)
   const normalizedIp = input.clientIp.trim().toLowerCase() || 'unknown'
 
   const [updatedGlobal] = await database
@@ -494,8 +496,13 @@ export async function recordIncrementalPublicTokens(
       },
     })
 
+  // 仅当本次记账仍属于当前 UTC 自然日时触发断路器跳闸，防止跨 UTC 零点请求用昨日累计量误关今日服务
   const policy = await getAgentQuotaPolicy(database)
-  if (policy.publicChatEnabled && updatedGlobal.tokenCount >= policy.dailyTokenLimit) {
+  if (
+    input.usageDate === currentUtcDate &&
+    policy.publicChatEnabled &&
+    updatedGlobal.tokenCount >= policy.dailyTokenLimit
+  ) {
     await tripCircuitBreaker(
       database,
       `全站每日 Token 消耗达到熔断阈值（${policy.dailyTokenLimit}）`,

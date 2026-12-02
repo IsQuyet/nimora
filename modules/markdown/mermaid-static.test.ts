@@ -41,9 +41,9 @@ describe('mermaid-static 工具', () => {
     expect(a).toMatch(/^[0-9a-f]{32}$/)
   })
 
-  it('严格清洗 SVG 中的 script、foreignObject、事件属性、animate 与危险 URI', () => {
+  it('严格清洗 SVG 中的 script、foreignObject、事件属性、斜杠绕过、HTML 实体与 CSS @import 绕过', () => {
     const dirty =
-      '<svg viewBox="0 0 10 10" onload="alert(1)"><script>alert(1)</script><foreignObject><div>x</div></foreignObject><animate attributeName="href" values="javascript:alert(1)" /><use href="https://evil.test/x.svg#a" /><a xlink:href="javascript:alert(1)"><text onclick="evil()">OK</text></a></svg>'
+      '<svg viewBox="0 0 10 10" onload="alert(1)"><scr<script>ipt>alert(1)</script><foreignObject><div>x</div></foreignObject><animate attributeName="href" values="javascript:alert(1)" /><image/onerror=alert(2) href="x"/><use href="https://evil.test/x.svg#a" /><a/href="&#x6a;avascript:alert(1)"><text onclick="evil()">OK</text></a><style>@\\69mport url("https://evil.test/a.css");</style></svg>'
     const cleaned = sanitizeMermaidSvg(dirty)
     expect(cleaned).not.toBeNull()
     expect(cleaned).not.toContain('<script')
@@ -51,8 +51,12 @@ describe('mermaid-static 工具', () => {
     expect(cleaned).not.toContain('<animate')
     expect(cleaned).not.toContain('evil.test')
     expect(cleaned).not.toContain('onload=')
+    expect(cleaned).not.toContain('onerror=')
     expect(cleaned).not.toContain('onclick=')
     expect(cleaned).not.toContain('javascript:')
+    expect(cleaned).not.toContain('&#x6a;avascript:')
+    expect(cleaned).not.toContain('@\\69mport')
+    expect(cleaned).toContain('xmlns="http://www.w3.org/2000/svg"')
     expect(cleaned).toContain('<text>OK</text>')
     expect(sanitizeMermaidSvg('<div>not svg</div>')).toBeNull()
   })

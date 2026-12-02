@@ -1,7 +1,12 @@
 import { and, asc, count, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import type { AppDatabase } from '@/lib/server/database'
-import { sanitizeMermaidSvg, type MermaidSvgMap } from '@/modules/markdown/mermaid-static'
+import {
+  extractMermaidBlocks,
+  hashMermaidSource,
+  sanitizeMermaidSvg,
+  type MermaidSvgMap,
+} from '@/modules/markdown/mermaid-static'
 import { revisionHistoryQuerySchema, REVISION_PAGE_SIZE, type PostRevisionHistory, type RevisionHistoryQuery } from '../history'
 import { identifiedPostContentSchema, postContentFields, postContentSchema, postIdSchema, postStatusSchema, samePostContent } from '../model'
 import type {
@@ -428,7 +433,11 @@ export async function getPostMermaidSvgs(
 const MERMAID_HASH_PATTERN = /^[0-9a-f]{32}$/
 const MAX_MERMAID_DIAGRAMS_PER_POST = 40
 
-/** 服务端二次清洗并落库文章的预渲染亮/暗 Mermaid SVG 缓存，自动覆盖同文章旧图集合。 */
+/**
+ * 服务端二次清洗并落库文章的预渲染亮/暗 Mermaid SVG 缓存：
+ * - 按 `(postId, sourceHash)` 幂等 upsert；
+ * - 仅清理既不在本次提交集合、也不被当前已发布版本正文引用的孤儿缓存，避免仅“保存草稿”修改图表时误删线上已发布页面的静态 SVG。
+ */
 export async function savePostMermaidSvgs(
   database: AppDatabase,
   postId: string,
@@ -455,19 +464,51 @@ export async function savePostMermaidSvgs(
       .limit(1)
     if (!existingPost) return 0
 
-    await tx.delete(postMermaidSvgs).where(eq(postMermaidSvgs.postId, parsedId))
+    const keepHashes = new Set<string>(sanitizedEntries.map(entry => entry.sourceHash))
+    const published = await getPublishedPost(tx, parsedId)
+    if (published) {
+      for (const block of extractMermaidBlocks(published.body)) {
+        keepHashes.add(hashMermaidSource(block))
+      }
+    }
+
+    const existingRows = await tx
+      .select({ sourceHash: postMermaidSvgs.sourceHash })
+      .from(postMermaidSvgs)
+      .where(eq(postMermaidSvgs.postId, parsedId))
+
+    const obsoleteHashes = existingRows
+      .map(row => row.sourceHash)
+      .filter(hash => !keepHashes.has(hash))
+
+    if (obsoleteHashes.length > 0) {
+      await tx
+        .delete(postMermaidSvgs)
+        .where(and(eq(postMermaidSvgs.postId, parsedId), inArray(postMermaidSvgs.sourceHash, obsoleteHashes)))
+    }
+
     if (sanitizedEntries.length === 0) return 0
 
     const now = new Date().toISOString()
-    await tx.insert(postMermaidSvgs).values(
-      sanitizedEntries.map(entry => ({
-        postId: parsedId,
-        sourceHash: entry.sourceHash,
-        lightSvg: entry.lightSvg,
-        darkSvg: entry.darkSvg,
-        updatedAt: now,
-      })),
-    )
+    for (const entry of sanitizedEntries) {
+      await tx
+        .insert(postMermaidSvgs)
+        .values({
+          postId: parsedId,
+          sourceHash: entry.sourceHash,
+          lightSvg: entry.lightSvg,
+          darkSvg: entry.darkSvg,
+          updatedAt: now,
+        })
+        .onConflictDoUpdate({
+          target: [postMermaidSvgs.postId, postMermaidSvgs.sourceHash],
+          set: {
+            lightSvg: entry.lightSvg,
+            darkSvg: entry.darkSvg,
+            updatedAt: now,
+          },
+        })
+    }
     return sanitizedEntries.length
   })
 }

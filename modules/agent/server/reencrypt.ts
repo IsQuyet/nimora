@@ -1,5 +1,5 @@
 import 'server-only'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import type { AppDatabase } from '@/lib/server/database'
 import { decryptSecret, encryptSecret, inspectSecretCiphertext } from '@/lib/server/secret-box'
 import {
@@ -56,7 +56,7 @@ async function collectEncryptedRecords(database: AppDatabase): Promise<Encrypted
         await database
           .update(agentProviders)
           .set({ encryptedApiKey: nextCiphertext, updatedAt: nowIso })
-          .where(eq(agentProviders.id, row.id))
+          .where(and(eq(agentProviders.id, row.id), eq(agentProviders.encryptedApiKey, row.encryptedApiKey)))
       },
     })
   }
@@ -74,7 +74,12 @@ async function collectEncryptedRecords(database: AppDatabase): Promise<Encrypted
         await database
           .update(mediaStorageSettings)
           .set({ encryptedSecretAccessKey: nextCiphertext, updatedAt: nowIso })
-          .where(eq(mediaStorageSettings.key, row.key))
+          .where(
+            and(
+              eq(mediaStorageSettings.key, row.key),
+              eq(mediaStorageSettings.encryptedSecretAccessKey, row.encryptedSecretAccessKey),
+            ),
+          )
       },
     })
   }
@@ -92,7 +97,12 @@ async function collectEncryptedRecords(database: AppDatabase): Promise<Encrypted
         await database
           .update(commentNotificationSettings)
           .set({ encryptedWebhookUrl: nextCiphertext, updatedAt: nowIso })
-          .where(eq(commentNotificationSettings.key, row.key))
+          .where(
+            and(
+              eq(commentNotificationSettings.key, row.key),
+              eq(commentNotificationSettings.encryptedWebhookUrl, row.encryptedWebhookUrl),
+            ),
+          )
       },
     })
   }

@@ -31,12 +31,11 @@ function lastFromList(header: string | null): string | null {
 }
 
 /**
- * 提取可信来源 IP，避免盲信可被客户端伪造的 `X-Forwarded-For` 首跳：
+ * 提取可信来源 IP，严禁在未显式信任代理边界时盲信客户端可伪造的代理头：
  * 1. 若配置了 `TRUST_PROXY_IP_HEADER`（如 `cf-connecting-ip` / `x-real-ip`），优先读取该受信任代理头；
- * 2. Vercel 环境下优先信任平台注入的 `x-vercel-forwarded-for` 与 `x-real-ip`；
- * 3. Cloudflare 环境下读取 `cf-connecting-ip`；
- * 4. 自托管配置 `TRUST_PROXY=1` 时取 `x-real-ip` 或 `x-forwarded-for` 最右（离反代最近）一跳；
- * 5. 其余场景退回 `x-real-ip` 或 `'unknown'`，绝不直接信任无校验的左起伪造头。
+ * 2. Vercel 环境下（`VERCEL=1`）信任平台注入的 `x-vercel-forwarded-for` 与 `x-real-ip`；
+ * 3. 自托管显式开启 `TRUST_PROXY=1` 时取反代注入的 `x-real-ip` 或 `x-forwarded-for` 最右一跳（不盲信未声明的 `cf-connecting-ip`，防止客户端伪造头绕过黑名单）；
+ * 4. 其余未声明代理边界的场景一律返回 `'unknown'`。
  */
 export function resolveTrustedClientIp(
   request: Request,
@@ -55,13 +54,9 @@ export function resolveTrustedClientIp(
     if (vercelIp) return vercelIp
   }
 
-  const cfIp = sanitizeIp(request.headers.get('cf-connecting-ip'))
-  if (cfIp) return cfIp
-
-  const realIp = sanitizeIp(request.headers.get('x-real-ip'))
-  if (realIp) return realIp
-
   if (environment.TRUST_PROXY === '1') {
+    const realIp = sanitizeIp(request.headers.get('x-real-ip'))
+    if (realIp) return realIp
     const proxyHop = lastFromList(request.headers.get('x-forwarded-for'))
     if (proxyHop) return proxyHop
   }

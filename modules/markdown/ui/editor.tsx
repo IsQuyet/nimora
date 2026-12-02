@@ -100,6 +100,35 @@ function looksLikeMarkdownText(text: string): boolean {
   )
 }
 
+function cleanSerializedMarkdown(markdown: string): string {
+  // CommonMark / GFM 中词内下划线（如 PUBLIC_MARKER、snake_case）不触发斜体，去除 @tiptap/markdown 冗余的 \_ 转义（跳过代码围栏）
+  const lines = markdown.split('\n')
+  let activeFenceChar: '`' | '~' | null = null
+  let activeFenceLength = 0
+  return lines
+    .map(line => {
+      if (!activeFenceChar) {
+        const openMatch = /^[ \t]{0,3}(`{3,}|~{3,})/.exec(line)
+        if (openMatch) {
+          activeFenceChar = openMatch[1][0] as '`' | '~'
+          activeFenceLength = openMatch[1].length
+          return line
+        }
+        return line.replace(/([A-Za-z0-9])\\_(?=[A-Za-z0-9])/g, '$1_')
+      }
+      const closePattern =
+        activeFenceChar === '`'
+          ? new RegExp(`^[ \\t]{0,3}\`{${activeFenceLength},}[ \\t]*$`)
+          : new RegExp(`^[ \\t]{0,3}~{${activeFenceLength},}[ \\t]*$`)
+      if (closePattern.test(line)) {
+        activeFenceChar = null
+        activeFenceLength = 0
+      }
+      return line
+    })
+    .join('\n')
+}
+
 function findFirstDisallowedImageSrc(markdown: string): string | null {
   const pattern = /!\[[^\]]*\]\(([^)\s]+)\)/g
   let match: RegExpExecArray | null
@@ -430,7 +459,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       onReadyRef.current?.()
     },
     onUpdate: ({ editor: activeEditor }) => {
-      const nextMarkdown = activeEditor.getMarkdown()
+      const nextMarkdown = cleanSerializedMarkdown(activeEditor.getMarkdown())
       lastEmittedMarkdownRef.current = nextMarkdown
       onChangeRef.current(nextMarkdown)
     },
