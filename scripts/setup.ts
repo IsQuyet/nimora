@@ -1,6 +1,6 @@
 import { loadEnvConfig } from '@next/env'
 import { describeDatabaseTarget, getDatabaseTarget } from '../lib/server/data-paths'
-import { initializeDatabase, withDatabase } from '../lib/server/database'
+import { initializeDatabase, withDatabase, withSetupAdvisoryLock } from '../lib/server/database'
 import { isDatabaseConfigured, resolvePlatformEnvironment } from '../lib/server/platform'
 import { initializeAuthSecret } from '../modules/auth/server/secret'
 import { bootstrapDatabaseSeed } from '../modules/site/server/bootstrap-seed'
@@ -18,9 +18,11 @@ async function setup() {
   }
 
   const target = getDatabaseTarget()
-  await initializeDatabase(target)
-  initializeAuthSecret()
-  const seed = await withDatabase(database => bootstrapDatabaseSeed(database), target)
+  const seed = await withSetupAdvisoryLock(target, async () => {
+    await initializeDatabase(target)
+    initializeAuthSecret()
+    return withDatabase(database => bootstrapDatabaseSeed(database), target)
+  })
 
   console.log(
     `[setup] Database ready (mode=${platform.deployMode}, provider=${platform.providerLabel}, target=${describeDatabaseTarget(target, { verbose: !production })})`,

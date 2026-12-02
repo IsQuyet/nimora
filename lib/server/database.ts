@@ -6,6 +6,9 @@ import { drizzle as drizzlePg } from 'drizzle-orm/node-postgres'
 import { drizzle as drizzlePglite } from 'drizzle-orm/pglite'
 import { Pool } from 'pg'
 import { getDatabaseTarget, isPostgresUrl } from './data-paths'
+import { resolvePlatformEnvironment } from './platform'
+
+const SETUP_ADVISORY_LOCK_KEY = 7283910421
 
 export type AppDatabase = PgDatabase<PgQueryResultHKT, Record<string, unknown>>
 
@@ -24,17 +27,23 @@ const sharedConnections: Map<string, Promise<ManagedDatabase>> =
   (globalThis as GlobalWithSharedConnections)[SHARED_CONNECTIONS_KEY] ??
   ((globalThis as GlobalWithSharedConnections)[SHARED_CONNECTIONS_KEY] = new Map())
 
-function readPoolMax(): number | undefined {
+function readPoolMax(): number {
   const raw = process.env.DATABASE_POOL_MAX?.trim()
-  if (!raw) return undefined
-  const parsed = Number(raw)
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined
+  if (raw) {
+    const parsed = Number(raw)
+    if (Number.isInteger(parsed) && parsed > 0) return parsed
+  }
+  return resolvePlatformEnvironment().deployMode === 'serverless' ? 3 : 10
 }
 
 async function createConnection(target: string): Promise<ManagedDatabase> {
   if (isPostgresUrl(target)) {
-    const max = readPoolMax()
-    const pool = new Pool({ connectionString: target, ...(max ? { max } : {}) })
+    const pool = new Pool({
+      connectionString: target,
+      max: readPoolMax(),
+      connectionTimeoutMillis: 10_000,
+      idleTimeoutMillis: 30_000,
+    })
     let closed = false
     pool.on('error', error => {
       if (!closed) console.error('[db] PostgreSQL connection pool error:', error)
@@ -65,9 +74,42 @@ async function createConnection(target: string): Promise<ManagedDatabase> {
   })
 }
 
+/** 在 PostgreSQL 目标上通过会话级咨询锁串行化多实例冷启动初始化（迁移与一次性 Seed）；PGlite 直接执行。 */
+export async function withSetupAdvisoryLock<T>(
+  target: string,
+  operation: () => Promise<T>,
+): Promise<T> {
+  if (!isPostgresUrl(target)) {
+    return operation()
+  }
+
+  const pool = new Pool({
+    connectionString: target,
+    max: 1,
+    connectionTimeoutMillis: 10_000,
+  })
+  const client = await pool.connect()
+  try {
+    await client.query('SELECT pg_advisory_lock($1)', [SETUP_ADVISORY_LOCK_KEY])
+    return await operation()
+  } finally {
+    try {
+      await client.query('SELECT pg_advisory_unlock($1)', [SETUP_ADVISORY_LOCK_KEY])
+    } catch {
+      // 连接已断开时 PostgreSQL 会自动释放会话级咨询锁
+    }
+    client.release()
+    await pool.end()
+  }
+}
+
 export async function initializeDatabase(target = getDatabaseTarget()) {
   if (isPostgresUrl(target)) {
-    const pool = new Pool({ connectionString: target })
+    const pool = new Pool({
+      connectionString: target,
+      max: 1,
+      connectionTimeoutMillis: 10_000,
+    })
     try {
       const { migrate } = await import('drizzle-orm/node-postgres/migrator')
       await migrate(drizzlePg(pool), { migrationsFolder: './drizzle' })
