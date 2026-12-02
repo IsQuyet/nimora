@@ -61,6 +61,8 @@ import {
   imageAnchorPluginKey,
   isAllowedImageSrc,
 } from './tiptap-extensions'
+import { DesktopBlockHandle } from './block-handle'
+import { MobileKeyboardToolbar } from './mobile-keyboard-toolbar'
 import {
   addColumnAfterSmart,
   addRowAfterSmart,
@@ -84,6 +86,15 @@ type MathEditTarget = {
 
 const MATH_POPOVER_WIDTH = 416
 const MATH_POPOVER_HEIGHT = 92
+
+function isCompactTouchViewport(): boolean {
+  if (typeof window === 'undefined') return false
+  if (typeof window.matchMedia === 'function') {
+    if (window.matchMedia('(max-width: 767px)').matches) return true
+    if (window.matchMedia('(pointer: coarse)').matches) return true
+  }
+  return window.innerWidth > 0 && window.innerWidth < 768
+}
 
 function computeMathPopoverPosition(anchor: { left: number; top: number; bottom: number }): {
   top: number
@@ -351,6 +362,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
   const manualInsertOpen = manualInsertPos !== null
   const [linkInputOpen, setLinkInputOpen] = useState(false)
   const [linkHref, setLinkHref] = useState('')
+  const [editorFocused, setEditorFocused] = useState(false)
   const [mathTarget, setMathTarget] = useState<MathEditTarget | null>(null)
   const mathPopoverRef = useRef<HTMLDivElement>(null)
   const mathInputRef = useRef<HTMLInputElement>(null)
@@ -731,9 +743,15 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     }
     editor.on('selectionUpdate', onSelectionOrTransaction)
     editor.on('update', onSelectionOrTransaction)
+    const onFocus = () => setEditorFocused(true)
+    const onBlur = () => setEditorFocused(false)
+    editor.on('focus', onFocus)
+    editor.on('blur', onBlur)
     return () => {
       editor.off('selectionUpdate', onSelectionOrTransaction)
       editor.off('update', onSelectionOrTransaction)
+      editor.off('focus', onFocus)
+      editor.off('blur', onBlur)
     }
   }, [editor, refreshEditorUi])
 
@@ -971,7 +989,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
             updateDelay={50}
             options={{ placement: 'top', offset: 6 }}
             shouldShow={({ editor: activeEditor, state }) => {
-              if (!activeEditor.isEditable) return false
+              if (!activeEditor.isEditable || isCompactTouchViewport()) return false
               const sel = state.selection as { node?: { type?: { name?: string } } }
               const nodeName = sel.node?.type?.name
               return nodeName === 'image' || nodeName === 'horizontalRule'
@@ -1035,7 +1053,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
               }
             }}
             shouldShow={({ editor: activeEditor, state }) => {
-              if (!activeEditor.isEditable) return false
+              if (!activeEditor.isEditable || isCompactTouchViewport()) return false
               if (!activeEditor.isActive('table')) return false
               return state.selection.empty || '$anchorCell' in state.selection
             }}
@@ -1113,7 +1131,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
             editor={editor}
             options={{ placement: 'top', offset: 8 }}
             shouldShow={({ editor: activeEditor, state }) => {
-              if (!activeEditor.isEditable) return false
+              if (!activeEditor.isEditable || isCompactTouchViewport()) return false
               if (state.selection.empty || '$anchorCell' in state.selection) return false
               if (activeEditor.isActive('codeBlock')) return false
               return true
@@ -1275,6 +1293,22 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
             )}
           </div>
           </BubbleMenu>
+        </>
+      )}
+
+      {editor && (
+        <>
+          <DesktopBlockHandle
+            editor={editor}
+            containerRef={containerRef}
+            onOpenInsertMenu={anchor => openOrToggleInsertMenu(anchor)}
+          />
+          <MobileKeyboardToolbar
+            editor={editor}
+            focused={editorFocused && isCompactTouchViewport()}
+            onOpenInsertMenu={anchor => openOrToggleInsertMenu(anchor)}
+            onWrapInlineMath={wrapSelectionAsInlineMath}
+          />
         </>
       )}
 
