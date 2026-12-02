@@ -171,7 +171,8 @@ function findReadDraftBaselines(messages: SharedAgentUIMessage[]): Map<string, D
         part.output &&
         typeof part.output === 'object' &&
         'found' in part.output &&
-        part.output.found
+        part.output.found &&
+        !part.output.truncated
       ) {
         baselines.set(part.output.id, {
           title: part.output.title,
@@ -223,17 +224,22 @@ function ToolCallCard({
   const saveInput = isSaveTool && part.input ? part.input : null
   const patchInput = isPatchTool && part.input ? part.input : null
   const targetPostId = saveInput?.postId ?? patchInput?.postId ?? null
-  const writeBaseline =
-    targetPostId && contextPost && contextPost.id === targetPostId
-      ? {
-          title: contextPost.title ?? '',
-          description: contextPost.description ?? '',
-          body: contextPost.body ?? '',
-          revisionId: contextPost.revisionId ?? null,
-        }
-      : targetPostId
-        ? baselines.get(targetPostId) ?? null
-        : null
+  const expectedRevision = saveInput?.expectedRevisionId ?? patchInput?.expectedRevisionId ?? null
+  const contextMatchesRevision =
+    targetPostId &&
+    contextPost &&
+    contextPost.id === targetPostId &&
+    (contextPost.revisionId ?? null) === expectedRevision
+  const writeBaseline = contextMatchesRevision
+    ? {
+        title: contextPost.title ?? '',
+        description: contextPost.description ?? '',
+        body: contextPost.body ?? '',
+        revisionId: contextPost.revisionId ?? null,
+      }
+    : targetPostId
+      ? baselines.get(targetPostId) ?? null
+      : null
   const completePatchEdits: DraftPatchEdit[] = Array.isArray(patchInput?.edits)
     ? patchInput.edits.filter(
         (edit): edit is DraftPatchEdit =>
@@ -609,8 +615,8 @@ function AgentWorkspaceInner({
             live && live.body.length <= 80_000
               ? {
                   id: live.id,
-                  title: live.title,
-                  description: live.description,
+                  title: live.title.slice(0, 300),
+                  description: live.description.slice(0, 4_000),
                   body: live.body,
                   revisionId: live.revisionId,
                 }
@@ -766,12 +772,18 @@ function AgentWorkspaceInner({
     }
   }
 
-  async function submitPrompt(text: string, files: FileUIPart[]) {
+  async function submitPrompt(
+    text: string,
+    files: FileUIPart[],
+    options?: { includeSelection?: boolean },
+  ) {
     const trimmed = text.trim()
     if (!ready || isBusy || (!trimmed && files.length === 0)) return
     setAttachmentError(null)
     setAbortedWithoutMessage(false)
-    const quotedSelection = !isPublic && pendingSelection ? pendingSelection.text.trim() : ''
+    const shouldIncludeSelection = options?.includeSelection ?? true
+    const quotedSelection =
+      shouldIncludeSelection && !isPublic && pendingSelection ? pendingSelection.text.trim() : ''
     const finalText = quotedSelection
       ? `${t.agent.selectedExcerptPrefix}\n> ${quotedSelection.replaceAll('\n', '\n> ')}\n\n${trimmed}`
       : trimmed
@@ -1052,7 +1064,7 @@ function AgentWorkspaceInner({
                       size="sm"
                       disabled={!ready || isBusy}
                       className="h-auto max-w-full shrink justify-start rounded-2xl whitespace-normal break-words py-2 text-left leading-snug"
-                      onClick={() => void submitPrompt(suggestion, [])}
+                      onClick={() => void submitPrompt(suggestion, [], { includeSelection: false })}
                     >
                       <SparklesIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                       <span>{suggestion}</span>

@@ -84,7 +84,11 @@ export function SiteAgentDrawer({
   const { t } = useI18n()
   const session = authClient.useSession()
   const [open, setOpen] = useState(false)
-  const [pendingSelection, setPendingSelection] = useState<{ id: number; text: string } | null>(null)
+  const [pendingSelection, setPendingSelection] = useState<{
+    id: number
+    postId: string | null
+    text: string
+  } | null>(null)
   const selectionSeqRef = useRef(0)
   const [liveDraftContext, setLiveDraftContext] = useState<LiveWritingDraftContext>(() =>
     getCurrentLiveWritingContext(),
@@ -230,7 +234,11 @@ export function SiteAgentDrawer({
       const selected = detail?.selectedText?.trim()
       if (!selected) return
       selectionSeqRef.current += 1
-      setPendingSelection({ id: selectionSeqRef.current, text: selected })
+      setPendingSelection({
+        id: selectionSeqRef.current,
+        postId: detail?.postId ?? null,
+        text: selected,
+      })
       handleOpenChange(true)
     }
     window.addEventListener(AGENT_INLINE_ASK_EVENT, handleInlineAsk)
@@ -297,7 +305,12 @@ export function SiteAgentDrawer({
             model={resolvedAdminModel}
             models={resolvedAdminModels}
             contextPost={adminContextPost}
-            pendingSelection={pendingSelection}
+            pendingSelection={
+              pendingSelection &&
+              (!pendingSelection.postId || pendingSelection.postId === (adminContextPost?.id ?? null))
+                ? { id: pendingSelection.id, text: pendingSelection.text }
+                : null
+            }
             onClearPendingSelection={() => setPendingSelection(null)}
             onDraftSaved={handleDraftSaved}
           />

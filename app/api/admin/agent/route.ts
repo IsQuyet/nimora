@@ -8,6 +8,7 @@ import { isDatabaseConfigured } from '@/lib/server/platform'
 import type { AdminAgentUIMessage } from '@/modules/agent/model'
 import {
   createAdminWritingAgent,
+  extractApprovedPatchBaselines,
   type AgentRunMetrics,
 } from '@/modules/agent/server/agent'
 import { createAgentConversationStore } from '@/modules/agent/server/conversation-store'
@@ -90,13 +91,17 @@ export async function POST(request: Request) {
       let flushChain: Promise<void> = Promise.resolve()
       const locale = await getRequestLocale()
 
+      const approvedPatchBaselines = extractApprovedPatchBaselines(existingConversation?.messages)
+
       const agent = createAdminWritingAgent({
         database,
         storage,
         model: resolvedTarget.languageModel,
         providerOptions: resolvedTarget.providerOptions,
+        conversationId,
         contextPostId,
         liveDraft,
+        approvedPatchBaselines,
         writingMemory,
         locale,
         onStepCompleted(step) {

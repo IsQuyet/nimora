@@ -27,7 +27,11 @@ import {
   type AgentRuntimeStatus,
   type PublicAgentRuntimeStatus,
 } from './runtime-status'
-import { createAdminAgentTools, createPublicAgentTools } from './tools'
+import {
+  computeLiveDraftBaselineDigest,
+  createAdminAgentTools,
+  createPublicAgentTools,
+} from './tools'
 
 export {
   getAgentRuntimeStatus,
@@ -273,6 +277,42 @@ function createSharedStepHandlers(
   }
 }
 
+const PATCH_BASELINE_TAG_PATTERN = /\[baseline:(db|[0-9a-f]{16})\]/
+
+/**
+ * 从服务端已持久化的历史消息中提取 patch_post_draft 在 Turn 1 审批请求阶段绑定的基线指纹，
+ * 避免 Turn 2 请求篡改 liveDraft 或在审阅期间编辑器内容漂移导致预览与落库不一致。
+ */
+export function extractApprovedPatchBaselines(
+  persistedMessages: ReadonlyArray<{ role?: string; parts?: ReadonlyArray<unknown> }> | undefined,
+): Map<string, string> {
+  const baselines = new Map<string, string>()
+  if (!persistedMessages) return baselines
+
+  for (const message of persistedMessages) {
+    if (message.role !== 'assistant' || !Array.isArray(message.parts)) continue
+    for (const part of message.parts) {
+      if (!part || typeof part !== 'object') continue
+      const record = part as {
+        type?: unknown
+        toolCallId?: unknown
+        approval?: { reason?: unknown }
+      }
+      if (
+        record.type === 'tool-patch_post_draft' &&
+        typeof record.toolCallId === 'string' &&
+        typeof record.approval?.reason === 'string'
+      ) {
+        const match = PATCH_BASELINE_TAG_PATTERN.exec(record.approval.reason)
+        if (match) {
+          baselines.set(record.toolCallId, match[1])
+        }
+      }
+    }
+  }
+  return baselines
+}
+
 /** 创建管理员写作助手 Agent（带防死循环熔断、上下文裁剪、写草稿人工审批及供应商级协议选项）。 */
 export function createAdminWritingAgent({
   database,
@@ -280,8 +320,10 @@ export function createAdminWritingAgent({
   model,
   providerOptions,
   approvalSecret = resolveToolApprovalSecret(),
+  conversationId = null,
   contextPostId = null,
   liveDraft = null,
+  approvedPatchBaselines = null,
   writingMemory = null,
   locale = 'zh',
   onRunCompleted,
@@ -292,8 +334,10 @@ export function createAdminWritingAgent({
   model: LanguageModel
   providerOptions?: OpenAIProviderStepOptions
   approvalSecret?: string
+  conversationId?: string | null
   contextPostId?: string | null
   liveDraft?: AdminLiveDraftContext | null
+  approvedPatchBaselines?: ReadonlyMap<string, string> | null
   writingMemory?: string | null
   locale?: Locale
   onRunCompleted?: (metrics: AgentRunMetrics) => Promise<void> | void
@@ -302,7 +346,13 @@ export function createAdminWritingAgent({
   return new ToolLoopAgent({
     model,
     instructions: buildAdminWritingInstructions(contextPostId, locale, writingMemory),
-    tools: createAdminAgentTools({ database, storage, liveDraft }),
+    tools: createAdminAgentTools({
+      database,
+      storage,
+      conversationId,
+      liveDraft,
+      approvedPatchBaselines,
+    }),
     ...(providerOptions ? { providerOptions } : {}),
     toolApproval: {
       save_post_draft: ({ postId, title }) => ({
@@ -311,10 +361,16 @@ export function createAdminWritingAgent({
           ? `准备将草稿修改保存到文章「${title}」（会追加一条可回滚修订）`
           : `准备创建新草稿「${title}」（仅保存为草稿，不会公开发布）`,
       }),
-      patch_post_draft: ({ postId, edits, title }) => ({
-        type: 'user-approval',
-        reason: `准备向草稿 ${title ? `「${title}」` : postId} 应用 ${edits.length} 处局部修改（会追加一条可回滚修订，不会公开发布）`,
-      }),
+      patch_post_draft: ({ postId, expectedRevisionId, edits, title }) => {
+        const baselineTag =
+          liveDraft && liveDraft.id === postId && liveDraft.revisionId === expectedRevisionId
+            ? computeLiveDraftBaselineDigest(liveDraft)
+            : 'db'
+        return {
+          type: 'user-approval',
+          reason: `准备向草稿 ${title ? `「${title}」` : postId} 应用 ${edits.length} 处局部修改（会追加一条可回滚修订，不会公开发布） [baseline:${baselineTag}]`,
+        }
+      },
     },
     experimental_toolApprovalSecret: approvalSecret,
     experimental_download: rejectRemoteDownloads,

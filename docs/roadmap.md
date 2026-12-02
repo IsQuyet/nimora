@@ -68,6 +68,11 @@
   - [x] 彻底移除 CodeMirror 6 与 Source 视图切换，以纯 Tiptap 3（ProseMirror）作为唯一编辑器内核，支持代码围栏元数据保留、转义 `\$` 行内公式、非法相对图片显式告警、Markdown 粘贴自动富文本与一键复制 Markdown。
   - [x] 保存/发布时浏览器端预渲染并严格消毒亮暗双主题 Mermaid SVG 存入独立 `post_mermaid_svgs` 表，公开阅读页实现 0KB Mermaid 运行时与 0 布局抖动。
   - [x] 统一 `remark-parse + remark-gfm + remark-math` AST 语义规范化与顶级块级 Diff（覆盖编辑器 Diff Gutter、历史对照与 Agent 审批预览），修复搜索 SQL 相关性召回截断并补齐 Chromium CDP 中文 IME 回归测试。
+- [x] **极简版 Agent 上下文工程、局部补丁与轻记忆增强**：
+  - [x] `read_published_post` / `read_post_draft` 支持超 8,000 字时返回完整标题大纲（TOC + `charOffset`）与 `offset`/`limit` 分段续读；动态 `<live_editor_draft>` 移至 `prepareStep` 尾部注入以保护 System Prompt 前缀 Prompt Caching 命中率且不污染持久化消息。
+  - [x] 新增 `patch_post_draft` 局部精确补丁工具（`edits: Array<{ target, replacement }>` 原子防呆、同 `revisionId` 下对齐未保存 `liveDraft` 基线、HMAC 人工审批与 AST 语义块级 Diff 预览）。
+  - [x] 复用 `agent_quota_settings` 单例表增加管理员专属「作者写作规范 / 长期记忆」（`/admin/settings/agent`，4,000 字上限，仅注入管理员 System Prompt 静态前缀，与公开访客物理隔离）。
+  - [x] 支持 Tiptap 选区悬浮工具栏「问 AI」划选直问联动侧边抽屉、`AgentMarkdownLink` 站内 `[文章标题](/blog/<uuid>)` 平滑跳转与 10 项 Vitest Agent 行为回归评测（`modules/agent/server/evals.test.ts`）。
 
 ### Phase 3：线上真实环境闭环验收
 - [x] 已绑定 Vercel 与 `IsQuyet/nimora`（生产分支 `main`），并完成多轮生产部署（均 Ready）。

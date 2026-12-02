@@ -144,16 +144,36 @@ export function createPublicAgentTools({ database }: { database: AppDatabase }) 
   }
 }
 
+/** 计算实时草稿内容指纹（用于 Turn 1 审批预览与 Turn 2 执行落库的基线一致性校验）。 */
+export function computeLiveDraftBaselineDigest(draft: {
+  id: string
+  revisionId: number | null
+  title: string
+  description: string
+  body: string
+}): string {
+  const normalizedBody = draft.body.replaceAll('\r\n', '\n')
+  return createHash('sha256')
+    .update(`${draft.id}\0${draft.revisionId ?? 'null'}\0${draft.title}\0${draft.description}\0${normalizedBody}`)
+    .digest('hex')
+    .slice(0, 16)
+}
+
 /** 构造管理员读写工具集，直接复用各领域模块的 PostgreSQL Store。 */
 export function createAdminAgentTools({
   database,
   storage,
+  conversationId = null,
   liveDraft = null,
+  approvedPatchBaselines = null,
 }: {
   database: AppDatabase
   storage: MediaStorage
+  conversationId?: string | null
   liveDraft?: AdminLiveDraftContext | null
+  approvedPatchBaselines?: ReadonlyMap<string, string> | null
 }) {
+  const convScope = conversationId ?? 'ephemeral'
   const sharedReadTools = createSharedSiteReadTools(database)
   return {
     search_site: sharedReadTools.search_site,
@@ -238,23 +258,30 @@ export function createAdminAgentTools({
             message: '新建草稿时 expectedRevisionId 必须传 null。',
           }
         }
-        if (postId !== null && expectedRevisionId === null) {
+        if (
+          body.includes('...(正文已截断') ||
+          body.includes('...[正文已分段截断') ||
+          body.includes('...[正文分段末尾') ||
+          body.includes('已到达或超过正文末尾')
+        ) {
+          return {
+            status: 'invalid',
+            message: '检测到正文中包含截断或分段提示标记，已拒绝整篇覆盖保存以免丢失长文章内容。',
+          }
+        }
+
+        const targetPostId =
+          postId ?? deterministicUuid(`nimora:agent-post:${convScope}:${toolCallId}`)
+        const existingDraft = postId ? await createPostStore(database).getDraft(targetPostId) : null
+        if (postId !== null && expectedRevisionId === null && existingDraft) {
           return {
             status: 'invalid',
             message: '更新已有草稿前请先调用 read_post_draft 获取最新 revisionId 并传入 expectedRevisionId。',
           }
         }
-        if (body.includes('...(正文已截断') || body.includes('...[正文已分段截断')) {
-          return {
-            status: 'invalid',
-            message: '检测到正文中包含截断占位标记，已拒绝整篇覆盖保存以免丢失长文章后半段内容。',
-          }
-        }
 
-        const isCreating = postId === null
-        const targetPostId = postId ?? deterministicUuid(`nimora:agent-post:${toolCallId}`)
-        const operationId = deterministicUuid(`nimora:agent-op:${toolCallId}`)
-        const existingDraft = postId ? await createPostStore(database).getDraft(targetPostId) : null
+        const isCreating = !existingDraft
+        const operationId = deterministicUuid(`nimora:agent-op:${convScope}:${toolCallId}`)
 
         const result = await createWritingStore(database).write({
           postId: targetPostId,
@@ -308,10 +335,23 @@ export function createAdminAgentTools({
         { postId, expectedRevisionId, title, description, edits },
         { toolCallId },
       ): Promise<SavePostDraftToolOutput> => {
-        const operationId = deterministicUuid(`nimora:agent-patch-op:${toolCallId}`)
+        const requestFingerprint = createHash('sha256')
+          .update(
+            JSON.stringify({
+              postId,
+              expectedRevisionId,
+              title: title ?? null,
+              description: description ?? null,
+              edits,
+            }),
+          )
+          .digest('hex')
+        const operationId = deterministicUuid(
+          `nimora:agent-patch-op:${convScope}:${toolCallId}:${requestFingerprint}`,
+        )
         const writingStore = createWritingStore(database)
 
-        // 先检查幂等回执：同一 toolCallId 重放时直接返回已提交的结果，避免误报乐观锁冲突
+        // 先检查幂等回执：同一会话同一 toolCallId 且请求指纹一致时直接返回已提交结果，避免误报冲突或跨会话碰撞
         const existingReceipt = await writingStore.inspect({ postId, operationId })
         if (existingReceipt.status === 'success') {
           const { draft } = existingReceipt.value
@@ -342,13 +382,35 @@ export function createAdminAgentTools({
           }
         }
 
-        const useLiveBaseline =
+        const approvedBaseline = approvedPatchBaselines?.get(toolCallId) ?? null
+        let useLiveBaseline =
           liveDraft != null &&
           liveDraft.id === postId &&
           liveDraft.revisionId === expectedRevisionId
-        const baseBody = useLiveBaseline ? liveDraft.body : existingDraft.body
-        const baseTitle = useLiveBaseline ? liveDraft.title : existingDraft.title
-        const baseDescription = useLiveBaseline ? liveDraft.description : existingDraft.description
+
+        if (approvedBaseline === 'db') {
+          // Turn 1 审批预览基于服务端草稿生成，Turn 2 强制保持同一服务端基线
+          useLiveBaseline = false
+        } else if (approvedBaseline) {
+          // Turn 1 审批预览基于实时未保存草稿生成，Turn 2 必须核验 liveDraft 指纹完全一致
+          if (
+            !useLiveBaseline ||
+            !liveDraft ||
+            computeLiveDraftBaselineDigest(liveDraft) !== approvedBaseline
+          ) {
+            return {
+              status: 'conflict',
+              message: '草稿内容在审批期间发生变化，为避免预览与落库不一致已取消本次写入，请重新生成补丁并确认。',
+              currentRevisionId: existingDraft.revisionId,
+            }
+          }
+        }
+
+        const baseBody = useLiveBaseline && liveDraft ? liveDraft.body : existingDraft.body
+        const baseTitle = useLiveBaseline && liveDraft ? liveDraft.title : existingDraft.title
+        const baseDescription =
+          useLiveBaseline && liveDraft ? liveDraft.description : existingDraft.description
+        const resolvedTitle = title ?? (baseTitle.trim() ? baseTitle : existingDraft.title)
 
         const patched = applyDraftBodyPatches(baseBody, edits)
         if (!patched.ok) {
@@ -361,7 +423,7 @@ export function createAdminAgentTools({
           expectedRevisionId,
           intent: 'save',
           content: {
-            title: title ?? baseTitle,
+            title: resolvedTitle,
             description: description ?? baseDescription,
             body: patched.body,
             category: existingDraft.category,

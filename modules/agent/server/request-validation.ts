@@ -187,7 +187,7 @@ export function validatePublicAgentRequest(
 export const adminLiveDraftSchema = z.object({
   id: z.string().uuid(),
   title: z.string().max(300),
-  description: z.string().max(1_000),
+  description: z.string().max(4_000),
   body: z.string().max(80_000),
   revisionId: z.number().int().positive().nullable(),
 })

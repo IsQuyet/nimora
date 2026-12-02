@@ -44,12 +44,35 @@ function AgentMarkdownImage({ src, alt }: ComponentPropsWithoutRef<'img'>) {
   )
 }
 
-/** 判断 Markdown 链接是否为可安全走 Next.js 站内导航的相对路径（如 /blog/<uuid>）。 */
+const SAFE_INTERNAL_SITE_PREFIXES = ['/blog', '/gallery', '/search'] as const
+
+/** 判断 Markdown 链接是否为可安全走 Next.js 站内公开路由导航的相对路径（防御反斜杠、控制字符与路径穿越）。 */
 export function isSafeInternalSiteHref(href?: string): href is string {
   if (!href) return false
+  if (/[\u0000-\u001f\u007f\\]/.test(href)) return false
   if (!href.startsWith('/') || href.startsWith('//')) return false
-  if (href.startsWith('/api/') || href.startsWith(MEDIA_PATH_PREFIX)) return false
-  return true
+  try {
+    const parsed = new URL(href, 'https://nimora.invalid')
+    if (parsed.origin !== 'https://nimora.invalid') return false
+    const pathname = parsed.pathname
+    if (pathname === '/') return true
+    return SAFE_INTERNAL_SITE_PREFIXES.some(
+      prefix => pathname === prefix || pathname.startsWith(`${prefix}/`),
+    )
+  } catch {
+    return false
+  }
+}
+
+function isSafeExternalHttpHref(href?: string): href is string {
+  if (!href || /[\u0000-\u001f\u007f]/.test(href)) return false
+  if (!/^https?:\/\//i.test(href)) return false
+  try {
+    const parsed = new URL(href)
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+  } catch {
+    return false
+  }
 }
 
 function AgentMarkdownLink({ href, children, ...props }: ComponentPropsWithoutRef<'a'>) {
@@ -60,17 +83,14 @@ function AgentMarkdownLink({ href, children, ...props }: ComponentPropsWithoutRe
       </Link>
     )
   }
-  const external = Boolean(href && /^https?:\/\//i.test(href))
-  return (
-    <a
-      href={href}
-      target={external ? '_blank' : undefined}
-      rel={external ? 'noopener noreferrer' : undefined}
-      {...props}
-    >
-      {children}
-    </a>
-  )
+  if (isSafeExternalHttpHref(href)) {
+    return (
+      <a href={href} target="_blank" rel="noopener noreferrer" {...props}>
+        {children}
+      </a>
+    )
+  }
+  return <span>{children}</span>
 }
 
 const syncComponents: Components = {

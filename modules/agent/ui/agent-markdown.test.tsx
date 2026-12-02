@@ -33,14 +33,22 @@ describe('AgentMarkdown 安全渲染', () => {
     expect(isSafeLocalMediaUrl('https://evil.example/a.png')).toBe(false)
   })
 
-  it('站内文章标准 Markdown 链接走站内导航，外链保持新标签页安全属性', () => {
+  it('站内文章标准 Markdown 链接走站内导航，外链保持新标签页安全属性，不安全路径降级为纯文本', () => {
     expect(isSafeInternalSiteHref('/blog/b9f4e210-3c78-4a1e-8e52-1a4f7c9d2201')).toBe(true)
+    expect(isSafeInternalSiteHref('/gallery')).toBe(true)
+    expect(isSafeInternalSiteHref('/search?q=cache')).toBe(true)
     expect(isSafeInternalSiteHref('//evil.example/blog/1')).toBe(false)
+    expect(isSafeInternalSiteHref('/\\evil.example')).toBe(false)
+    expect(isSafeInternalSiteHref('/\t/evil.example')).toBe(false)
+    expect(isSafeInternalSiteHref('/api')).toBe(false)
     expect(isSafeInternalSiteHref('/api/admin/agent')).toBe(false)
+    expect(isSafeInternalSiteHref('/blog/../api/admin/agent')).toBe(false)
+    expect(isSafeInternalSiteHref('/admin/posts/123')).toBe(false)
     expect(isSafeInternalSiteHref('/media/123')).toBe(false)
 
     const markdown = [
-      '可参考 [架构复盘](/blog/b9f4e210-3c78-4a1e-8e52-1a4f7c9d2201) 或 [外部文档](https://example.com/docs)。',
+      '可参考 [架构复盘](/blog/b9f4e210-3c78-4a1e-8e52-1a4f7c9d2201) 或 [外部文档](https://example.com/docs)，',
+      '拦截 [协议相对跳转](//evil.example/phish)、[反斜杠跳转](/\\evil.example) 与 [管理端穿越](/blog/../admin/posts/1)。',
     ].join('\n')
 
     render(<AgentMarkdown source={markdown} streaming />)
@@ -53,5 +61,10 @@ describe('AgentMarkdown 安全渲染', () => {
     expect(externalLink.getAttribute('href')).toBe('https://example.com/docs')
     expect(externalLink.getAttribute('target')).toBe('_blank')
     expect(externalLink.getAttribute('rel')).toBe('noopener noreferrer')
+
+    expect(screen.queryByRole('link', { name: '协议相对跳转' })).toBeNull()
+    expect(screen.queryByRole('link', { name: '反斜杠跳转' })).toBeNull()
+    expect(screen.queryByRole('link', { name: '管理端穿越' })).toBeNull()
+    expect(screen.getByText('协议相对跳转')).toBeDefined()
   })
 })
