@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
+  AlertTriangleIcon,
   CheckCircle2Icon,
   DownloadIcon,
   ExternalLinkIcon,
@@ -11,6 +12,7 @@ import {
   PencilIcon,
   PlugZapIcon,
   PlusIcon,
+  RotateCcwIcon,
   SaveIcon,
   ShieldBanIcon,
   ShieldCheckIcon,
@@ -44,14 +46,17 @@ import {
   type AgentSettingsData,
 } from '../model'
 import {
+  blockPublicIpAction,
   deleteAgentModelAction,
   deleteAgentProviderAction,
   importAgentModelsAction,
+  resetTodayPublicUsageAction,
   saveAgentModelAction,
   saveAgentProviderAction,
   saveAgentQuotaPolicyAction,
   setDefaultAgentModelAction,
   testAgentProviderAction,
+  unblockPublicIpAction,
 } from '../server/actions/settings'
 
 const OFFICIAL_SLOTS = [
@@ -208,10 +213,10 @@ function DiscoveredModelList({
 
 const DEFAULT_QUOTA_FORM: AgentQuotaPolicyInput = {
   publicChatEnabled: false,
-  dailyRequestLimit: 20,
-  dailyTokenLimit: 50000,
+  dailyRequestLimit: 500,
+  dailyTokenLimit: 500000,
   maxStepsPerRun: 8,
-  cooldownSeconds: 5,
+  cooldownSeconds: 0,
 }
 
 export function AgentSettingsAdmin({
@@ -253,6 +258,8 @@ export function AgentSettingsAdmin({
   const [manualModelId, setManualModelId] = useState('')
   const [manualLabel, setManualLabel] = useState('')
   const [manualReasoning, setManualReasoning] = useState(false)
+  const [blockIpInput, setBlockIpInput] = useState('')
+  const [blockIpReason, setBlockIpReason] = useState('')
   const [feedback, setFeedback] = useState<FeedbackState | null>(null)
 
   function reportUnexpectedError() {
@@ -614,7 +621,65 @@ export function AgentSettingsAdmin({
     setBusyKey('quota-save')
     setFeedback(null)
     try {
-      const result = await saveAgentQuotaPolicyAction(quotaDraft)
+      const result = await saveAgentQuotaPolicyAction({
+        ...quotaDraft,
+        cooldownSeconds: 0,
+      })
+      if (result.status === 'error') {
+        setFeedback({ status: 'error', message: result.message, signInRequired: result.signInRequired })
+        return
+      }
+      syncSettings(result.settings, result.message)
+    } catch {
+      reportUnexpectedError()
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  async function handleResetTodayUsage(reenable: boolean) {
+    setBusyKey(reenable ? 'usage-reenable' : 'usage-reset')
+    setFeedback(null)
+    try {
+      const result = await resetTodayPublicUsageAction({ reenable })
+      if (result.status === 'error') {
+        setFeedback({ status: 'error', message: result.message, signInRequired: result.signInRequired })
+        return
+      }
+      syncSettings(result.settings, result.message)
+    } catch {
+      reportUnexpectedError()
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  async function handleBlockIp(ip: string, reason = '') {
+    const trimmed = ip.trim()
+    if (!trimmed) return
+    setBusyKey(`ip-block-${trimmed}`)
+    setFeedback(null)
+    try {
+      const result = await blockPublicIpAction({ ip: trimmed, reason })
+      if (result.status === 'error') {
+        setFeedback({ status: 'error', message: result.message, signInRequired: result.signInRequired })
+        return
+      }
+      setBlockIpInput('')
+      setBlockIpReason('')
+      syncSettings(result.settings, result.message)
+    } catch {
+      reportUnexpectedError()
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  async function handleUnblockIp(ip: string) {
+    setBusyKey(`ip-unblock-${ip}`)
+    setFeedback(null)
+    try {
+      const result = await unblockPublicIpAction(ip)
       if (result.status === 'error') {
         setFeedback({ status: 'error', message: result.message, signInRequired: result.signInRequired })
         return
@@ -693,6 +758,18 @@ export function AgentSettingsAdmin({
   }
 
   const manualProvider = data.providers.find(provider => provider.id === manualProviderId)
+  const enabledProviderIds = useMemo(
+    () => new Set(data.providers.filter(provider => provider.enabled).map(provider => provider.id)),
+    [data.providers],
+  )
+  const enabledPublicModelCount = useMemo(
+    () => data.models.filter(model => model.enabled && model.publicEnabled && enabledProviderIds.has(model.providerId)).length,
+    [data.models, enabledProviderIds],
+  )
+  const isCircuitTripped = Boolean(data.quotaPolicy?.trippedAt && !data.quotaPolicy.publicChatEnabled)
+  const todayUsage = data.todayGlobalUsage ?? { usageDate: '', requestCount: 0, tokenCount: 0 }
+  const topPublicIps = data.topPublicIps ?? []
+  const blockedIps = data.blockedIps ?? []
 
   return (
     <div className="space-y-8">
@@ -1235,7 +1312,7 @@ export function AgentSettingsAdmin({
         )}
       </section>
 
-      {/* 访客 AI 与配额策略 */}
+      {/* 公开 AI 与断路器策略 */}
       <section className="space-y-4">
         <div className="space-y-1">
           <h2 className="font-medium">{t.agentSettings.visitorQuotaTitle}</h2>
@@ -1244,11 +1321,65 @@ export function AgentSettingsAdmin({
           </p>
         </div>
 
+        {isCircuitTripped && data.quotaPolicy?.trippedAt && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive"
+          >
+            <div className="space-y-1">
+              <p className="flex items-center gap-2 font-medium">
+                <AlertTriangleIcon className="size-4 shrink-0" />
+                <span>{t.agentSettings.circuitTrippedTitle}</span>
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {t.agentSettings.circuitTrippedDesc(
+                  data.quotaPolicy.trippedReason || 'budget exceeded',
+                  formatDateTime(data.quotaPolicy.trippedAt),
+                )}
+              </p>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              disabled={busyKey === 'usage-reenable' || enabledPublicModelCount === 0}
+              onClick={() => void handleResetTodayUsage(true)}
+            >
+              <RotateCcwIcon aria-hidden="true" />
+              {t.agentSettings.resetAndReenableBtn}
+            </Button>
+          </div>
+        )}
+
         <div className="space-y-4 rounded-2xl border p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/30 px-4 py-3 text-sm">
+            <div className="space-y-0.5">
+              <p className="font-medium text-foreground">{t.agentSettings.todayGlobalUsageTitle}</p>
+              <p className="text-xs text-muted-foreground">
+                {t.agentSettings.todayGlobalUsageSummary(
+                  todayUsage.requestCount,
+                  quotaDraft.dailyRequestLimit,
+                  todayUsage.tokenCount.toLocaleString(),
+                  quotaDraft.dailyTokenLimit.toLocaleString(),
+                )}
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={busyKey === 'usage-reset'}
+              onClick={() => void handleResetTodayUsage(false)}
+            >
+              <RotateCcwIcon aria-hidden="true" />
+              {t.agentSettings.resetUsageBtn}
+            </Button>
+          </div>
+
           <label className="flex cursor-pointer items-center gap-2 text-sm">
             <input
               type="checkbox"
               checked={quotaDraft.publicChatEnabled}
+              disabled={!quotaDraft.publicChatEnabled && enabledPublicModelCount === 0}
               onChange={event =>
                 setQuotaDraft(current => ({ ...current, publicChatEnabled: event.target.checked }))
               }
@@ -1257,14 +1388,20 @@ export function AgentSettingsAdmin({
             <span>{t.agentSettings.visitorQuotaEnable}</span>
           </label>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {enabledPublicModelCount === 0 && (
+            <p className="text-xs text-muted-foreground">
+              {t.agentSettings.noPublicModelsHint}
+            </p>
+          )}
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div className="space-y-1.5">
               <Label htmlFor="quota-daily-requests">{t.agentSettings.dailyRequests}</Label>
               <Input
                 id="quota-daily-requests"
                 type="number"
                 min={1}
-                max={1000}
+                max={100000}
                 value={quotaDraft.dailyRequestLimit}
                 onChange={event =>
                   setQuotaDraft(current => ({
@@ -1280,7 +1417,7 @@ export function AgentSettingsAdmin({
                 id="quota-daily-tokens"
                 type="number"
                 min={1000}
-                max={5000000}
+                max={50000000}
                 step={1000}
                 value={quotaDraft.dailyTokenLimit}
                 onChange={event =>
@@ -1307,22 +1444,6 @@ export function AgentSettingsAdmin({
                 }
               />
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="quota-cooldown">{t.agentSettings.cooldownSeconds}</Label>
-              <Input
-                id="quota-cooldown"
-                type="number"
-                min={0}
-                max={300}
-                value={quotaDraft.cooldownSeconds}
-                onChange={event =>
-                  setQuotaDraft(current => ({
-                    ...current,
-                    cooldownSeconds: Math.max(0, Number(event.target.value) || 0),
-                  }))
-                }
-              />
-            </div>
           </div>
 
           <div className="flex items-center justify-end">
@@ -1336,6 +1457,126 @@ export function AgentSettingsAdmin({
               {t.agentSettings.saveQuotaPolicy}
             </Button>
           </div>
+        </div>
+
+        {/* 今日高频来源 IP（事后审计） */}
+        <div className="space-y-3">
+          <h3 className="text-sm font-medium">{t.agentSettings.topIpsHeading}</h3>
+          {topPublicIps.length > 0 ? (
+            <div className="overflow-x-auto rounded-2xl border">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b bg-muted/30 text-xs text-muted-foreground">
+                  <tr>
+                    <th className="px-4 py-2.5 font-medium">{t.agentSettings.ipColumn}</th>
+                    <th className="px-4 py-2.5 font-medium">{t.agentSettings.requestsColumn}</th>
+                    <th className="px-4 py-2.5 font-medium">{t.agentSettings.tokensColumn}</th>
+                    <th className="px-4 py-2.5 font-medium">{t.agentSettings.lastSeenColumn}</th>
+                    <th className="px-4 py-2.5 text-right font-medium" />
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {topPublicIps.map(item => (
+                    <tr key={item.clientIp}>
+                      <td className="px-4 py-2.5 font-mono text-xs sm:text-sm">{item.clientIp}</td>
+                      <td className="px-4 py-2.5">{item.requestCount}</td>
+                      <td className="px-4 py-2.5">{item.tokenCount.toLocaleString()}</td>
+                      <td className="px-4 py-2.5 text-muted-foreground">
+                        {formatDateTime(item.lastSeenAt)}
+                      </td>
+                      <td className="px-4 py-2.5 text-right">
+                        {item.blocked ? (
+                          <span className="rounded border border-destructive/40 bg-destructive/5 px-2 py-0.5 text-xs font-medium text-destructive">
+                            {t.agentSettings.ipBlockedBadge}
+                          </span>
+                        ) : item.clientIp !== 'unknown' ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            disabled={busyKey === `ip-block-${item.clientIp}`}
+                            onClick={() => void handleBlockIp(item.clientIp, 'High public AI usage')}
+                          >
+                            <ShieldBanIcon aria-hidden="true" />
+                            {t.agentSettings.blockIpBtn}
+                          </Button>
+                        ) : null}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="rounded-xl border bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
+              {t.agentSettings.noTopIpsYet}
+            </p>
+          )}
+        </div>
+
+        {/* 公开 AI IP 黑名单 */}
+        <div className="space-y-3">
+          <h3 className="text-sm font-medium">{t.agentSettings.ipBlacklistHeading}</h3>
+          <div className="grid grid-cols-1 gap-3 rounded-2xl border p-4 md:grid-cols-12 md:items-end">
+            <div className="space-y-1.5 md:col-span-5">
+              <Label htmlFor="block-ip-input">{t.agentSettings.ipColumn}</Label>
+              <Input
+                id="block-ip-input"
+                placeholder={t.agentSettings.ipBlacklistPlaceholder}
+                value={blockIpInput}
+                onChange={event => setBlockIpInput(event.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5 md:col-span-5">
+              <Label htmlFor="block-ip-reason">{t.agentSettings.ipBlacklistReasonPlaceholder}</Label>
+              <Input
+                id="block-ip-reason"
+                placeholder={t.agentSettings.ipBlacklistReasonPlaceholder}
+                value={blockIpReason}
+                onChange={event => setBlockIpReason(event.target.value)}
+              />
+            </div>
+            <div className="md:col-span-2 md:text-right">
+              <Button
+                type="button"
+                size="sm"
+                disabled={!blockIpInput.trim() || busyKey === `ip-block-${blockIpInput.trim()}`}
+                onClick={() => void handleBlockIp(blockIpInput, blockIpReason)}
+              >
+                <ShieldBanIcon aria-hidden="true" />
+                {t.agentSettings.blockIpBtn}
+              </Button>
+            </div>
+          </div>
+
+          {blockedIps.length > 0 ? (
+            <ul className="divide-y rounded-2xl border">
+              {blockedIps.map(item => (
+                <li key={item.ip} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
+                  <div className="space-y-0.5">
+                    <p className="font-mono text-xs font-medium sm:text-sm">{item.ip}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {item.reason ? `${item.reason} · ` : ''}
+                      {formatDateTime(item.createdAt)}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={busyKey === `ip-unblock-${item.ip}`}
+                    onClick={() => void handleUnblockIp(item.ip)}
+                  >
+                    <ShieldCheckIcon aria-hidden="true" />
+                    {t.agentSettings.unblockIpBtn}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="rounded-xl border bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
+              {t.agentSettings.noBlockedIps}
+            </p>
+          )}
         </div>
       </section>
 

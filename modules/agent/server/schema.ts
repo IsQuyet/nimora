@@ -66,6 +66,7 @@ export const agentMessages = pgTable('agent_messages', {
 
 export const agentRuns = pgTable('agent_runs', {
   id: serial('id').primaryKey(),
+  runId: text('run_id').unique(),
   conversationId: text('conversation_id')
     .notNull()
     .references(() => agentConversations.id, { onDelete: 'cascade' }),
@@ -88,6 +89,8 @@ export const agentQuotaSettings = pgTable('agent_quota_settings', {
   dailyTokenLimit: integer('daily_token_limit').notNull(),
   maxStepsPerRun: integer('max_steps_per_run').notNull(),
   cooldownSeconds: integer('cooldown_seconds').notNull(),
+  trippedAt: text('tripped_at'),
+  trippedReason: text('tripped_reason'),
   updatedAt: text('updated_at').notNull(),
 })
 
@@ -104,3 +107,27 @@ export const agentUsageDaily = pgTable('agent_usage_daily', {
 }, table => [
   primaryKey({ columns: [table.userId, table.usageDate], name: 'agent_usage_daily_pk' }),
 ])
+
+export const agentGlobalUsageDaily = pgTable('agent_global_usage_daily', {
+  usageDate: text('usage_date').primaryKey(),
+  requestCount: integer('request_count').notNull().default(0),
+  tokenCount: integer('token_count').notNull().default(0),
+  updatedAt: text('updated_at').notNull(),
+})
+
+export const agentPublicIpUsageDaily = pgTable('agent_public_ip_usage_daily', {
+  usageDate: text('usage_date').notNull(),
+  clientIp: text('client_ip').notNull(),
+  requestCount: integer('request_count').notNull().default(0),
+  tokenCount: integer('token_count').notNull().default(0),
+  lastSeenAt: text('last_seen_at').notNull(),
+}, table => [
+  primaryKey({ columns: [table.usageDate, table.clientIp], name: 'agent_public_ip_usage_daily_pk' }),
+  index('agent_public_ip_usage_date_tokens_idx').on(table.usageDate, table.tokenCount),
+])
+
+export const agentBlockedIps = pgTable('agent_blocked_ips', {
+  ip: text('ip').primaryKey(),
+  reason: text('reason').notNull().default(''),
+  createdAt: text('created_at').notNull(),
+})

@@ -58,13 +58,16 @@ beforeEach(() => {
           quota: {
             enabled: true,
             blocked: false,
-            dailyRequestLimit: 20,
-            dailyTokenLimit: 50000,
+            tripped: false,
+            trippedAt: null,
+            trippedReason: null,
+            dailyRequestLimit: 500,
+            dailyTokenLimit: 500000,
             usedRequests: 2,
             usedTokens: 1200,
-            remainingRequests: 18,
-            remainingTokens: 48800,
-            cooldownSeconds: 5,
+            remainingRequests: 498,
+            remainingTokens: 498800,
+            cooldownSeconds: 0,
             maxStepsPerRun: 8,
             resetsAt: '2026-11-30T00:00:00.000Z',
           },
@@ -84,19 +87,10 @@ describe('SiteAgentDrawer 全站页头抽屉入口', () => {
     expect(container.firstChild).toBeNull()
   })
 
-  it('开启公开对话后未登录访客可见抽屉入口并同一布局下展示公开模型状态与 GitHub 登录', () => {
+  it('开启公开对话后未登录访客免登录直接进入只读对话工作区并刷新全站余量', async () => {
     mocks.useSession.mockReturnValue({ data: null })
     mocks.usePathname.mockReturnValue('/blog')
-    const { rerender } = render(
-      <SiteAgentDrawer configured databaseConfigured model="gpt-4.1-mini" publicChatEnabled />,
-    )
-
-    fireEvent.click(screen.getByRole('button', { name: 'Agent assistant' }))
-    expect(screen.getByText('Sign in to use the site assistant')).toBeDefined()
-    expect(screen.getByText('No public models are available right now.')).toBeDefined()
-    expect(screen.getByRole('button', { name: 'Sign in with GitHub' })).toBeDefined()
-
-    rerender(
+    render(
       <SiteAgentDrawer
         configured
         databaseConfigured
@@ -119,9 +113,59 @@ describe('SiteAgentDrawer 全站页头抽屉入口', () => {
         ]}
       />,
     )
-    expect(screen.getByText('Sign in to use the site assistant')).toBeDefined()
-    expect(screen.getByText('Available public models: GPT-4.1 mini')).toBeDefined()
-    expect(screen.getByRole('button', { name: 'Sign in with GitHub' })).toBeDefined()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Agent assistant' }))
+    expect(screen.queryByRole('button', { name: 'Sign in with GitHub' })).toBeNull()
+    await waitFor(
+      () => {
+        expect(screen.getByText(/498\/500 reqs/)).toBeDefined()
+      },
+      { timeout: 10_000 },
+    )
+    // 匿名访客隐藏“历史会话”下拉按钮
+    expect(screen.queryByRole('button', { name: 'Conversation history' })).toBeNull()
+  }, 15_000)
+
+  it('断路器自动跳闸时向访客展示熔断提示且不再渲染输入框', async () => {
+    mocks.useSession.mockReturnValue({ data: null })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({
+            configured: false,
+            defaultModel: '',
+            models: [],
+            quota: {
+              enabled: false,
+              blocked: false,
+              tripped: true,
+              trippedAt: '2026-12-01T10:00:00.000Z',
+              trippedReason: '全站每日请求数达到熔断阈值（500 次）',
+              dailyRequestLimit: 500,
+              dailyTokenLimit: 500000,
+              usedRequests: 500,
+              usedTokens: 12000,
+              remainingRequests: 0,
+              remainingTokens: 488000,
+              cooldownSeconds: 0,
+              maxStepsPerRun: 8,
+              resetsAt: '2026-12-02T00:00:00.000Z',
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        ),
+      ),
+    )
+
+    render(
+      <SiteAgentDrawer configured databaseConfigured model="gpt-4.1-mini" publicChatEnabled />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Agent assistant' }))
+    await waitFor(() => {
+      expect(screen.getByText('Public AI circuit breaker tripped')).toBeDefined()
+    })
   })
 
   it('已封禁访客打开抽屉时显示受限提示且不展示对话框', () => {
@@ -136,7 +180,7 @@ describe('SiteAgentDrawer 全站页头抽屉入口', () => {
     expect(screen.getByText('AI chat access restricted')).toBeDefined()
   })
 
-  it('已登录普通访客打开抽屉时仅使用公开白名单模型并加载个人配额', async () => {
+  it('已登录普通访客打开抽屉时仅使用公开白名单模型并加载全站余量与个人历史入口', async () => {
     mocks.useSession.mockReturnValue({
       data: { session: { id: 's3' }, user: { id: 'u3' }, isAdmin: false, blocked: false },
     })
@@ -154,7 +198,7 @@ describe('SiteAgentDrawer 全站页头抽屉入口', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Agent assistant' }))
     await waitFor(
       () => {
-        expect(screen.getByText(/18\/20 reqs/)).toBeDefined()
+        expect(screen.getByText(/498\/500 reqs/)).toBeDefined()
       },
       { timeout: 10_000 },
     )

@@ -18,7 +18,12 @@ import {
   type AgentSettingsData,
 } from '../model'
 import { createProtocolLanguageModel, fetchUpstreamModels, type UpstreamModelDiscovery } from './provider'
-import { getAgentQuotaPolicy } from './quota-store'
+import {
+  getAgentQuotaPolicy,
+  getTodayGlobalPublicUsage,
+  listBlockedPublicIps,
+  listTopPublicIps,
+} from './quota-store'
 import { listEnabledModelOptions } from './runtime-status'
 import { agentModels, agentProviders, agentRuns } from './schema'
 
@@ -116,25 +121,27 @@ export async function listModelConfigs(database: AppDatabase): Promise<AgentMode
 }
 
 export async function getAgentSettingsData(database: AppDatabase): Promise<AgentSettingsData> {
-  const [providers, models, recentRuns, quotaPolicy] = await Promise.all([
-    listProviders(database),
-    listModelConfigs(database),
-    database
-      .select({
-        id: agentRuns.id,
-        conversationId: agentRuns.conversationId,
-        model: agentRuns.model,
-        stepCount: agentRuns.stepCount,
-        inputTokens: agentRuns.inputTokens,
-        outputTokens: agentRuns.outputTokens,
-        stoppedBy: agentRuns.stoppedBy,
-        createdAt: agentRuns.createdAt,
-      })
-      .from(agentRuns)
-      .orderBy(desc(agentRuns.id))
-      .limit(20),
-    getAgentQuotaPolicy(database),
-  ])
+  // 顺序读取以兼容 PGlite 单连接串行约束
+  const providers = await listProviders(database)
+  const models = await listModelConfigs(database)
+  const recentRuns = await database
+    .select({
+      id: agentRuns.id,
+      conversationId: agentRuns.conversationId,
+      model: agentRuns.model,
+      stepCount: agentRuns.stepCount,
+      inputTokens: agentRuns.inputTokens,
+      outputTokens: agentRuns.outputTokens,
+      stoppedBy: agentRuns.stoppedBy,
+      createdAt: agentRuns.createdAt,
+    })
+    .from(agentRuns)
+    .orderBy(desc(agentRuns.id))
+    .limit(20)
+  const quotaPolicy = await getAgentQuotaPolicy(database)
+  const todayGlobalUsage = await getTodayGlobalPublicUsage(database)
+  const topPublicIps = await listTopPublicIps(database)
+  const blockedIps = await listBlockedPublicIps(database)
 
   return {
     encryptionReady: hasEncryptionSecret(),
@@ -142,6 +149,9 @@ export async function getAgentSettingsData(database: AppDatabase): Promise<Agent
     models,
     recentRuns,
     quotaPolicy,
+    todayGlobalUsage,
+    topPublicIps,
+    blockedIps,
   }
 }
 

@@ -96,12 +96,33 @@ test('普通 GitHub 用户评论（默认仅本人与作者可见）到管理员
   await expect(guestPage.getByText('@Local administrator').first()).toBeVisible()
   await guestContext.close()
 
-  // 4. 管理员在 Settings -> Agent 开启访客 AI 对话与配额，普通用户可展开 AI 抽屉并查看配额
+  // 4. 管理员在 Settings -> Agent 配置公开模型并开启免登录公开 AI 断路器，匿名与已登录访客均可免门禁打开 AI 抽屉
   await adminPage.goto(`${runtime.origin}/admin/settings/agent`)
-  await adminPage.getByLabel('Enable public read-only AI assistant for signed-in visitors').check()
-  await adminPage.getByRole('button', { name: 'Save quota policy', exact: true }).click()
+  await adminPage.locator('#official-key-openai').fill('sk-e2e-public-placeholder')
+  await adminPage.getByRole('button', { name: 'Save', exact: true }).first().click()
+  await expect(adminPage.getByText('Saved OpenAI.')).toBeVisible()
+
+  await adminPage.locator('#manual-model-id').fill('gpt-4.1-mini')
+  await adminPage.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(adminPage.getByText('Added gpt-4.1-mini.')).toBeVisible()
+
+  await adminPage.getByLabel('Public', { exact: true }).check()
+  await adminPage.getByLabel('Enable public read-only AI assistant (no login required)').check()
+  await adminPage.getByRole('button', { name: 'Save circuit breaker policy', exact: true }).click()
   await expect(adminPage.getByText('Visitor AI quota policy saved.')).toBeVisible()
   await adminContext.close()
+
+  // 未登录匿名访客同样免登录直通公开 AI 抽屉
+  const anonContext = await browser.newContext()
+  const anonPage = await anonContext.newPage()
+  await anonPage.goto(`${runtime.origin}${postPath}`)
+  const anonAgentTrigger = anonPage.getByRole('button', { name: 'Agent assistant', exact: true })
+  await expect(anonAgentTrigger).toBeVisible()
+  await anonAgentTrigger.click()
+  const anonDialog = anonPage.getByRole('dialog')
+  await expect(anonDialog.getByText(/500\/500 reqs/)).toBeVisible()
+  await expect(anonDialog.getByRole('button', { name: 'Sign in with GitHub' })).toHaveCount(0)
+  await anonContext.close()
 
   await page.reload()
   await page.getByRole('button', { name: 'View & comment', exact: true }).click()
@@ -112,7 +133,7 @@ test('普通 GitHub 用户评论（默认仅本人与作者可见）到管理员
   await expect(agentTrigger).toBeVisible()
   await agentTrigger.click()
   const dialog = page.getByRole('dialog')
-  await expect(dialog.getByText(/20\/20 reqs/)).toBeVisible()
+  await expect(dialog.getByText(/500\/500 reqs/)).toBeVisible()
   await page.keyboard.press('Escape')
 
   // 5. 切换站点语言为简体中文并在刷新后持久化

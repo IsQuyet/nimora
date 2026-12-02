@@ -22,7 +22,7 @@ import { createConfiguredMediaStorage } from '@/modules/media/server/storage'
 import { hasAllowedOrigin, jsonError } from '@/lib/server/request-guards'
 
 export const runtime = 'nodejs'
-export const maxDuration = 60
+export const maxDuration = 300
 
 export async function POST(request: Request) {
   await connection()
@@ -48,6 +48,7 @@ export async function POST(request: Request) {
       const database = await getSharedDatabase()
       const conversationStore = createAgentConversationStore(database)
       const conversationId = validated.data.conversationId ?? randomUUID()
+      const runId = randomUUID()
 
       // 防止管理员请求误复用或覆盖访客会话（管理员会话 userId 为 null）
       const existingConversation = await conversationStore.getConversation(conversationId)
@@ -71,11 +72,22 @@ export async function POST(request: Request) {
       const liveDraft = validated.data.liveDraft ?? null
       const modelName = resolvedTarget.modelId
 
+      if (!existingConversation) {
+        await conversationStore.createConversation({
+          id: conversationId,
+          userId: null,
+          postId: contextPostId,
+          model: modelName,
+        })
+      }
+
       let runMetrics: AgentRunMetrics | null = null
       let completedStepCount = 0
       let accumulatedInputTokens = 0
       let accumulatedOutputTokens = 0
+      let flushChain: Promise<void> = Promise.resolve()
       const locale = await getRequestLocale()
+
       const agent = createAdminWritingAgent({
         database,
         storage,
@@ -88,6 +100,25 @@ export async function POST(request: Request) {
           completedStepCount += 1
           accumulatedInputTokens += step.inputTokens
           accumulatedOutputTokens += step.outputTokens
+          const snapshotSteps = completedStepCount
+          const snapshotInput = accumulatedInputTokens
+          const snapshotOutput = accumulatedOutputTokens
+          flushChain = flushChain
+            .then(async () => {
+              await conversationStore.recordRun({
+                runId,
+                conversationId,
+                userId: null,
+                model: modelName,
+                stepCount: snapshotSteps,
+                inputTokens: snapshotInput,
+                outputTokens: snapshotOutput,
+                stoppedBy: 'running',
+              })
+            })
+            .catch(err => {
+              console.error('[agent:admin] Failed to incrementally persist step usage:', err)
+            })
         },
         onRunCompleted(metrics) {
           runMetrics = metrics
@@ -107,6 +138,7 @@ export async function POST(request: Request) {
           'Cache-Control': 'no-store',
         },
         async onEnd({ messages, isAborted, isCancelled }) {
+          await flushChain
           const finalStepCount = runMetrics?.stepCount ?? completedStepCount
           const finalInputTokens = runMetrics?.inputTokens ?? accumulatedInputTokens
           const finalOutputTokens = runMetrics?.outputTokens ?? accumulatedOutputTokens
@@ -120,7 +152,9 @@ export async function POST(request: Request) {
             })
             if (runMetrics || completedStepCount > 0) {
               await conversationStore.recordRun({
+                runId,
                 conversationId,
+                userId: null,
                 model: modelName,
                 stepCount: finalStepCount,
                 inputTokens: finalInputTokens,

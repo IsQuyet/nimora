@@ -29,7 +29,12 @@ import {
   saveAgentProvider,
   setDefaultAgentModel,
 } from '../provider-store'
-import { saveAgentQuotaPolicy } from '../quota-store'
+import {
+  blockPublicIp,
+  resetTodayPublicUsage,
+  saveAgentQuotaPolicy,
+  unblockPublicIp,
+} from '../quota-store'
 
 type ActionError = { status: 'error'; message: string; signInRequired?: boolean }
 
@@ -176,5 +181,40 @@ export async function saveAgentQuotaPolicyAction(
     await saveAgentQuotaPolicy(database, input)
     const settings = await getAgentSettingsData(database)
     return { status: 'success' as const, settings, message: t.agentSettings.quotaSaved }
+  })
+}
+
+export async function blockPublicIpAction(input: {
+  ip: string
+  reason?: string
+}): Promise<AgentSettingsActionResult> {
+  return runAgentMutation('[agent:settings] Failed to block IP:', async database => {
+    await blockPublicIp(database, input.ip, input.reason ?? '')
+    const settings = await getAgentSettingsData(database)
+    return { status: 'success' as const, settings, message: `已将 ${input.ip.trim()} 加入公开 AI 黑名单。` }
+  })
+}
+
+export async function unblockPublicIpAction(ip: string): Promise<AgentSettingsActionResult> {
+  return runAgentMutation('[agent:settings] Failed to unblock IP:', async database => {
+    await unblockPublicIp(database, ip)
+    const settings = await getAgentSettingsData(database)
+    return { status: 'success' as const, settings, message: `已将 ${ip.trim()} 移出公开 AI 黑名单。` }
+  })
+}
+
+export async function resetTodayPublicUsageAction(options?: {
+  reenable?: boolean
+}): Promise<AgentSettingsActionResult> {
+  return runAgentMutation('[agent:settings] Failed to reset public AI usage:', async database => {
+    await resetTodayPublicUsage(database, { reenable: options?.reenable })
+    const settings = await getAgentSettingsData(database)
+    return {
+      status: 'success' as const,
+      settings,
+      message: options?.reenable
+        ? '已重置今日全站计数并重新合闸开启公开 AI 助手。'
+        : '已重置今日全站公开 AI 计数。',
+    }
   })
 }

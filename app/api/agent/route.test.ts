@@ -8,7 +8,11 @@ import {
   saveAgentModel,
   saveAgentProvider,
 } from '@/modules/agent/server/provider-store'
-import { saveAgentQuotaPolicy } from '@/modules/agent/server/quota-store'
+import {
+  blockPublicIp,
+  getPublicAgentQuotaStatus,
+  saveAgentQuotaPolicy,
+} from '@/modules/agent/server/quota-store'
 import { createPublicAgentTools } from '@/modules/agent/server/tools'
 import { getAuthSession } from '@/modules/auth/server/auth'
 import { user } from '@/modules/auth/server/schema'
@@ -143,8 +147,8 @@ const samplePayload = {
   ],
 }
 
-describe('公开只读 Agent 接口、Quota 与用户会话隔离', () => {
-  it('校验来源、登录态、封禁状态、附件拦截与公开开关/公开模型白名单', async () => {
+describe('公开只读 Agent 接口、断路器保护与用户会话隔离', () => {
+  it('校验来源、IP 黑名单、封禁账号、附件拦截与公开开关/公开模型白名单', async () => {
     const db = await openDatabase(filename)
     try {
       await seedMember(db, 'member-a')
@@ -153,7 +157,7 @@ describe('公开只读 Agent 接口、Quota 与用户会话隔离', () => {
       await db.close()
     }
 
-    vi.mocked(getAuthSession).mockResolvedValue(makeMemberSession('member-a'))
+    vi.mocked(getAuthSession).mockResolvedValue(null)
 
     const badOrigin = new Request(`${origin}/api/agent`, {
       method: 'POST',
@@ -162,12 +166,34 @@ describe('公开只读 Agent 接口、Quota 与用户会话隔离', () => {
     })
     expect((await POST(badOrigin)).status).toBe(403)
 
-    vi.mocked(getAuthSession).mockResolvedValueOnce(null)
-    expect((await POST(makePostRequest(samplePayload))).status).toBe(401)
-
+    // 被封禁的登录账号返回 403
     vi.mocked(getAuthSession).mockResolvedValueOnce(makeMemberSession('member-a', true))
     expect((await POST(makePostRequest(samplePayload))).status).toBe(403)
 
+    // 未开启 publicChatEnabled 时直接返回 503
+    const chatDisabled = await POST(makePostRequest(samplePayload))
+    expect(chatDisabled.status).toBe(503)
+
+    const db2 = await openDatabase(filename)
+    try {
+      await seedModels(db2, { withPublicModel: true })
+      await saveAgentQuotaPolicy(db2, {
+        publicChatEnabled: true,
+        dailyRequestLimit: 10,
+        dailyTokenLimit: 10_000,
+        maxStepsPerRun: 4,
+        cooldownSeconds: 0,
+      })
+      await blockPublicIp(db2, '203.0.113.99', 'test block')
+    } finally {
+      await db2.close()
+    }
+
+    // 黑名单 IP 立即 403 拦截（且不消耗全站计数）
+    const blockedIpRes = await POST(makePostRequest(samplePayload, { 'x-real-ip': '203.0.113.99' }))
+    expect(blockedIpRes.status).toBe(403)
+
+    // 公开端禁止上传附件
     const withAttachment = await POST(
       makePostRequest({
         messages: [
@@ -180,21 +206,6 @@ describe('公开只读 Agent 接口、Quota 与用户会话隔离', () => {
       }),
     )
     expect(withAttachment.status).toBe(400)
-
-    // 只有管理员私有模型（publicEnabled=false）时，访客端拒绝使用且不消耗次数
-    const noPublicModel = await POST(makePostRequest(samplePayload))
-    expect(noPublicModel.status).toBe(503)
-
-    const db2 = await openDatabase(filename)
-    try {
-      await seedModels(db2, { withPublicModel: true })
-    } finally {
-      await db2.close()
-    }
-
-    // 有公开模型但站点尚未开启 publicChatEnabled 时同样拒绝
-    const chatDisabled = await POST(makePostRequest(samplePayload))
-    expect(chatDisabled.status).toBe(503)
   })
 
   it('公开工具集严禁包含草稿读写与媒体管理，仅返回已发布文章', async () => {
@@ -296,6 +307,31 @@ describe('公开只读 Agent 接口、Quota 与用户会话隔离', () => {
       .spyOn(providerModule, 'createProtocolLanguageModel')
       .mockReturnValue(mockModel)
 
+    // 匿名访客免登录可直接调用公开对话接口，且全站增量统计 1 次请求与 55 tokens
+    vi.mocked(getAuthSession).mockResolvedValueOnce(null)
+    const guestRes = await POST(
+      makePostRequest(
+        { messages: samplePayload.messages },
+        { 'x-real-ip': '198.51.100.11' },
+      ),
+    )
+    expect(guestRes.status).toBe(200)
+    expect(await guestRes.text()).toContain('这是站内已发布文章的摘要')
+
+    // 配额接口匿名可访问，累计 1 次请求与 55 tokens
+    vi.mocked(getAuthSession).mockResolvedValueOnce(null)
+    const guestQuotaRes = await getQuota(new Request(`${origin}/api/agent/quota`))
+    expect(guestQuotaRes.status).toBe(200)
+    const guestQuotaJson = (await guestQuotaRes.json()) as {
+      quota: { usedRequests: number; usedTokens: number; remainingRequests: number }
+      models: Array<{ modelId: string }>
+    }
+    expect(guestQuotaJson.quota.usedRequests).toBe(1)
+    expect(guestQuotaJson.quota.usedTokens).toBe(55)
+    expect(guestQuotaJson.quota.remainingRequests).toBe(4)
+    expect(guestQuotaJson.models.map(m => m.modelId)).toEqual(['gpt-4.1-mini-public'])
+
+    // 已登录 member-a 发起对话：强制落回公开模型，并持久化其个人会话
     vi.mocked(getAuthSession).mockResolvedValue(makeMemberSession('member-a'))
 
     const conversationId = randomUUID()
@@ -315,16 +351,16 @@ describe('公开只读 Agent 接口、Quota 与用户会话隔离', () => {
     const bodyText = await response.text()
     expect(bodyText).toContain('这是站内已发布文章的摘要')
 
-    // 配额已记录消费 1 次与 55 tokens
-    const quotaResponse = await getQuota()
+    // 全站累计已记录 2 次请求与 110 tokens
+    const quotaResponse = await getQuota(new Request(`${origin}/api/agent/quota`))
     expect(quotaResponse.status).toBe(200)
     const quotaJson = (await quotaResponse.json()) as {
       quota: { usedRequests: number; usedTokens: number; remainingRequests: number }
       models: Array<{ modelId: string }>
     }
-    expect(quotaJson.quota.usedRequests).toBe(1)
-    expect(quotaJson.quota.usedTokens).toBe(55)
-    expect(quotaJson.quota.remainingRequests).toBe(4)
+    expect(quotaJson.quota.usedRequests).toBe(2)
+    expect(quotaJson.quota.usedTokens).toBe(110)
+    expect(quotaJson.quota.remainingRequests).toBe(3)
     expect(quotaJson.models.map(m => m.modelId)).toEqual(['gpt-4.1-mini-public'])
 
     // member-a 可以看到自己的会话
@@ -512,8 +548,16 @@ describe('公开只读 Agent 接口、Quota 与用户会话隔离', () => {
     // 等待 onEnd 异步落库与配额结算完成
     await new Promise(resolve => setTimeout(resolve, 60))
 
-    const quotaRes = await getQuota()
+    const quotaRes = await getQuota(new Request(`${origin}/api/agent/quota`))
     const quotaJson = (await quotaRes.json()) as { quota: { usedRequests: number } }
     expect(quotaJson.quota.usedRequests).toBe(1)
+
+    const dbCheck = await openDatabase(filename)
+    try {
+      const status = await getPublicAgentQuotaStatus(dbCheck)
+      expect(status.usedRequests).toBe(1)
+    } finally {
+      await dbCheck.close()
+    }
   })
 })

@@ -1,23 +1,32 @@
-import { and, eq, sql } from 'drizzle-orm'
+import { and, desc, eq, sql } from 'drizzle-orm'
 import type { AppDatabase } from '@/lib/server/database'
-import { userControls } from '@/modules/auth/server/schema'
 import {
   agentQuotaPolicyInputSchema,
+  type AgentBlockedIpSummary,
+  type AgentPublicIpUsageSummary,
   type AgentQuotaPolicy,
   type AgentQuotaPolicyInput,
   type AgentQuotaStatus,
 } from '../model'
-import { agentQuotaSettings, agentUsageDaily } from './schema'
+import {
+  agentBlockedIps,
+  agentGlobalUsageDaily,
+  agentModels,
+  agentProviders,
+  agentPublicIpUsageDaily,
+  agentQuotaSettings,
+} from './schema'
 
 const QUOTA_SETTINGS_KEY = 'default'
-const IN_FLIGHT_LOCK_MS = 90 * 1000
 
-export const DEFAULT_AGENT_QUOTA_POLICY: AgentQuotaPolicyInput = {
+export const DEFAULT_AGENT_QUOTA_POLICY: Omit<AgentQuotaPolicy, 'updatedAt'> = {
   publicChatEnabled: false,
-  dailyRequestLimit: 20,
-  dailyTokenLimit: 50_000,
+  dailyRequestLimit: 500,
+  dailyTokenLimit: 500_000,
   maxStepsPerRun: 8,
-  cooldownSeconds: 5,
+  cooldownSeconds: 0,
+  trippedAt: null,
+  trippedReason: null,
 }
 
 export function getUtcUsageDateKey(date = new Date()): string {
@@ -41,8 +50,25 @@ function mapQuotaPolicyRow(row: typeof agentQuotaSettings.$inferSelect | undefin
     dailyTokenLimit: row.dailyTokenLimit,
     maxStepsPerRun: row.maxStepsPerRun,
     cooldownSeconds: row.cooldownSeconds,
+    trippedAt: row.trippedAt ?? null,
+    trippedReason: row.trippedReason ?? null,
     updatedAt: row.updatedAt,
   }
+}
+
+export async function countEnabledPublicModels(database: Pick<AppDatabase, 'select'>): Promise<number> {
+  const rows = await database
+    .select({ id: agentModels.id })
+    .from(agentModels)
+    .innerJoin(agentProviders, eq(agentModels.providerId, agentProviders.id))
+    .where(
+      and(
+        eq(agentProviders.enabled, true),
+        eq(agentModels.enabled, true),
+        eq(agentModels.publicEnabled, true),
+      ),
+    )
+  return rows.length
 }
 
 export async function getAgentQuotaPolicy(database: AppDatabase): Promise<AgentQuotaPolicy> {
@@ -57,8 +83,20 @@ export async function saveAgentQuotaPolicy(
   database: AppDatabase,
   input: AgentQuotaPolicyInput,
 ): Promise<AgentQuotaPolicy> {
-  const parsed = agentQuotaPolicyInputSchema.parse(input)
+  const parsed = agentQuotaPolicyInputSchema.parse({
+    cooldownSeconds: 0,
+    ...input,
+  })
+
+  if (parsed.publicChatEnabled) {
+    const publicModelCount = await countEnabledPublicModels(database)
+    if (publicModelCount === 0) {
+      throw new Error('公开模型池暂无已启用模型，无法开启公开对话。请先在模型列表中将至少一个模型设为公开。')
+    }
+  }
+
   const now = new Date().toISOString()
+  // 站长手动保存开启（合闸）或主动关闭时清空旧跳闸状态
   const [saved] = await database
     .insert(agentQuotaSettings)
     .values({
@@ -68,6 +106,8 @@ export async function saveAgentQuotaPolicy(
       dailyTokenLimit: parsed.dailyTokenLimit,
       maxStepsPerRun: parsed.maxStepsPerRun,
       cooldownSeconds: parsed.cooldownSeconds,
+      trippedAt: null,
+      trippedReason: null,
       updatedAt: now,
     })
     .onConflictDoUpdate({
@@ -78,6 +118,8 @@ export async function saveAgentQuotaPolicy(
         dailyTokenLimit: parsed.dailyTokenLimit,
         maxStepsPerRun: parsed.maxStepsPerRun,
         cooldownSeconds: parsed.cooldownSeconds,
+        trippedAt: null,
+        trippedReason: null,
         updatedAt: now,
       },
     })
@@ -85,44 +127,203 @@ export async function saveAgentQuotaPolicy(
   return mapQuotaPolicyRow(saved)
 }
 
-export async function getUserAgentQuotaStatus(
+export async function getTodayGlobalPublicUsage(
   database: AppDatabase,
-  userId: string,
+  now = new Date(),
+): Promise<{ usageDate: string; requestCount: number; tokenCount: number }> {
+  const usageDate = getUtcUsageDateKey(now)
+  const [row] = await database
+    .select()
+    .from(agentGlobalUsageDaily)
+    .where(eq(agentGlobalUsageDaily.usageDate, usageDate))
+  return {
+    usageDate,
+    requestCount: row?.requestCount ?? 0,
+    tokenCount: row?.tokenCount ?? 0,
+  }
+}
+
+export async function getPublicAgentQuotaStatus(
+  database: AppDatabase,
   options?: { blocked?: boolean; now?: Date },
 ): Promise<AgentQuotaStatus> {
   const now = options?.now ?? new Date()
-  const usageDate = getUtcUsageDateKey(now)
-  const [policy, [usage], [control]] = await Promise.all([
-    getAgentQuotaPolicy(database),
-    database
-      .select()
-      .from(agentUsageDaily)
-      .where(and(eq(agentUsageDaily.userId, userId), eq(agentUsageDaily.usageDate, usageDate))),
-    options?.blocked !== undefined
-      ? Promise.resolve([undefined])
-      : database.select().from(userControls).where(eq(userControls.userId, userId)),
-  ])
-
-  const blocked = options?.blocked ?? control?.status === 'blocked'
-  const usedRequests = usage?.requestCount ?? 0
-  const usedTokens = usage?.tokenCount ?? 0
+  const policy = await getAgentQuotaPolicy(database)
+  const usage = await getTodayGlobalPublicUsage(database, now)
 
   return {
     enabled: policy.publicChatEnabled,
-    blocked,
+    blocked: Boolean(options?.blocked),
+    tripped: Boolean(policy.trippedAt && !policy.publicChatEnabled),
+    trippedAt: policy.trippedAt,
+    trippedReason: policy.trippedReason,
     dailyRequestLimit: policy.dailyRequestLimit,
     dailyTokenLimit: policy.dailyTokenLimit,
-    usedRequests,
-    usedTokens,
-    remainingRequests: Math.max(0, policy.dailyRequestLimit - usedRequests),
-    remainingTokens: Math.max(0, policy.dailyTokenLimit - usedTokens),
+    usedRequests: usage.requestCount,
+    usedTokens: usage.tokenCount,
+    remainingRequests: Math.max(0, policy.dailyRequestLimit - usage.requestCount),
+    remainingTokens: Math.max(0, policy.dailyTokenLimit - usage.tokenCount),
     cooldownSeconds: policy.cooldownSeconds,
     maxStepsPerRun: policy.maxStepsPerRun,
     resetsAt: getNextUtcMidnightIso(now),
   }
 }
 
-export type QuotaReservationResult =
+/** 兼容旧调用名称，统一返回全站断路器配额状态。 */
+export async function getUserAgentQuotaStatus(
+  database: AppDatabase,
+  _userId: string,
+  options?: { blocked?: boolean; now?: Date },
+): Promise<AgentQuotaStatus> {
+  return getPublicAgentQuotaStatus(database, options)
+}
+
+export async function isPublicIpBlocked(database: AppDatabase, clientIp: string): Promise<boolean> {
+  const normalized = clientIp.trim().toLowerCase()
+  if (!normalized || normalized === 'unknown') return false
+  const [row] = await database
+    .select({ ip: agentBlockedIps.ip })
+    .from(agentBlockedIps)
+    .where(eq(agentBlockedIps.ip, normalized))
+    .limit(1)
+  return Boolean(row)
+}
+
+export async function listBlockedPublicIps(database: AppDatabase): Promise<AgentBlockedIpSummary[]> {
+  return database
+    .select({
+      ip: agentBlockedIps.ip,
+      reason: agentBlockedIps.reason,
+      createdAt: agentBlockedIps.createdAt,
+    })
+    .from(agentBlockedIps)
+    .orderBy(desc(agentBlockedIps.createdAt), agentBlockedIps.ip)
+}
+
+export async function blockPublicIp(
+  database: AppDatabase,
+  ip: string,
+  reason = '',
+): Promise<AgentBlockedIpSummary> {
+  const normalized = ip.trim().toLowerCase()
+  if (!normalized || normalized === 'unknown' || !/^[0-9a-f:.]{3,64}$/.test(normalized)) {
+    throw new Error('请输入合法的 IPv4 或 IPv6 地址。')
+  }
+  const now = new Date().toISOString()
+  const cleanReason = reason.trim().slice(0, 200)
+  const [saved] = await database
+    .insert(agentBlockedIps)
+    .values({ ip: normalized, reason: cleanReason, createdAt: now })
+    .onConflictDoUpdate({
+      target: agentBlockedIps.ip,
+      set: { reason: cleanReason, createdAt: now },
+    })
+    .returning()
+  return saved
+}
+
+export async function unblockPublicIp(database: AppDatabase, ip: string): Promise<boolean> {
+  const normalized = ip.trim().toLowerCase()
+  const deleted = await database
+    .delete(agentBlockedIps)
+    .where(eq(agentBlockedIps.ip, normalized))
+    .returning({ ip: agentBlockedIps.ip })
+  return deleted.length > 0
+}
+
+export async function listTopPublicIps(
+  database: AppDatabase,
+  options?: { now?: Date; limit?: number },
+): Promise<AgentPublicIpUsageSummary[]> {
+  const usageDate = getUtcUsageDateKey(options?.now ?? new Date())
+  const limit = Math.min(Math.max(options?.limit ?? 20, 1), 100)
+  const rows = await database
+    .select()
+    .from(agentPublicIpUsageDaily)
+    .where(eq(agentPublicIpUsageDaily.usageDate, usageDate))
+    .orderBy(desc(agentPublicIpUsageDaily.tokenCount), desc(agentPublicIpUsageDaily.requestCount))
+    .limit(limit)
+
+  const blockedRows = await database.select({ ip: agentBlockedIps.ip }).from(agentBlockedIps)
+  const blockedSet = new Set(blockedRows.map(item => item.ip))
+
+  return rows.map(row => ({
+    clientIp: row.clientIp,
+    requestCount: row.requestCount,
+    tokenCount: row.tokenCount,
+    lastSeenAt: row.lastSeenAt,
+    blocked: blockedSet.has(row.clientIp),
+  }))
+}
+
+export async function resetTodayPublicUsage(
+  database: AppDatabase,
+  options?: { reenable?: boolean; now?: Date },
+): Promise<AgentQuotaPolicy> {
+  const now = options?.now ?? new Date()
+  const usageDate = getUtcUsageDateKey(now)
+  const nowIso = now.toISOString()
+
+  if (options?.reenable) {
+    const publicModelCount = await countEnabledPublicModels(database)
+    if (publicModelCount === 0) {
+      throw new Error('公开模型池暂无已启用模型，无法重新合闸开启公开对话。')
+    }
+  }
+
+  await database
+    .insert(agentGlobalUsageDaily)
+    .values({ usageDate, requestCount: 0, tokenCount: 0, updatedAt: nowIso })
+    .onConflictDoUpdate({
+      target: agentGlobalUsageDaily.usageDate,
+      set: { requestCount: 0, tokenCount: 0, updatedAt: nowIso },
+    })
+
+  if (options?.reenable) {
+    const current = await getAgentQuotaPolicy(database)
+    return saveAgentQuotaPolicy(database, {
+      publicChatEnabled: true,
+      dailyRequestLimit: current.dailyRequestLimit,
+      dailyTokenLimit: current.dailyTokenLimit,
+      maxStepsPerRun: current.maxStepsPerRun,
+      cooldownSeconds: current.cooldownSeconds,
+    })
+  }
+
+  return getAgentQuotaPolicy(database)
+}
+
+async function tripCircuitBreaker(
+  database: AppDatabase,
+  reason: string,
+  nowIso: string,
+): Promise<void> {
+  const current = await getAgentQuotaPolicy(database)
+  await database
+    .insert(agentQuotaSettings)
+    .values({
+      key: QUOTA_SETTINGS_KEY,
+      publicChatEnabled: false,
+      dailyRequestLimit: current.dailyRequestLimit,
+      dailyTokenLimit: current.dailyTokenLimit,
+      maxStepsPerRun: current.maxStepsPerRun,
+      cooldownSeconds: current.cooldownSeconds,
+      trippedAt: nowIso,
+      trippedReason: reason,
+      updatedAt: nowIso,
+    })
+    .onConflictDoUpdate({
+      target: agentQuotaSettings.key,
+      set: {
+        publicChatEnabled: false,
+        trippedAt: nowIso,
+        trippedReason: reason,
+        updatedAt: nowIso,
+      },
+    })
+}
+
+export type PublicCircuitCheckResult =
   | {
       ok: true
       usageDate: string
@@ -130,173 +331,178 @@ export type QuotaReservationResult =
     }
   | {
       ok: false
-      reason: 'disabled' | 'blocked' | 'in_flight' | 'cooldown' | 'request_limit' | 'token_limit'
-      status: 403 | 429 | 503
+      reason: 'disabled' | 'blocked_ip' | 'circuit_tripped'
+      status: 403 | 503
       message: string
-      retryAfterSeconds?: number
     }
 
 /**
- * 原子校验并占用一次公开 Agent 调用配额与单并发短锁（PostgreSQL 行锁 + 90 秒 TTL）。
+ * 断路器入口校验：无 90s 行锁、无单 IP 频率限制、免登录直通。
+ * 仅拦截：关闭态、黑名单 IP，以及全站当日请求/Token 总预算触顶（触顶瞬间自动跳闸关停公开服务）。
  */
-export async function reserveAgentQuotaSlot(
+export async function checkAndRecordPublicRequest(
   database: AppDatabase,
-  userId: string,
+  clientIp: string,
   now = new Date(),
-): Promise<QuotaReservationResult> {
-  const nowMs = now.getTime()
+): Promise<PublicCircuitCheckResult> {
   const nowIso = now.toISOString()
   const usageDate = getUtcUsageDateKey(now)
+  const normalizedIp = clientIp.trim().toLowerCase() || 'unknown'
 
-  return database.transaction(async tx => {
-    const [control] = await tx
-      .select()
-      .from(userControls)
-      .where(eq(userControls.userId, userId))
-
-    if (control?.status === 'blocked') {
-      return {
-        ok: false,
-        reason: 'blocked',
-        status: 403,
-        message: '你的账号已被限制使用站内 AI 助手。',
-      }
-    }
-
-    const [policyRow] = await tx
-      .select()
-      .from(agentQuotaSettings)
-      .where(eq(agentQuotaSettings.key, QUOTA_SETTINGS_KEY))
-    const policy = mapQuotaPolicyRow(policyRow)
-
-    if (!policy.publicChatEnabled) {
-      return {
-        ok: false,
-        reason: 'disabled',
-        status: 503,
-        message: '站点暂未开启访客 AI 对话。',
-      }
-    }
-
-    await tx
-      .insert(agentUsageDaily)
-      .values({
-        userId,
-        usageDate,
-        requestCount: 0,
-        tokenCount: 0,
-        inFlightUntil: null,
-        lastRequestAt: null,
-        updatedAt: nowIso,
-      })
-      .onConflictDoNothing()
-
-    const [row] = await tx
-      .select()
-      .from(agentUsageDaily)
-      .where(and(eq(agentUsageDaily.userId, userId), eq(agentUsageDaily.usageDate, usageDate)))
-      .for('update')
-
-    if (!row) {
-      return {
-        ok: false,
-        reason: 'disabled',
-        status: 503,
-        message: '无法初始化每日配额记录，请稍后重试。',
-      }
-    }
-
-    const inFlightMs = row.inFlightUntil ? Date.parse(row.inFlightUntil) : Number.NaN
-    if (Number.isFinite(inFlightMs) && inFlightMs > nowMs) {
-      const retryAfterSeconds = Math.max(1, Math.ceil((inFlightMs - nowMs) / 1000))
-      return {
-        ok: false,
-        reason: 'in_flight',
-        status: 429,
-        message: '上一条对话仍在生成中，请等待当前回复完成后再发送。',
-        retryAfterSeconds,
-      }
-    }
-
-    if (policy.cooldownSeconds > 0 && row.lastRequestAt) {
-      const lastRequestMs = Date.parse(row.lastRequestAt)
-      const cooldownMs = policy.cooldownSeconds * 1000
-      if (Number.isFinite(lastRequestMs) && nowMs - lastRequestMs < cooldownMs) {
-        const retryAfterSeconds = Math.max(1, Math.ceil((cooldownMs - (nowMs - lastRequestMs)) / 1000))
-        return {
-          ok: false,
-          reason: 'cooldown',
-          status: 429,
-          message: `发送过快，请在 ${retryAfterSeconds} 秒后再试。`,
-          retryAfterSeconds,
-        }
-      }
-    }
-
-    if (row.requestCount >= policy.dailyRequestLimit) {
-      return {
-        ok: false,
-        reason: 'request_limit',
-        status: 429,
-        message: `今日对话次数已达上限（${policy.dailyRequestLimit} 次），UTC 零点重置。`,
-      }
-    }
-
-    if (row.tokenCount >= policy.dailyTokenLimit) {
-      return {
-        ok: false,
-        reason: 'token_limit',
-        status: 429,
-        message: `今日 Token 配额已达上限（${policy.dailyTokenLimit}），UTC 零点重置。`,
-      }
-    }
-
-    const lockUntilIso = new Date(nowMs + IN_FLIGHT_LOCK_MS).toISOString()
-    await tx
-      .update(agentUsageDaily)
-      .set({
-        requestCount: row.requestCount + 1,
-        inFlightUntil: lockUntilIso,
-        lastRequestAt: nowIso,
-        updatedAt: nowIso,
-      })
-      .where(and(eq(agentUsageDaily.userId, userId), eq(agentUsageDaily.usageDate, usageDate)))
-
+  if (await isPublicIpBlocked(database, normalizedIp)) {
     return {
-      ok: true,
-      usageDate,
-      policy,
+      ok: false,
+      reason: 'blocked_ip',
+      status: 403,
+      message: '当前来源已被站点限制访问公开 AI 助手。',
     }
-  })
+  }
+
+  const policy = await getAgentQuotaPolicy(database)
+  if (!policy.publicChatEnabled) {
+    return {
+      ok: false,
+      reason: 'disabled',
+      status: 503,
+      message: policy.trippedAt
+        ? '站点公开 AI 今日已触发安全预算熔断保护，暂已停止服务。'
+        : '站点暂未开启公开 AI 对话。',
+    }
+  }
+
+  const [updatedGlobal] = await database
+    .insert(agentGlobalUsageDaily)
+    .values({
+      usageDate,
+      requestCount: 1,
+      tokenCount: 0,
+      updatedAt: nowIso,
+    })
+    .onConflictDoUpdate({
+      target: agentGlobalUsageDaily.usageDate,
+      set: {
+        requestCount: sql`${agentGlobalUsageDaily.requestCount} + 1`,
+        updatedAt: nowIso,
+      },
+    })
+    .returning()
+
+  await database
+    .insert(agentPublicIpUsageDaily)
+    .values({
+      usageDate,
+      clientIp: normalizedIp,
+      requestCount: 1,
+      tokenCount: 0,
+      lastSeenAt: nowIso,
+    })
+    .onConflictDoUpdate({
+      target: [agentPublicIpUsageDaily.usageDate, agentPublicIpUsageDaily.clientIp],
+      set: {
+        requestCount: sql`${agentPublicIpUsageDaily.requestCount} + 1`,
+        lastSeenAt: nowIso,
+      },
+    })
+
+  if (updatedGlobal.requestCount > policy.dailyRequestLimit) {
+    await tripCircuitBreaker(
+      database,
+      `全站每日请求数达到熔断阈值（${policy.dailyRequestLimit} 次）`,
+      nowIso,
+    )
+    return {
+      ok: false,
+      reason: 'circuit_tripped',
+      status: 503,
+      message: '站点公开 AI 今日总预算已触发熔断保护，服务已自动暂停。',
+    }
+  }
+
+  if (updatedGlobal.tokenCount >= policy.dailyTokenLimit) {
+    await tripCircuitBreaker(
+      database,
+      `全站每日 Token 消耗达到熔断阈值（${policy.dailyTokenLimit}）`,
+      nowIso,
+    )
+    return {
+      ok: false,
+      reason: 'circuit_tripped',
+      status: 503,
+      message: '站点公开 AI 今日 Token 总预算已触发熔断保护，服务已自动暂停。',
+    }
+  }
+
+  return {
+    ok: true,
+    usageDate,
+    policy,
+  }
 }
 
 /**
- * 在请求结束、客户端断开或上游报错后释放并发锁并结算 Token 消耗。
+ * 在 `onStepEnd` 中实时增量落盘每一步的 Token 消耗（全站 + 来源 IP），
+ * 一旦触达全站 Token 阈值立即跳闸关停 `publicChatEnabled`，避免超时强杀导致漏记与失控账单。
  */
-export async function settleAgentQuotaUsage(
+export async function recordIncrementalPublicTokens(
   database: AppDatabase,
   input: {
-    userId: string
     usageDate: string
+    clientIp: string
     inputTokens?: number
     outputTokens?: number
-    refundRequest?: boolean
     now?: Date
   },
-): Promise<void> {
-  const nowIso = (input.now ?? new Date()).toISOString()
+): Promise<{ addedTokens: number; tripped: boolean }> {
   const addedTokens =
     Math.max(0, Math.trunc(input.inputTokens ?? 0)) + Math.max(0, Math.trunc(input.outputTokens ?? 0))
+  if (addedTokens <= 0) return { addedTokens: 0, tripped: false }
 
-  await database
-    .update(agentUsageDaily)
-    .set({
-      inFlightUntil: null,
-      tokenCount: sql`${agentUsageDaily.tokenCount} + ${addedTokens}`,
-      requestCount: input.refundRequest
-        ? sql`GREATEST(0, ${agentUsageDaily.requestCount} - 1)`
-        : agentUsageDaily.requestCount,
+  const nowIso = (input.now ?? new Date()).toISOString()
+  const normalizedIp = input.clientIp.trim().toLowerCase() || 'unknown'
+
+  const [updatedGlobal] = await database
+    .insert(agentGlobalUsageDaily)
+    .values({
+      usageDate: input.usageDate,
+      requestCount: 0,
+      tokenCount: addedTokens,
       updatedAt: nowIso,
     })
-    .where(and(eq(agentUsageDaily.userId, input.userId), eq(agentUsageDaily.usageDate, input.usageDate)))
+    .onConflictDoUpdate({
+      target: agentGlobalUsageDaily.usageDate,
+      set: {
+        tokenCount: sql`${agentGlobalUsageDaily.tokenCount} + ${addedTokens}`,
+        updatedAt: nowIso,
+      },
+    })
+    .returning()
+
+  await database
+    .insert(agentPublicIpUsageDaily)
+    .values({
+      usageDate: input.usageDate,
+      clientIp: normalizedIp,
+      requestCount: 0,
+      tokenCount: addedTokens,
+      lastSeenAt: nowIso,
+    })
+    .onConflictDoUpdate({
+      target: [agentPublicIpUsageDaily.usageDate, agentPublicIpUsageDaily.clientIp],
+      set: {
+        tokenCount: sql`${agentPublicIpUsageDaily.tokenCount} + ${addedTokens}`,
+        lastSeenAt: nowIso,
+      },
+    })
+
+  const policy = await getAgentQuotaPolicy(database)
+  if (policy.publicChatEnabled && updatedGlobal.tokenCount >= policy.dailyTokenLimit) {
+    await tripCircuitBreaker(
+      database,
+      `全站每日 Token 消耗达到熔断阈值（${policy.dailyTokenLimit}）`,
+      nowIso,
+    )
+    return { addedTokens, tripped: true }
+  }
+
+  return { addedTokens, tripped: false }
 }

@@ -155,9 +155,16 @@ describe('管理员 Agent Route Handler 与会话接口', () => {
       }),
     })
 
-    vi.spyOn(agentModule, 'createAdminWritingAgent').mockImplementation(({ onRunCompleted }) =>
+    vi.spyOn(agentModule, 'createAdminWritingAgent').mockImplementation(({ onStepCompleted, onRunCompleted }) =>
       new ToolLoopAgent({
         model: mockModel,
+        async onStepFinish({ stepNumber, usage }) {
+          await onStepCompleted?.({
+            stepNumber: stepNumber ?? 1,
+            inputTokens: usage.inputTokens ?? 0,
+            outputTokens: usage.outputTokens ?? 0,
+          })
+        },
         async onEnd({ steps, usage, stoppedBy }) {
           await onRunCompleted?.({
             stepCount: steps.length,

@@ -113,6 +113,7 @@ export type AgentWorkspaceProps = {
   configured: boolean
   databaseConfigured: boolean
   mode?: 'admin' | 'public'
+  anonymous?: boolean
   protocol?: AgentProtocol
   model: string
   models?: AgentModelOption[]
@@ -437,6 +438,7 @@ function AgentWorkspaceInner({
   configured,
   databaseConfigured,
   mode = 'admin',
+  anonymous = false,
   protocol,
   model,
   models = [],
@@ -515,7 +517,7 @@ function AgentWorkspaceInner({
   )
 
   async function refreshConversationList() {
-    if (!databaseConfigured) return
+    if (!databaseConfigured || anonymous) return
     try {
       const url = contextPost?.id
         ? `${conversationsApi}?postId=${encodeURIComponent(contextPost.id)}`
@@ -577,7 +579,10 @@ function AgentWorkspaceInner({
   })
 
   const isBusy = status === 'submitted' || status === 'streaming'
-  const ready = configured && databaseConfigured && (!isPublic || !quotaStatus?.blocked)
+  const ready =
+    configured &&
+    databaseConfigured &&
+    (!isPublic || (!quotaStatus?.blocked && !quotaStatus?.tripped && (quotaStatus ? quotaStatus.enabled : true)))
   const hasComposerContent =
     Boolean(promptController.textInput.value.trim()) || promptController.attachments.files.length > 0
   const baselines = useMemo(() => findReadDraftBaselines(messages), [messages])
@@ -798,66 +803,68 @@ function AgentWorkspaceInner({
           </div>
           {isDrawer && (
             <div className="flex items-center gap-1">
-              <DropdownMenu
-                onOpenChange={open => {
-                  if (open) {
-                    void refreshConversationList()
-                  }
-                }}
-              >
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    disabled={isBusy || loadingConversation}
-                    aria-label={t.agent.conversationHistory}
-                  >
-                    <HistoryIcon aria-hidden="true" />
-                    {t.agent.history}
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent className="w-72">
-                  <DropdownMenuLabel>{t.agent.recentConversations}</DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  {conversations.length > 0 ? (
-                    conversations.slice(0, 12).map(item => {
-                      const selected = item.id === activeConversationId
-                      return (
-                        <div key={item.id} className="flex items-center gap-1">
-                          <DropdownMenuItem
-                            data-active={selected ? 'true' : undefined}
-                            onSelect={() => void selectConversation(item.id)}
-                            className="flex min-w-0 flex-1 items-center justify-between gap-2"
-                          >
-                            <span className="flex min-w-0 items-center gap-2">
-                              <CheckIcon
-                                className={cn('size-4 shrink-0', selected ? 'opacity-100' : 'opacity-0')}
-                                aria-hidden="true"
-                              />
-                              <span className="truncate">{item.title}</span>
-                            </span>
-                            <span className="shrink-0 text-xs text-muted-foreground">
-                              {item.messageCount}
-                            </span>
-                          </DropdownMenuItem>
-                          <button
-                            type="button"
-                            aria-label={t.agent.deleteConversation(item.title)}
-                            disabled={isBusy || deletingConversationId === item.id}
-                            onClick={() => setPendingDeleteConversation({ id: item.id, title: item.title })}
-                            className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors outline-offset-2 outline-ring hover:bg-muted hover:text-destructive focus-visible:outline-2"
-                          >
-                            <Trash2Icon className="size-3.5" aria-hidden="true" />
-                          </button>
-                        </div>
-                      )
-                    })
-                  ) : (
-                    <p className="px-2.5 py-2 text-xs text-muted-foreground">{t.agent.noSavedConversations}</p>
-                  )}
-                </DropdownMenuContent>
-              </DropdownMenu>
+              {!anonymous && (
+                <DropdownMenu
+                  onOpenChange={open => {
+                    if (open) {
+                      void refreshConversationList()
+                    }
+                  }}
+                >
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={isBusy || loadingConversation}
+                      aria-label={t.agent.conversationHistory}
+                    >
+                      <HistoryIcon aria-hidden="true" />
+                      {t.agent.history}
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent className="w-72">
+                    <DropdownMenuLabel>{t.agent.recentConversations}</DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    {conversations.length > 0 ? (
+                      conversations.slice(0, 12).map(item => {
+                        const selected = item.id === activeConversationId
+                        return (
+                          <div key={item.id} className="flex items-center gap-1">
+                            <DropdownMenuItem
+                              data-active={selected ? 'true' : undefined}
+                              onSelect={() => void selectConversation(item.id)}
+                              className="flex min-w-0 flex-1 items-center justify-between gap-2"
+                            >
+                              <span className="flex min-w-0 items-center gap-2">
+                                <CheckIcon
+                                  className={cn('size-4 shrink-0', selected ? 'opacity-100' : 'opacity-0')}
+                                  aria-hidden="true"
+                                />
+                                <span className="truncate">{item.title}</span>
+                              </span>
+                              <span className="shrink-0 text-xs text-muted-foreground">
+                                {item.messageCount}
+                              </span>
+                            </DropdownMenuItem>
+                            <button
+                              type="button"
+                              aria-label={t.agent.deleteConversation(item.title)}
+                              disabled={isBusy || deletingConversationId === item.id}
+                              onClick={() => setPendingDeleteConversation({ id: item.id, title: item.title })}
+                              className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors outline-offset-2 outline-ring hover:bg-muted hover:text-destructive focus-visible:outline-2"
+                            >
+                              <Trash2Icon className="size-3.5" aria-hidden="true" />
+                            </button>
+                          </div>
+                        )
+                      })
+                    ) : (
+                      <p className="px-2.5 py-2 text-xs text-muted-foreground">{t.agent.noSavedConversations}</p>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
               {messages.length > 0 && (
                 <Button
                   type="button"

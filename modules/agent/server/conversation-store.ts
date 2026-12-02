@@ -56,6 +56,7 @@ export type AgentConversationStore = {
     messages: AdminAgentUIMessage[]
   }): Promise<AgentConversationSummary>
   recordRun(input: {
+    runId?: string
     conversationId: string
     userId?: string | null
     model: string
@@ -275,6 +276,7 @@ export function createAgentConversationStore(database: AppDatabase): AgentConver
   }
 
   async function recordRun(input: {
+    runId?: string
     conversationId: string
     userId?: string | null
     model: string
@@ -284,9 +286,10 @@ export function createAgentConversationStore(database: AppDatabase): AgentConver
     stoppedBy: string
   }): Promise<AgentRunSummary> {
     const now = new Date().toISOString()
-    const [inserted] = await database
+    const baseInsert = database
       .insert(agentRuns)
       .values({
+        runId: input.runId ?? null,
         conversationId: input.conversationId,
         userId: input.userId ?? null,
         model: input.model,
@@ -296,7 +299,20 @@ export function createAgentConversationStore(database: AppDatabase): AgentConver
         stoppedBy: input.stoppedBy,
         createdAt: now,
       })
-      .returning()
+
+    const [inserted] = input.runId
+      ? await baseInsert
+          .onConflictDoUpdate({
+            target: agentRuns.runId,
+            set: {
+              stepCount: input.stepCount,
+              inputTokens: input.inputTokens,
+              outputTokens: input.outputTokens,
+              stoppedBy: input.stoppedBy,
+            },
+          })
+          .returning()
+      : await baseInsert.returning()
 
     return {
       id: inserted.id,

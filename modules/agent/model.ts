@@ -379,21 +379,45 @@ export type AgentModelOption = {
 
 export const agentQuotaPolicyInputSchema = z.object({
   publicChatEnabled: z.boolean(),
-  dailyRequestLimit: z.number().int().min(1).max(1000),
-  dailyTokenLimit: z.number().int().min(1000).max(5000000),
+  dailyRequestLimit: z.number().int().min(1).max(100000),
+  dailyTokenLimit: z.number().int().min(1000).max(50000000),
   maxStepsPerRun: z.number().int().min(1).max(AGENT_MAX_STEPS_GUARD),
-  cooldownSeconds: z.number().int().min(0).max(300),
+  cooldownSeconds: z.number().int().min(0).max(300).default(0),
 }).strict()
 
-export type AgentQuotaPolicyInput = z.infer<typeof agentQuotaPolicyInputSchema>
+export type AgentQuotaPolicyInput = z.input<typeof agentQuotaPolicyInputSchema>
 
-export type AgentQuotaPolicy = AgentQuotaPolicyInput & {
+export type AgentQuotaPolicy = {
+  publicChatEnabled: boolean
+  dailyRequestLimit: number
+  dailyTokenLimit: number
+  maxStepsPerRun: number
+  cooldownSeconds: number
+  trippedAt: string | null
+  trippedReason: string | null
   updatedAt: string
+}
+
+export type AgentPublicIpUsageSummary = {
+  clientIp: string
+  requestCount: number
+  tokenCount: number
+  lastSeenAt: string
+  blocked: boolean
+}
+
+export type AgentBlockedIpSummary = {
+  ip: string
+  reason: string
+  createdAt: string
 }
 
 export type AgentQuotaStatus = {
   enabled: boolean
   blocked: boolean
+  tripped: boolean
+  trippedAt: string | null
+  trippedReason: string | null
   dailyRequestLimit: number
   dailyTokenLimit: number
   usedRequests: number
@@ -411,4 +435,11 @@ export type AgentSettingsData = {
   models: AgentModelConfig[]
   recentRuns: Array<AgentRunSummary & { conversationId: string }>
   quotaPolicy?: AgentQuotaPolicy
+  todayGlobalUsage?: {
+    usageDate: string
+    requestCount: number
+    tokenCount: number
+  }
+  topPublicIps?: AgentPublicIpUsageSummary[]
+  blockedIps?: AgentBlockedIpSummary[]
 }

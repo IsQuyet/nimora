@@ -410,15 +410,36 @@ export const enMessages = {
     officialProviders: 'Official providers',
     thirdPartyProviders: 'Third-party providers',
     models: 'Models',
-    visitorQuotaTitle: 'Visitor AI & Quota',
+    visitorQuotaTitle: 'Public AI & Circuit Breaker',
     visitorQuotaDesc:
-      'Control whether signed-in GitHub visitors can chat with read-only public models and configure daily PostgreSQL quotas.',
-    visitorQuotaEnable: 'Enable public read-only AI assistant for signed-in visitors',
-    dailyRequests: 'Daily requests / user',
-    dailyTokens: 'Daily tokens / user',
+      'When enabled, visitors can chat with read-only public models without signing in (no concurrency lock or cooldown). Trips automatically when daily global request or token thresholds are reached.',
+    visitorQuotaEnable: 'Enable public read-only AI assistant (no login required)',
+    dailyRequests: 'Global daily request fuse',
+    dailyTokens: 'Global daily token fuse',
     maxSteps: 'Max tool steps / run',
     cooldownSeconds: 'Cooldown (seconds)',
-    saveQuotaPolicy: 'Save quota policy',
+    saveQuotaPolicy: 'Save circuit breaker policy',
+    noPublicModelsHint: 'Enable at least one Public model under an enabled provider above before turning on public AI.',
+    circuitTrippedTitle: 'Public AI circuit breaker tripped',
+    circuitTrippedDesc: (reason: string, at: string) => `Reason: ${reason} (${at}). Review suspicious IPs below, then reset today’s counter and re-enable.`,
+    todayGlobalUsageTitle: 'Today’s global public AI usage (UTC)',
+    todayGlobalUsageSummary: (req: number, reqLimit: number, tokens: string, tokenLimit: string) =>
+      `Requests ${req} / ${reqLimit} · Tokens ${tokens} / ${tokenLimit}`,
+    resetUsageBtn: 'Reset today’s count',
+    resetAndReenableBtn: 'Reset & re-enable',
+    topIpsHeading: 'Top client IPs today (audit)',
+    noTopIpsYet: 'No public AI traffic recorded today.',
+    ipColumn: 'Client IP',
+    requestsColumn: 'Requests',
+    tokensColumn: 'Tokens',
+    lastSeenColumn: 'Last seen',
+    ipBlacklistHeading: 'Public AI IP blacklist',
+    ipBlacklistPlaceholder: 'e.g. 203.0.113.42 or 2001:db8::1',
+    ipBlacklistReasonPlaceholder: 'Reason (optional)',
+    blockIpBtn: 'Block IP',
+    unblockIpBtn: 'Unblock',
+    noBlockedIps: 'No blocked IPs.',
+    ipBlockedBadge: 'Blocked',
     signedInUsers: 'Signed-in users',
     noSignedInUsers: 'No signed-in users yet.',
     recentRuns: 'Recent runs',
@@ -1377,6 +1398,26 @@ export type Messages = {
     maxSteps: string
     cooldownSeconds: string
     saveQuotaPolicy: string
+    noPublicModelsHint: string
+    circuitTrippedTitle: string
+    circuitTrippedDesc: (reason: string, at: string) => string
+    todayGlobalUsageTitle: string
+    todayGlobalUsageSummary: (req: number, reqLimit: number, tokens: string, tokenLimit: string) => string
+    resetUsageBtn: string
+    resetAndReenableBtn: string
+    topIpsHeading: string
+    noTopIpsYet: string
+    ipColumn: string
+    requestsColumn: string
+    tokensColumn: string
+    lastSeenColumn: string
+    ipBlacklistHeading: string
+    ipBlacklistPlaceholder: string
+    ipBlacklistReasonPlaceholder: string
+    blockIpBtn: string
+    unblockIpBtn: string
+    noBlockedIps: string
+    ipBlockedBadge: string
     signedInUsers: string
     noSignedInUsers: string
     recentRuns: string

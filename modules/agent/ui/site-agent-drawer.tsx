@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { usePathname, useRouter } from 'next/navigation'
-import { BotIcon, ShieldBanIcon } from 'lucide-react'
+import { BotIcon, ShieldAlertIcon, ShieldBanIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Sheet,
@@ -21,7 +21,6 @@ import {
 } from '@/lib/writing-context-bridge'
 import { authClient } from '@/modules/auth/client'
 import { isAdminViewer, isBlockedViewer, type ViewerSessionShape } from '@/modules/auth/model'
-import { AuthButton } from '@/modules/auth/ui/auth-button'
 import type { AgentModelOption, AgentProtocol, AgentQuotaStatus } from '../model'
 
 const LazyAgentWorkspace = dynamic(
@@ -129,7 +128,7 @@ export function SiteAgentDrawer({
   }, [databaseConfigured, isAdmin])
 
   const refreshQuota = useCallback(async () => {
-    if (!databaseConfigured || !isSignedIn || isAdmin) return
+    if (!databaseConfigured || isAdmin) return
     try {
       const response = await fetch(routes.agentQuotaApi, { cache: 'no-store' })
       if (!response.ok) {
@@ -140,6 +139,9 @@ export function SiteAgentDrawer({
               : {
                   enabled: publicChatEnabled,
                   blocked: true,
+                  tripped: false,
+                  trippedAt: null,
+                  trippedReason: null,
                   dailyRequestLimit: 0,
                   dailyTokenLimit: 0,
                   usedRequests: 0,
@@ -171,7 +173,7 @@ export function SiteAgentDrawer({
     } catch {
       // 静默忽略配额刷新错误
     }
-  }, [databaseConfigured, isAdmin, isSignedIn, publicChatEnabled])
+  }, [databaseConfigured, isAdmin, publicChatEnabled])
 
   useEffect(() => {
     const handleWritingContext = (event: Event) => {
@@ -201,11 +203,9 @@ export function SiteAgentDrawer({
         }
         return
       }
-      if (isSignedIn) {
-        void refreshQuota()
-      }
+      void refreshQuota()
     },
-    [configured, fetchedAdmin, isAdmin, isSignedIn, refreshAdminModels, refreshQuota],
+    [configured, fetchedAdmin, isAdmin, refreshAdminModels, refreshQuota],
   )
 
   useEffect(() => {
@@ -239,11 +239,7 @@ export function SiteAgentDrawer({
   const resolvedPublicConfigured = fetchedPublic?.configured ?? publicConfigured
   const resolvedPublicModel = fetchedPublic?.defaultModel ?? publicModel
   const resolvedPublicModels = fetchedPublic?.models ?? publicModels
-  const publicModelSummary = resolvedPublicConfigured
-    ? resolvedPublicModels.length > 0
-      ? t.agent.guestPublicModelsAvailable(resolvedPublicModels.map(item => item.label || item.modelId))
-      : t.agent.guestPublicModelsReady
-    : t.agent.guestNoPublicModels
+  const isCircuitPaused = Boolean(quotaStatus && (!quotaStatus.enabled || quotaStatus.tripped))
 
   function handleDraftSaved(saved: { id: string }) {
     window.dispatchEvent(new CustomEvent('nimora:draft-saved', { detail: { postId: saved.id } }))
@@ -285,24 +281,6 @@ export function SiteAgentDrawer({
             contextPost={adminContextPost}
             onDraftSaved={handleDraftSaved}
           />
-        ) : !isSignedIn ? (
-          <div className="mt-4 flex flex-col items-start gap-4 rounded-xl border bg-muted/30 p-5">
-            <div className="space-y-2">
-              <p className="text-base font-medium text-foreground">{t.agent.guestSignInTitle}</p>
-              <p className="text-sm leading-relaxed text-muted-foreground">
-                {t.agent.guestSignInDesc}
-              </p>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                {publicModelSummary}
-              </p>
-            </div>
-            <AuthButton
-              action="sign-in"
-              callbackURL={`${pathname}?drawer=agent`}
-              errorCallbackURL={`${pathname}?drawer=agent`}
-              label={t.common.signInWithGithub}
-            />
-          </div>
         ) : isBlocked ? (
           <div
             role="alert"
@@ -316,10 +294,26 @@ export function SiteAgentDrawer({
               {t.agent.blockedDesc}
             </p>
           </div>
+        ) : isCircuitPaused ? (
+          <div
+            role="status"
+            className="mt-4 flex flex-col items-start gap-2 rounded-xl border bg-muted/40 p-5 text-sm text-foreground"
+          >
+            <div className="flex items-center gap-2 font-medium">
+              <ShieldAlertIcon className="size-4 text-muted-foreground" />
+              <span>{quotaStatus?.tripped ? t.agentSettings.circuitTrippedTitle : t.agent.quotaDisabled}</span>
+            </div>
+            {quotaStatus?.trippedReason && (
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {quotaStatus.trippedReason}
+              </p>
+            )}
+          </div>
         ) : (
           <LazyAgentWorkspace
             key={`public:${routeContext?.mode === 'reading' ? routeContext.postId : 'site'}`}
             mode="public"
+            anonymous={!isSignedIn}
             variant="drawer"
             configured={resolvedPublicConfigured}
             databaseConfigured={databaseConfigured}
