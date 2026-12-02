@@ -8,12 +8,6 @@ import {
   type LocalePreference,
 } from './locales'
 import { enMessages, type Messages } from './messages/en'
-import { zhMessages } from './messages/zh'
-
-const CONTEXT_MESSAGES: Record<Locale, Messages> = {
-  en: enMessages,
-  zh: zhMessages,
-}
 
 type I18nContextValue = {
   locale: Locale
@@ -33,25 +27,28 @@ const DEFAULT_VALUE: I18nContextValue = {
 
 const I18nContext = createContext<I18nContextValue>(DEFAULT_VALUE)
 
-export function I18nProvider({
+/** 仅接收当前活动语言词典的客户端 Provider，避免公共客户端壳强制同时打包全部语言词典。 */
+export function I18nMessagesProvider({
   locale,
   preference,
+  messages,
   children,
 }: {
   locale: Locale
   preference: LocalePreference
+  messages: Messages
   children: ReactNode
 }) {
-  const value = useMemo<I18nContextValue>(() => {
-    const messages = CONTEXT_MESSAGES[locale]
-    return {
+  const value = useMemo<I18nContextValue>(
+    () => ({
       locale,
       preference,
       t: messages,
       formatDate: (dateValue, style) => formatLocalizedDate(dateValue, locale, style),
       formatDateTime: dateValue => formatLocalizedDateTime(dateValue, locale),
-    }
-  }, [locale, preference])
+    }),
+    [locale, messages, preference],
+  )
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>
 }

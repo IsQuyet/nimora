@@ -1,7 +1,8 @@
 export * from './locales'
 export { enMessages, type Messages } from './messages/en'
 export { zhMessages } from './messages/zh'
-export { I18nProvider, useI18n } from './context'
+export { I18nMessagesProvider, useI18n } from './context'
+export { I18nProvider } from './provider'
 
 import { enMessages, type Messages } from './messages/en'
 import { zhMessages } from './messages/zh'

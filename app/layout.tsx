@@ -5,7 +5,8 @@ import { Header } from '@/modules/site/ui/header'
 import { Footer } from '@/modules/site/ui/footer'
 import { OverlayScrollbar } from '@/components/layout/overlay-scrollbar'
 import { ThemeProvider } from 'next-themes'
-import { I18nProvider } from '@/lib/i18n'
+import { EnI18nProvider } from '@/lib/i18n/provider-en'
+import { ZhI18nProvider } from '@/lib/i18n/provider-zh'
 import { getRequestLocaleContext } from '@/lib/i18n/server'
 import { getSiteUrl } from '@/lib/server/site-config'
 import { getPublicAgentRuntimeStatus } from '@/modules/agent/server/runtime-status'
@@ -60,6 +61,28 @@ export default async function RootLayout({
   ])
   const { locale, preference } = await getRequestLocaleContext(site.defaultLocale ?? 'auto')
 
+  const shell = (
+    <>
+      <div className="flex min-h-screen flex-col">
+        <Header
+          title={profileName}
+          agentSlot={
+            <SiteAgentDrawer
+              databaseConfigured={agentRuntime.databaseConfigured}
+              publicChatEnabled={agentRuntime.publicChatEnabled}
+              publicConfigured={agentRuntime.publicConfigured}
+              publicModel={agentRuntime.publicModel}
+              publicModels={agentRuntime.publicModels}
+            />
+          }
+        />
+        <div className="flex-1">{children}</div>
+        <Footer />
+      </div>
+      <OverlayScrollbar />
+    </>
+  )
+
   return (
     <html lang={locale} className={`${geist.variable} ${geistMono.variable}`} suppressHydrationWarning>
       <body className="bg-background text-foreground tracking-tight antialiased">
@@ -69,25 +92,11 @@ export default async function RootLayout({
           storageKey="theme"
           defaultTheme="system"
         >
-          <I18nProvider locale={locale} preference={preference}>
-            <div className="flex min-h-screen flex-col">
-              <Header
-                title={profileName}
-                agentSlot={
-                  <SiteAgentDrawer
-                    databaseConfigured={agentRuntime.databaseConfigured}
-                    publicChatEnabled={agentRuntime.publicChatEnabled}
-                    publicConfigured={agentRuntime.publicConfigured}
-                    publicModel={agentRuntime.publicModel}
-                    publicModels={agentRuntime.publicModels}
-                  />
-                }
-              />
-              <div className="flex-1">{children}</div>
-              <Footer />
-            </div>
-            <OverlayScrollbar />
-          </I18nProvider>
+          {locale === 'zh' ? (
+            <ZhI18nProvider preference={preference}>{shell}</ZhI18nProvider>
+          ) : (
+            <EnI18nProvider preference={preference}>{shell}</EnI18nProvider>
+          )}
         </ThemeProvider>
       </body>
     </html>

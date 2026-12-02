@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { ArrowRightIcon, ArrowUpRightIcon, BotIcon, FilesIcon, HardDriveIcon, ImageIcon } from 'lucide-react'
 import { AnimatedBackground } from '@/components/motion/animated-background'
 import { MagneticButton } from '@/components/motion/magnetic-button'
-import { formatDate, getMessages, type Locale } from '@/lib/i18n'
+import { formatDate, useI18n, type Locale } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 
 export type OverviewSummaryCard = {
@@ -55,7 +55,8 @@ export function AdminOverviewPanels({
   recentRuns: OverviewRecentRun[]
   locale: Locale
 }) {
-  const t = getMessages(locale).admin
+  const { t: allMessages } = useI18n()
+  const t = allMessages.admin
 
   return (
     <>

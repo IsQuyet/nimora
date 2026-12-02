@@ -15,7 +15,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { formatDate, getMessages, type Locale } from '@/lib/i18n'
+import { formatDate, useI18n, type Locale } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import type { PostSummary } from '../model'
 import { deletePostAction, unpublishPostAction } from '../server/actions/lifecycle'
@@ -33,7 +33,7 @@ export function AdminPostList({
   locale: Locale
 }) {
   const router = useRouter()
-  const t = getMessages(locale)
+  const { t } = useI18n()
   const [deletedIds, setDeletedIds] = useState<ReadonlySet<string>>(() => new Set())
   const [unpublishedIds, setUnpublishedIds] = useState<ReadonlySet<string>>(() => new Set())
   const [pendingAction, setPendingAction] = useState<PendingLifecycleAction | null>(null)
