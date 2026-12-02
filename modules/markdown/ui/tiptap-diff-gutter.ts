@@ -4,7 +4,8 @@ import { Extension, type Editor } from '@tiptap/core'
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
-import { computeBlockGutterMarks, splitMarkdownBlocks, type MarkdownBlock } from '@/lib/text-diff'
+import { computeBlockGutterMarks, type MarkdownBlock } from '@/lib/text-diff'
+import { parseSemanticMarkdownBlocks } from '../semantic-diff'
 
 export type DiffGutterMeta = {
   baseline?: string | null
@@ -30,13 +31,40 @@ function nodeKindToBlockKind(name: string): MarkdownBlock['kind'] {
   return 'paragraph'
 }
 
+function canonicalizeProseMirrorJson(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonicalizeProseMirrorJson)
+  if (!value || typeof value !== 'object') return value
+
+  const record = value as Record<string, unknown>
+  const out: Record<string, unknown> = {}
+  for (const key of Object.keys(record).sort()) {
+    const entry = record[key]
+    if (entry === undefined || entry === null) continue
+    if (key === 'attrs' && entry && typeof entry === 'object' && !Array.isArray(entry)) {
+      const cleanedAttrs: Record<string, unknown> = {}
+      for (const attrKey of Object.keys(entry as Record<string, unknown>).sort()) {
+        if (attrKey === 'id') continue
+        const attrVal = (entry as Record<string, unknown>)[attrKey]
+        if (attrVal === undefined || attrVal === null || attrVal === '') continue
+        cleanedAttrs[attrKey] = attrVal
+      }
+      if (Object.keys(cleanedAttrs).length > 0) out.attrs = cleanedAttrs
+      continue
+    }
+    out[key] = canonicalizeProseMirrorJson(entry)
+  }
+  return out
+}
+
 function extractDocBlocks(doc: ProseMirrorNode): MarkdownBlock[] {
   const blocks: MarkdownBlock[] = []
   doc.forEach(child => {
+    const canonical = JSON.stringify(canonicalizeProseMirrorJson(child.toJSON()))
     blocks.push({
       kind: nodeKindToBlockKind(child.type.name),
       level: child.type.name === 'heading' ? Number(child.attrs.level ?? 1) : undefined,
-      raw: JSON.stringify(child.toJSON()),
+      raw: canonical,
+      semanticKey: canonical,
       text: child.textContent,
     })
   })
@@ -54,10 +82,10 @@ function parseBaselineBlocks(editor: Editor, baseline: string | null): readonly 
       const doc = editor.schema.nodeFromJSON(json)
       return extractDocBlocks(doc)
     } catch {
-      // Fall back to source-level block parsing if markdown manager rejects custom syntax.
+      // Fall back to unified AST semantic block parsing if markdown manager rejects custom syntax.
     }
   }
-  return splitMarkdownBlocks(baseline)
+  return parseSemanticMarkdownBlocks(baseline)
 }
 
 function createDeleteMarkerDom(deletedCount: number): HTMLElement {

@@ -41,9 +41,15 @@ export type MarkdownBlockKind =
 export type MarkdownBlock = {
   kind: MarkdownBlockKind
   raw: string
+  /** 可选 AST 规范化语义指纹；提供时块级 Diff 与 Gutter 对比按语义等价性而非原始符号写法判断。 */
+  semanticKey?: string
   text: string
   level?: number
   language?: string
+}
+
+function sameMarkdownBlock(a: MarkdownBlock, b: MarkdownBlock): boolean {
+  return a.kind === b.kind && (a.semanticKey ?? a.raw) === (b.semanticKey ?? b.raw)
 }
 
 export type BlockDiffEntry =
@@ -558,7 +564,7 @@ export function computeBlockGutterMarks(
   const ops = computeLcsOps(
     baselineBlocks,
     currentBlocks,
-    (a, b) => a.kind === b.kind && a.raw === b.raw,
+    sameMarkdownBlock,
     MAX_DIFF_MATRIX_CELLS,
   )
   if (!ops) return { blockKinds, deletedBeforeBlock }
@@ -1049,10 +1055,21 @@ export function computeMarkdownBlockDiff(
     }
   }
 
+  return computeBlockDiffFromBlocks(oldBlocks, newBlocks, contextBlocks)
+}
+
+/**
+ * 基于已解析的语义块列表计算块级 Diff，并折叠远离变更位置的连续未变更块。
+ */
+export function computeBlockDiffFromBlocks(
+  oldBlocks: readonly MarkdownBlock[],
+  newBlocks: readonly MarkdownBlock[],
+  contextBlocks = 1,
+): MarkdownBlockDiffResult {
   const ops = computeLcsOps(
     oldBlocks,
     newBlocks,
-    (a, b) => a.kind === b.kind && a.raw === b.raw,
+    sameMarkdownBlock,
     MAX_DIFF_MATRIX_CELLS,
   )
 
@@ -1093,7 +1110,7 @@ export function computeMarkdownBlockDiff(
             kind: 'folded' as const,
             id: 'fold-all',
             count: oldBlocks.length,
-            blocks: oldBlocks,
+            blocks: [...oldBlocks],
           },
         ]
       : []

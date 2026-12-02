@@ -13,7 +13,6 @@ import { Button } from '@/components/ui/button'
 import { useI18n } from '@/lib/i18n'
 import {
   computeGitHubSourceDiff,
-  computeMarkdownBlockDiff,
   computeWordDiff,
   type BlockDiffEntry,
   type DiffLine,
@@ -21,6 +20,7 @@ import {
   type SplitDiffRow,
   type TextSpanDiff,
 } from '@/lib/text-diff'
+import { computeSemanticBlockDiff } from '@/modules/markdown/semantic-diff'
 import { cn } from '@/lib/utils'
 import {
   postContentSchema,
@@ -202,7 +202,7 @@ export function MarkdownVisualBlockDiff({
   const [activeDiffIndex, setActiveDiffIndex] = useState(-1)
   const diffNodeRefs = useRef<(HTMLDivElement | null)[]>([])
 
-  const diff = useMemo(() => computeMarkdownBlockDiff(before, after, 1), [before, after])
+  const diff = useMemo(() => computeSemanticBlockDiff(before, after, 1), [before, after])
 
   const diffOrdinals = useMemo(() => {
     const map = new Map<number, number>()

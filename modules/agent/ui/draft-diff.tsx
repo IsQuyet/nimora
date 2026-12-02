@@ -2,8 +2,7 @@
 
 import { useState } from 'react'
 import { useI18n } from '@/lib/i18n'
-import { cn } from '@/lib/utils'
-import { computeLineDiff } from '../diff'
+import { computeSemanticBlockDiff } from '@/modules/markdown/semantic-diff'
 
 export type DraftBaseline = {
   title: string
@@ -30,11 +29,14 @@ export function DraftApprovalPreview({
   baseline,
 }: DraftApprovalPreviewProps) {
   const { t } = useI18n()
-  const diff = baseline ? computeLineDiff(baseline.body, body) : null
+  const blockDiff = baseline ? computeSemanticBlockDiff(baseline.body, body, 1) : null
   const [explicitViewMode, setExplicitViewMode] = useState<'diff' | 'full' | null>(null)
-  const viewMode = explicitViewMode ?? (diff ? 'diff' : 'full')
+  const viewMode = explicitViewMode ?? (blockDiff ? 'diff' : 'full')
   const titleChanged = Boolean(baseline && baseline.title !== title)
   const descriptionChanged = Boolean(baseline && baseline.description !== description)
+
+  const addedTotal = (blockDiff?.addedBlocks ?? 0) + (blockDiff?.modifiedBlocks ?? 0)
+  const removedTotal = (blockDiff?.removedBlocks ?? 0) + (blockDiff?.modifiedBlocks ?? 0)
 
   return (
     <div className="mt-2 space-y-2 rounded-lg border bg-background/80 p-3 text-sm">
@@ -54,10 +56,10 @@ export function DraftApprovalPreview({
             </span>
           )}
         </div>
-        {diff && (
+        {blockDiff && (
           <div className="flex items-center gap-2">
             <span className="font-mono text-xs text-muted-foreground">
-              {t.agent.diffLineStats(diff.added, diff.removed)}
+              {t.agent.diffLineStats(addedTotal, removedTotal)}
             </span>
             <button
               type="button"
@@ -89,41 +91,81 @@ export function DraftApprovalPreview({
         )}
       </div>
 
-      {diff && viewMode === 'diff' ? (
-        diff.hasChanges ? (
+      {blockDiff && viewMode === 'diff' ? (
+        blockDiff.hasChanges ? (
           <div
             aria-label={t.agent.diffPreviewLabel}
-            className="max-h-56 overflow-auto rounded border bg-muted/20 font-mono text-xs"
+            className="max-h-56 space-y-1.5 overflow-auto rounded border bg-muted/20 p-2 font-mono text-xs"
           >
-            {diff.lines.map((line, index) => (
-              <div
-                key={`${line.kind}-${index}`}
-                className={cn(
-                  'flex gap-2 px-2 py-0.5 whitespace-pre-wrap',
-                  line.kind === 'add' && 'border-l-2 border-foreground/70 bg-muted/60 text-foreground',
-                  line.kind === 'remove' && 'border-l-2 border-destructive/70 bg-muted/30 text-destructive line-through',
-                  line.kind === 'context' && 'text-muted-foreground',
-                )}
-              >
-                <span className="w-4 shrink-0 select-none opacity-70">
-                  {line.kind === 'add' ? '+' : line.kind === 'remove' ? '-' : ' '}
-                </span>
-                <span className="min-w-0 flex-1 break-words">{line.text || ' '}</span>
-              </div>
-            ))}
-            {diff.truncated && (
+            {blockDiff.hunks.map((hunk, index) => {
+              if (hunk.kind === 'folded') {
+                return (
+                  <p key={hunk.id} className="px-2 py-0.5 text-muted-foreground">
+                    ··· ({hunk.count})
+                  </p>
+                )
+              }
+              if (hunk.kind === 'context') {
+                return (
+                  <div
+                    key={`ctx-${index}`}
+                    className="whitespace-pre-wrap px-2 py-0.5 text-muted-foreground"
+                  >
+                    {hunk.block.raw}
+                  </div>
+                )
+              }
+              if (hunk.kind === 'add') {
+                return (
+                  <div
+                    key={`add-${index}`}
+                    className="flex gap-2 whitespace-pre-wrap border-l-2 border-foreground/70 bg-muted/60 px-2 py-1 text-foreground"
+                  >
+                    <span className="w-4 shrink-0 select-none opacity-70">+</span>
+                    <span className="min-w-0 flex-1 break-words">{hunk.block.raw}</span>
+                  </div>
+                )
+              }
+              if (hunk.kind === 'remove') {
+                return (
+                  <div
+                    key={`rm-${index}`}
+                    className="flex gap-2 whitespace-pre-wrap border-l-2 border-destructive/70 bg-muted/30 px-2 py-1 text-destructive line-through"
+                  >
+                    <span className="w-4 shrink-0 select-none opacity-70">-</span>
+                    <span className="min-w-0 flex-1 break-words">{hunk.block.raw}</span>
+                  </div>
+                )
+              }
+              return (
+                <div
+                  key={`mod-${index}`}
+                  className="space-y-1 border-l-2 border-foreground/50 bg-muted/40 px-2 py-1"
+                >
+                  <div className="flex gap-2 whitespace-pre-wrap text-destructive line-through">
+                    <span className="w-4 shrink-0 select-none opacity-70">-</span>
+                    <span className="min-w-0 flex-1 break-words">{hunk.oldBlock.raw}</span>
+                  </div>
+                  <div className="flex gap-2 whitespace-pre-wrap text-foreground">
+                    <span className="w-4 shrink-0 select-none opacity-70">+</span>
+                    <span className="min-w-0 flex-1 break-words">{hunk.newBlock.raw}</span>
+                  </div>
+                </div>
+              )
+            })}
+            {blockDiff.truncated && (
               <p className="border-t px-2 py-1 text-xs text-muted-foreground">
                 {t.agent.diffTruncated}
               </p>
             )}
           </div>
         ) : (
-          <p className="rounded border bg-muted/20 px-2.5 py-2 text-muted-foreground">
+          <p className="rounded border bg-muted/20 px-2.5 py-2 text-xs text-muted-foreground">
             {t.agent.diffBodyUnchanged}
           </p>
         )
       ) : (
-        <pre className="max-h-48 overflow-auto rounded border bg-muted/30 p-2 font-mono text-xs whitespace-pre-wrap text-foreground">
+        <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded border bg-muted/30 p-2 font-mono text-xs text-foreground">
           {body}
         </pre>
       )}
