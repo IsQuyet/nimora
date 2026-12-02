@@ -1,5 +1,6 @@
 import { createRef } from 'react'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { toast } from 'sonner'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import {
   findFirstDisallowedImageSrc,
@@ -129,7 +130,8 @@ describe('Markdown Tiptap WYSIWYG 编辑器', () => {
     })
   })
 
-  it('导入或粘贴相对路径图片时显式提示拦截，粘贴带格式 Markdown 文本自动富文本化', async () => {
+  it('导入或粘贴相对路径图片时通过 Toast 显式提示拦截，粘贴带格式 Markdown 文本自动富文本化', async () => {
+    const warnSpy = vi.spyOn(toast, 'warning').mockImplementation(() => '')
     const onChange = vi.fn()
     render(
       <>
@@ -139,7 +141,10 @@ describe('Markdown Tiptap WYSIWYG 编辑器', () => {
     )
 
     const visual = await visualTextbox()
-    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('./local.png'))
+    await waitFor(() =>
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('./local.png'), expect.anything()),
+    )
+    warnSpy.mockRestore()
 
     const pasteData = {
       files: [] as File[],
@@ -461,6 +466,7 @@ describe('Markdown Tiptap WYSIWYG 编辑器', () => {
       '/media/<media-uuid>',
     )
 
+    const warnSpy = vi.spyOn(toast, 'warning').mockImplementation(() => '')
     render(
       <>
         <label id="body-label">Body</label>
@@ -475,6 +481,7 @@ describe('Markdown Tiptap WYSIWYG 编辑器', () => {
 
     const dom = await visualTextbox()
     await waitFor(() => expect(dom.textContent).toContain('图片语法示例'))
-    expect(screen.queryByRole('status')).toBeNull()
+    expect(warnSpy).not.toHaveBeenCalled()
+    warnSpy.mockRestore()
   })
 })

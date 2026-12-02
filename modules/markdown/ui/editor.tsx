@@ -20,6 +20,7 @@ import { Placeholder } from '@tiptap/extensions'
 import { EditorContent, useEditor } from '@tiptap/react'
 import { BubbleMenu } from '@tiptap/react/menus'
 import StarterKit from '@tiptap/starter-kit'
+import { toast } from 'sonner'
 import {
   BoldIcon,
   CheckIcon,
@@ -274,7 +275,12 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
   const lastEmittedMarkdownRef = useRef(value)
   const anchorCounterRef = useRef(0)
   const isUnmountedRef = useRef(false)
-  const [disallowedImageSrc, setDisallowedImageSrc] = useState<string | null>(() => findFirstDisallowedImageSrc(value))
+  const lastDisallowedNoticeRef = useRef<string | null>(null)
+  const disallowedImageMessageRef = useRef(t.editor.disallowedImageNotice)
+
+  useEffect(() => {
+    disallowedImageMessageRef.current = t.editor.disallowedImageNotice
+  }, [t.editor.disallowedImageNotice])
 
   useEffect(() => {
     isUnmountedRef.current = false
@@ -284,10 +290,26 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
   }, [])
 
   const notifyDisallowedImage = useCallback((src: string) => {
+    const trimmed = src.trim()
+    if (!trimmed) return
     queueMicrotask(() => {
-      if (!isUnmountedRef.current) setDisallowedImageSrc(src)
+      if (isUnmountedRef.current) return
+      if (lastDisallowedNoticeRef.current === trimmed) return
+      lastDisallowedNoticeRef.current = trimmed
+      toast.warning(disallowedImageMessageRef.current(trimmed), {
+        id: 'nimora-editor-disallowed-image',
+      })
     })
   }, [])
+
+  useEffect(() => {
+    const badSrc = findFirstDisallowedImageSrc(value)
+    if (badSrc) {
+      notifyDisallowedImage(badSrc)
+    } else {
+      lastDisallowedNoticeRef.current = null
+    }
+  }, [notifyDisallowedImage, value])
   const [slashState, setSlashState] = useState<{
     from: number
     to: number
@@ -873,24 +895,6 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
               </>
             )}
           </div>
-        </div>
-      )}
-
-      {disallowedImageSrc && (
-        <div
-          role="status"
-          className="mb-3 flex items-center justify-between gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-destructive"
-        >
-          <span>{t.editor.disallowedImageNotice(disallowedImageSrc)}</span>
-          <Button
-            type="button"
-            size="icon-sm"
-            variant="ghost"
-            aria-label={t.common.close}
-            onClick={() => setDisallowedImageSrc(null)}
-          >
-            <XIcon />
-          </Button>
         </div>
       )}
 

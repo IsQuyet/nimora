@@ -234,6 +234,16 @@
   margin-bottom: 0;
 }
 
+/* ProseMirror 会把普通列表项内容包在 <p> 内，归零默认上下边距以与预览态紧凑列表 1:1 对齐。 */
+.ProseMirror :where(ul, ol):not([data-type='taskList']) > li > p {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.ProseMirror :where(ul, ol):not([data-type='taskList']) > li > p + p {
+  margin-top: 0.5em;
+}
+
 .ProseMirror .tiptap-mathematics-render {
   border-radius: 0.25rem;
   transition: background-color 150ms ease;

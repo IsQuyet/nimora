@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEven
 import type { Route } from 'next'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { toast } from 'sonner'
 import {
   ArrowLeftIcon,
   CheckIcon,
@@ -118,8 +119,6 @@ export function PostEditor({
   const [versionsDrawerOpen, setVersionsDrawerOpen] = useState(false)
   const [copiedMarkdown, setCopiedMarkdown] = useState(false)
   const [editorReady, setEditorReady] = useState(false)
-  const [uploadingImage, setUploadingImage] = useState(false)
-  const [imageUploadError, setImageUploadError] = useState<string | null>(null)
 
   const { session, snapshot } = useWritingSession({
     postId,
@@ -212,25 +211,27 @@ export function PostEditor({
   async function handleImageFiles(files: File[]) {
     const imageFile = files.find(file => ALLOWED_IMAGE_MIME.has(file.type))
     if (!imageFile) {
-      setImageUploadError(t.editor.unsupportedImageType)
+      toast.error(t.editor.unsupportedImageType, { id: 'nimora-editor-image-upload' })
       return
     }
     const insertion = markdownEditorRef.current?.prepareImageInsertion() ?? null
     if (!insertion) return
 
-    setUploadingImage(true)
-    setImageUploadError(null)
+    const toastId = toast.loading(t.editor.uploadingImage, { id: 'nimora-editor-image-upload' })
     try {
       const uploaded = await uploadMediaFile({ id: crypto.randomUUID(), file: imageFile })
       const markdown = formatMarkdownImage(uploaded.id, uploaded.originalName)
       if (!insertion.insert(markdown)) {
-        setImageUploadError(t.editor.uploadImageFailed)
+        toast.error(t.editor.uploadImageFailed, { id: toastId })
+      } else {
+        toast.dismiss(toastId)
       }
     } catch (cause) {
-      setImageUploadError(cause instanceof Error ? cause.message : t.editor.uploadImageFailed)
+      toast.error(cause instanceof Error ? cause.message : t.editor.uploadImageFailed, {
+        id: toastId,
+      })
     } finally {
       insertion.release()
-      setUploadingImage(false)
     }
   }
 
@@ -344,6 +345,7 @@ export function PostEditor({
     try {
       await navigator.clipboard.writeText(content.body)
       setCopiedMarkdown(true)
+      toast.success(t.editor.copiedMarkdown, { id: 'nimora-editor-copy-markdown' })
       window.setTimeout(() => setCopiedMarkdown(false), 1800)
     } catch {
       // 忽略无剪贴板权限时的异常
@@ -468,7 +470,7 @@ export function PostEditor({
             </div>
           }
         >
-          <div className="max-w-160 space-y-6">
+          <div className={cn('max-w-160', !isInline && 'space-y-6')}>
             {!isInline && (
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <Button asChild variant="quiet" size="text" className="flex w-fit gap-0.5">
@@ -549,6 +551,14 @@ export function PostEditor({
             )}
 
             <header ref={headerRef} className="mb-8 space-y-3">
+              {isInline && (
+                <Button asChild variant="quiet" size="text" className="flex w-fit gap-0.5">
+                  <Link href={routes.blog}>
+                    <ChevronLeftIcon className="-ml-1" aria-hidden="true" />
+                    {t.nav.writing}
+                  </Link>
+                </Button>
+              )}
               <div className="flex min-h-8 flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
                 <div className="flex flex-wrap items-center gap-2">
                   {displayedDate && (
@@ -660,16 +670,6 @@ export function PostEditor({
                 onChange={value => edit('body', value)}
                 onImageFiles={files => void handleImageFiles(files)}
               />
-              {uploadingImage && (
-                <p role="status" className="text-xs text-muted-foreground">
-                  {t.editor.uploadingImage}
-                </p>
-              )}
-              {imageUploadError && (
-                <p role="alert" className="text-sm text-destructive">
-                  {imageUploadError}
-                </p>
-              )}
             </div>
 
             {footerSlot}

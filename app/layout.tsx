@@ -4,6 +4,7 @@ import './globals.css'
 import { Header } from '@/modules/site/ui/header'
 import { Footer } from '@/modules/site/ui/footer'
 import { OverlayScrollbar } from '@/components/layout/overlay-scrollbar'
+import { Toaster } from '@/components/ui/sonner'
 import { ThemeProvider } from 'next-themes'
 import { EnI18nProvider } from '@/lib/i18n/provider-en'
 import { ZhI18nProvider } from '@/lib/i18n/provider-zh'
@@ -80,6 +81,7 @@ export default async function RootLayout({
         <Footer />
       </div>
       <OverlayScrollbar />
+      <Toaster position="bottom-right" closeButton />
     </>
   )
 
