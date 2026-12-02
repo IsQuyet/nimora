@@ -91,6 +91,7 @@ export const agentQuotaSettings = pgTable('agent_quota_settings', {
   cooldownSeconds: integer('cooldown_seconds').notNull(),
   trippedAt: text('tripped_at'),
   trippedReason: text('tripped_reason'),
+  writingMemory: text('writing_memory').notNull().default(''),
   updatedAt: text('updated_at').notNull(),
 })
 

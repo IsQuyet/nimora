@@ -12,6 +12,7 @@ import {
 } from '@/modules/agent/server/agent'
 import { createAgentConversationStore } from '@/modules/agent/server/conversation-store'
 import { resolveConfiguredModelTarget } from '@/modules/agent/server/provider-store'
+import { getAgentWritingMemory } from '@/modules/agent/server/quota-store'
 import {
   ADMIN_AGENT_MAX_BODY_BYTES,
   readBoundedJsonBody,
@@ -68,6 +69,7 @@ export async function POST(request: Request) {
       }
 
       const storage = await createConfiguredMediaStorage(database)
+      const writingMemory = await getAgentWritingMemory(database)
       const contextPostId = validated.data.postId ?? null
       const liveDraft = validated.data.liveDraft ?? null
       const modelName = resolvedTarget.modelId
@@ -95,6 +97,7 @@ export async function POST(request: Request) {
         providerOptions: resolvedTarget.providerOptions,
         contextPostId,
         liveDraft,
+        writingMemory,
         locale,
         onStepCompleted(step) {
           completedStepCount += 1

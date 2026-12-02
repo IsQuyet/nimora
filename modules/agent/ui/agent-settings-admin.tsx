@@ -33,13 +33,14 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
-import { Input, Label } from '@/components/primitives/field'
+import { Input, Label, Textarea } from '@/components/primitives/field'
 import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import type { ManagedUserSummary } from '@/modules/auth/model'
 import { setUserControlStatusAction } from '@/modules/auth/server/actions/users'
 import {
   AGENT_PROTOCOLS,
+  AGENT_WRITING_MEMORY_MAX_CHARS,
   type AgentModelConfig,
   type AgentProtocol,
   type AgentProviderPublic,
@@ -56,6 +57,7 @@ import {
   saveAgentModelAction,
   saveAgentProviderAction,
   saveAgentQuotaPolicyAction,
+  saveAgentWritingMemoryAction,
   setDefaultAgentModelAction,
   testAgentProviderAction,
   unblockPublicIpAction,
@@ -262,6 +264,7 @@ export function AgentSettingsAdmin({
   const [manualReasoning, setManualReasoning] = useState(false)
   const [blockIpInput, setBlockIpInput] = useState('')
   const [blockIpReason, setBlockIpReason] = useState('')
+  const [writingMemoryDraft, setWritingMemoryDraft] = useState<string>(initial.writingMemory ?? '')
   const [feedback, setFeedback] = useState<FeedbackState | null>(null)
 
   function reportUnexpectedError() {
@@ -296,6 +299,9 @@ export function AgentSettingsAdmin({
         maxStepsPerRun: next.quotaPolicy.maxStepsPerRun,
         cooldownSeconds: next.quotaPolicy.cooldownSeconds,
       })
+    }
+    if (typeof next.writingMemory === 'string') {
+      setWritingMemoryDraft(next.writingMemory)
     }
     if (!next.providers.some(item => item.id === manualProviderId)) {
       setManualProviderId(next.providers[0]?.id ?? '')
@@ -612,6 +618,23 @@ export function AgentSettingsAdmin({
         return
       }
       syncSettings(result.settings)
+    } catch {
+      reportUnexpectedError()
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  async function handleSaveWritingMemory() {
+    setBusyKey('writing-memory-save')
+    setFeedback(null)
+    try {
+      const result = await saveAgentWritingMemoryAction(writingMemoryDraft)
+      if (result.status === 'error') {
+        setFeedback({ status: 'error', message: result.message, signInRequired: result.signInRequired })
+        return
+      }
+      syncSettings(result.settings, result.message)
     } catch {
       reportUnexpectedError()
     } finally {
@@ -1329,6 +1352,57 @@ export function AgentSettingsAdmin({
             {t.agentSettings.noModelsYet}
           </p>
         )}
+      </section>
+
+      {/* 作者写作规范 / 长期记忆（仅管理员后台私有注入） */}
+      <section className="space-y-4">
+        <div className="space-y-1">
+          <h2 className="font-medium">{t.agentSettings.writingMemoryHeading}</h2>
+          <p className="text-sm text-muted-foreground">{t.agentSettings.writingMemoryDesc}</p>
+        </div>
+        <div className="space-y-3 rounded-2xl border p-5">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Label htmlFor="agent-writing-memory">{t.agentSettings.writingMemoryHeading}</Label>
+              <span className="text-xs text-muted-foreground">
+                {t.agentSettings.writingMemoryCount(
+                  writingMemoryDraft.length,
+                  AGENT_WRITING_MEMORY_MAX_CHARS,
+                )}
+              </span>
+            </div>
+            <Textarea
+              id="agent-writing-memory"
+              rows={6}
+              maxLength={AGENT_WRITING_MEMORY_MAX_CHARS}
+              value={writingMemoryDraft}
+              onChange={event => setWritingMemoryDraft(event.target.value)}
+              placeholder={t.agentSettings.writingMemoryPlaceholder}
+              className="min-h-32 resize-y font-mono text-xs leading-relaxed sm:text-sm"
+            />
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs text-muted-foreground">{t.agentSettings.writingMemoryPrivateNote}</p>
+            <Button
+              type="button"
+              size="sm"
+              disabled={
+                busyKey === 'writing-memory-save' ||
+                writingMemoryDraft.length > AGENT_WRITING_MEMORY_MAX_CHARS
+              }
+              onClick={() => void handleSaveWritingMemory()}
+            >
+              {busyKey === 'writing-memory-save' ? (
+                <Loader2Icon className="animate-spin" aria-hidden="true" />
+              ) : (
+                <SaveIcon aria-hidden="true" />
+              )}
+              {busyKey === 'writing-memory-save'
+                ? t.agentSettings.writingMemorySavingBtn
+                : t.agentSettings.writingMemorySaveBtn}
+            </Button>
+          </div>
+        </div>
       </section>
 
       {/* 公开 AI 与断路器策略 */}

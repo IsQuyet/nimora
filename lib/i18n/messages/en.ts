@@ -514,6 +514,17 @@ export const enMessages = {
     savedNamedFeedback: (name: string) => `Saved ${name}.`,
     addedModelFeedback: (modelId: string) => `Added ${modelId}.`,
     unexpectedActionError: 'Operation failed unexpectedly. Please try again.',
+    writingMemoryHeading: 'Author writing guidelines / memory',
+    writingMemoryDesc:
+      'Capture your persistent voice, terminology preferences, and structural conventions. Injected only into the admin writing assistant static system prefix—never exposed to public visitors.',
+    writingMemoryPlaceholder:
+      'Example:\n- Lead with conclusions before implementation details\n- Keep technical prose concise and avoid filler adjectives\n- Preserve code identifiers in backticks',
+    writingMemoryCount: (count: number, max: number) => `${count} / ${max} chars`,
+    writingMemorySaveBtn: 'Save writing guidelines',
+    writingMemorySavingBtn: 'Saving…',
+    writingMemorySaved: 'Author writing guidelines saved.',
+    writingMemoryPrivateNote:
+      'Physically isolated: available only to the admin writing assistant; public routes never read this field.',
   },
   posts: {
     deleteLocalCopyTitle: 'Discard local recovery copy?',
@@ -1498,6 +1509,14 @@ export type Messages = {
     savedNamedFeedback: (name: string) => string
     addedModelFeedback: (modelId: string) => string
     unexpectedActionError: string
+    writingMemoryHeading: string
+    writingMemoryDesc: string
+    writingMemoryPlaceholder: string
+    writingMemoryCount: (count: number, max: number) => string
+    writingMemorySaveBtn: string
+    writingMemorySavingBtn: string
+    writingMemorySaved: string
+    writingMemoryPrivateNote: string
   }
   posts: {
     deleteLocalCopyTitle: string

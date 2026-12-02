@@ -33,6 +33,7 @@ import {
   blockPublicIp,
   resetTodayPublicUsage,
   saveAgentQuotaPolicy,
+  saveAgentWritingMemory,
   unblockPublicIp,
 } from '../quota-store'
 import { reencryptAllStoredSecrets } from '../reencrypt'
@@ -184,6 +185,17 @@ export async function saveAgentQuotaPolicyAction(
     await saveAgentQuotaPolicy(database, input)
     const settings = await getAgentSettingsData(database)
     return { status: 'success' as const, settings, message: t.agentSettings.quotaSaved }
+  })
+}
+
+export async function saveAgentWritingMemoryAction(
+  content: string,
+): Promise<AgentSettingsActionResult> {
+  const t = getMessages(await getRequestLocale())
+  return runAgentMutation('[agent:settings] Failed to update author writing memory:', async database => {
+    await saveAgentWritingMemory(database, typeof content === 'string' ? content : '')
+    const settings = await getAgentSettingsData(database)
+    return { status: 'success' as const, settings, message: t.agentSettings.writingMemorySaved }
   })
 }
 

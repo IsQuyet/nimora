@@ -443,6 +443,12 @@ export type AgentModelOption = {
   publicEnabled?: boolean
 }
 
+export const AGENT_WRITING_MEMORY_MAX_CHARS = 4_000
+
+export const agentWritingMemoryInputSchema = z
+  .string()
+  .max(AGENT_WRITING_MEMORY_MAX_CHARS, `写作规范最长不超过 ${AGENT_WRITING_MEMORY_MAX_CHARS} 字符。`)
+
 export const agentQuotaPolicyInputSchema = z.object({
   publicChatEnabled: z.boolean(),
   dailyRequestLimit: z.number().int().min(1).max(100000),
@@ -519,4 +525,5 @@ export type AgentSettingsData = {
   topPublicIps?: AgentPublicIpUsageSummary[]
   blockedIps?: AgentBlockedIpSummary[]
   secretRotation?: SecretRotationSummary
+  writingMemory?: string
 }

@@ -7,6 +7,7 @@ import {
   blockPublicIp,
   checkAndRecordPublicRequest,
   getAgentQuotaPolicy,
+  getAgentWritingMemory,
   getPublicAgentQuotaStatus,
   isPublicIpBlocked,
   listBlockedPublicIps,
@@ -14,6 +15,7 @@ import {
   recordIncrementalPublicTokens,
   resetTodayPublicUsage,
   saveAgentQuotaPolicy,
+  saveAgentWritingMemory,
   unblockPublicIp,
 } from './quota-store'
 
@@ -199,5 +201,38 @@ describe('公开 AI 断路器与事后 IP 审计（quota-store）', () => {
     expect(await unblockPublicIp(db, '192.0.2.55')).toBe(true)
     const unblockedReq = await checkAndRecordPublicRequest(db, '192.0.2.55', t0)
     expect(unblockedReq.ok).toBe(true)
+  })
+
+  it('作者写作规范复用单例设置行，与公开配额更新互不覆盖且绝不泄露到公开配额状态', async () => {
+    await seedPublicModel()
+    expect(await getAgentWritingMemory(db)).toBe('')
+
+    const saved = await saveAgentWritingMemory(db, ' - 结论先行\r\n- 禁止空洞套话  ')
+    expect(saved).toBe('- 结论先行\n- 禁止空洞套话')
+    expect(await getAgentWritingMemory(db)).toBe('- 结论先行\n- 禁止空洞套话')
+
+    // 更新公开配额策略不应覆盖已保存的写作规范
+    await saveAgentQuotaPolicy(db, {
+      publicChatEnabled: true,
+      dailyRequestLimit: 80,
+      dailyTokenLimit: 20000,
+      maxStepsPerRun: 5,
+      cooldownSeconds: 0,
+    })
+    expect(await getAgentWritingMemory(db)).toBe('- 结论先行\n- 禁止空洞套话')
+
+    // 反之更新写作规范也不应覆盖已开启的公开配额策略
+    await saveAgentWritingMemory(db, '- 仅保留技术细节')
+    const policy = await getAgentQuotaPolicy(db)
+    expect(policy.publicChatEnabled).toBe(true)
+    expect(policy.dailyRequestLimit).toBe(80)
+
+    // 公开状态返回绝不包含 writingMemory
+    const publicStatus = await getPublicAgentQuotaStatus(db)
+    expect(JSON.stringify(publicStatus)).not.toContain('仅保留技术细节')
+    expect('writingMemory' in publicStatus).toBe(false)
+
+    // 超出 4,000 字符上限必须拒绝
+    await expect(saveAgentWritingMemory(db, 'x'.repeat(4001))).rejects.toThrow()
   })
 })

@@ -2,6 +2,7 @@ import { and, desc, eq, sql } from 'drizzle-orm'
 import type { AppDatabase } from '@/lib/server/database'
 import {
   agentQuotaPolicyInputSchema,
+  agentWritingMemoryInputSchema,
   type AgentBlockedIpSummary,
   type AgentPublicIpUsageSummary,
   type AgentQuotaPolicy,
@@ -77,6 +78,50 @@ export async function getAgentQuotaPolicy(database: AppDatabase): Promise<AgentQ
     .from(agentQuotaSettings)
     .where(eq(agentQuotaSettings.key, QUOTA_SETTINGS_KEY))
   return mapQuotaPolicyRow(row)
+}
+
+/** 读取仅限管理员后台使用的作者写作规范 / 长期记忆（绝不返回给公开访客接口）。 */
+export async function getAgentWritingMemory(database: AppDatabase): Promise<string> {
+  const [row] = await database
+    .select({ writingMemory: agentQuotaSettings.writingMemory })
+    .from(agentQuotaSettings)
+    .where(eq(agentQuotaSettings.key, QUOTA_SETTINGS_KEY))
+  return row?.writingMemory ?? ''
+}
+
+/** 保存仅限管理员后台使用的作者写作规范 / 长期记忆，复用单例设置行且不影响公开配额策略。 */
+export async function saveAgentWritingMemory(
+  database: AppDatabase,
+  rawContent: string,
+): Promise<string> {
+  const normalized = rawContent.replaceAll('\r\n', '\n').trim()
+  const parsed = agentWritingMemoryInputSchema.parse(normalized)
+  const now = new Date().toISOString()
+
+  const [saved] = await database
+    .insert(agentQuotaSettings)
+    .values({
+      key: QUOTA_SETTINGS_KEY,
+      publicChatEnabled: DEFAULT_AGENT_QUOTA_POLICY.publicChatEnabled,
+      dailyRequestLimit: DEFAULT_AGENT_QUOTA_POLICY.dailyRequestLimit,
+      dailyTokenLimit: DEFAULT_AGENT_QUOTA_POLICY.dailyTokenLimit,
+      maxStepsPerRun: DEFAULT_AGENT_QUOTA_POLICY.maxStepsPerRun,
+      cooldownSeconds: DEFAULT_AGENT_QUOTA_POLICY.cooldownSeconds,
+      trippedAt: null,
+      trippedReason: null,
+      writingMemory: parsed,
+      updatedAt: now,
+    })
+    .onConflictDoUpdate({
+      target: agentQuotaSettings.key,
+      set: {
+        writingMemory: parsed,
+        updatedAt: now,
+      },
+    })
+    .returning({ writingMemory: agentQuotaSettings.writingMemory })
+
+  return saved?.writingMemory ?? parsed
 }
 
 export async function saveAgentQuotaPolicy(

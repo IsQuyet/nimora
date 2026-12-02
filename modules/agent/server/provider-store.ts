@@ -20,6 +20,7 @@ import {
 import { createProtocolLanguageModel, fetchUpstreamModels, type UpstreamModelDiscovery } from './provider'
 import {
   getAgentQuotaPolicy,
+  getAgentWritingMemory,
   getTodayGlobalPublicUsage,
   listBlockedPublicIps,
   listTopPublicIps,
@@ -140,6 +141,7 @@ export async function getAgentSettingsData(database: AppDatabase): Promise<Agent
     .orderBy(desc(agentRuns.id))
     .limit(20)
   const quotaPolicy = await getAgentQuotaPolicy(database)
+  const writingMemory = await getAgentWritingMemory(database)
   const todayGlobalUsage = await getTodayGlobalPublicUsage(database)
   const topPublicIps = await listTopPublicIps(database)
   const blockedIps = await listBlockedPublicIps(database)
@@ -151,6 +153,7 @@ export async function getAgentSettingsData(database: AppDatabase): Promise<Agent
     models,
     recentRuns,
     quotaPolicy,
+    writingMemory,
     todayGlobalUsage,
     topPublicIps,
     blockedIps,
