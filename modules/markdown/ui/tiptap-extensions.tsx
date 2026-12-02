@@ -168,7 +168,8 @@ export const GithubAlert = Node.create({
 
 /**
  * 与全站 `remarkMath({ singleDollarTextMath: false })` 对齐：
- * 行内公式只识别与输出双美元符号 `$$...$$`，避免正文中的 `$5`、`$PATH` 被误吞为公式。
+ * 行内公式只识别与输出双美元符号 `$$...$$`，避免正文中的 `$5`、`$PATH` 被误吞为公式，
+ * 并支持公式内部转义 `\$`（如 `$$price = \$5$$`）。
  */
 export const DoubleDollarInlineMath = InlineMath.extend({
   renderMarkdown(node) {
@@ -179,7 +180,7 @@ export const DoubleDollarInlineMath = InlineMath.extend({
     level: 'inline',
     start: (src: string) => src.indexOf('$$'),
     tokenize(src: string) {
-      const match = /^\$\$([^$\r\n]+?)\$\$(?!\$)/.exec(src)
+      const match = /^\$\$((?:\\\$|[^$\r\n])+?)\$\$(?!\$)/.exec(src)
       if (!match) return undefined
       const latex = match[1].trim()
       if (!latex) return undefined
@@ -391,19 +392,39 @@ export const FootnoteDefinition = Node.create({
 
 export const imageAnchorPluginKey = new PluginKey<Map<string, number>>('imageAnchorTracking')
 
-function isAllowedImageSrc(src: unknown): src is string {
+export function isAllowedImageSrc(src: unknown): src is string {
   if (typeof src !== 'string') return false
   const trimmed = src.trim()
   return /^\/media\/[a-zA-Z0-9_-]+$/i.test(trimmed) || /^https?:\/\//i.test(trimmed)
 }
 
+export type AnchoredImageOptions = {
+  inline: boolean
+  allowBase64: boolean
+  HTMLAttributes: Record<string, unknown>
+  resize: false
+  onDisallowedImage?: (src: string) => void
+}
+
 /**
  * 带 ProseMirror 异步位置锚点的图片扩展：支持先准备插入位，上传期间用户自由打字，完成后自动插入移动后的真实光标位置。
- * 同时限制仅允许本站 `/media/*` 与 `http(s)` 图片地址，拦截相对路径与 `javascript:` 等不安全协议。
+ * 同时限制仅允许本站 `/media/*` 与 `http(s)` 图片地址，拦截相对路径与 `javascript:` 等不安全协议，并触发显式提示回调。
  */
-export const AnchoredImage = Image.extend({
+export const AnchoredImage = Image.extend<AnchoredImageOptions>({
+  addOptions() {
+    return {
+      ...this.parent?.(),
+      inline: false,
+      allowBase64: false,
+      HTMLAttributes: {},
+      resize: false,
+      onDisallowedImage: undefined,
+    }
+  },
+
   parseMarkdown(token, helpers) {
     if (!isAllowedImageSrc(token.href)) {
+      this.options.onDisallowedImage?.(String(token.href ?? token.raw ?? ''))
       return helpers.createTextNode(token.raw ?? '')
     }
     return {

@@ -452,16 +452,17 @@ describe('明确保存与本机恢复编辑器', () => {
     expect(write).not.toHaveBeenCalled()
   })
 
-  it('编辑工具栏收敛为插入块、Visual/Source 与历史入口，不再展示重复图片或内嵌对比按钮，且透传 Gutter 基线', async () => {
+  it('编辑工具栏收敛为插入块、复制 Markdown 与历史入口，不再展示 Source 切换或重复图片按钮，且透传 Gutter 基线', async () => {
     render(<PostEditor postId={id} initial={initial} publishedContent={published} transport={connection} />)
     await ready()
 
     const toolbar = screen.getByRole('toolbar', { name: 'Markdown formatting' })
     expect(within(toolbar).getByRole('button', { name: 'Insert' })).toBeDefined()
-    expect(within(toolbar).getByRole('button', { name: 'Visual' })).toBeDefined()
-    expect(within(toolbar).getByRole('button', { name: 'Source' })).toBeDefined()
+    expect(within(toolbar).getByRole('button', { name: 'Copy Markdown' })).toBeDefined()
     expect(within(toolbar).getByRole('button', { name: /^History/ })).toBeDefined()
-    // Visual 模式下不重复展示独立图片按钮与已下线的对比面板入口
+    // 彻底取消 Source 视图，也不再展示重复图片或已下线的内嵌对比按钮
+    expect(within(toolbar).queryByRole('button', { name: 'Visual' })).toBeNull()
+    expect(within(toolbar).queryByRole('button', { name: 'Source' })).toBeNull()
     expect(within(toolbar).queryByRole('button', { name: 'Image' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Compare with published' })).toBeNull()
     expect(screen.queryByRole('link', { name: 'Revision history' })).toBeNull()
@@ -470,11 +471,6 @@ describe('明确保存与本机恢复编辑器', () => {
     expect(body().dataset.showDiffGutter).toBe('true')
     expect(write).not.toHaveBeenCalled()
     expect(server).toEqual(initial)
-
-    // 切到 Source 模式时可从工具栏直接触发插图，同时保持非破坏编辑
-    fireEvent.click(within(toolbar).getByRole('button', { name: 'Source' }))
-    expect(within(toolbar).getByRole('button', { name: 'Image' })).toBeDefined()
-    expect(within(toolbar).queryByRole('button', { name: 'Insert' })).toBeNull()
   })
 
   it('保留输入的 Markdown 原文且不因编辑而保存到服务器', async () => {

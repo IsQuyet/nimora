@@ -23,7 +23,6 @@ import StarterKit from '@tiptap/starter-kit'
 import {
   BoldIcon,
   CheckIcon,
-  Code2Icon,
   CodeIcon,
   Heading2Icon,
   Heading3Icon,
@@ -31,7 +30,6 @@ import {
   Link2Icon,
   Link2OffIcon,
   MinusIcon,
-  PenLineIcon,
   PlusIcon,
   SigmaIcon,
   StrikethroughIcon,
@@ -42,7 +40,6 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useI18n } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
-import { SourceMarkdownEditor, type SourceMarkdownEditorHandle } from './editor-source'
 import { MARKDOWN_PROSE_CLASS } from './prose'
 import { HEADINGS_LAYOUT_EVENT } from './toc'
 import { diffGutterPluginKey, TiptapDiffGutter } from './tiptap-diff-gutter'
@@ -56,6 +53,7 @@ import {
   GithubAlert,
   HeadingAnchorIds,
   imageAnchorPluginKey,
+  isAllowedImageSrc,
 } from './tiptap-extensions'
 import { TiptapShikiCodeBlock } from './tiptap-shiki-code-block'
 import {
@@ -63,8 +61,6 @@ import {
   getTiptapSlashMatch,
   type TiptapSlashCommandItem,
 } from './tiptap-slash-menu'
-
-export type EditorViewMode = 'visual' | 'source'
 
 type MathEditTarget = {
   kind: 'inlineMath' | 'blockMath'
@@ -79,8 +75,6 @@ type MarkdownEditorProps = {
   onChange: (value: string) => void
   variant?: 'card' | 'inline'
   chromeless?: boolean
-  viewMode?: EditorViewMode
-  onViewModeChange?: (mode: EditorViewMode) => void
   diffBaseline?: string | null
   showDiffGutter?: boolean
   onRequestImage?: () => void
@@ -88,6 +82,32 @@ type MarkdownEditorProps = {
   onReady?: () => void
   toolbarSlot?: ReactNode
   statusSlot?: ReactNode
+}
+
+function looksLikeMarkdownText(text: string): boolean {
+  const trimmed = text.trim()
+  if (!trimmed) return false
+  return (
+    /^#{1,6}[ \t]+\S/m.test(trimmed) ||
+    /^(?:```|~~~)/m.test(trimmed) ||
+    /^[ \t]*(?:[-*+]|[0-9]+\.)[ \t]+\S/m.test(trimmed) ||
+    /^>[ \t]*(?:\[!(?:note|tip|important|warning|caution)\]|\S)/im.test(trimmed) ||
+    /^\|.+\|\r?\n\|[ \t:|-]+\|/m.test(trimmed) ||
+    /\*\*[^*\r\n]+\*\*/.test(trimmed) ||
+    /~~[^~\r\n]+~~/.test(trimmed) ||
+    /!?\[[^\]]+\]\([^)\s]+\)/.test(trimmed) ||
+    /\$\$(?:\\\$|[^$])+?\$\$/.test(trimmed)
+  )
+}
+
+function findFirstDisallowedImageSrc(markdown: string): string | null {
+  const pattern = /!\[[^\]]*\]\(([^)\s]+)\)/g
+  let match: RegExpExecArray | null
+  while ((match = pattern.exec(markdown)) !== null) {
+    const src = match[1]
+    if (!isAllowedImageSrc(src)) return src
+  }
+  return null
 }
 
 export type MarkdownImageInsertion = {
@@ -137,8 +157,8 @@ function parseMarkdownImageToken(markdown: string): { src: string; alt: string }
 }
 
 /**
- * 基于 Tiptap + `@tiptap/markdown` 的所见即所得 Markdown 编辑器（支持双栏切换纯源码）。
- * 与全站 `MarkdownProse` 共用同一套 `.prose`、Shiki 与 KaTeX 渲染体系，实现“所见即所得”且库内仍保留纯净 UTF-8 Markdown。
+ * 纯 Tiptap 3 + `@tiptap/markdown` 所见即所得 Markdown 编辑器。
+ * 与全站 `MarkdownProse` 共用同一套 `.prose`、Shiki 与 KaTeX 渲染体系，实现单一纯正 WYSIWYG 写作且库内保留纯净 UTF-8 Markdown。
  */
 export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorProps>(function MarkdownEditor(
   {
@@ -148,8 +168,6 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     onChange,
     variant = 'card',
     chromeless = false,
-    viewMode: controlledViewMode,
-    onViewModeChange,
     diffBaseline = null,
     showDiffGutter = true,
     onRequestImage,
@@ -162,7 +180,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
 ) {
   const { t } = useI18n()
   const containerRef = useRef<HTMLDivElement>(null)
-  const sourceEditorRef = useRef<SourceMarkdownEditorHandle>(null)
+  const editorRef = useRef<ReturnType<typeof useEditor>>(null)
   const onChangeRef = useRef(onChange)
   const onImageFilesRef = useRef(onImageFiles)
   const onRequestImageRef = useRef(onRequestImage)
@@ -170,6 +188,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
   const lastEmittedMarkdownRef = useRef(value)
   const anchorCounterRef = useRef(0)
   const isUnmountedRef = useRef(false)
+  const [disallowedImageSrc, setDisallowedImageSrc] = useState<string | null>(() => findFirstDisallowedImageSrc(value))
 
   useEffect(() => {
     isUnmountedRef.current = false
@@ -178,15 +197,11 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     }
   }, [])
 
-  const [internalViewMode, setInternalViewMode] = useState<EditorViewMode>('visual')
-  const viewMode = controlledViewMode ?? internalViewMode
-  const setViewMode = useCallback(
-    (next: EditorViewMode) => {
-      if (controlledViewMode === undefined) setInternalViewMode(next)
-      onViewModeChange?.(next)
-    },
-    [controlledViewMode, onViewModeChange],
-  )
+  const notifyDisallowedImage = useCallback((src: string) => {
+    queueMicrotask(() => {
+      if (!isUnmountedRef.current) setDisallowedImageSrc(src)
+    })
+  }, [])
   const [slashState, setSlashState] = useState<{
     from: number
     to: number
@@ -320,7 +335,9 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       GithubAlert,
       FootnoteRef,
       FootnoteDefinition,
-      AnchoredImage,
+      AnchoredImage.configure({
+        onDisallowedImage: notifyDisallowedImage,
+      }),
       HeadingAnchorIds,
       TiptapDiffGutter.configure({
         baseline: diffBaseline,
@@ -339,12 +356,36 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         spellcheck: 'true',
         class: cn(MARKDOWN_PROSE_CLASS, 'outline-none min-h-80'),
       },
-      handlePaste: (_view, event) => {
+      handlePaste: (view, event) => {
         const images = extractImageFiles(event.clipboardData)
-        if (images.length === 0 || !onImageFilesRef.current) return false
-        event.preventDefault()
-        onImageFilesRef.current(images)
-        return true
+        if (images.length > 0 && onImageFilesRef.current) {
+          event.preventDefault()
+          onImageFilesRef.current(images)
+          return true
+        }
+
+        // 在代码块外粘贴纯文本 Markdown 时自动解析为富文本块，并显式提醒非法相对图片路径
+        const isInCodeBlock = view.state.selection.$from.parent.type.name === 'codeBlock'
+        if (isInCodeBlock || !event.clipboardData) return false
+
+        const html = event.clipboardData.getData('text/html')
+        const plainText = event.clipboardData.getData('text/plain')
+        if (!plainText || html.trim().length > 0 || !looksLikeMarkdownText(plainText)) {
+          return false
+        }
+
+        const badSrc = findFirstDisallowedImageSrc(plainText)
+        if (badSrc) {
+          notifyDisallowedImage(badSrc)
+        }
+
+        const activeEditor = editorRef.current
+        if (activeEditor && !activeEditor.isDestroyed) {
+          event.preventDefault()
+          activeEditor.commands.insertContent(plainText, { contentType: 'markdown' })
+          return true
+        }
+        return false
       },
       handleDrop: (_view, event) => {
         const images = extractImageFiles(event.dataTransfer)
@@ -394,6 +435,10 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       onChangeRef.current(nextMarkdown)
     },
   })
+
+  useEffect(() => {
+    editorRef.current = editor
+  }, [editor])
 
   const resolveManualInsertPosition = useCallback((anchorEl?: HTMLElement | null) => {
     if (anchorEl) {
@@ -519,30 +564,26 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     }
   }, [editor, refreshEditorUi])
 
-  // 切换 Visual / Source 或接收来自外部（如草稿加载、AI 改写应用、重置）更新时，同步文档并避免双 DOM id 冲突。
+  // 接收来自外部（如草稿加载、AI 改写应用、历史恢复）更新时，同步文档并检测非法相对图片路径。
   useEffect(() => {
     if (!editor || editor.isDestroyed) return
     try {
-      editor.view.dom.id = viewMode === 'visual' ? id : `${id}-inactive`
-      if (viewMode === 'visual') {
-        editor.view.dom.setAttribute('aria-labelledby', labelId)
-        editor.view.dom.removeAttribute('aria-hidden')
-      } else {
-        editor.view.dom.removeAttribute('aria-labelledby')
-        editor.view.dom.setAttribute('aria-hidden', 'true')
-      }
+      editor.view.dom.id = id
+      editor.view.dom.setAttribute('aria-labelledby', labelId)
     } catch {
       // jsdom 未完成视图挂载时安全跳过
     }
-    if (viewMode === 'visual' && value !== lastEmittedMarkdownRef.current) {
+    if (value !== lastEmittedMarkdownRef.current) {
       lastEmittedMarkdownRef.current = value
+      const badSrc = findFirstDisallowedImageSrc(value)
+      if (badSrc) notifyDisallowedImage(badSrc)
       editor.view.dispatch(
         editor.state.tr.setMeta(imageAnchorPluginKey, { type: 'clear' }).setMeta('addToHistory', false),
       )
       editor.commands.setContent(value, { contentType: 'markdown', emitUpdate: false })
     }
     window.dispatchEvent(new Event(HEADINGS_LAYOUT_EVENT))
-  }, [editor, id, labelId, value, viewMode])
+  }, [editor, id, labelId, notifyDisallowedImage, value])
 
   useEffect(() => {
     if (!editor || editor.isDestroyed) return
@@ -561,20 +602,12 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     ref,
     () => ({
       focus() {
-        if (viewMode === 'source') {
-          sourceEditorRef.current?.focus()
-        } else {
-          editor?.commands.focus()
-        }
+        editor?.commands.focus()
       },
       toggleInsertMenu(anchorEl?: HTMLElement | null) {
-        if (viewMode !== 'visual') setViewMode('visual')
         openOrToggleInsertMenu(anchorEl)
       },
       prepareImageInsertion() {
-        if (viewMode === 'source') {
-          return sourceEditorRef.current?.prepareImageInsertion() ?? null
-        }
         if (!editor || editor.isDestroyed) return null
         anchorCounterRef.current += 1
         const key = `img-${anchorCounterRef.current}`
@@ -638,12 +671,11 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         }
       },
     }),
-    [editor, openOrToggleInsertMenu, setViewMode, viewMode],
+    [editor, openOrToggleInsertMenu],
   )
 
   function applySlashItem(item: TiptapSlashCommandItem) {
     if (!editor) return
-    if (viewMode === 'source') setViewMode('visual')
     const active = slashState
     item.execute(editor, active ? { from: active.from, to: active.to } : undefined)
     setSlashState(null)
@@ -703,7 +735,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
   }
 
   const isInline = variant === 'inline' || chromeless
-  const showSlashMenu = (slashState !== null || manualInsertOpen) && filteredSlashCommands.length > 0 && viewMode === 'visual'
+  const showSlashMenu = (slashState !== null || manualInsertOpen) && filteredSlashCommands.length > 0
 
   function appendTrailingParagraph() {
     if (!editor || editor.isDestroyed) return
@@ -736,64 +768,47 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
           )}
         >
           <div className="flex flex-wrap items-center gap-1.5">
-            {viewMode === 'visual' && (
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                aria-pressed={manualInsertOpen}
-                onClick={event => openOrToggleInsertMenu(event.currentTarget)}
-                aria-expanded={manualInsertOpen}
-              >
-                <PlusIcon />
-                {t.editor.insertBlock}
-              </Button>
-            )}
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              aria-pressed={manualInsertOpen}
+              onClick={event => openOrToggleInsertMenu(event.currentTarget)}
+              aria-expanded={manualInsertOpen}
+            >
+              <PlusIcon />
+              {t.editor.insertBlock}
+            </Button>
 
             {toolbarSlot && (
               <>
-                {viewMode === 'visual' && <span aria-hidden="true" className="mx-0.5 h-4 w-px bg-border" />}
+                <span aria-hidden="true" className="mx-0.5 h-4 w-px bg-border" />
                 {toolbarSlot}
               </>
             )}
           </div>
-
-          <div className="inline-flex items-center rounded-full border border-border bg-muted/40 p-0.5">
-            <Button
-              type="button"
-              size="sm"
-              variant={viewMode === 'visual' ? 'default' : 'ghost'}
-              aria-pressed={viewMode === 'visual'}
-              onClick={() => {
-                setManualInsertPos(null)
-                setViewMode('visual')
-              }}
-              className="h-7 px-2.5"
-            >
-              <PenLineIcon />
-              {t.editor.modeVisual}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={viewMode === 'source' ? 'default' : 'ghost'}
-              aria-pressed={viewMode === 'source'}
-              onClick={() => {
-                setSlashState(null)
-                setManualInsertPos(null)
-                setMathTarget(null)
-                setViewMode('source')
-              }}
-              className="h-7 px-2.5"
-            >
-              <Code2Icon />
-              {t.editor.modeSource}
-            </Button>
-          </div>
         </div>
       )}
 
-      {viewMode === 'visual' && mathTarget && (
+      {disallowedImageSrc && (
+        <div
+          role="status"
+          className="mb-3 flex items-center justify-between gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-destructive"
+        >
+          <span>{t.editor.disallowedImageNotice(disallowedImageSrc)}</span>
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="ghost"
+            aria-label={t.common.close}
+            onClick={() => setDisallowedImageSrc(null)}
+          >
+            <XIcon />
+          </Button>
+        </div>
+      )}
+
+      {mathTarget && (
         <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs">
           <label htmlFor={`${id}-math-input`} className="font-medium text-foreground">
             {t.editor.editMathTitle}
@@ -835,7 +850,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         </div>
       )}
 
-      {editor && viewMode === 'visual' && (
+      {editor && (
         <>
           <BubbleMenu
             pluginKey="tableBubbleMenu"
@@ -859,7 +874,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
               }
             }}
             shouldShow={({ editor: activeEditor, state }) => {
-              if (!activeEditor.isEditable || viewMode !== 'visual') return false
+              if (!activeEditor.isEditable) return false
               if (!activeEditor.isActive('table')) return false
               return state.selection.empty || '$anchorCell' in state.selection
             }}
@@ -937,7 +952,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
             editor={editor}
             options={{ placement: 'top', offset: 8 }}
             shouldShow={({ editor: activeEditor, state }) => {
-              if (!activeEditor.isEditable || viewMode !== 'visual') return false
+              if (!activeEditor.isEditable) return false
               if (state.selection.empty || '$anchorCell' in state.selection) return false
               if (activeEditor.isActive('codeBlock')) return false
               return true
@@ -1082,7 +1097,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       )}
 
       <div
-        className={cn(viewMode !== 'visual' && 'hidden', !isInline && 'px-4 py-4')}
+        className={cn(!isInline && 'px-4 py-4')}
         onMouseDown={event => {
           if (!editor || editor.isDestroyed) return
           if (event.target instanceof HTMLElement && event.target.closest('.ProseMirror')) return
@@ -1095,20 +1110,6 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       >
         <EditorContent editor={editor} />
       </div>
-
-      {viewMode === 'source' && (
-        <SourceMarkdownEditor
-          editorRef={sourceEditorRef}
-          id={id}
-          labelId={labelId}
-          value={value}
-          onChange={onChange}
-          inline={isInline}
-          diffBaseline={diffBaseline}
-          showDiffGutter={showDiffGutter}
-          onImageFiles={onImageFiles}
-        />
-      )}
 
       {showSlashMenu && (
         <div

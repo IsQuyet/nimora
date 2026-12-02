@@ -94,7 +94,7 @@ for (const input of [
       })
     }
 
-    test('支持 Visual 与 Source 切换、$$ 公式（保留单 $）、Alert 与注脚双向同步', async ({ page, login, runtime }) => {
+    test('支持纯 Tiptap 3 渲染 $$ 公式（含转义 \\$ 并保留单 $）、Alert、注脚、块命令与复制 Markdown', async ({ page, login, runtime }) => {
       await login()
       const richMarkdown = [
         'Price $5 to $10 and inline $$E = mc^2$$.',
@@ -116,16 +116,9 @@ for (const input of [
       await expect(visual.locator('[data-type="inline-math"] .katex')).toBeVisible()
       await expect(visual.locator('.markdown-alert-note')).toContainText('Alert message')
       await expect(visual.locator('[data-footnote-definition]')).toContainText('Footnote body.')
+      await expect(page.getByRole('button', { name: 'Source', exact: true })).toHaveCount(0)
 
-      // 切换 Source 模式应看到纯净原始 Markdown
-      await page.getByRole('button', { name: 'Source', exact: true }).first().click()
-      const sourceBox = page.getByRole('textbox', { name: 'Body', exact: true })
-      await expect(sourceBox).toContainText('$$E = mc^2$$')
-      await expect(sourceBox).toContainText('> [!NOTE]')
-      await expect(sourceBox).toContainText('[^1]: Footnote body.')
-
-      // 切回 Visual 并使用 /task 块命令菜单插入任务清单后保存
-      await page.getByRole('button', { name: 'Visual', exact: true }).first().click()
+      // 使用 /task 块命令菜单插入任务清单后保存，确认纯净 Markdown 往返落库
       await visual.click()
       await visual.press('ControlOrMeta+End')
       await page.keyboard.press('Enter')
@@ -137,6 +130,9 @@ for (const input of [
       await uploadPost(page, 'save')
       await expect(page.getByText('Draft saved.', { exact: true })).toBeVisible()
       const saved = await snapshot(runtime, draft.id)
+      expect(saved.revisions.at(-1)?.body).toContain('$$E = mc^2$$')
+      expect(saved.revisions.at(-1)?.body).toContain('> [!NOTE]')
+      expect(saved.revisions.at(-1)?.body).toContain('[^1]: Footnote body.')
       expect(saved.revisions.at(-1)?.body).toContain('- [ ] Verify task round-trip')
     })
   })

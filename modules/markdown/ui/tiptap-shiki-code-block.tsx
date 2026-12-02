@@ -105,6 +105,7 @@ function buildDecorationsFromCache(
 
 function ShikiCodeBlockNodeView({ node, updateAttributes, editor }: NodeViewProps) {
   const rawLanguage = String(node.attrs.language ?? '')
+  const rawMeta = String(node.attrs.meta ?? '')
   const isMermaid = rawLanguage.trim().toLowerCase() === 'mermaid'
   const [editingMermaid, setEditingMermaid] = useState(() => isMermaid && node.textContent.trim().length === 0)
   const [copied, setCopied] = useState(false)
@@ -186,19 +187,32 @@ function ShikiCodeBlockNodeView({ node, updateAttributes, editor }: NodeViewProp
         contentEditable={false}
         className="flex items-center justify-between gap-2 rounded-t-lg border-b border-code-foreground/10 px-4 py-1.5 text-xs text-code-foreground/75"
       >
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
           {editor.isEditable ? (
-            <input
-              type="text"
-              aria-label="Code language"
-              list="nimora-code-languages"
-              value={rawLanguage}
-              placeholder="text"
-              onChange={event => updateAttributes({ language: event.target.value })}
-              className="w-28 rounded bg-transparent px-1 py-0.5 font-mono text-xs lowercase text-code-foreground/85 outline-none placeholder:text-code-foreground/45 focus-visible:bg-code-foreground/10 focus-visible:ring-1 focus-visible:ring-code-foreground/30"
-            />
+            <>
+              <input
+                type="text"
+                aria-label="Code language"
+                list="nimora-code-languages"
+                value={rawLanguage}
+                placeholder="text"
+                onChange={event => updateAttributes({ language: event.target.value })}
+                className="w-24 shrink-0 rounded bg-transparent px-1 py-0.5 font-mono text-xs lowercase text-code-foreground/85 outline-none placeholder:text-code-foreground/45 focus-visible:bg-code-foreground/10 focus-visible:ring-1 focus-visible:ring-code-foreground/30"
+              />
+              <input
+                type="text"
+                aria-label="Code fence meta"
+                value={rawMeta}
+                placeholder='meta (e.g. title="app.ts")'
+                onChange={event => updateAttributes({ meta: event.target.value })}
+                className="min-w-0 flex-1 rounded bg-transparent px-1 py-0.5 font-mono text-xs text-code-foreground/65 outline-none placeholder:text-code-foreground/35 focus-visible:bg-code-foreground/10 focus-visible:text-code-foreground focus-visible:ring-1 focus-visible:ring-code-foreground/30"
+              />
+            </>
           ) : (
-            <span className="font-mono lowercase select-none">{rawLanguage || 'code'}</span>
+            <span className="truncate font-mono text-xs select-none">
+              <span className="lowercase">{rawLanguage || 'code'}</span>
+              {rawMeta ? <span className="ml-2 text-code-foreground/60">{rawMeta}</span> : null}
+            </span>
           )}
           <datalist id="nimora-code-languages">
             {COMMON_CODE_LANGUAGES.map(lang => (
@@ -225,11 +239,59 @@ function ShikiCodeBlockNodeView({ node, updateAttributes, editor }: NodeViewProp
   )
 }
 
+function splitCodeFenceInfo(rawLang: unknown): { language: string | null; meta: string } {
+  const info = typeof rawLang === 'string' ? rawLang.trim() : ''
+  if (!info) return { language: null, meta: '' }
+  const match = /^([^\s]+)(?:\s+([\s\S]+))?$/.exec(info)
+  if (!match) return { language: info, meta: '' }
+  return {
+    language: match[1] || null,
+    meta: (match[2] ?? '').trim(),
+  }
+}
+
+function chooseBacktickFence(code: string): string {
+  const matches = code.match(/`{3,}/g)
+  if (!matches) return '```'
+  const longest = matches.reduce((max, item) => Math.max(max, item.length), 3)
+  return '`'.repeat(longest + 1)
+}
+
 /**
- * 复用全站统一的 Shiki（tokyo-night + 纯 JS 引擎）代码块，同时支持 Mermaid 围栏的可视化切换。
- * 打字期间仅对变更的代码块异步防抖补色，不破坏 ProseMirror 光标映射，超长代码块安全降级。
+ * 复用全站统一的 Shiki（tokyo-night + 纯 JS 引擎）代码块，同时支持 Mermaid 围栏的可视化切换，
+ * 并完整保留围栏 `meta` 字符串（如 `title="auth.ts" {1,3}`），往返序列化零丢失。
  */
 export const TiptapShikiCodeBlock = CodeBlock.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      meta: {
+        default: '',
+        parseHTML: element => element.getAttribute('data-meta') ?? '',
+        renderHTML: attributes => (attributes.meta ? { 'data-meta': String(attributes.meta) } : {}),
+      },
+    }
+  },
+
+  parseMarkdown(token, helpers) {
+    const { language, meta } = splitCodeFenceInfo(token.lang)
+    const text = typeof token.text === 'string' ? token.text : ''
+    return {
+      type: this.name,
+      attrs: { language, meta },
+      content: text ? [helpers.createTextNode(text)] : [],
+    }
+  },
+
+  renderMarkdown(node, helpers) {
+    const language = typeof node.attrs?.language === 'string' ? node.attrs.language.trim() : ''
+    const meta = typeof node.attrs?.meta === 'string' ? node.attrs.meta.trim() : ''
+    const info = [language, meta].filter(Boolean).join(' ')
+    const code = helpers.renderChildren(node.content ?? [], '')
+    const fence = chooseBacktickFence(code)
+    return `${fence}${info}\n${code}\n${fence}`
+  },
+
   addNodeView() {
     return ReactNodeViewRenderer(ShikiCodeBlockNodeView)
   },

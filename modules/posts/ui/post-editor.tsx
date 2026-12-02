@@ -6,16 +6,15 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
   ArrowLeftIcon,
+  CheckIcon,
   ChevronLeftIcon,
   CloudUploadIcon,
-  Code2Icon,
+  CopyIcon,
   CopyPlusIcon,
   ExternalLinkIcon,
   HistoryIcon,
-  ImagePlusIcon,
   Loader2Icon,
   PencilIcon,
-  PenLineIcon,
   PlusIcon,
   RefreshCwIcon,
   RotateCcwIcon,
@@ -52,7 +51,7 @@ import { cn } from '@/lib/utils'
 import { publishLiveWritingContext } from '@/lib/writing-context-bridge'
 import { extractMarkdownHeadings, type MarkdownHeading } from '@/modules/markdown/headings'
 import { extractMermaidBlocks } from '@/modules/markdown/mermaid-static'
-import { MarkdownEditor, type EditorViewMode, type MarkdownEditorHandle } from '@/modules/markdown/ui/editor'
+import { MarkdownEditor, type MarkdownEditorHandle } from '@/modules/markdown/ui/editor'
 import { prerenderMermaidBlocks } from '@/modules/markdown/ui/mermaid-prerender'
 import { TableOfContents } from '@/modules/markdown/ui/toc'
 import { formatMarkdownImage, mediaImageFormats } from '@/modules/media/model'
@@ -117,7 +116,7 @@ export function PostEditor({
   const [imageDialogOpen, setImageDialogOpen] = useState(false)
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false)
   const [versionsDrawerOpen, setVersionsDrawerOpen] = useState(false)
-  const [viewMode, setViewMode] = useState<EditorViewMode>('visual')
+  const [copiedMarkdown, setCopiedMarkdown] = useState(false)
   const [editorReady, setEditorReady] = useState(false)
   const [uploadingImage, setUploadingImage] = useState(false)
   const [imageUploadError, setImageUploadError] = useState<string | null>(null)
@@ -340,64 +339,47 @@ export function PostEditor({
     </div>
   )
 
+  async function handleCopyMarkdown() {
+    if (!navigator.clipboard?.writeText) return
+    try {
+      await navigator.clipboard.writeText(content.body)
+      setCopiedMarkdown(true)
+      window.setTimeout(() => setCopiedMarkdown(false), 1800)
+    } catch {
+      // 忽略无剪贴板权限时的异常
+    }
+  }
+
   const sidebarToolbar = (
     <div
       role="toolbar"
       aria-label={t.editor.toolbarLabel}
       className="flex flex-wrap items-center gap-1.5 border-b border-border/70 pb-4"
     >
-      {viewMode === 'visual' ? (
-        <Button
-          type="button"
-          size="icon-sm"
-          variant="ghost"
-          title={t.editor.insertBlock}
-          aria-label={t.editor.insertBlock}
-          onClick={event => markdownEditorRef.current?.toggleInsertMenu(event.currentTarget)}
-        >
-          <PlusIcon />
-        </Button>
-      ) : (
-        <Button
-          type="button"
-          size="icon-sm"
-          variant="ghost"
-          aria-pressed={imageDialogOpen}
-          title={t.editor.imageBlock}
-          aria-label={t.editor.imageBlock}
-          onClick={() => setImageDialogOpen(true)}
-        >
-          <ImagePlusIcon />
-        </Button>
-      )}
-      <div className="inline-flex items-center rounded-full border border-border bg-muted/40 p-0.5">
-        <Button
-          type="button"
-          size="sm"
-          variant={viewMode === 'visual' ? 'default' : 'ghost'}
-          aria-pressed={viewMode === 'visual'}
-          aria-label={t.editor.modeVisual}
-          title={t.editor.modeVisual}
-          onClick={() => setViewMode('visual')}
-          className="h-7 px-2.5"
-        >
-          <PenLineIcon />
-          <span className="hidden sm:inline">{t.editor.modeVisual}</span>
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant={viewMode === 'source' ? 'default' : 'ghost'}
-          aria-pressed={viewMode === 'source'}
-          aria-label={t.editor.modeSource}
-          title={t.editor.modeSource}
-          onClick={() => setViewMode('source')}
-          className="h-7 px-2.5"
-        >
-          <Code2Icon />
-          <span className="hidden sm:inline">{t.editor.modeSource}</span>
-        </Button>
-      </div>
+      <Button
+        type="button"
+        size="icon-sm"
+        variant="ghost"
+        title={t.editor.insertBlock}
+        aria-label={t.editor.insertBlock}
+        onClick={event => markdownEditorRef.current?.toggleInsertMenu(event.currentTarget)}
+      >
+        <PlusIcon />
+      </Button>
+      <Button
+        type="button"
+        size="sm"
+        variant="ghost"
+        aria-label={copiedMarkdown ? t.editor.copiedMarkdown : t.editor.copyMarkdown}
+        title={t.editor.copyMarkdown}
+        onClick={() => void handleCopyMarkdown()}
+        className="px-2.5"
+      >
+        {copiedMarkdown ? <CheckIcon /> : <CopyIcon />}
+        <span className="hidden sm:inline">
+          {copiedMarkdown ? t.editor.copiedMarkdown : t.editor.copyMarkdown}
+        </span>
+      </Button>
       <Button
         type="button"
         size="sm"
@@ -663,8 +645,6 @@ export function PostEditor({
                 labelId={`${prefix}-body-label`}
                 variant="inline"
                 chromeless
-                viewMode={viewMode}
-                onViewModeChange={setViewMode}
                 diffBaseline={publishedContent?.body ?? remote?.body ?? ''}
                 showDiffGutter={showDiffGutter}
                 onRequestImage={() => setImageDialogOpen(true)}
@@ -716,23 +696,15 @@ export function PostEditor({
         hideOnInputFocus={false}
         hideOnScrollDown={false}
       >
-        {viewMode === 'visual' ? (
-          <MobileDockButton
-            icon={<PlusIcon />}
-            label={t.posts.quickInsertBtn}
-            onClick={event => markdownEditorRef.current?.toggleInsertMenu(event.currentTarget)}
-          />
-        ) : (
-          <MobileDockButton
-            icon={<ImagePlusIcon />}
-            label={t.editor.imageBlock}
-            onClick={() => setImageDialogOpen(true)}
-          />
-        )}
         <MobileDockButton
-          icon={viewMode === 'visual' ? <Code2Icon /> : <PenLineIcon />}
-          label={viewMode === 'visual' ? t.editor.modeSource : t.editor.modeVisual}
-          onClick={() => setViewMode(viewMode === 'visual' ? 'source' : 'visual')}
+          icon={<PlusIcon />}
+          label={t.posts.quickInsertBtn}
+          onClick={event => markdownEditorRef.current?.toggleInsertMenu(event.currentTarget)}
+        />
+        <MobileDockButton
+          icon={copiedMarkdown ? <CheckIcon /> : <CopyIcon />}
+          label={copiedMarkdown ? t.editor.copiedMarkdown : t.editor.copyMarkdown}
+          onClick={() => void handleCopyMarkdown()}
         />
         <MobileDockButton
           icon={<HistoryIcon />}

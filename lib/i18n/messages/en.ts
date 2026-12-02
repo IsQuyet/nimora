@@ -756,6 +756,10 @@ export const enMessages = {
     toolbarLabel: 'Markdown formatting',
     modeVisual: 'Visual',
     modeSource: 'Source',
+    copyMarkdown: 'Copy Markdown',
+    copiedMarkdown: 'Markdown copied',
+    disallowedImageNotice: (src: string) =>
+      `Skipped unsupported image path "${src}". Upload images via the editor (/media/...) or use an https:// URL.`,
     modeLive: 'Live',
     modeSplit: 'Split',
     modePreview: 'Preview',
@@ -1680,7 +1684,11 @@ export type Messages = {
     openSearchPage: (count: number) => string
   }
   databaseNotice: { [K in keyof typeof enMessages.databaseNotice]: string }
-  editor: { [K in keyof typeof enMessages.editor]: string }
+  editor: {
+    [K in keyof typeof enMessages.editor]: (typeof enMessages.editor)[K] extends string
+      ? string
+      : (typeof enMessages.editor)[K]
+  }
   mediaAdmin: {
     pageTitle: string
     pageDesc: string

@@ -15,10 +15,15 @@ test('编辑区实时展示 Gutter 变更标记并通过历史抽屉预览差异
   await expect(page.getByText('No unsaved changes.', { exact: true })).toBeVisible()
   const baseline = await snapshot(runtime, published.id)
 
-  await page.getByRole('button', { name: 'Source', exact: true }).click()
-  await page.getByLabel('Body', { exact: true }).fill('# Current body\n\nKeep line\n\n| Name | Value |\n| --- | --- |\n| New | 2 |\n\nAdded line')
-
-  await page.getByRole('button', { name: 'Visual', exact: true }).click()
+  const body = page.getByRole('textbox', { name: 'Body', exact: true })
+  await body.click()
+  await body.press('ControlOrMeta+A')
+  await page.keyboard.press('Backspace')
+  await body.evaluate(el => {
+    const dt = new DataTransfer()
+    dt.setData('text/plain', '# Current body\n\nKeep line\n\n| Name | Value |\n| --- | --- |\n| New | 2 |\n\nAdded line')
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }))
+  })
   await expect(page.locator('[data-diff-gutter="modify"]').first()).toBeVisible()
   await expect(page.locator('[data-diff-gutter="add"]').first()).toBeVisible()
   await expect(page.locator('[data-diff-gutter="delete"]').first()).toBeAttached()

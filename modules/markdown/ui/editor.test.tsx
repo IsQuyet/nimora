@@ -95,9 +95,15 @@ describe('Markdown Tiptap WYSIWYG 编辑器', () => {
     expect(onChange).not.toHaveBeenCalled()
   })
 
-  it('支持 Visual 与 Source 模式互切且保持 Markdown 双向同步', async () => {
+  it('保留代码块围栏 meta、支持行内公式转义 \\$，且彻底移除 Source 切换按钮', async () => {
     const onChange = vi.fn()
-    const initial = 'Hello **world**'
+    const initial = [
+      'Price $$price = \\$5$$ today.',
+      '',
+      '```ts title="auth.ts" {1,3}',
+      'export const ok = true',
+      '```',
+    ].join('\n')
     render(
       <>
         <label id="body-label">Body</label>
@@ -106,15 +112,41 @@ describe('Markdown Tiptap WYSIWYG 编辑器', () => {
     )
 
     const visual = await visualTextbox()
-    await waitFor(() => expect(visual.querySelector('strong')?.textContent).toBe('world'))
+    await waitFor(() => expect(visual.querySelector('[data-type="inline-math"]')).not.toBeNull())
+    expect(screen.queryByRole('button', { name: 'Source' })).toBeNull()
+    const metaInput = screen.getByLabelText('Code fence meta') as HTMLInputElement
+    expect(metaInput.value).toBe('title="auth.ts" {1,3}')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Source' }))
-    const sourceBox = await visualTextbox()
-    expect(sourceBox.textContent).toContain('Hello **world**')
+    fireEvent.change(metaInput, { target: { value: 'title="next.ts" {2}' } })
+    await waitFor(() => {
+      const latest = onChange.mock.calls.at(-1)?.[0] as string | undefined
+      expect(latest).toContain('```ts title="next.ts" {2}')
+      expect(latest).toContain('$$price = \\$5$$')
+    })
+  })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Visual' }))
-    const visualAgain = await visualTextbox()
-    await waitFor(() => expect(visualAgain.querySelector('strong')?.textContent).toBe('world'))
+  it('导入或粘贴相对路径图片时显式提示拦截，粘贴带格式 Markdown 文本自动富文本化', async () => {
+    const onChange = vi.fn()
+    render(
+      <>
+        <label id="body-label">Body</label>
+        <MarkdownEditor id="body" labelId="body-label" value="![local](./local.png)" onChange={onChange} />
+      </>,
+    )
+
+    const visual = await visualTextbox()
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('./local.png'))
+
+    const pasteData = {
+      files: [] as File[],
+      getData: (type: string) =>
+        type === 'text/plain' ? '## Pasted heading\n\nWith **bold** text.' : '',
+    }
+    fireEvent.paste(visual, { clipboardData: pasteData })
+    await waitFor(() => {
+      expect(visual.querySelector('h2')?.textContent).toContain('Pasted heading')
+      expect(visual.querySelector('strong')?.textContent).toBe('bold')
+    })
   })
 
   it('外部恢复或切换服务器文本时更新正文且不触发新的 onChange', async () => {
@@ -333,7 +365,7 @@ describe('Markdown Tiptap WYSIWYG 编辑器', () => {
     })
   })
 
-  it('在 Visual 与 Source 模式下默认开启差异边栏标记，并支持通过 showDiffGutter={false} 关闭', async () => {
+  it('默认开启差异边栏标记，并支持通过 showDiffGutter={false} 关闭', async () => {
     const baseline = ['# Title', '', 'Keep line', '', 'Removed line', '', 'Keep anchor', '', 'The quick brown fox'].join('\n')
     const edited = ['# Title', '', 'Keep line', '', 'Keep anchor', '', 'The quick red fox', '', 'Added block'].join('\n')
 
@@ -345,7 +377,6 @@ describe('Markdown Tiptap WYSIWYG 编辑器', () => {
           labelId="body-label"
           value={edited}
           diffBaseline={baseline}
-          viewMode="visual"
           onChange={() => {}}
         />
       </>,
@@ -358,27 +389,7 @@ describe('Markdown Tiptap WYSIWYG 编辑器', () => {
       expect(dom.querySelector('[data-diff-gutter="delete"]')).not.toBeNull()
     })
 
-    // 切换到源码模式使用轻量原生 textarea 承载纯文本源码，无 CodeMirror 依赖
-    rerender(
-      <>
-        <label id="body-label">Body</label>
-        <MarkdownEditor
-          id="body"
-          labelId="body-label"
-          value={edited}
-          diffBaseline={baseline}
-          viewMode="source"
-          onChange={() => {}}
-        />
-      </>,
-    )
-
-    const sourceTextarea = screen.getByLabelText('Body') as HTMLTextAreaElement
-    expect(sourceTextarea.tagName).toBe('TEXTAREA')
-    expect(sourceTextarea.value).toContain('The quick red fox')
-    expect(sourceTextarea.value).toContain('Added block')
-
-    // 关闭开关后 Visual 模式不再渲染差异标记
+    // 关闭开关后不再渲染差异标记
     rerender(
       <>
         <label id="body-label">Body</label>
@@ -388,7 +399,6 @@ describe('Markdown Tiptap WYSIWYG 编辑器', () => {
           value={edited}
           diffBaseline={baseline}
           showDiffGutter={false}
-          viewMode="visual"
           onChange={() => {}}
         />
       </>,

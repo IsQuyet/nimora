@@ -740,6 +740,10 @@ export const zhMessages: Messages = {
     toolbarLabel: 'Markdown 格式工具栏',
     modeVisual: '可视化',
     modeSource: '源码',
+    copyMarkdown: '复制 Markdown',
+    copiedMarkdown: '已复制 Markdown',
+    disallowedImageNotice: (src: string) =>
+      `检测到不受支持的相对或非法图片路径「${src}」，未渲染为图片。请通过编辑器上传插图（/media/...）或使用 https:// 链接。`,
     modeLive: '实时排版',
     modeSplit: '双栏对照',
     modePreview: '纯预览',
