@@ -26,9 +26,15 @@ export type AdminSiteData = {
   environment: SiteEnvironmentStatus
 }
 
-export const getSiteShell = cache(async (): Promise<SiteShellData> => {
+export const getCachedSiteConfig = cache(async (): Promise<SiteConfig | null> => {
   await connection()
-  if (!isDatabaseConfigured()) {
+  if (!isDatabaseConfigured()) return null
+  return withDatabase(database => createSiteStore(database).getConfig())
+})
+
+export const getSiteShell = cache(async (): Promise<SiteShellData> => {
+  const config = await getCachedSiteConfig()
+  if (!config) {
     return {
       site: DEFAULT_SITE,
       profileName: DEFAULT_PROFILE.name,
@@ -36,7 +42,6 @@ export const getSiteShell = cache(async (): Promise<SiteShellData> => {
     }
   }
 
-  const config = await withDatabase(database => createSiteStore(database).getConfig())
   return {
     site: config.site,
     profileName: config.profile.name,

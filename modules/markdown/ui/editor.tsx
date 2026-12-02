@@ -38,11 +38,17 @@ import {
   Trash2Icon,
   XIcon,
 } from 'lucide-react'
+import dynamic from 'next/dynamic'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useI18n } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
-import { SourceMarkdownEditor, type SourceMarkdownEditorHandle } from './editor-source'
+import type { SourceMarkdownEditorHandle } from './editor-source'
+
+const LazySourceMarkdownEditor = dynamic(
+  () => import('./editor-source').then(module => module.SourceMarkdownEditor),
+  { ssr: false },
+)
 import { MARKDOWN_PROSE_CLASS } from './prose'
 import { HEADINGS_LAYOUT_EVENT } from './toc'
 import { diffGutterPluginKey, TiptapDiffGutter } from './tiptap-diff-gutter'
@@ -1097,8 +1103,8 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       </div>
 
       {viewMode === 'source' && (
-        <SourceMarkdownEditor
-          ref={sourceEditorRef}
+        <LazySourceMarkdownEditor
+          editorRef={sourceEditorRef}
           id={id}
           labelId={labelId}
           value={value}

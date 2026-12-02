@@ -9,7 +9,7 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react'
 import { AlertTriangleIcon, InfoIcon, LightbulbIcon, MessageSquareWarningIcon, OctagonAlertIcon } from 'lucide-react'
 import { ALERT_TITLES } from '../alerts'
-import { assignHeadingIds } from '../headings'
+import { assignHeadingIds } from '../heading-slugs'
 
 export type AlertKind = keyof typeof ALERT_TITLES
 

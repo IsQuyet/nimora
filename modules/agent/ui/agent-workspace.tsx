@@ -12,8 +12,10 @@ import {
 } from 'ai'
 import {
   BotIcon,
+  BrainIcon,
   CheckCircle2Icon,
   CheckIcon,
+  ChevronDownIcon,
   FileTextIcon,
   HistoryIcon,
   Loader2Icon,
@@ -32,7 +34,6 @@ import {
   ConversationEmptyState,
   ConversationScrollButton,
 } from '@/components/ai-elements/conversation'
-import { Message, MessageContent } from '@/components/ai-elements/message'
 import {
   PromptInput,
   PromptInputBody,
@@ -46,7 +47,6 @@ import {
   usePromptInputAttachments,
   usePromptInputController,
 } from '@/components/ai-elements/prompt-input'
-import { Reasoning, ReasoningContent, ReasoningTrigger } from '@/components/ai-elements/reasoning'
 import { SpeechInput } from '@/components/ai-elements/speech-input'
 import {
   AlertDialog,
@@ -59,6 +59,11 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -935,18 +940,39 @@ function AgentWorkspaceInner({
                 const wasStopped = message.role === 'assistant' && stoppedMessageIds.has(message.id)
 
                 return (
-                  <Message key={message.id} from={message.role}>
-                    <MessageContent>
+                  <div
+                    key={message.id}
+                    className={cn(
+                      'group flex w-full max-w-[95%] flex-col gap-2',
+                      message.role === 'user' ? 'is-user ml-auto justify-end' : 'is-assistant',
+                    )}
+                  >
+                    <div
+                      className={cn(
+                        'flex w-fit min-w-0 max-w-full flex-col gap-2 overflow-hidden text-sm',
+                        message.role === 'user'
+                          ? 'ml-auto rounded-lg bg-secondary px-4 py-3 text-foreground'
+                          : 'text-foreground',
+                      )}
+                    >
                       {message.parts.map((part, index) => {
                         if (part.type === 'reasoning') {
+                          const reasoningStreaming = isLastStreamingAssistant && part.state === 'streaming'
                           return (
-                            <Reasoning
+                            <Collapsible
                               key={`${message.id}-reasoning-${index}`}
-                              isStreaming={isLastStreamingAssistant && part.state === 'streaming'}
+                              defaultOpen={reasoningStreaming}
+                              className="not-prose mb-2"
                             >
-                              <ReasoningTrigger />
-                              <ReasoningContent>{part.text}</ReasoningContent>
-                            </Reasoning>
+                              <CollapsibleTrigger className="flex w-full cursor-pointer items-center gap-2 text-xs text-muted-foreground transition-colors hover:text-foreground">
+                                <BrainIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                                <span>{reasoningStreaming ? 'Thinking…' : 'Thought process'}</span>
+                                <ChevronDownIcon className="size-3.5 shrink-0 transition-transform [[data-state=open]_&]:rotate-180" aria-hidden="true" />
+                              </CollapsibleTrigger>
+                              <CollapsibleContent className="mt-2 whitespace-pre-wrap border-l-2 border-border pl-3 text-xs leading-relaxed text-muted-foreground">
+                                {part.text}
+                              </CollapsibleContent>
+                            </Collapsible>
                           )
                         }
                         if (part.type === 'text') {
@@ -996,8 +1022,8 @@ function AgentWorkspaceInner({
                           {t.agent.stoppedByUser}
                         </p>
                       )}
-                    </MessageContent>
-                  </Message>
+                    </div>
+                  </div>
                 )
               })
             )}

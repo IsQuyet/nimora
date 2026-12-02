@@ -1,7 +1,9 @@
 import { asc, eq } from 'drizzle-orm'
 import type { AppDatabase } from '@/lib/server/database'
+import type { PublishedGalleryItem } from '@/modules/gallery/model'
 import { createGalleryStore } from '@/modules/gallery/server/store'
 import { createPostStore } from '@/modules/posts/server/store'
+import type { SiteConfig } from '../site-model'
 import { createSiteStore } from './site-store'
 import {
   HOME_FULL_WIDTH_SECTION_KEYS,
@@ -127,20 +129,19 @@ function resolveStaticEntries<T extends { id: string }>(
 }
 
 export type HomeStore = {
-  getPublicHomepage(): Promise<HomepageData>
+  getPublicHomepage(prefetchedSiteConfig?: SiteConfig | null): Promise<HomepageData>
   getAdminHomepage(): Promise<AdminHomeData>
   saveConfig(input: ParsedHomeConfigInput): Promise<void>
 }
 
 export function createHomeStore(database: AppDatabase): HomeStore {
-  async function getPublicHomepage(): Promise<HomepageData> {
-    const [sections, curatedBySection, publishedPosts, publishedGallery, siteConfig] = await Promise.all([
-      readSections(database),
-      readItems(database),
-      createPostStore(database).listPublishedPosts(),
-      createGalleryStore(database).listPublished(),
-      createSiteStore(database).getConfig(),
-    ])
+  async function getPublicHomepage(prefetchedSiteConfig?: SiteConfig | null): Promise<HomepageData> {
+    // 顺序读取以兼容 PGlite 单连接串行约束，并复用同请求已缓存的站点配置
+    const sections = await readSections(database)
+    const curatedBySection = await readItems(database)
+    const publishedPosts = await createPostStore(database).listPublishedPosts()
+    const publishedGallery = await createGalleryStore(database).listPublished()
+    const siteConfig = prefetchedSiteConfig ?? (await createSiteStore(database).getConfig())
 
     const postsById = new Map(publishedPosts.map(post => [post.id, post]))
     const galleryById = new Map(publishedGallery.map(item => [item.id, item]))
@@ -216,14 +217,14 @@ export function createHomeStore(database: AppDatabase): HomeStore {
 
   async function getAdminHomepage(): Promise<AdminHomeData> {
     const galleryStore = createGalleryStore(database)
-    const [sections, curatedBySection, publishedPosts, publishedGallery, allGallery, siteConfig] = await Promise.all([
-      readSections(database),
-      readItems(database),
-      createPostStore(database).listPublishedPosts(),
-      galleryStore.listPublished(),
-      galleryStore.listAll(),
-      createSiteStore(database).getConfig(),
-    ])
+    const sections = await readSections(database)
+    const curatedBySection = await readItems(database)
+    const publishedPosts = await createPostStore(database).listPublishedPosts()
+    const allGallery = await galleryStore.listAll()
+    const publishedGallery = allGallery.filter(
+      (item): item is PublishedGalleryItem => item.status === 'published' && item.publishedAt !== null,
+    )
+    const siteConfig = await createSiteStore(database).getConfig()
 
     const postsById = new Map(publishedPosts.map(post => [post.id, post]))
     const publishedGalleryById = new Map(publishedGallery.map(item => [item.id, item]))

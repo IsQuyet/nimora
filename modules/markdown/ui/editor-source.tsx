@@ -1,6 +1,6 @@
 'use client'
 
-import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useRef, type Ref } from 'react'
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
 import { commonmarkLanguage, markdown } from '@codemirror/lang-markdown'
 import { Annotation, EditorState, RangeSetBuilder, StateEffect, StateField } from '@codemirror/state'
@@ -28,6 +28,8 @@ type SourceMarkdownEditorProps = {
   diffBaseline?: string | null
   showDiffGutter?: boolean
   onImageFiles?: (files: File[]) => void
+  /** 供 next/dynamic 懒加载时显式透传 imperative handle 引用。 */
+  editorRef?: Ref<SourceMarkdownEditorHandle>
 }
 
 const externalDocumentChange = Annotation.define<boolean>()
@@ -156,7 +158,7 @@ function extractImageFiles(dataTransfer: DataTransfer | null | undefined): File[
  */
 export const SourceMarkdownEditor = forwardRef<SourceMarkdownEditorHandle, SourceMarkdownEditorProps>(
   function SourceMarkdownEditor(
-    { id, labelId, value, onChange, inline = false, diffBaseline = null, showDiffGutter = true, onImageFiles },
+    { id, labelId, value, onChange, inline = false, diffBaseline = null, showDiffGutter = true, onImageFiles, editorRef },
     ref,
   ) {
     const parentRef = useRef<HTMLDivElement>(null)
@@ -175,7 +177,7 @@ export const SourceMarkdownEditor = forwardRef<SourceMarkdownEditorHandle, Sourc
       onImageFilesRef.current = onImageFiles
     }, [onImageFiles])
 
-    useImperativeHandle(ref, () => ({
+    useImperativeHandle(editorRef ?? ref, () => ({
       focus() {
         viewRef.current?.focus()
       },

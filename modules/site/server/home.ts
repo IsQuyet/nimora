@@ -7,11 +7,13 @@ import { withDatabase } from '@/lib/server/database'
 import { isDatabaseConfigured } from '@/lib/server/platform'
 import { withAdmin } from '@/modules/auth/server/admin'
 import { createHomeStore, type HomeStore } from './home-store'
+import { getCachedSiteConfig } from './site'
 
 export const getHomepageData = cache(async () => {
   await connection()
   if (!isDatabaseConfigured()) return null
-  return withDatabase(database => createHomeStore(database).getPublicHomepage())
+  const siteConfig = await getCachedSiteConfig()
+  return withDatabase(database => createHomeStore(database).getPublicHomepage(siteConfig))
 })
 
 export function withAdminHomeStore<T>(operation: (store: HomeStore) => Promise<T> | T) {

@@ -29,10 +29,12 @@ export type SiteStore = {
 
 export function createSiteStore(database: AppDatabase): SiteStore {
   async function getConfig(): Promise<SiteConfig> {
-    const [settingsRows, entryRows] = await Promise.all([
-      database.select().from(siteSettings),
-      database.select().from(siteEntries).orderBy(asc(siteEntries.sortOrder), asc(siteEntries.id)),
-    ])
+    // 顺序读取以兼容 PGlite 单连接串行约束
+    const settingsRows = await database.select().from(siteSettings)
+    const entryRows = await database
+      .select()
+      .from(siteEntries)
+      .orderBy(asc(siteEntries.sortOrder), asc(siteEntries.id))
 
     const settingsByKey = new Map(settingsRows.map(row => [row.key, row.value]))
     const rawSite = settingsByKey.get(SITE_SETTING_KEY)
