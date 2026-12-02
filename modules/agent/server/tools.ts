@@ -11,9 +11,9 @@ import { createPostStore } from '@/modules/posts/server/store'
 import { createWritingStore } from '@/modules/posts/server/writing-store'
 import { searchSiteDatabase } from '@/modules/search/server/search'
 import { createSiteStore } from '@/modules/site/server/site-store'
+import { slicePostBody } from '../body-slice'
 import {
   agentToolInputSchemas,
-  MAX_TOOL_BODY_CHARS,
   type AdminDraftOutput,
   type AdminPostSummaryOutput,
   type MediaAssetsToolOutput,
@@ -31,17 +31,6 @@ function deterministicUuid(seed: string): string {
   bytes[8] = (bytes[8] & 0x3f) | 0x80
   const hex = bytes.toString('hex')
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`
-}
-
-function truncateBody(body: string): { text: string; truncated: boolean; originalChars: number } {
-  if (body.length <= MAX_TOOL_BODY_CHARS) {
-    return { text: body, truncated: false, originalChars: body.length }
-  }
-  return {
-    text: `${body.slice(0, MAX_TOOL_BODY_CHARS)}\n\n...[正文过长，已截断至前 ${MAX_TOOL_BODY_CHARS} 字符，全文共 ${body.length} 字符]`,
-    truncated: true,
-    originalChars: body.length,
-  }
 }
 
 function createSharedSiteReadTools(database: AppDatabase) {
@@ -126,14 +115,15 @@ export function createPublicAgentTools({ database }: { database: AppDatabase }) 
     }),
 
     read_published_post: tool({
-      description: '读取指定已发布文章的公开正文（不包含任何未发布草稿或待发布修改）。',
+      description:
+        '读取指定已发布文章的公开正文（不包含未发布草稿）。超过 8,000 字符时自动返回全文标题大纲（toc）与 nextOffset，可传入 offset / limit 分段续读后半段与结尾。',
       inputSchema: agentToolInputSchemas.read_published_post,
-      execute: async ({ postId }): Promise<PublishedPostOutput> => {
+      execute: async ({ postId, offset, limit }): Promise<PublishedPostOutput> => {
         const post = await createPostStore(database).getPublishedPost(postId)
         if (!post) {
           return { found: false, message: '未找到该已发布文章。' }
         }
-        const bounded = truncateBody(post.body)
+        const bounded = slicePostBody(post.body, { offset, limit })
         return {
           found: true,
           id: post.id,
@@ -142,6 +132,9 @@ export function createPublicAgentTools({ database }: { database: AppDatabase }) 
           body: bounded.text,
           truncated: bounded.truncated,
           originalChars: bounded.originalChars,
+          offset: bounded.offset,
+          nextOffset: bounded.nextOffset,
+          toc: bounded.toc,
           publishedAt: post.publishedAt,
         }
       },
@@ -179,14 +172,15 @@ export function createAdminAgentTools({
     }),
 
     read_post_draft: tool({
-      description: '读取指定文章的最新草稿全文（包含未公开发布的内容）。长文章会自动截断以保护上下文预算。',
+      description:
+        '读取指定文章的最新草稿（含未发布修改）及 revisionId。超过 8,000 字符时自动返回全文标题大纲（toc）与 nextOffset，可传入 offset / limit 分段续读后文。',
       inputSchema: agentToolInputSchemas.read_post_draft,
-      execute: async ({ postId }): Promise<AdminDraftOutput> => {
+      execute: async ({ postId, offset, limit }): Promise<AdminDraftOutput> => {
         const draft = await createPostStore(database).getDraft(postId)
         if (!draft) {
           return { found: false, message: '未找到该文章草稿。' }
         }
-        const bounded = truncateBody(draft.body)
+        const bounded = slicePostBody(draft.body, { offset, limit })
         return {
           found: true,
           id: draft.id,
@@ -196,6 +190,9 @@ export function createAdminAgentTools({
           body: bounded.text,
           truncated: bounded.truncated,
           originalChars: bounded.originalChars,
+          offset: bounded.offset,
+          nextOffset: bounded.nextOffset,
+          toc: bounded.toc,
         }
       },
     }),
@@ -243,7 +240,7 @@ export function createAdminAgentTools({
             message: '更新已有草稿前请先调用 read_post_draft 获取最新 revisionId 并传入 expectedRevisionId。',
           }
         }
-        if (body.includes('...(正文已截断')) {
+        if (body.includes('...(正文已截断') || body.includes('...[正文已分段截断')) {
           return {
             status: 'invalid',
             message: '检测到正文中包含截断占位标记，已拒绝整篇覆盖保存以免丢失长文章后半段内容。',

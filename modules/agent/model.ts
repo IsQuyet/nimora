@@ -39,6 +39,12 @@ export const PUBLIC_AGENT_SUGGESTIONS = [
   '最近画廊里有哪些公开发布的作品？',
 ] as const
 
+export type PostTocEntry = {
+  level: number
+  text: string
+  charOffset: number
+}
+
 export const agentToolInputSchemas = {
   search_site: z.strictObject({
     q: z.string().trim().min(1).max(120).describe('检索关键词'),
@@ -48,9 +54,35 @@ export const agentToolInputSchemas = {
   list_published_posts: z.strictObject({}),
   read_post_draft: z.strictObject({
     postId: z.string().uuid().describe('文章 UUID'),
+    offset: z
+      .number()
+      .int()
+      .min(0)
+      .optional()
+      .describe('起始字符偏移量（默认 0），用于分段续读超长草稿后半段或按大纲 charOffset 跳转'),
+    limit: z
+      .number()
+      .int()
+      .min(200)
+      .max(MAX_TOOL_BODY_CHARS)
+      .optional()
+      .describe(`本次读取的最大字符数（默认 ${MAX_TOOL_BODY_CHARS}）`),
   }),
   read_published_post: z.strictObject({
     postId: z.string().uuid().describe('已发布文章 UUID'),
+    offset: z
+      .number()
+      .int()
+      .min(0)
+      .optional()
+      .describe('起始字符偏移量（默认 0），用于分段续读超长文章后半段或按大纲 charOffset 跳转'),
+    limit: z
+      .number()
+      .int()
+      .min(200)
+      .max(MAX_TOOL_BODY_CHARS)
+      .optional()
+      .describe(`本次读取的最大字符数（默认 ${MAX_TOOL_BODY_CHARS}）`),
   }),
   list_published_gallery: z.strictObject({}),
   list_media_assets: z.strictObject({}),
@@ -123,6 +155,9 @@ export type PublishedPostOutput =
       body: string
       truncated: boolean
       originalChars: number
+      offset?: number
+      nextOffset?: number | null
+      toc?: PostTocEntry[]
       publishedAt: string
     }
   | {
@@ -140,6 +175,9 @@ export type AdminDraftOutput =
       body: string
       truncated: boolean
       originalChars: number
+      offset?: number
+      nextOffset?: number | null
+      toc?: PostTocEntry[]
     }
   | {
       found: false
