@@ -227,12 +227,11 @@ export async function moderateCommentAction(input: {
   postId?: string
 }): Promise<CommentActionResult> {
   const messages = getMessages(await getRequestLocale()).comments
-  const parsed = moderateCommentInputSchema.safeParse({ id: input.id, status: input.status })
-  if (!parsed.success) {
-    return { status: 'error', message: messages.notFound }
-  }
-
   const result = await withAdmin(async () => {
+    const parsed = moderateCommentInputSchema.safeParse({ id: input?.id, status: input?.status })
+    if (!parsed.success) {
+      return { status: 'error' as const, message: messages.notFound }
+    }
     const adminSession = await getAdminSession()
     return withDatabase(async database => {
       const store = createCommentStore(database)
@@ -271,13 +270,12 @@ export async function adminModerateCommentListAction(input: {
   status: CommentStatus
 }): Promise<ModerateCommentActionResult> {
   const messages = getMessages(await getRequestLocale()).comments
-  const parsed = moderateCommentInputSchema.safeParse(input)
-  if (!parsed.success) {
-    return { status: 'error', message: messages.notFound }
-  }
-
-  const result = await withAdmin(async () =>
-    withDatabase(async database => {
+  const result = await withAdmin(async () => {
+    const parsed = moderateCommentInputSchema.safeParse(input)
+    if (!parsed.success) {
+      return { status: 'error' as const, message: messages.notFound }
+    }
+    return withDatabase(async database => {
       const store = createCommentStore(database)
       const outcome = await store.moderateComment({ id: parsed.data.id, status: parsed.data.status })
       if (outcome.status !== 'updated') {
@@ -295,8 +293,8 @@ export async function adminModerateCommentListAction(input: {
               ? messages.moderatedHidden
               : messages.moderatedPending,
       }
-    }),
-  )
+    })
+  })
 
   if (!result.authorized) {
     return { status: 'error', message: messages.adminRequired, signInRequired: true }
@@ -306,12 +304,11 @@ export async function adminModerateCommentListAction(input: {
 
 export async function adminDeleteCommentListAction(id: string): Promise<ModerateCommentActionResult> {
   const messages = getMessages(await getRequestLocale()).comments
-  const idParsed = moderateCommentInputSchema.shape.id.safeParse(id)
-  if (!idParsed.success) {
-    return { status: 'error', message: messages.notFound }
-  }
-
   const result = await withAdmin(async () => {
+    const idParsed = moderateCommentInputSchema.shape.id.safeParse(id)
+    if (!idParsed.success) {
+      return { status: 'error' as const, message: messages.notFound }
+    }
     const adminSession = await getAdminSession()
     return withDatabase(async database => {
       const store = createCommentStore(database)

@@ -31,13 +31,12 @@ export async function saveCommentWebhookSettingsAction(
   input: unknown,
 ): Promise<SaveCommentWebhookResult> {
   const t = getMessages(await getRequestLocale())
-  const parsed = saveWebhookSchema.safeParse(input)
-  if (!parsed.success) {
-    return { status: 'error', message: parsed.error.issues[0]?.message ?? t.common.tryAgain }
-  }
-
-  const authorized = await withAdmin(() =>
-    withDatabase(async database => {
+  const authorized = await withAdmin(() => {
+    const parsed = saveWebhookSchema.safeParse(input)
+    if (!parsed.success) {
+      return { status: 'error' as const, message: parsed.error.issues[0]?.message ?? t.common.tryAgain }
+    }
+    return withDatabase(async database => {
       try {
         const settings = await saveCommentWebhookSettings(database, parsed.data)
         revalidatePath(routes.admin.settingsSite)
@@ -49,8 +48,8 @@ export async function saveCommentWebhookSettingsAction(
           message: error instanceof Error ? error.message : t.common.tryAgain,
         }
       }
-    }),
-  )
+    })
+  })
 
   if (!authorized.authorized) {
     return { status: 'error', message: t.comments.adminRequired, signInRequired: true }
@@ -62,14 +61,13 @@ export async function testCommentWebhookAction(
   input: unknown,
 ): Promise<{ ok: boolean; message: string; signInRequired?: boolean }> {
   const t = getMessages(await getRequestLocale())
-  const parsed = testWebhookSchema.safeParse(input ?? {})
-  if (!parsed.success) {
-    return { ok: false, message: parsed.error.issues[0]?.message ?? t.common.tryAgain }
-  }
-
-  const authorized = await withAdmin(() =>
-    withDatabase(database => testCommentWebhook(database, parsed.data)),
-  )
+  const authorized = await withAdmin(() => {
+    const parsed = testWebhookSchema.safeParse(input ?? {})
+    if (!parsed.success) {
+      return { ok: false, message: parsed.error.issues[0]?.message ?? t.common.tryAgain }
+    }
+    return withDatabase(database => testCommentWebhook(database, parsed.data))
+  })
   if (!authorized.authorized) {
     return { ok: false, message: t.comments.adminRequired, signInRequired: true }
   }

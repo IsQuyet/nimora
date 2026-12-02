@@ -43,14 +43,6 @@ function revalidateGalleryPaths(id?: string) {
 }
 
 export async function saveGalleryItemAction(input: SaveGalleryItemInput): Promise<SaveGalleryFeedback> {
-  const parsed = saveGalleryItemSchema.safeParse(input)
-  if (!parsed.success) {
-    return {
-      status: 'invalid',
-      message: parsed.error.issues[0]?.message ?? 'Check the gallery fields and try again.',
-    }
-  }
-
   return runAdminAction<GalleryStore, Exclude<SaveGalleryFeedback, AdminActionError>>(
     withAdminGalleryStore,
     {
@@ -59,6 +51,13 @@ export async function saveGalleryItemAction(input: SaveGalleryItemInput): Promis
       errorMessage: 'Could not save this gallery item. Please try again.',
     },
     async store => {
+      const parsed = saveGalleryItemSchema.safeParse(input)
+      if (!parsed.success) {
+        return {
+          status: 'invalid',
+          message: parsed.error.issues[0]?.message ?? 'Check the gallery fields and try again.',
+        }
+      }
       const result = await store.save(parsed.data)
       if (result.status === 'missing') {
         return { status: 'missing', message: 'This gallery item no longer exists.' }
@@ -74,12 +73,6 @@ export async function setGalleryStatusAction(
   id: unknown,
   status: unknown,
 ): Promise<SetGalleryStatusFeedback> {
-  const parsedId = galleryIdSchema.safeParse(id)
-  const parsedStatus = galleryStatusSchema.safeParse(status)
-  if (!parsedId.success || !parsedStatus.success) {
-    return { status: 'invalid', message: 'Invalid gallery update request.' }
-  }
-
   return runAdminAction<GalleryStore, Exclude<SetGalleryStatusFeedback, AdminActionError>>(
     withAdminGalleryStore,
     {
@@ -88,6 +81,11 @@ export async function setGalleryStatusAction(
       errorMessage: 'Could not update the publish status. Please try again.',
     },
     async store => {
+      const parsedId = galleryIdSchema.safeParse(id)
+      const parsedStatus = galleryStatusSchema.safeParse(status)
+      if (!parsedId.success || !parsedStatus.success) {
+        return { status: 'invalid', message: 'Invalid gallery update request.' }
+      }
       const result = await store.setStatus(parsedId.data, parsedStatus.data as GalleryStatus)
       if (result.status === 'missing') {
         return { status: 'missing', message: 'This gallery item no longer exists.' }
@@ -100,11 +98,6 @@ export async function setGalleryStatusAction(
 }
 
 export async function deleteGalleryItemAction(id: unknown): Promise<DeleteGalleryFeedback> {
-  const parsedId = galleryIdSchema.safeParse(id)
-  if (!parsedId.success) {
-    return { status: 'invalid', message: 'Invalid gallery item ID.' }
-  }
-
   return runAdminAction<GalleryStore, Exclude<DeleteGalleryFeedback, AdminActionError>>(
     withAdminGalleryStore,
     {
@@ -113,6 +106,10 @@ export async function deleteGalleryItemAction(id: unknown): Promise<DeleteGaller
       errorMessage: 'Could not delete this gallery item. Please try again.',
     },
     async store => {
+      const parsedId = galleryIdSchema.safeParse(id)
+      if (!parsedId.success) {
+        return { status: 'invalid', message: 'Invalid gallery item ID.' }
+      }
       const result = await store.remove(parsedId.data)
       if (result.status === 'missing') {
         return { status: 'missing', message: 'This gallery item no longer exists.' }

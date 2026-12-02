@@ -15,14 +15,6 @@ export type SaveHomeConfigFeedback =
 export async function saveHomeConfigAction(
   input: SaveHomeConfigInput,
 ): Promise<SaveHomeConfigFeedback> {
-  const parsed = saveHomeConfigSchema.safeParse(input)
-  if (!parsed.success) {
-    return {
-      status: 'invalid',
-      message: parsed.error.issues[0]?.message ?? 'Check homepage settings and try again.',
-    }
-  }
-
   return runAdminAction<HomeStore, Exclude<SaveHomeConfigFeedback, AdminActionError>>(
     withAdminHomeStore,
     {
@@ -31,6 +23,13 @@ export async function saveHomeConfigAction(
       errorMessage: 'Could not save homepage settings. Please try again.',
     },
     async store => {
+      const parsed = saveHomeConfigSchema.safeParse(input)
+      if (!parsed.success) {
+        return {
+          status: 'invalid',
+          message: parsed.error.issues[0]?.message ?? 'Check homepage settings and try again.',
+        }
+      }
       await store.saveConfig(parsed.data)
       revalidatePath(routes.home)
       revalidatePath(routes.admin.home)

@@ -20,14 +20,6 @@ export type SaveSiteConfigFeedback =
 export async function saveSiteConfigAction(
   input: SaveSiteConfigInput,
 ): Promise<SaveSiteConfigFeedback> {
-  const parsed = siteConfigInputSchema.safeParse(input)
-  if (!parsed.success) {
-    return {
-      status: 'invalid',
-      message: parsed.error.issues[0]?.message ?? 'Check site settings and try again.',
-    }
-  }
-
   return runAdminAction<SiteStore, Exclude<SaveSiteConfigFeedback, AdminActionError>>(
     withAdminSiteStore,
     {
@@ -36,6 +28,13 @@ export async function saveSiteConfigAction(
       errorMessage: 'Could not save site settings. Please try again.',
     },
     async store => {
+      const parsed = siteConfigInputSchema.safeParse(input)
+      if (!parsed.success) {
+        return {
+          status: 'invalid',
+          message: parsed.error.issues[0]?.message ?? 'Check site settings and try again.',
+        }
+      }
       await store.saveConfig(parsed.data)
       const config = await store.getConfig()
       revalidatePath('/', 'layout')
@@ -49,11 +48,6 @@ export async function saveSiteConfigAction(
 }
 
 export async function importSiteConfigAction(source: string): Promise<SaveSiteConfigFeedback> {
-  const parsed = parseSiteConfigBundle(source)
-  if (parsed.status === 'invalid') {
-    return { status: 'invalid', message: parsed.message }
-  }
-
   return runAdminAction<SiteStore, Exclude<SaveSiteConfigFeedback, AdminActionError>>(
     withAdminSiteStore,
     {
@@ -62,6 +56,10 @@ export async function importSiteConfigAction(source: string): Promise<SaveSiteCo
       errorMessage: 'Could not import site settings. Please try again.',
     },
     async store => {
+      const parsed = parseSiteConfigBundle(source)
+      if (parsed.status === 'invalid') {
+        return { status: 'invalid', message: parsed.message }
+      }
       await store.saveConfig(parsed.value)
       const config = await store.getConfig()
       revalidatePath('/', 'layout')

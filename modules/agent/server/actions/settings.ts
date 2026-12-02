@@ -120,15 +120,17 @@ export async function testAgentProviderAction(input: {
   apiKey?: string
 }): Promise<UpstreamModelDiscovery & { signInRequired?: boolean }> {
   const t = getMessages(await getRequestLocale())
-  const parsed = testAgentProviderSchema.safeParse(input)
-  if (!parsed.success) {
-    return {
-      ok: false,
-      models: [],
-      message: parsed.error.issues[0]?.message ?? 'Invalid provider test parameters.',
+  const result = await withAdminAgentDatabase(database => {
+    const parsed = testAgentProviderSchema.safeParse(input)
+    if (!parsed.success) {
+      return {
+        ok: false,
+        models: [] as string[],
+        message: parsed.error.issues[0]?.message ?? 'Invalid provider test parameters.',
+      }
     }
-  }
-  const result = await withAdminAgentDatabase(database => probeAgentProviderModels(database, parsed.data))
+    return probeAgentProviderModels(database, parsed.data)
+  })
   if (!result.authorized) {
     return { ok: false, models: [], message: t.comments.adminRequired, signInRequired: true }
   }

@@ -77,16 +77,22 @@ const saveMermaidSvgsInputSchema = z.object({
 export async function savePostMermaidSvgsAction(
   input: unknown,
 ): Promise<{ status: 'success'; saved: number } | { status: 'error'; message: string; signInRequired?: boolean }> {
-  const parsed = saveMermaidSvgsInputSchema.safeParse(input)
-  if (!parsed.success) {
-    return { status: 'error', message: parsed.error.issues[0]?.message ?? 'Invalid Mermaid SVG payload.' }
-  }
-  const result = await withAdmin(() =>
-    withDatabase(database => savePostMermaidSvgs(database, parsed.data.postId, parsed.data.svgs)),
-  )
+  const result = await withAdmin(async () => {
+    const parsed = saveMermaidSvgsInputSchema.safeParse(input)
+    if (!parsed.success) {
+      return {
+        status: 'error' as const,
+        message: parsed.error.issues[0]?.message ?? 'Invalid Mermaid SVG payload.',
+      }
+    }
+    const saved = await withDatabase(database =>
+      savePostMermaidSvgs(database, parsed.data.postId, parsed.data.svgs),
+    )
+    revalidatePath(routes.post(parsed.data.postId))
+    return { status: 'success' as const, saved }
+  })
   if (!result.authorized) {
     return { status: 'error', message: 'Sign in as admin first.', signInRequired: true }
   }
-  revalidatePath(routes.post(parsed.data.postId))
-  return { status: 'success', saved: result.value }
+  return result.value
 }

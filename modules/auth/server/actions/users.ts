@@ -3,17 +3,17 @@
 import { revalidatePath } from 'next/cache'
 import { routes } from '@/lib/routes'
 import { withDatabase } from '@/lib/server/database'
+import type { ManagedUserSummary } from '../../model'
 import { userControlInputSchema } from '../../model'
 import { withAdmin } from '../admin'
-import { runAdminAction } from '../admin-action'
+import { runAdminAction, type AdminActionError } from '../admin-action'
 import { createUserControlStore } from '../users'
 
-export async function setUserControlStatusAction(input: unknown) {
-  const parsed = userControlInputSchema.safeParse(input)
-  if (!parsed.success) {
-    return { status: 'error' as const, message: 'Invalid user control input.' }
-  }
+export type SetUserControlStatusResult =
+  | { status: 'success'; user: ManagedUserSummary }
+  | AdminActionError
 
+export async function setUserControlStatusAction(input: unknown): Promise<SetUserControlStatusResult> {
   return runAdminAction(
     operation => withAdmin(() => withDatabase(database => operation(createUserControlStore(database)))),
     {
@@ -22,6 +22,10 @@ export async function setUserControlStatusAction(input: unknown) {
       errorMessage: 'Could not update the user status.',
     },
     async (store: ReturnType<typeof createUserControlStore>) => {
+      const parsed = userControlInputSchema.safeParse(input)
+      if (!parsed.success) {
+        return { status: 'error' as const, message: 'Invalid user control input.' }
+      }
       const result = await store.setUserStatus(parsed.data.userId, {
         status: parsed.data.status,
         note: parsed.data.note,

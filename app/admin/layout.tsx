@@ -1,6 +1,4 @@
 import type { Metadata } from 'next'
-import { getAdminSession } from '@/modules/auth/server/auth'
-import { WritingSessionsProvider } from '@/modules/posts/ui/writing-sessions'
 
 export const metadata: Metadata = {
   title: 'Admin',
@@ -8,11 +6,6 @@ export const metadata: Metadata = {
   alternates: { canonical: null },
 }
 
-export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  const adminSession = await getAdminSession()
-  if (!adminSession) {
-    return <>{children}</>
-  }
-
-  return <WritingSessionsProvider>{children}</WritingSessionsProvider>
+export default function AdminRootLayout({ children }: { children: React.ReactNode }) {
+  return <>{children}</>
 }
