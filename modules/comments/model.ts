@@ -63,3 +63,17 @@ export type AdminCommentItem = CommentEntry & {
   postTitle: string | null
   authorStatus: UserControlStatus
 }
+
+export type CommentWebhookSettingsView = {
+  enabled: boolean
+  hasWebhookUrl: boolean
+  webhookUrlMask: string
+  encryptionReady: boolean
+  updatedAt: string | null
+}
+
+export type CommentWebhookSettingsInput = {
+  enabled: boolean
+  webhookUrl?: string
+  clearWebhookUrl?: boolean
+}

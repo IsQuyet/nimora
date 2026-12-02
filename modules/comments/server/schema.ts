@@ -1,4 +1,4 @@
-import { index, pgTable, text, type AnyPgColumn } from 'drizzle-orm/pg-core'
+import { boolean, index, pgTable, text, type AnyPgColumn } from 'drizzle-orm/pg-core'
 import { user } from '@/modules/auth/server/schema'
 import { posts } from '@/modules/posts/server/schema'
 import { COMMENT_STATUSES, type CommentStatus } from '../model'
@@ -22,3 +22,11 @@ export const postComments = pgTable('post_comments', {
   index('post_comments_user_created_idx').on(table.userId, table.createdAt, table.id),
   index('post_comments_parent_idx').on(table.parentId, table.createdAt, table.id),
 ])
+
+export const commentNotificationSettings = pgTable('comment_notification_settings', {
+  key: text('key').primaryKey(),
+  enabled: boolean('enabled').notNull().default(false),
+  encryptedWebhookUrl: text('encrypted_webhook_url').notNull().default(''),
+  webhookUrlMask: text('webhook_url_mask').notNull().default(''),
+  updatedAt: text('updated_at').notNull(),
+})

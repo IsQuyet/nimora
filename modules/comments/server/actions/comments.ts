@@ -17,6 +17,7 @@ import {
   type PublicCommentThread,
 } from '../../model'
 import { createCommentStore, type CreateCommentResult, type UpdateCommentResult } from '../store'
+import { dispatchPendingCommentWebhook } from '../webhook'
 
 export type CommentActionResult =
   | { status: 'success'; threads: PublicCommentThread[]; message?: string }
@@ -96,6 +97,19 @@ export async function createCommentAction(input: {
         isAdmin: authSession.isAdmin,
       })
       revalidateCommentPaths(outcome.comment.postId)
+
+      if (outcome.comment.status === 'pending') {
+        const notificationPayload = {
+          commentId: outcome.comment.id,
+          postId: outcome.comment.postId,
+          authorName: authSession.user.name || 'GitHub member',
+          body: outcome.comment.body,
+          createdAt: outcome.comment.createdAt,
+        }
+        void withDatabase(db => dispatchPendingCommentWebhook(db, notificationPayload)).catch(err => {
+          console.error('[comments:webhook] Failed to dispatch pending comment notification:', err)
+        })
+      }
 
       return {
         status: 'success' as const,

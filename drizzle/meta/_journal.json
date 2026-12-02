@@ -71,6 +71,13 @@
       "when": 1796209170377,
       "tag": "0009_daily_quasar",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796210180315,
+      "tag": "0010_needy_dagger",
+      "breakpoints": true
     }
   ]
 }
