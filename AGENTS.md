@@ -13,7 +13,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 # Nimora 工程协作与架构规范
 
 > 本文件面向在本仓库协作的开发者与 AI Coding Agent，约定稳定不变的代码边界、UI 存放策略与验证方式。
-> 阶段规划与功能演进路线见 [`docs/roadmap.md`](./docs/roadmap.md)，两者职责分离、互不替代。
+> 产品设计哲学与体验准则见 [`docs/design-philosophy.md`](./docs/design-philosophy.md)，阶段规划与功能演进路线见 [`docs/roadmap.md`](./docs/roadmap.md)，三者职责分离、互不替代。
 
 ## 1. 模块分层与依赖边界（由 `eslint.config.mjs` 强校验）
 
