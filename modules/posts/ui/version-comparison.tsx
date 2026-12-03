@@ -347,28 +347,32 @@ export function MarkdownVisualBlockDiff({
           const expanded = expandedFoldIds.includes(hunk.id)
           if (!expanded) {
             return (
-              <button
+              <Button
                 key={hunk.id}
                 type="button"
+                variant="quiet"
+                size="sm"
                 onClick={() => toggleFold(hunk.id)}
-                className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed border-border bg-muted/25 px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
+                className="h-auto w-full rounded-lg border border-dashed border-border bg-muted/25 px-3 py-1.5 text-xs"
               >
                 <ChevronDownIcon className="size-3.5" aria-hidden="true" />
                 <span>{t.posts.diffFoldedBlocks(hunk.count)}</span>
-              </button>
+              </Button>
             )
           }
 
           return (
             <div key={hunk.id} className="space-y-2 rounded-lg border border-border/60 bg-muted/15 p-2">
-              <button
+              <Button
                 type="button"
+                variant="quiet"
+                size="sm"
                 onClick={() => toggleFold(hunk.id)}
-                className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-md py-1 text-xs text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
+                className="h-auto w-full py-1 text-xs"
               >
                 <ChevronUpIcon className="size-3.5" aria-hidden="true" />
                 <span>{t.posts.diffCollapseFolded}</span>
-              </button>
+              </Button>
               {hunk.blocks.map((block, blockIndex) => (
                 <DiffBlockRow
                   key={`${hunk.id}-${blockIndex}`}
@@ -644,14 +648,16 @@ export function GitHubSourceDiff({
                     <tbody key={hunk.id} className="border-t border-border/60 bg-muted/20">
                       <tr>
                         <td colSpan={4} className="p-0">
-                          <button
+                          <Button
                             type="button"
+                            variant="quiet"
+                            size="sm"
                             onClick={() => toggleFold(hunk.id)}
-                            className="flex w-full cursor-pointer items-center justify-center gap-1.5 px-3 py-1.5 font-sans text-xs text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
+                            className="h-auto w-full rounded-none px-3 py-1.5 font-sans text-xs"
                           >
                             <ChevronDownIcon className="size-3.5" aria-hidden="true" />
                             <span>{t.posts.diffFoldedLines(hunk.count)}</span>
-                          </button>
+                          </Button>
                         </td>
                       </tr>
                     </tbody>
@@ -663,14 +669,16 @@ export function GitHubSourceDiff({
                     {!showAllContext && (
                       <tr className="bg-muted/20">
                         <td colSpan={4} className="p-0">
-                          <button
+                          <Button
                             type="button"
+                            variant="quiet"
+                            size="sm"
                             onClick={() => toggleFold(hunk.id)}
-                            className="flex w-full cursor-pointer items-center justify-center gap-1.5 px-3 py-1 font-sans text-xs text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
+                            className="h-auto w-full rounded-none px-3 py-1 font-sans text-xs"
                           >
                             <ChevronUpIcon className="size-3.5" aria-hidden="true" />
                             <span>{t.posts.diffCollapseFolded}</span>
-                          </button>
+                          </Button>
                         </td>
                       </tr>
                     )}
@@ -708,28 +716,32 @@ export function GitHubSourceDiff({
             const expanded = showAllContext || expandedFoldIds.includes(hunk.id)
             if (!expanded) {
               return (
-                <button
+                <Button
                   key={hunk.id}
                   type="button"
+                  variant="quiet"
+                  size="sm"
                   onClick={() => toggleFold(hunk.id)}
-                  className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed border-border bg-muted/25 px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
+                  className="h-auto w-full rounded-lg border border-dashed border-border bg-muted/25 px-3 py-1.5 text-xs"
                 >
                   <ChevronDownIcon className="size-3.5" aria-hidden="true" />
                   <span>{t.posts.diffFoldedLines(hunk.count)}</span>
-                </button>
+                </Button>
               )
             }
             return (
               <div key={hunk.id} className="overflow-hidden rounded-lg border border-border/70">
                 {!showAllContext && (
-                  <button
+                  <Button
                     type="button"
+                    variant="quiet"
+                    size="sm"
                     onClick={() => toggleFold(hunk.id)}
-                    className="flex w-full cursor-pointer items-center justify-center gap-1.5 border-b border-border/60 bg-muted/25 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
+                    className="h-auto w-full rounded-none border-b border-border/60 bg-muted/25 py-1 text-xs"
                   >
                     <ChevronUpIcon className="size-3.5" aria-hidden="true" />
                     <span>{t.posts.diffCollapseFolded}</span>
-                  </button>
+                  </Button>
                 )}
                 <UnifiedSourceDiffRows lines={hunk.unifiedLines} />
               </div>
