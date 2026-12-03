@@ -15,6 +15,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { Button } from '@/components/ui/button'
 import { formatDate, useI18n, type Locale } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import type { PostSummary } from '../model'
@@ -140,55 +141,55 @@ export function AdminPostList({
                       <time dateTime={post.updatedAt}>
                         {t.posts.updatedAt(formatDate(post.updatedAt, locale))}
                       </time>
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 md:justify-end">
-                        <Link
-                          href={routes.admin.postHistory(post.id)}
-                          className="relative z-10 inline-flex items-center gap-1 underline underline-offset-4 transition-colors hover:text-foreground"
-                        >
-                          <HistoryIcon className="size-3.5" aria-hidden="true" />
-                          <span>{t.posts.revisionHistory}</span>
-                        </Link>
-                        <a
-                          href={routes.admin.postExport(post.id)}
-                          download
-                          className="relative z-10 inline-flex items-center gap-1 underline underline-offset-4 transition-colors hover:text-foreground"
-                        >
-                          <DownloadIcon className="size-3.5" aria-hidden="true" />
-                          <span>{t.common.export}</span>
-                        </a>
-                        {post.status !== 'draft' && (
-                          <Link
-                            href={routes.post(post.id)}
-                            className="relative z-10 inline-flex items-center gap-1 underline underline-offset-4 transition-colors hover:text-foreground"
-                          >
-                            <span>{t.posts.viewPublished}</span>
-                            <ExternalLinkIcon className="size-3.5" aria-hidden="true" />
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 md:justify-end">
+                        <Button asChild variant="quiet" size="text" className="relative z-10">
+                          <Link href={routes.admin.postHistory(post.id)}>
+                            <HistoryIcon className="size-3.5" aria-hidden="true" />
+                            <span>{t.posts.revisionHistory}</span>
                           </Link>
+                        </Button>
+                        <Button asChild variant="quiet" size="text" className="relative z-10">
+                          <a href={routes.admin.postExport(post.id)} download>
+                            <DownloadIcon className="size-3.5" aria-hidden="true" />
+                            <span>{t.common.export}</span>
+                          </a>
+                        </Button>
+                        {post.status !== 'draft' && (
+                          <Button asChild variant="quiet" size="text" className="relative z-10">
+                            <Link href={routes.post(post.id)}>
+                              <span>{t.posts.viewPublished}</span>
+                              <ExternalLinkIcon className="size-3.5" aria-hidden="true" />
+                            </Link>
+                          </Button>
                         )}
                         {post.status !== 'draft' && (
-                          <button
+                          <Button
                             type="button"
+                            variant="quiet"
+                            size="text"
                             disabled={isBusy}
                             onClick={() =>
                               setPendingAction({ kind: 'unpublish', id: post.id, title: post.title })
                             }
-                            className="relative z-10 inline-flex cursor-pointer items-center gap-1 underline underline-offset-4 transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                            className="relative z-10"
                           >
                             <ArchiveRestoreIcon className="size-3.5" aria-hidden="true" />
                             <span>{t.posts.unpublishBtn}</span>
-                          </button>
+                          </Button>
                         )}
-                        <button
+                        <Button
                           type="button"
+                          variant="quiet"
+                          size="text"
                           disabled={isBusy}
                           onClick={() =>
                             setPendingAction({ kind: 'delete', id: post.id, title: post.title })
                           }
-                          className="relative z-10 inline-flex cursor-pointer items-center gap-1 underline underline-offset-4 transition-colors hover:text-destructive disabled:cursor-not-allowed disabled:opacity-50"
+                          className="relative z-10 hover:text-destructive"
                         >
                           <Trash2Icon className="size-3.5" aria-hidden="true" />
                           <span>{t.posts.deletePostBtn}</span>
-                        </button>
+                        </Button>
                       </div>
                     </div>
                   </div>
