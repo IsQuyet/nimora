@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { ArrowDownIcon, ArrowUpIcon, ExternalLinkIcon, Loader2Icon, PlusIcon, SaveIcon, Trash2Icon } from 'lucide-react'
 import { MagneticButton } from '@/components/motion/magnetic-button'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useI18n } from '@/lib/i18n'
@@ -159,17 +160,22 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
               <h2 id={`home-section-${section.sectionKey}`} className="text-lg font-medium">
                 {sectionTitles[section.sectionKey]}
               </h2>
-              <label className="flex cursor-pointer select-none items-center gap-2 text-sm text-muted-foreground">
-                <input
-                  type="checkbox"
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id={`home-section-visible-${section.sectionKey}`}
                   checked={section.visible}
-                  onChange={event => updateSection(section.sectionKey, current => ({
+                  onCheckedChange={checked => updateSection(section.sectionKey, current => ({
                     ...current,
-                    visible: event.target.checked,
+                    visible: checked === true,
                   }))}
                 />
-                {t.homeAdmin.showOnHomepage}
-              </label>
+                <Label
+                  htmlFor={`home-section-visible-${section.sectionKey}`}
+                  className="cursor-pointer font-normal text-muted-foreground"
+                >
+                  {t.homeAdmin.showOnHomepage}
+                </Label>
+              </div>
             </div>
             <p className="text-sm text-muted-foreground">{sectionHints[section.sectionKey]}</p>
           </div>
@@ -277,19 +283,24 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
                   </div>
 
                   <div className="flex shrink-0 items-center gap-1.5">
-                    <label className="mr-2 flex cursor-pointer select-none items-center gap-1.5 text-sm text-muted-foreground">
-                      <input
-                        type="checkbox"
+                    <div className="mr-2 flex items-center gap-1.5">
+                      <Checkbox
+                        id={`home-item-visible-${section.sectionKey}-${item.itemId}`}
                         checked={item.visible}
-                        onChange={event => updateSection(section.sectionKey, current => ({
+                        onCheckedChange={checked => updateSection(section.sectionKey, current => ({
                           ...current,
                           items: current.items.map(entry => (
-                            entry.itemId === item.itemId ? { ...entry, visible: event.target.checked } : entry
+                            entry.itemId === item.itemId ? { ...entry, visible: checked === true } : entry
                           )),
                         }))}
                       />
-                      {t.homeAdmin.showEntry}
-                    </label>
+                      <Label
+                        htmlFor={`home-item-visible-${section.sectionKey}-${item.itemId}`}
+                        className="cursor-pointer font-normal text-muted-foreground"
+                      >
+                        {t.homeAdmin.showEntry}
+                      </Label>
+                    </div>
                     <Button
                       type="button"
                       variant="ghost"

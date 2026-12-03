@@ -5,6 +5,7 @@ import { BellIcon, Loader2Icon, SaveIcon, SendIcon, Trash2Icon } from 'lucide-re
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
 import { useI18n } from '@/lib/i18n'
 import type { CommentWebhookSettingsView } from '../model'
 import { saveCommentWebhookSettingsAction, testCommentWebhookAction } from '../server/actions/webhook'
@@ -101,20 +102,19 @@ export function CommentWebhookSettings({
       </div>
 
       <div className="space-y-4 rounded-2xl border p-5">
-        <label className="flex cursor-pointer items-center gap-2.5 text-sm">
-          <input
-            type="checkbox"
+        <div className="flex items-center gap-2.5">
+          <Switch
+            id="comment-webhook-enabled"
             checked={enabled}
-            onChange={event => {
-              setEnabled(event.target.checked)
+            onCheckedChange={checked => {
+              setEnabled(checked)
               setFeedback(null)
             }}
-            className="size-4 accent-primary"
           />
-          <span>
+          <Label htmlFor="comment-webhook-enabled" className="cursor-pointer font-normal">
             {isZh ? '有新待审评论时发送 Webhook 通知' : 'Send webhook notification on new pending comments'}
-          </span>
-        </label>
+          </Label>
+        </div>
 
         <div className="space-y-1.5">
           <Label htmlFor="comment-webhook-url">

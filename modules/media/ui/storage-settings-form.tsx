@@ -8,6 +8,7 @@ import { GitHubBrandIcon } from '@/components/icons/brand-icons'
 import { MagneticButton } from '@/components/motion/magnetic-button'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { routes } from '@/lib/routes'
@@ -249,15 +250,16 @@ export function StorageSettingsForm({ initial }: { initial: MediaStorageSettings
             </div>
 
             <div className="flex items-end pb-2">
-              <label className="flex cursor-pointer items-center gap-2 text-sm text-foreground">
-                <input
-                  type="checkbox"
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id="storage-force-path-style"
                   checked={forcePathStyle}
-                  onChange={event => setForcePathStyle(event.target.checked)}
-                  className="size-4 accent-primary"
+                  onCheckedChange={checked => setForcePathStyle(checked === true)}
                 />
-                <span>{t.mediaAdmin.storageForcePathStyle}</span>
-              </label>
+                <Label htmlFor="storage-force-path-style" className="cursor-pointer font-normal">
+                  {t.mediaAdmin.storageForcePathStyle}
+                </Label>
+              </div>
             </div>
           </div>
         )}
