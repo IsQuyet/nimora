@@ -143,11 +143,17 @@ export function GalleryLightbox({
                   type="button"
                   aria-label={t.gallery.previousPhoto}
                   onClick={goPrev}
-                  className="group/nav absolute inset-y-0 left-0 z-10 flex w-1/5 min-w-16 max-w-36 cursor-pointer items-center justify-start px-2.5 outline-none sm:px-5"
+                  className="group/nav absolute inset-y-0 left-0 z-10 flex w-1/5 min-w-16 max-w-36 cursor-pointer items-center justify-start px-3 outline-none sm:px-6"
                 >
-                  <span className="inline-flex size-11 items-center justify-center rounded-full border border-code-foreground/15 bg-code/70 text-code-foreground backdrop-blur-sm transition-[background-color,transform] duration-150 group-hover/nav:scale-105 group-hover/nav:bg-code-foreground/20 group-focus-visible/nav:outline-2 group-focus-visible/nav:outline-offset-2 group-focus-visible/nav:outline-ring sm:size-12">
-                    <ChevronLeftIcon className="size-5" aria-hidden="true" />
-                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 bg-gradient-to-r from-code-foreground/12 to-transparent opacity-0 transition-opacity duration-200 group-hover/nav:opacity-100 group-focus-visible/nav:opacity-100"
+                  />
+                  <ChevronLeftIcon
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                    className="relative size-7 rounded-md text-code-foreground/45 transition-[color,transform] duration-200 group-hover/nav:-translate-x-1 group-hover/nav:text-code-foreground group-focus-visible/nav:text-code-foreground group-focus-visible/nav:outline-2 group-focus-visible/nav:outline-offset-4 group-focus-visible/nav:outline-ring sm:size-8"
+                  />
                 </button>
               )}
 
@@ -167,11 +173,17 @@ export function GalleryLightbox({
                   type="button"
                   aria-label={t.gallery.nextPhoto}
                   onClick={goNext}
-                  className="group/nav absolute inset-y-0 right-0 z-10 flex w-1/5 min-w-16 max-w-36 cursor-pointer items-center justify-end px-2.5 outline-none sm:px-5"
+                  className="group/nav absolute inset-y-0 right-0 z-10 flex w-1/5 min-w-16 max-w-36 cursor-pointer items-center justify-end px-3 outline-none sm:px-6"
                 >
-                  <span className="inline-flex size-11 items-center justify-center rounded-full border border-code-foreground/15 bg-code/70 text-code-foreground backdrop-blur-sm transition-[background-color,transform] duration-150 group-hover/nav:scale-105 group-hover/nav:bg-code-foreground/20 group-focus-visible/nav:outline-2 group-focus-visible/nav:outline-offset-2 group-focus-visible/nav:outline-ring sm:size-12">
-                    <ChevronRightIcon className="size-5" aria-hidden="true" />
-                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 bg-gradient-to-l from-code-foreground/12 to-transparent opacity-0 transition-opacity duration-200 group-hover/nav:opacity-100 group-focus-visible/nav:opacity-100"
+                  />
+                  <ChevronRightIcon
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                    className="relative size-7 rounded-md text-code-foreground/45 transition-[color,transform] duration-200 group-hover/nav:translate-x-1 group-hover/nav:text-code-foreground group-focus-visible/nav:text-code-foreground group-focus-visible/nav:outline-2 group-focus-visible/nav:outline-offset-4 group-focus-visible/nav:outline-ring sm:size-8"
+                  />
                 </button>
               )}
             </div>
