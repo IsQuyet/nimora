@@ -4,22 +4,25 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
-  颜色按用途命名，核心语义色直接对齐 shadcn/ui Tailwind v4 官方 zinc OKLCH 色板，
-  明暗两套取值只在这里给出。界面代码使用 bg-background、text-muted-foreground 这类角色类名，
-  不直接写色板字面色。
+  颜色按用途命名，明暗两套取值只在这里给出；界面代码统一使用语义角色类名，不写色板字面色。
 
-  background / foreground       页面底色与正文
-  card / popover                成组的容器、浮在页面上方的容器
-  primary                       高强调操作
-  secondary                     普通操作
-  muted / muted-foreground      低强调填充、次要文字
-  accent                        悬停与选中的填充
-  destructive                   错误与危险操作
-  border / input / ring         分隔线、控件边框、焦点轮廓
-  code                          代码块，高亮配色是深色的，明暗主题下都用深色底
-  overlay                       对话框背后的遮罩
+  1) shadcn/ui 官方核心语义角色（Tailwind v4 zinc OKLCH）：
+     background / foreground       页面底色与正文
+     card / popover                成组容器、弹层容器
+     primary                       高强调主操作
+     secondary                     普通次级操作
+     muted / muted-foreground      低强调填充、次要文字
+     accent / accent-foreground    悬停与选中填充、其上文字
+     destructive                   错误与危险操作
+     border / input / ring         分隔线、控件边框、焦点轮廓
+
+  2) Nimora 自定义业务语义角色：
+     diff-add / diff-modify        文章版本对比的新增与修改标记色
+     code / code-foreground        代码块深色底与代码字色（明暗主题均保持深底）
+     overlay                       弹窗与抽屉背后的半透明遮罩
 */
 :root {
+  /* ── shadcn/ui 官方核心语义变量（浅色） ── */
   --radius: 0.625rem;
   --background: oklch(1 0 0);
   --foreground: oklch(0.141 0.005 285.823);
@@ -39,14 +42,17 @@
   --border: oklch(0.92 0.004 286.32);
   --input: oklch(0.92 0.004 286.32);
   --ring: oklch(0.705 0.015 286.067);
-  --diff-add: var(--color-emerald-700);
-  --diff-modify: var(--color-amber-600);
-  --code: oklch(0.21 0.006 285.885);
-  --code-foreground: oklch(0.92 0.004 286.32);
-  --overlay: oklch(0 0 0 / 50%);
+
+  /* ── Nimora 自定义业务语义变量（浅色） ── */
+  --diff-add: var(--color-emerald-700);       /* 版本对比：新增行 */
+  --diff-modify: var(--color-amber-600);      /* 版本对比：修改行 */
+  --code: oklch(0.21 0.006 285.885);          /* 代码块底色（明暗共用深底） */
+  --code-foreground: oklch(0.92 0.004 286.32); /* 代码块前景文字 */
+  --overlay: oklch(0 0 0 / 50%);              /* 弹窗/抽屉背景遮罩 */
 }
 
 .dark {
+  /* ── shadcn/ui 官方核心语义变量（深色） ── */
   --background: oklch(0.141 0.005 285.823);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.21 0.006 285.885);
@@ -65,16 +71,17 @@
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.552 0.016 285.938);
-  --diff-add: var(--color-emerald-400);
-  --diff-modify: var(--color-amber-400);
-  --overlay: oklch(0 0 0 / 60%);
+
+  /* ── Nimora 自定义业务语义变量（深色；--code / --code-foreground 沿用 :root 深底） ── */
+  --diff-add: var(--color-emerald-400);       /* 版本对比：新增行 */
+  --diff-modify: var(--color-amber-400);      /* 版本对比：修改行 */
+  --overlay: oklch(0 0 0 / 60%);              /* 弹窗/抽屉背景遮罩 */
 }
 
 /*
-  OKLCH 品牌强调色（当 html 挂载 data-accent="hue" 与 --accent-hue 时启用）：
-  保持背景、正文、前景色、代码块与危险色纯中性（文字与图标绝不染彩，杜绝深色荧光感）；
-  色相驱动 --primary / --ring，--accent 仅在悬停/选中底面保留极克制的微弱冷暖呼应，
-  借助 OKLCH 恒定感知亮度在 0–360° 任意色相与明暗模式下保持稳定对比度。
+  Nimora OKLCH 色相驱动强调色（当 html 挂载 data-accent="hue" 与 --accent-hue 时启用）：
+  - 仅驱动底面/焦点角色（--primary、--accent、--ring）；
+  - 前景文字与图标（--primary-foreground、--accent-foreground）严格保持纯中性，不进入色相驱动。
 */
 [data-accent='neutral'] {
   --primary: oklch(0.21 0.006 285.885);
@@ -96,7 +103,7 @@
 [data-accent='hue'] {
   --primary: oklch(0.46 0.14 var(--accent-hue, 250));
   --primary-foreground: oklch(0.985 0 0);
-  --accent: oklch(0.962 0.01 var(--accent-hue, 250));
+  --accent: oklch(0.955 0.022 var(--accent-hue, 250));
   --accent-foreground: oklch(0.21 0.006 285.885);
   --ring: oklch(0.52 0.13 var(--accent-hue, 250));
 }
@@ -105,7 +112,7 @@
 .dark [data-accent='hue'] {
   --primary: oklch(0.75 0.13 var(--accent-hue, 250));
   --primary-foreground: oklch(0.141 0.005 285.823);
-  --accent: oklch(0.274 0.014 var(--accent-hue, 250));
+  --accent: oklch(0.24 0.032 var(--accent-hue, 250));
   --accent-foreground: oklch(0.985 0 0);
   --ring: oklch(0.72 0.13 var(--accent-hue, 250));
 }
@@ -234,6 +241,7 @@ html[data-reduced-motion='reduce'] *::after {
   --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
   --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
+  /* ── shadcn/ui 官方核心语义颜色映射 ── */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -249,11 +257,13 @@ html[data-reduced-motion='reduce'] *::after {
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
-  --color-diff-add: var(--diff-add);
-  --color-diff-modify: var(--diff-modify);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+
+  /* ── Nimora 自定义业务语义颜色映射 ── */
+  --color-diff-add: var(--diff-add);
+  --color-diff-modify: var(--diff-modify);
   --color-code: var(--code);
   --color-code-foreground: var(--code-foreground);
   --color-overlay: var(--overlay);
