@@ -5,7 +5,6 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { BookOpenIcon, ImagesIcon, MenuIcon, SettingsIcon, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Separator } from '@/components/ui/separator'
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
@@ -92,7 +91,7 @@ export function NavigationDrawer({
           <MenuIcon />
         </Button>
       </SheetTrigger>
-      <SheetContent className="overflow-y-auto">
+      <SheetContent className="w-80 max-w-[88vw] overflow-y-auto">
         <SheetTitle>{title}</SheetTitle>
         <SheetDescription className="sr-only">{t.nav.siteSections}</SheetDescription>
         <nav aria-label={t.nav.allSections} className="flex flex-col gap-1">
@@ -119,13 +118,12 @@ export function NavigationDrawer({
         {open && (
           <section
             aria-label={t.nav.preferences}
-            className="mt-auto space-y-3 rounded-xl border border-border bg-muted/30 p-3.5 md:hidden"
+            className="mt-auto space-y-4 rounded-xl border border-border/80 bg-muted/25 p-3.5 md:hidden"
           >
-            <div className="flex items-center gap-2 text-xs font-medium text-foreground">
-              <SettingsIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
+            <div className="flex items-center gap-2 border-b border-border/60 pb-2.5 text-sm font-medium text-foreground">
+              <SettingsIcon className="size-4 text-muted-foreground" aria-hidden="true" />
               <span>{t.nav.preferences}</span>
             </div>
-            <Separator />
             <PreferencesPanel defaultAccent={defaultAccent} />
           </section>
         )}

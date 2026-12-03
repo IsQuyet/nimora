@@ -52,12 +52,14 @@ test('桌面端唯一 ⚙️ 偏好浮层与移动端抽屉底部直出偏好区
   // 切换语言后整页切至中文 I18nProvider，重新打开 ⚙️ 偏好设置验证语言已持久化为简体中文
   await expect(header.getByRole('button', { name: '偏好设置', exact: true })).toBeVisible()
   await header.getByRole('button', { name: '偏好设置', exact: true }).click()
-  await expect(page.getByRole('combobox', { name: '语言切换', exact: true })).toContainText('简体中文')
+  await expect(page.getByRole('combobox', { name: '语言', exact: true })).toContainText('简体中文')
+  await expect(page.getByRole('button', { name: '恢复默认: 语言', exact: true })).toBeVisible()
 
   // 1b. 明暗主题与强调色彼此隔离，独立生效并持久化
-  const themeGroup = page.getByRole('radiogroup', { name: '主题切换' })
+  const themeGroup = page.getByRole('radiogroup', { name: '主题' })
   await themeGroup.getByRole('radio', { name: '深色', exact: true }).click()
   await expect(page.locator('html')).toHaveClass(/dark/)
+  await expect(page.getByRole('button', { name: '恢复默认: 主题', exact: true })).toBeVisible()
 
   const hueSlider = page.getByRole('slider', { name: '强调色色相角度' })
   await hueSlider.fill('205')
@@ -67,6 +69,7 @@ test('桌面端唯一 ⚙️ 偏好浮层与移动端抽屉底部直出偏好区
   const motionGroup = page.getByRole('radiogroup', { name: '减弱动效' })
   await motionGroup.getByRole('radio', { name: '开启', exact: true }).click()
   await expect(page.locator('html')).toHaveAttribute('data-reduced-motion', 'reduce')
+  await expect(page.getByRole('button', { name: '恢复默认: 减弱动效', exact: true })).toBeVisible()
 
   await page.reload()
   await expect(page.locator('html')).toHaveClass(/dark/)
@@ -74,7 +77,7 @@ test('桌面端唯一 ⚙️ 偏好浮层与移动端抽屉底部直出偏好区
   await expect(page.locator('html')).toHaveAttribute('data-reduced-motion', 'reduce')
 
   await header.getByRole('button', { name: '偏好设置', exact: true }).click()
-  await expect(page.getByRole('radiogroup', { name: '主题切换' }).getByRole('radio', { name: '深色', exact: true })).toBeChecked()
+  await expect(page.getByRole('radiogroup', { name: '主题' }).getByRole('radio', { name: '深色', exact: true })).toBeChecked()
   await expect(page.getByRole('radiogroup', { name: '减弱动效' }).getByRole('radio', { name: '开启', exact: true })).toBeChecked()
   await page.keyboard.press('Escape')
 
@@ -86,8 +89,8 @@ test('桌面端唯一 ⚙️ 偏好浮层与移动端抽屉底部直出偏好区
   const drawer = page.getByRole('dialog')
   const prefSection = drawer.getByRole('region', { name: '偏好设置' })
   await expect(prefSection).toBeVisible()
-  await expect(prefSection.getByRole('combobox', { name: '语言切换', exact: true })).toBeVisible()
-  await expect(prefSection.getByRole('radiogroup', { name: '主题切换' })).toBeVisible()
+  await expect(prefSection.getByRole('combobox', { name: '语言', exact: true })).toBeVisible()
+  await expect(prefSection.getByRole('radiogroup', { name: '主题' })).toBeVisible()
   await expect(prefSection.getByRole('slider', { name: '强调色色相角度' })).toBeVisible()
   await expect(prefSection.getByRole('radiogroup', { name: '减弱动效' })).toBeVisible()
 

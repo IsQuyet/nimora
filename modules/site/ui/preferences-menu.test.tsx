@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { I18nProvider } from '@/lib/i18n'
 import { REDUCED_MOTION_STORAGE_KEY } from '@/lib/motion-preference'
@@ -6,12 +6,15 @@ import { ACCENT_STORAGE_KEY } from '@/lib/theme-accent'
 import { PreferencesMenu } from './preferences-menu'
 import { NavigationDrawer } from './site-navigation'
 
-const setTheme = vi.fn()
+let currentTheme = 'system'
+const setTheme = vi.fn((next: string) => {
+  currentTheme = next
+})
 const routerRefresh = vi.fn()
 const setLocalePreferenceAction = vi.fn(async (_preference: string) => ({ preference: _preference }))
 
 vi.mock('next-themes', () => ({
-  useTheme: () => ({ theme: 'system', setTheme }),
+  useTheme: () => ({ theme: currentTheme, setTheme }),
 }))
 
 vi.mock('next/navigation', () => ({
@@ -25,7 +28,8 @@ vi.mock('@/lib/i18n/actions', () => ({
 
 describe('PreferencesMenu 与移动端抽屉偏好设置', () => {
   beforeEach(() => {
-    setTheme.mockReset()
+    currentTheme = 'system'
+    setTheme.mockClear()
     routerRefresh.mockReset()
     setLocalePreferenceAction.mockClear()
     window.localStorage.clear()
@@ -34,27 +38,36 @@ describe('PreferencesMenu 与移动端抽屉偏好设置', () => {
     delete document.documentElement.dataset.reducedMotion
   })
 
-  it('桌面端收口为唯一 ⚙️ 浮层，内部隔离展示语言下拉、明暗主题、OKLCH 强调色与减弱动效 4 项', () => {
+  it('桌面端收口为无角标 ⚙️ 浮层，4 项偏好均带图标与一致重置按钮并独立生效', async () => {
+    currentTheme = 'dark'
     render(
-      <I18nProvider locale="zh" preference="auto">
+      <I18nProvider locale="zh" preference="zh">
         <PreferencesMenu defaultAccent={{ mode: 'hue', hue: 250 }} />
       </I18nProvider>,
     )
 
-    // 关闭状态下不挂载偏好面板 DOM
+    // 关闭状态下不挂载偏好面板 DOM，且齿轮按钮无额外圆点角标
     expect(screen.queryByRole('slider', { name: '强调色色相角度' })).toBeNull()
 
     const trigger = screen.getByRole('button', { name: '偏好设置' })
     expect(trigger.querySelector('svg.lucide-settings')).not.toBeNull()
+    expect(trigger.querySelector('span')).toBeNull()
     fireEvent.click(trigger)
 
-    // 1. 语言采用单行 Select 下拉触发器（非横向双按钮）
-    expect(screen.getByRole('combobox', { name: '语言切换' })).toBeDefined()
+    // 1. 语言采用单行 Select 下拉触发器，偏离默认时提供恢复默认按钮
+    expect(screen.getByRole('combobox', { name: '语言' })).toBeDefined()
+    fireEvent.click(screen.getByRole('button', { name: '恢复默认: 语言' }))
+    await waitFor(() => {
+      expect(setLocalePreferenceAction).toHaveBeenCalledWith('auto')
+      expect(routerRefresh).toHaveBeenCalledTimes(1)
+    })
 
-    // 2. 明暗主题独立三态单选
-    const themeGroup = screen.getByRole('radiogroup', { name: '主题切换' })
-    fireEvent.click(within(themeGroup).getByRole('radio', { name: '深色' }))
-    expect(setTheme).toHaveBeenCalledWith('dark')
+    // 2. 明暗主题独立三态单选 + 恢复默认按钮
+    const themeGroup = screen.getByRole('radiogroup', { name: '主题' })
+    fireEvent.click(within(themeGroup).getByRole('radio', { name: '浅色' }))
+    expect(setTheme).toHaveBeenCalledWith('light')
+    fireEvent.click(screen.getByRole('button', { name: '恢复默认: 主题' }))
+    expect(setTheme).toHaveBeenCalledWith('system')
 
     // 3. OKLCH 强调色滑块 + 纯中性圆形钮 + 恢复站点默认
     const slider = screen.getByRole('slider', { name: '强调色色相角度' }) as HTMLInputElement
@@ -69,11 +82,15 @@ describe('PreferencesMenu 与移动端抽屉偏好设置', () => {
     expect(window.localStorage.getItem(ACCENT_STORAGE_KEY)).toBeNull()
     expect(document.documentElement.style.getPropertyValue('--accent-hue')).toBe('250')
 
-    // 4. 减弱动效三态切换持久化到本地并同步文档属性
+    // 4. 减弱动效三态切换持久化到本地 + 恢复默认按钮
     const motionGroup = screen.getByRole('radiogroup', { name: '减弱动效' })
     fireEvent.click(within(motionGroup).getByRole('radio', { name: '开启' }))
     expect(window.localStorage.getItem(REDUCED_MOTION_STORAGE_KEY)).toBe('reduce')
     expect(document.documentElement.dataset.reducedMotion).toBe('reduce')
+
+    fireEvent.click(screen.getByRole('button', { name: '恢复默认: 减弱动效' }))
+    expect(window.localStorage.getItem(REDUCED_MOTION_STORAGE_KEY)).toBeNull()
+    expect(document.documentElement.dataset.reducedMotion).toBeUndefined()
   })
 
   it('移动端左侧抽屉关闭时不挂载偏好控件，展开后在底部清晰边界区直接平铺 4 项同源控件', () => {
