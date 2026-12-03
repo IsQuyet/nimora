@@ -26,7 +26,8 @@
 | [`ui/dialog.tsx`](./ui/dialog.tsx) | shadcn `dialog`（随 `@ai-elements/model-selector` 引入） | 遮罩改用语义变量 `bg-overlay`（替代 `bg-black/50`），右上角关闭按钮复用 `Button variant="ghost" size="icon"` 补足 `size-9` 热区与焦点环，`cn` 导入统一收口为 `@/lib/utils` |
 | [`ui/command.tsx`](./ui/command.tsx)、[`ui/select.tsx`](./ui/select.tsx)、[`ui/input-group.tsx`](./ui/input-group.tsx)、[`ui/textarea.tsx`](./ui/textarea.tsx) | 原版 shadcn 原语 | 统一列表项圆角（`rounded-lg`）、`cursor-pointer` 与 `SelectTrigger` hover 反馈；`Textarea` 补齐 `selection:bg-primary`；`InputGroupAddon` 支持点击聚焦内嵌 `textarea`；`cn` 导入统一改为 `@/lib/utils` |
 | [`ui/sonner.tsx`](./ui/sonner.tsx) | shadcn `sonner` | 保持上游原版行为，自动跟随 `next-themes` 主题并使用站点语义变量（`--popover`、`--popover-foreground`、`--border`、`--radius`） |
-| 其余原版 shadcn 原语 | `alert`、`badge`、`button-group`、`card`、`checkbox`、`collapsible`、`hover-card`、`input`、`label`、`popover`、`separator`、`skeleton`、`spinner`、`switch`、`toggle`、`toggle-group`、`tooltip` | 保持上游原版行为；`cn` 导入统一改为 `@/lib/utils`，`badge` 危险态改用语义 `text-background`，`skeleton` 改用中性 `bg-muted`，`checkbox` / `switch` 补齐 `cursor-pointer` |
+| [`ui/toggle.tsx`](./ui/toggle.tsx)、[`ui/toggle-group.tsx`](./ui/toggle-group.tsx) | 原版 shadcn 原语 | 新增站点 `segmented` 变体（浅灰底槽 + 纸底选中卡默认光标 + 未选悬停强调色），统一承接偏好设置与版本对比分段切换 |
+| 其余原版 shadcn 原语 | `alert`、`badge`、`button-group`、`card`、`checkbox`、`collapsible`、`hover-card`、`input`、`label`、`popover`、`separator`、`skeleton`、`spinner`、`switch`、`tooltip` | 保持上游原版行为；`cn` 导入统一改为 `@/lib/utils`，`badge` 危险态改用语义 `text-background`，`skeleton` 改用中性 `bg-muted`，`checkbox` / `switch` 补齐 `cursor-pointer` |
 
 ---
 
@@ -50,4 +51,4 @@
 
 - **动效原语（`components/motion/`）**：`animated-background`（支持键盘 `focus` 联动、事件透传与 `fullWidth`）、`magnetic` / `magnetic-button`（细指针与非减弱动效保护下的轻度磁吸按钮封装）、`morphing-dialog`（支持 `tabIndex={0}` 与标准关闭热区）、`scroll-progress`、`spotlight`、`text-effect`、`text-loop`、`text-morph`（源自模板与 Motion-Primitives 体系，已适配语义颜色与滚动容器时序）。
 - **品牌图标（`components/icons/`）**：[`icons/brand-icons.tsx`](./icons/brand-icons.tsx)（基于 Simple Icons v11.15.0 / v16.39.0 CC0 路径封装的品牌、AI 厂商与社交平台 SVG 图标）。
-- **自写基础控件（`components/primitives/`）**：[`primitives/field.tsx`](./primitives/field.tsx)（`Input`、`Textarea`、`Label` 统一样式包装，与 `ui/input` 对齐焦点环与 `select-none`）、[`primitives/segmented-control.tsx`](./primitives/segmented-control.tsx)（通用分段单选切换原语，选中态为干净纸底卡片、未选中态悬停对齐按钮 `hover:bg-accent hover:text-accent-foreground` 与 `fill / inline` 两种布局）。
+- **自写基础控件（`components/primitives/`）**：[`primitives/field.tsx`](./primitives/field.tsx)（`Input`、`Textarea`、`Label` 统一样式包装，与 `ui/input` 对齐焦点环与 `select-none`）。

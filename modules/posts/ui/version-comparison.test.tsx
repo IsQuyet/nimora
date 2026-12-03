@@ -36,7 +36,7 @@ describe('Markdown 发布版本对照', () => {
     render(<MarkdownComparison published={published} compared={compared} />)
     const comparison = screen.getByRole('region', { name: 'Rendered version comparison' })
 
-    expect(within(comparison).getByRole('button', { name: 'Diff' }).getAttribute('aria-pressed')).toBe('true')
+    expect(within(comparison).getByRole('radio', { name: 'Diff' }).getAttribute('aria-checked')).toBe('true')
     const meta = within(comparison).getByRole('region', { name: 'Metadata changes' })
     expect(meta.textContent).toContain('Published')
     expect(meta.textContent).toContain('Current')
@@ -52,7 +52,7 @@ describe('Markdown 发布版本对照', () => {
     render(<MarkdownComparison published={published} compared={compared} />)
     const comparison = screen.getByRole('region', { name: 'Rendered version comparison' })
 
-    fireEvent.click(within(comparison).getByRole('button', { name: 'Rendered' }))
+    fireEvent.click(within(comparison).getByRole('radio', { name: 'Rendered' }))
     const before = within(comparison).getByRole('article', { name: 'Published version' })
     const after = within(comparison).getByRole('article', { name: 'Current editor text' })
 
@@ -184,7 +184,7 @@ describe('Markdown 发布版本对照', () => {
     )
 
     const comparison = screen.getByRole('region', { name: 'Rendered version comparison' })
-    expect(within(comparison).getByRole('button', { name: 'Source Diff' }).getAttribute('aria-pressed')).toBe('true')
+    expect(within(comparison).getByRole('radio', { name: 'Source Diff' }).getAttribute('aria-checked')).toBe('true')
     const splitTable = within(comparison).getByRole('table', { name: 'Source Diff' })
     expect(splitTable.querySelectorAll('[data-diff-side="left"][data-diff-kind="add"]')).toHaveLength(0)
     expect(splitTable.querySelectorAll('[data-diff-side="right"][data-diff-kind="remove"]')).toHaveLength(0)

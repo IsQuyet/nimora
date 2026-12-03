@@ -2,8 +2,8 @@
 
 import type { CSSProperties } from 'react'
 import { RotateCcwIcon } from 'lucide-react'
-import { SegmentedControl } from '@/components/primitives/segmented-control'
 import { Button } from '@/components/ui/button'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useI18n } from '@/lib/i18n'
 import {
   DEFAULT_BRAND_HUE,
@@ -63,14 +63,23 @@ export function AccentPaletteControls({
 
   const controlBar = (
     <div className="flex h-9 items-center gap-2.5 rounded-lg bg-muted/60 p-1 pr-3">
-      {/* 与主题 / 减弱动效共用 SegmentedControl 原语（按文案自适应宽度，避免英文拉宽挤占色带） */}
-      <SegmentedControl
-        layout="inline"
-        ariaLabel={t.nav.accentModeLabel}
-        options={modeOptions}
+      {/* 复用官方 shadcn ToggleGroup segmented 变体（按文案自适应宽度，避免英文拉宽挤占色带） */}
+      <ToggleGroup
+        type="single"
+        variant="segmented"
+        aria-label={t.nav.accentModeLabel}
         value={value.mode}
-        onValueChange={handleModeSelect}
-      />
+        onValueChange={next => {
+          if (next === 'neutral' || next === 'hue') handleModeSelect(next)
+        }}
+        className="h-7 shrink-0 gap-0.5 bg-transparent p-0"
+      >
+        {modeOptions.map(({ value: optionValue, label }) => (
+          <ToggleGroupItem key={optionValue} value={optionValue}>
+            <span>{label}</span>
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
 
       {/* 细条预览颜色带：中性态显示随明暗主题适配的中性色且只读；色相态显示彩虹带 + 柔和中性圆点 */}
       <div className="relative flex h-7 min-w-0 flex-1 items-center">

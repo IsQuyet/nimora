@@ -16,7 +16,6 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useTheme } from 'next-themes'
-import { SegmentedControl, type SegmentedOption } from '@/components/primitives/segmented-control'
 import { Button } from '@/components/ui/button'
 import {
   Select,
@@ -25,6 +24,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { LOCALE_META, SUPPORTED_LOCALES, useI18n, type LocalePreference } from '@/lib/i18n'
 import { setLocalePreferenceAction } from '@/lib/i18n/actions'
 import {
@@ -245,13 +245,21 @@ export function PreferencesPanel({
     | 'system'
     | 'light'
     | 'dark'
-  const themes: ReadonlyArray<SegmentedOption<'system' | 'light' | 'dark'>> = [
+  const themes: ReadonlyArray<{
+    value: 'system' | 'light' | 'dark'
+    label: string
+    icon: LucideIcon
+  }> = [
     { value: 'system', label: t.nav.themeSystem, icon: MonitorIcon },
     { value: 'light', label: t.nav.themeLight, icon: SunIcon },
     { value: 'dark', label: t.nav.themeDark, icon: MoonIcon },
   ]
 
-  const motionOptions: ReadonlyArray<SegmentedOption<ReducedMotionPreference>> = [
+  const motionOptions: ReadonlyArray<{
+    value: ReducedMotionPreference
+    label: string
+    icon: LucideIcon
+  }> = [
     { value: 'system', label: t.nav.motionSystem, icon: MonitorIcon },
     { value: 'reduce', label: t.nav.motionReduce, icon: CheckIcon },
     { value: 'normal', label: t.nav.motionNormal, icon: XIcon },
@@ -311,12 +319,23 @@ export function PreferencesPanel({
           />
         }
       >
-        <SegmentedControl
-          ariaLabel={t.nav.theme}
-          options={themes}
+        <ToggleGroup
+          type="single"
+          variant="segmented"
+          aria-label={t.nav.theme}
           value={currentTheme}
-          onValueChange={setTheme}
-        />
+          onValueChange={next => {
+            if (next) setTheme(next)
+          }}
+          className="grid w-full grid-cols-3"
+        >
+          {themes.map(({ value: optionValue, label, icon: Icon }) => (
+            <ToggleGroupItem key={optionValue} value={optionValue}>
+              <Icon aria-hidden="true" />
+              <span className="truncate">{label}</span>
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
       </PreferenceSection>
 
       {/* 3. OKLCH 强调色：两态分段（中性 | 色相）+ 细条预览颜色带 */}
@@ -354,12 +373,25 @@ export function PreferencesPanel({
           />
         }
       >
-        <SegmentedControl
-          ariaLabel={t.nav.reducedMotion}
-          options={motionOptions}
+        <ToggleGroup
+          type="single"
+          variant="segmented"
+          aria-label={t.nav.reducedMotion}
           value={reducedMotion}
-          onValueChange={handleReducedMotionChange}
-        />
+          onValueChange={next => {
+            if (next === 'system' || next === 'reduce' || next === 'normal') {
+              handleReducedMotionChange(next)
+            }
+          }}
+          className="grid w-full grid-cols-3"
+        >
+          {motionOptions.map(({ value: optionValue, label, icon: Icon }) => (
+            <ToggleGroupItem key={optionValue} value={optionValue}>
+              <Icon aria-hidden="true" />
+              <span className="truncate">{label}</span>
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
       </PreferenceSection>
     </div>
   )

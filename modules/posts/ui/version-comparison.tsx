@@ -10,6 +10,7 @@ import {
   PlusIcon,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useI18n } from '@/lib/i18n'
 import {
   computeGitHubSourceDiff,
@@ -1032,42 +1033,27 @@ export function MarkdownComparison({
 
         <div className="flex flex-wrap items-center gap-2">
           {baselinePanelProps && (
-            <div
-              role="group"
+            <ToggleGroup
+              type="single"
+              variant="segmented"
               aria-label={t.posts.viewModeLabel}
-              className="inline-flex items-center rounded-full border border-border bg-muted/40 p-0.5"
+              value={viewMode}
+              onValueChange={next => {
+                if (next === 'source' || next === 'diff' || next === 'rendered') {
+                  setViewMode(next)
+                }
+              }}
             >
-              <Button
-                type="button"
-                size="sm"
-                variant={viewMode === 'source' ? 'default' : 'ghost'}
-                aria-pressed={viewMode === 'source'}
-                onClick={() => setViewMode('source')}
-                className="h-7 px-3 text-xs"
-              >
+              <ToggleGroupItem value="source" className="px-3 text-xs">
                 {t.posts.sourceDiffViewMode}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={viewMode === 'diff' ? 'default' : 'ghost'}
-                aria-pressed={viewMode === 'diff'}
-                onClick={() => setViewMode('diff')}
-                className="h-7 px-3 text-xs"
-              >
+              </ToggleGroupItem>
+              <ToggleGroupItem value="diff" className="px-3 text-xs">
                 {t.posts.diffViewMode}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={viewMode === 'rendered' ? 'default' : 'ghost'}
-                aria-pressed={viewMode === 'rendered'}
-                onClick={() => setViewMode('rendered')}
-                className="h-7 px-3 text-xs"
-              >
+              </ToggleGroupItem>
+              <ToggleGroupItem value="rendered" className="px-3 text-xs">
                 {t.posts.renderedViewMode}
-              </Button>
-            </div>
+              </ToggleGroupItem>
+            </ToggleGroup>
           )}
           {action}
         </div>
