@@ -280,13 +280,15 @@ function ToolCallCard({
           </span>
         </div>
         {(part.input !== undefined || part.state === 'output-available') && (
-          <button
+          <Button
             type="button"
+            variant="quiet"
+            size="text"
             onClick={() => setExpanded(prev => !prev)}
-            className="min-h-7 px-1 text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+            className="text-xs"
           >
             {expanded ? t.agent.hideDetails : t.agent.details}
-          </button>
+          </Button>
         )}
       </div>
 
@@ -510,14 +512,16 @@ function PendingAttachmentList() {
               <FileTextIcon className="size-4 text-muted-foreground" />
             )}
             <span className="max-w-40 truncate text-foreground">{file.filename || file.mediaType}</span>
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon-sm"
               aria-label={t.agent.removeAttachment(file.filename || 'attachment')}
               onClick={() => attachments.remove(file.id)}
-              className="inline-flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="-my-0.5 text-muted-foreground"
             >
-              <XIcon className="size-3.5" />
-            </button>
+              <XIcon className="size-3.5" aria-hidden="true" />
+            </Button>
           </li>
         ))}
       </ul>
@@ -876,15 +880,17 @@ function AgentWorkspaceInner({
                         {t.agent.messageCount(item.messageCount)}
                       </p>
                     </button>
-                    <button
+                    <Button
                       type="button"
+                      variant="quiet"
+                      size="icon-sm"
                       aria-label={t.agent.deleteConversation(item.title)}
                       disabled={isBusy || deletingConversationId === item.id}
                       onClick={() => setPendingDeleteConversation({ id: item.id, title: item.title })}
-                      className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground opacity-70 transition-all outline-offset-2 outline-ring hover:bg-muted hover:text-destructive hover:opacity-100 focus-visible:outline-2"
+                      className="opacity-70 hover:text-destructive hover:opacity-100"
                     >
-                      <Trash2Icon className="size-4" />
-                    </button>
+                      <Trash2Icon className="size-4" aria-hidden="true" />
+                    </Button>
                   </li>
                 )
               })}
@@ -1200,14 +1206,16 @@ function AgentWorkspaceInner({
                 <SparklesIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
                 {t.agent.selectedExcerptLabel}
               </span>
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon-sm"
                 aria-label={t.agent.clearSelectedExcerpt}
                 onClick={() => onClearPendingSelection?.()}
-                className="inline-flex size-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                className="-my-1 -mr-1.5 text-muted-foreground"
               >
                 <XIcon className="size-3.5" aria-hidden="true" />
-              </button>
+              </Button>
             </div>
             <blockquote className="line-clamp-3 border-l-2 border-border pl-2.5 text-muted-foreground whitespace-pre-wrap">
               {pendingSelection.text}

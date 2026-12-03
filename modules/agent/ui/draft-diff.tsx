@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { Button } from '@/components/ui/button'
 import { useI18n } from '@/lib/i18n'
 import { computeSemanticBlockDiff } from '@/modules/markdown/semantic-diff'
 
@@ -61,13 +62,15 @@ export function DraftApprovalPreview({
             <span className="font-mono text-xs text-muted-foreground">
               {t.agent.diffLineStats(addedTotal, removedTotal)}
             </span>
-            <button
+            <Button
               type="button"
+              variant="quiet"
+              size="text"
               onClick={() => setExplicitViewMode(viewMode === 'diff' ? 'full' : 'diff')}
-              className="text-foreground underline underline-offset-4"
+              className="text-xs text-foreground"
             >
               {viewMode === 'diff' ? t.agent.diffShowFullBody : t.agent.diffShowDiff}
-            </button>
+            </Button>
           </div>
         )}
       </div>
