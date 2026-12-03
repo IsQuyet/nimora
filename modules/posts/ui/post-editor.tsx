@@ -536,7 +536,7 @@ export function PostEditor({
                 )}
                 <div className="flex flex-wrap gap-2">
                   {snapshot.conflict?.current && (
-                    <Button type="button" onClick={() => { void session.useServer() }}>
+                    <Button type="button" variant="outline" onClick={() => { void session.useServer() }}>
                       <RotateCcwIcon />
                       {t.posts.useServerDraft}
                     </Button>
@@ -560,7 +560,7 @@ export function PostEditor({
                   <pre className="max-h-64 overflow-auto whitespace-pre-wrap text-xs">{pending.content.body}</pre>
                 </details>
                 <div className="flex flex-wrap gap-2">
-                  <Button type="button" onClick={() => { void session.checkServer() }}>
+                  <Button type="button" variant="outline" onClick={() => { void session.checkServer() }}>
                     <RefreshCwIcon />
                     {t.posts.checkPreviousOp}
                   </Button>

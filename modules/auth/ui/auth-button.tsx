@@ -63,7 +63,13 @@ export function AuthButton({
 
   return (
     <div className="flex flex-col items-start gap-3">
-      <MagneticButton type="button" onClick={handleClick} disabled={pending} aria-busy={pending}>
+      <MagneticButton
+        type="button"
+        variant={isSignIn ? 'default' : 'outline'}
+        onClick={handleClick}
+        disabled={pending}
+        aria-busy={pending}
+      >
         {pending ? (
           <Loader2Icon className="animate-spin" aria-hidden="true" />
         ) : isSignIn ? (

@@ -71,7 +71,7 @@ export function NavigationDrawer({
   // 视口放宽至桌面端（>= md）且抽屉按钮已隐藏时自动关闭抽屉，避免移动端偏好区残留。
   useEffect(() => {
     if (!open || !everythingPinned || typeof window.matchMedia !== 'function') return
-    const desktopQuery = window.matchMedia('(min-width: 768px)')
+    const desktopQuery = window.matchMedia('(min-width: 52.5rem)')
     const onChange = (event: MediaQueryListEvent) => {
       if (event.matches) setOpen(false)
     }
