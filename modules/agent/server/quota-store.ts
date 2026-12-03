@@ -1,5 +1,6 @@
 import { and, desc, eq, sql } from 'drizzle-orm'
 import type { AppDatabase } from '@/lib/server/database'
+import { UserFacingError } from '@/lib/server/user-facing-error'
 import {
   agentQuotaPolicyInputSchema,
   agentWritingMemoryInputSchema,
@@ -95,7 +96,11 @@ export async function saveAgentWritingMemory(
   rawContent: string,
 ): Promise<string> {
   const normalized = rawContent.replaceAll('\r\n', '\n').trim()
-  const parsed = agentWritingMemoryInputSchema.parse(normalized)
+  const parsedResult = agentWritingMemoryInputSchema.safeParse(normalized)
+  if (!parsedResult.success) {
+    throw new UserFacingError(parsedResult.error.issues[0]?.message ?? '请检查写作记忆内容后再试。')
+  }
+  const parsed = parsedResult.data
   const now = new Date().toISOString()
 
   const [saved] = await database
@@ -128,15 +133,19 @@ export async function saveAgentQuotaPolicy(
   database: AppDatabase,
   input: AgentQuotaPolicyInput,
 ): Promise<AgentQuotaPolicy> {
-  const parsed = agentQuotaPolicyInputSchema.parse({
+  const parsedResult = agentQuotaPolicyInputSchema.safeParse({
     cooldownSeconds: 0,
     ...input,
   })
+  if (!parsedResult.success) {
+    throw new UserFacingError(parsedResult.error.issues[0]?.message ?? '请检查公开 AI 配额策略后再试。')
+  }
+  const parsed = parsedResult.data
 
   if (parsed.publicChatEnabled) {
     const publicModelCount = await countEnabledPublicModels(database)
     if (publicModelCount === 0) {
-      throw new Error('公开模型池暂无已启用模型，无法开启公开对话。请先在模型列表中将至少一个模型设为公开。')
+      throw new UserFacingError('公开模型池暂无已启用模型，无法开启公开对话。请先在模型列表中将至少一个模型设为公开。')
     }
   }
 
@@ -252,7 +261,7 @@ export async function blockPublicIp(
 ): Promise<AgentBlockedIpSummary> {
   const normalized = ip.trim().toLowerCase()
   if (!normalized || normalized === 'unknown' || !/^[0-9a-f:.]{3,64}$/.test(normalized)) {
-    throw new Error('请输入合法的 IPv4 或 IPv6 地址。')
+    throw new UserFacingError('请输入合法的 IPv4 或 IPv6 地址。')
   }
   const now = new Date().toISOString()
   const cleanReason = reason.trim().slice(0, 200)
@@ -312,7 +321,7 @@ export async function resetTodayPublicUsage(
   if (options?.reenable) {
     const publicModelCount = await countEnabledPublicModels(database)
     if (publicModelCount === 0) {
-      throw new Error('公开模型池暂无已启用模型，无法重新合闸开启公开对话。')
+      throw new UserFacingError('公开模型池暂无已启用模型，无法重新合闸开启公开对话。')
     }
   }
 

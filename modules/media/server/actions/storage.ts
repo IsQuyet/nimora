@@ -4,6 +4,7 @@ import { getMessages } from '@/lib/i18n'
 import { getRequestLocale } from '@/lib/i18n/server'
 import { withDatabase, type AppDatabase } from '@/lib/server/database'
 import { revalidateStorageSettingsMutation } from '@/lib/server/revalidate'
+import { extractSafeErrorMessage } from '@/lib/server/user-facing-error'
 import { runAdminAction } from '@/modules/auth/server/admin-action'
 import { withAdmin } from '@/modules/auth/server/admin'
 import type { MediaStorageSettingsInput, MediaStorageSettingsView } from '../../model'
@@ -38,10 +39,14 @@ export async function saveMediaStorageSettingsAction(
         revalidateStorageSettingsMutation()
         return { status: 'success' as const, settings }
       } catch (error) {
-        return {
-          status: 'error' as const,
-          message: error instanceof Error ? error.message : t.common.tryAgain,
+        const safeMessage = extractSafeErrorMessage(error)
+        if (safeMessage) {
+          return {
+            status: 'error' as const,
+            message: safeMessage,
+          }
         }
+        throw error
       }
     },
   )

@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { getAuthSecretPath } from '@/lib/server/data-paths'
 import { resolvePlatformEnvironment } from '@/lib/server/platform'
+import { UserFacingError } from '@/lib/server/user-facing-error'
 import {
   computeSecretKeyId,
   decryptSecret,
@@ -21,7 +22,7 @@ export function getAuthSecret() {
 
   try {
     const secret = readFileSync(getAuthSecretPath(), 'utf8').trim()
-    if (!secret) throw new Error('会话密钥文件为空，请检查持久化目录。')
+    if (!secret) throw new UserFacingError('会话密钥文件为空，请检查持久化目录。')
 
     return secret
   } catch (error) {
@@ -68,7 +69,7 @@ export function encryptStoredSecret(
   options: { aad?: string } = {},
 ): string {
   if (!masterSecret) {
-    throw new Error('缺少 AUTH_SECRET，无法加密保存凭据。')
+    throw new UserFacingError('缺少 AUTH_SECRET，无法加密保存凭据。')
   }
   return encryptSecret(plaintext, masterSecret, context, options)
 }
@@ -92,7 +93,7 @@ export function decryptStoredSecret(
   options: { aad?: string } = {},
 ): string {
   if (!masterSecret) {
-    throw new Error('缺少 AUTH_SECRET，无法解密已保存的凭据。')
+    throw new UserFacingError('缺少 AUTH_SECRET，无法解密已保存的凭据。')
   }
   return decryptSecret(ciphertext, masterSecret, context, {
     ...options,

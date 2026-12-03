@@ -1,6 +1,6 @@
 import { unstable_rethrow } from 'next/navigation'
 import { withAdmin } from '@/modules/auth/server/admin'
-import { getSiteUrl } from '@/lib/server/site-config'
+import { hasAllowedOrigin } from '@/lib/server/request-guards'
 import { isDatabaseConfigured } from '@/lib/server/platform'
 import { mediaUploadResponseSchema, MAX_MEDIA_UPLOAD_BYTES } from '@/modules/media/model'
 import { prepareMediaUpload } from '@/modules/media/server/upload'
@@ -98,15 +98,7 @@ async function acceptUpload(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const origin = request.headers.get('origin')
-    if (!origin) return jsonError('This upload request is not allowed.', 403)
-    let requestOrigin: URL
-    try {
-      requestOrigin = new URL(origin)
-    } catch {
-      return jsonError('This upload request is not allowed.', 403)
-    }
-    if (requestOrigin.origin !== getSiteUrl().origin) return jsonError('This upload request is not allowed.', 403)
+    if (!hasAllowedOrigin(request)) return jsonError('This upload request is not allowed.', 403)
     if (!isDatabaseConfigured()) return jsonError('Database (DATABASE_URL) is not configured.', 503)
     const upload = await withAdmin(async () => {
       if (!(await hasConfiguredMediaStorage())) {

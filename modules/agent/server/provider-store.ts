@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import type { LanguageModel } from 'ai'
 import { and, asc, desc, eq } from 'drizzle-orm'
 import type { AppDatabase } from '@/lib/server/database'
+import { UserFacingError } from '@/lib/server/user-facing-error'
 import {
   decryptStoredSecret,
   encryptStoredSecret,
@@ -166,7 +167,11 @@ export async function saveAgentProvider(
   rawInput: unknown,
   options: { masterSecret?: string | null } = {},
 ): Promise<AgentProviderPublic> {
-  const parsed = agentProviderInputSchema.parse(rawInput)
+  const parsedResult = agentProviderInputSchema.safeParse(rawInput)
+  if (!parsedResult.success) {
+    throw new UserFacingError(parsedResult.error.issues[0]?.message ?? '请检查供应商配置后再试。')
+  }
+  const parsed = parsedResult.data
   const now = new Date().toISOString()
 
   if (parsed.id) {
@@ -176,7 +181,7 @@ export async function saveAgentProvider(
       .where(eq(agentProviders.id, parsed.id))
       .limit(1)
     if (!existing) {
-      throw new Error('找不到要更新的 AI 供应商。')
+      throw new UserFacingError('找不到要更新的 AI 供应商。')
     }
 
     const nextKey = parsed.apiKey?.trim() || ''
@@ -211,7 +216,7 @@ export async function saveAgentProvider(
 
   const apiKey = parsed.apiKey?.trim() || ''
   if (!apiKey) {
-    throw new Error('新增 AI 供应商时必须填写 API Key。')
+    throw new UserFacingError('新增 AI 供应商时必须填写 API Key。')
   }
 
   const providerId = randomUUID()
@@ -307,14 +312,18 @@ export async function saveAgentModel(
   database: AppDatabase,
   rawInput: unknown,
 ): Promise<AgentModelConfig> {
-  const parsed = agentModelInputSchema.parse(rawInput)
+  const parsedResult = agentModelInputSchema.safeParse(rawInput)
+  if (!parsedResult.success) {
+    throw new UserFacingError(parsedResult.error.issues[0]?.message ?? '请检查模型配置后再试。')
+  }
+  const parsed = parsedResult.data
   const [provider] = await database
     .select()
     .from(agentProviders)
     .where(eq(agentProviders.id, parsed.providerId))
     .limit(1)
   if (!provider) {
-    throw new Error('关联的 AI 供应商不存在。')
+    throw new UserFacingError('关联的 AI 供应商不存在。')
   }
 
   const label = parsed.label.trim() || parsed.modelId
@@ -385,7 +394,7 @@ export async function saveAgentModel(
   const all = await listModelConfigs(database)
   const match = all.find(item => item.id === savedId) ?? all.find(item => item.providerId === parsed.providerId && item.modelId === parsed.modelId)
   if (!match) {
-    throw new Error('保存模型配置失败。')
+    throw new UserFacingError('保存模型配置失败。')
   }
   return match
 }
@@ -403,7 +412,7 @@ export async function importAgentModelsForProvider(
     .from(agentProviders)
     .where(eq(agentProviders.id, providerId))
     .limit(1)
-  if (!provider) throw new Error('关联的 AI 供应商不存在。')
+  if (!provider) throw new UserFacingError('关联的 AI 供应商不存在。')
 
   const now = new Date().toISOString()
   await database.transaction(async transaction => {

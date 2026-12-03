@@ -5,6 +5,7 @@ import { getMessages } from '@/lib/i18n'
 import { getRequestLocale } from '@/lib/i18n/server'
 import { withDatabase, type AppDatabase } from '@/lib/server/database'
 import { revalidateAgentSettingsMutation } from '@/lib/server/revalidate'
+import { extractSafeErrorMessage, UserFacingError } from '@/lib/server/user-facing-error'
 import { runAdminAction } from '@/modules/auth/server/admin-action'
 import { withAdmin } from '@/modules/auth/server/admin'
 import {
@@ -77,10 +78,14 @@ async function runAgentMutation<Success extends { status: 'success' }>(
         revalidateAgentPaths()
         return outcome
       } catch (error) {
-        return {
-          status: 'error' as const,
-          message: error instanceof Error ? error.message : t.common.tryAgain,
+        const safeMessage = extractSafeErrorMessage(error)
+        if (safeMessage) {
+          return {
+            status: 'error' as const,
+            message: safeMessage,
+          }
         }
+        throw error
       }
     },
   )
@@ -96,10 +101,14 @@ export async function saveAgentProviderAction(
   })
 }
 
+const uuidParamSchema = z.string().uuid()
+
 export async function deleteAgentProviderAction(providerId: string): Promise<AgentSettingsActionResult> {
   const t = getMessages(await getRequestLocale())
   return runAgentMutation('[agent:settings] Failed to delete AI provider:', async database => {
-    await deleteAgentProvider(database, providerId)
+    const parsedId = uuidParamSchema.safeParse(providerId)
+    if (!parsedId.success) throw new UserFacingError(t.common.operationFailed)
+    await deleteAgentProvider(database, parsedId.data)
     const settings = await getAgentSettingsData(database)
     return { status: 'success' as const, settings, message: t.agentSettings.providerDeleted }
   })
@@ -142,7 +151,11 @@ export async function importAgentModelsAction(input: {
 }): Promise<AgentSettingsActionResult> {
   const t = getMessages(await getRequestLocale())
   return runAgentMutation('[agent:settings] Failed to import AI models:', async database => {
-    await importAgentModelsForProvider(database, input.providerId, input.modelIds)
+    const parsedId = uuidParamSchema.safeParse(input?.providerId)
+    if (!parsedId.success || !Array.isArray(input?.modelIds)) {
+      throw new UserFacingError(t.common.operationFailed)
+    }
+    await importAgentModelsForProvider(database, parsedId.data, input.modelIds)
     const settings = await getAgentSettingsData(database)
     return { status: 'success' as const, settings, message: t.agentSettings.modelsImported }
   })
@@ -159,7 +172,9 @@ export async function saveAgentModelAction(input: AgentModelInput): Promise<Save
 export async function setDefaultAgentModelAction(modelId: string): Promise<AgentSettingsActionResult> {
   const t = getMessages(await getRequestLocale())
   return runAgentMutation('[agent:settings] Failed to update default AI model:', async database => {
-    await setDefaultAgentModel(database, modelId)
+    const parsedId = uuidParamSchema.safeParse(modelId)
+    if (!parsedId.success) throw new UserFacingError(t.common.operationFailed)
+    await setDefaultAgentModel(database, parsedId.data)
     const settings = await getAgentSettingsData(database)
     return { status: 'success' as const, settings, message: t.agentSettings.defaultModelSet }
   })
@@ -168,7 +183,9 @@ export async function setDefaultAgentModelAction(modelId: string): Promise<Agent
 export async function deleteAgentModelAction(modelId: string): Promise<AgentSettingsActionResult> {
   const t = getMessages(await getRequestLocale())
   return runAgentMutation('[agent:settings] Failed to delete AI model:', async database => {
-    await deleteAgentModel(database, modelId)
+    const parsedId = uuidParamSchema.safeParse(modelId)
+    if (!parsedId.success) throw new UserFacingError(t.common.operationFailed)
+    await deleteAgentModel(database, parsedId.data)
     const settings = await getAgentSettingsData(database)
     return { status: 'success' as const, settings, message: t.agentSettings.modelRemoved }
   })
@@ -236,7 +253,7 @@ export async function reencryptStoredSecretsAction(): Promise<AgentSettingsActio
     const result = await reencryptAllStoredSecrets(database)
     const settings = await getAgentSettingsData(database)
     if (result.failed > 0) {
-      throw new Error(
+      throw new UserFacingError(
         `已重加密 ${result.reencrypted} 条，但有 ${result.failed} 条密文解密失败（请确认 AUTH_SECRET_PREVIOUS 包含对应的历史主密钥）。`,
       )
     }

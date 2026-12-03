@@ -197,10 +197,9 @@ export async function getAdminAgentSettingsPageData(): Promise<
 > {
   const result = await withAdmin(async () => {
     const database = await getSharedDatabase()
-    const [settings, users] = await Promise.all([
-      getAgentSettingsData(database),
-      createUserControlStore(database).listUsers(),
-    ])
+    // PGlite 共享连接需串行查询以避免驱动并发警告
+    const settings = await getAgentSettingsData(database)
+    const users = await createUserControlStore(database).listUsers()
     return { ...settings, users }
   })
   if (!result.authorized) redirect(routes.admin.login)

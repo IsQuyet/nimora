@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm'
 import type { AppDatabase } from '@/lib/server/database'
 import { validateOutboundEndpointUrl } from '@/lib/server/outbound-url'
 import { resolvePlatformEnvironment } from '@/lib/server/platform'
+import { UserFacingError } from '@/lib/server/user-facing-error'
 import {
   decryptStoredSecret,
   encryptStoredSecret,
@@ -103,10 +104,14 @@ export async function saveMediaStorageSettings(
   rawInput: unknown,
   options: { masterSecret?: string | null } = {},
 ): Promise<MediaStorageSettingsView> {
-  const parsed = mediaStorageSettingsInputSchema.parse(rawInput)
+  const parsedResult = mediaStorageSettingsInputSchema.safeParse(rawInput)
+  if (!parsedResult.success) {
+    throw new UserFacingError(parsedResult.error.issues[0]?.message ?? '请检查对象存储配置后再试。')
+  }
+  const parsed = parsedResult.data
   const platform = resolvePlatformEnvironment()
   if (parsed.mode === 'local' && !platform.hasPersistentDisk) {
-    throw new Error('无持久化本地磁盘环境（serverless）仅支持配置 S3 / R2 对象存储。')
+    throw new UserFacingError('无持久化本地磁盘环境（serverless）仅支持配置 S3 / R2 对象存储。')
   }
 
   const existing = await getRow(database)
@@ -123,7 +128,7 @@ export async function saveMediaStorageSettings(
     )
     secretAccessKeyMask = maskSecret(newSecret)
   } else if (parsed.mode === 's3' && !encryptedSecretAccessKey) {
-    throw new Error('首次配置 S3 / R2 时必须填写 Secret Access Key。')
+    throw new UserFacingError('首次配置 S3 / R2 时必须填写 Secret Access Key。')
   }
 
   const now = new Date().toISOString()

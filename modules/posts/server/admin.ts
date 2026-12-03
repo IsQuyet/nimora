@@ -30,7 +30,9 @@ export async function getAdminDraft(id: string) {
 
 export async function getAdminDraftWithPublished(id: string) {
   const result = await withAdminPostStore(async store => {
-    const [draft, published] = await Promise.all([store.getDraft(id), store.getPublishedPost(id)])
+    // PGlite 共享连接需串行查询以避免驱动并发警告
+    const draft = await store.getDraft(id)
+    const published = await store.getPublishedPost(id)
     return draft ? { draft, published } : null
   })
   if (!result.authorized) redirect(routes.admin.login)
