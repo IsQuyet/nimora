@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import { SegmentedControl, type SegmentedOption } from '@/components/primitives/segmented-control'
+import { Button } from '@/components/ui/button'
 import {
   Select,
   SelectContent,
@@ -136,16 +137,18 @@ function ResetButton({
 }) {
   if (!visible) return null
   return (
-    <button
+    <Button
       type="button"
+      variant="ghost"
+      size="icon-sm"
       disabled={disabled}
       aria-label={label}
       title={label}
       onClick={onClick}
-      className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
+      className="-my-1 -mr-1.5 text-muted-foreground"
     >
       <RotateCcwIcon className="size-3.5" aria-hidden="true" />
-    </button>
+    </Button>
   )
 }
 

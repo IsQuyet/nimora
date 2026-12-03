@@ -3,6 +3,7 @@
 import type { CSSProperties } from 'react'
 import { RotateCcwIcon } from 'lucide-react'
 import { SegmentedControl } from '@/components/primitives/segmented-control'
+import { Button } from '@/components/ui/button'
 import { useI18n } from '@/lib/i18n'
 import {
   DEFAULT_BRAND_HUE,
@@ -120,15 +121,17 @@ export function AccentPaletteControls({
       <div className="flex h-6 items-center justify-between gap-2">
         <span className="text-[13px] font-medium text-foreground">{t.nav.accentColor}</span>
         {onReset && hasOverride && (
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon-sm"
             aria-label={t.nav.accentResetSiteDefault}
             title={t.nav.accentResetSiteDefault}
             onClick={onReset}
-            className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            className="-my-1 -mr-1.5 text-muted-foreground"
           >
             <RotateCcwIcon className="size-3.5" aria-hidden="true" />
-          </button>
+          </Button>
         )}
       </div>
       {controlBar}
