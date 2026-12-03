@@ -27,7 +27,7 @@ async function measureArticle(page: Page, mode: 'read' | 'edit'): Promise<Sectio
     const aside = document.querySelector('aside')
     const sidebarOverflow = aside ? aside.scrollHeight > aside.clientHeight + 2 : false
 
-    const headings = Array.from(prose.querySelectorAll('h2, h3')).map(el => ({
+    const headings = Array.from(prose.querySelectorAll('h2:not(.sr-only), h3:not(.sr-only)')).map(el => ({
       tag: el.tagName.toLowerCase(),
       id: el.id,
       text: (el.textContent ?? '').replace(/#$/, '').trim(),
@@ -44,7 +44,7 @@ async function measureArticle(page: Page, mode: 'read' | 'edit'): Promise<Sectio
       ['blockMath', currentMode === 'edit' ? 'div[data-type="block-math"]' : '.katex-display'],
       ['mermaid', currentMode === 'edit' ? '[data-node-view-wrapper] figure' : 'figure[aria-label="Mermaid diagram"]'],
       ['hr', 'hr'],
-      ['footnotes', currentMode === 'edit' ? '[data-footnote-definition]' : 'section[data-footnotes]'],
+      ['footnotes', currentMode === 'edit' ? '.node-footnoteDefinition' : 'section[data-footnotes]'],
     ]
 
     const blocks: SectionMetrics['blocks'] = []
@@ -118,24 +118,25 @@ test('阅读态与就地编辑态全篇逐块布局零跳动审计', async ({ pa
   expect(Math.abs(editMetrics.proseTop - readMetrics.proseTop)).toBeLessThanOrEqual(1)
   expect(editMetrics.sidebarOverflow).toBe(false)
 
-  // 2. 从首节跨过「流程图（Mermaid）」一直到「脚注」共 15 个章节（覆盖标题、段落、链接、引用、5 类提示块、普通列表、任务清单、表格、代码块、块级公式与 Mermaid 图表卡片）累计纵向偏移 ≤ 2px
-  const footnotesHeadingIndex = readMetrics.headings.findIndex(heading => heading.text.includes('脚注'))
-  expect(footnotesHeadingIndex).toBeGreaterThanOrEqual(14)
-  for (let i = 0; i <= footnotesHeadingIndex; i += 1) {
+  // 2. 全篇全部 18 个章节（覆盖标题、段落、链接、引用、5 类提示块、列表、任务清单、表格、代码块、块级公式、Mermaid 图表、脚注、分隔线、图片等）累计纵向偏移 ≤ 2px
+  expect(readMetrics.headings.length).toBeGreaterThanOrEqual(18)
+  expect(editMetrics.headings.length).toBe(readMetrics.headings.length)
+  for (let i = 0; i < readMetrics.headings.length; i += 1) {
     const r = readMetrics.headings[i]
     const e = editMetrics.headings[i]
     expect(e?.text, `heading[${i}]`).toBe(r.text)
     expect(Math.abs(e.top - r.top), `heading "${r.text}" cumulative dy`).toBeLessThanOrEqual(2)
   }
 
-  // 3. 逐块校验提示卡片、任务清单、表格、块级公式、Mermaid 图表与全部代码块卡片高度/坐标零偏移（≤ 1px）
-  for (const kind of ['alert', 'taskList', 'table', 'blockMath', 'mermaid'] as const) {
+  // 3. 逐块校验提示卡片、任务清单、表格、块级公式、Mermaid 图表、文末脚注区与全部代码块卡片高度/坐标零偏移
+  for (const kind of ['alert', 'taskList', 'table', 'blockMath', 'mermaid', 'footnotes'] as const) {
     const readBlocks = readMetrics.blocks.filter(block => block.kind === kind)
     expect(readBlocks.length, `${kind} count`).toBeGreaterThan(0)
+    const tolerance = kind === 'footnotes' ? 2 : 1
     for (const rb of readBlocks) {
       const eb = editMetrics.blocks.find(block => block.kind === kind && block.index === rb.index)
       expect(eb, `${kind}[${rb.index}] in edit`).toBeDefined()
-      expect(Math.abs(eb!.height - rb.height), `${kind}[${rb.index}] height`).toBeLessThanOrEqual(1)
+      expect(Math.abs(eb!.height - rb.height), `${kind}[${rb.index}] height`).toBeLessThanOrEqual(tolerance)
       expect(Math.abs(eb!.left - rb.left), `${kind}[${rb.index}] left`).toBeLessThanOrEqual(1)
       expect(Math.abs(eb!.width - rb.width), `${kind}[${rb.index}] width`).toBeLessThanOrEqual(1)
     }

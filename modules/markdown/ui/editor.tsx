@@ -84,8 +84,37 @@ type MathEditTarget = {
   left: number
 }
 
+type FootnoteEditTarget = {
+  refPos: number
+  originalIdentifier: string
+  identifier: string
+  definitionPos: number | null
+  body: string
+  top: number
+  left: number
+}
+
 const MATH_POPOVER_WIDTH = 416
 const MATH_POPOVER_HEIGHT = 92
+const FOOTNOTE_POPOVER_HEIGHT = 132
+
+function computeAnchoredPopoverPosition(
+  anchor: { left: number; top: number; bottom: number },
+  height: number,
+): { top: number; left: number } {
+  const vw = typeof window !== 'undefined' ? window.innerWidth : 1024
+  const vh = typeof window !== 'undefined' ? window.innerHeight : 768
+  const width = Math.min(MATH_POPOVER_WIDTH, Math.max(240, vw - 24))
+  const left = Math.max(12, Math.min(anchor.left, Math.max(12, vw - width - 12)))
+  const preferBelow = anchor.bottom + 8
+  const fitsBelow = preferBelow + height <= vh - 12
+  const flipAbove = anchor.top - height - 8
+  const top =
+    fitsBelow || flipAbove < 12
+      ? Math.max(12, Math.min(preferBelow, Math.max(12, vh - height - 12)))
+      : flipAbove
+  return { top, left }
+}
 
 function isCompactTouchViewport(): boolean {
   if (typeof window === 'undefined') return false
@@ -100,18 +129,7 @@ function computeMathPopoverPosition(anchor: { left: number; top: number; bottom:
   top: number
   left: number
 } {
-  const vw = typeof window !== 'undefined' ? window.innerWidth : 1024
-  const vh = typeof window !== 'undefined' ? window.innerHeight : 768
-  const width = Math.min(MATH_POPOVER_WIDTH, Math.max(240, vw - 24))
-  const left = Math.max(12, Math.min(anchor.left, Math.max(12, vw - width - 12)))
-  const preferBelow = anchor.bottom + 8
-  const fitsBelow = preferBelow + MATH_POPOVER_HEIGHT <= vh - 12
-  const flipAbove = anchor.top - MATH_POPOVER_HEIGHT - 8
-  const top =
-    fitsBelow || flipAbove < 12
-      ? Math.max(12, Math.min(preferBelow, Math.max(12, vh - MATH_POPOVER_HEIGHT - 12)))
-      : flipAbove
-  return { top, left }
+  return computeAnchoredPopoverPosition(anchor, MATH_POPOVER_HEIGHT)
 }
 
 type MarkdownEditorProps = {
@@ -366,6 +384,44 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
   const [mathTarget, setMathTarget] = useState<MathEditTarget | null>(null)
   const mathPopoverRef = useRef<HTMLDivElement>(null)
   const mathInputRef = useRef<HTMLInputElement>(null)
+  const [footnoteTarget, setFootnoteTarget] = useState<FootnoteEditTarget | null>(null)
+  const footnotePopoverRef = useRef<HTMLDivElement>(null)
+  const footnoteBodyInputRef = useRef<HTMLInputElement>(null)
+
+  const openFootnotePopover = useCallback(
+    ({ pos, identifier, anchor }: { pos: number; identifier: string; anchor: HTMLElement }) => {
+      const activeEditor = editorRef.current
+      let definitionPos: number | null = null
+      let body = ''
+      if (activeEditor && !activeEditor.isDestroyed) {
+        activeEditor.state.doc.descendants((node, nodePos) => {
+          if (node.type.name === 'footnoteDefinition' && String(node.attrs.identifier ?? '') === identifier) {
+            definitionPos = nodePos
+            body = node.textContent
+            return false
+          }
+          return undefined
+        })
+      }
+      const rect = anchor.getBoundingClientRect()
+      const anchorBox =
+        rect.width > 0 || rect.height > 0
+          ? { left: rect.left, top: rect.top, bottom: rect.bottom }
+          : { left: 24, top: 80, bottom: 112 }
+      const { top, left } = computeAnchoredPopoverPosition(anchorBox, FOOTNOTE_POPOVER_HEIGHT)
+      setMathTarget(null)
+      setFootnoteTarget({
+        refPos: pos,
+        originalIdentifier: identifier,
+        identifier,
+        definitionPos,
+        body,
+        top,
+        left,
+      })
+    },
+    [],
+  )
 
   const openMathPopover = useCallback((kind: 'inlineMath' | 'blockMath', pos: number, latex: string) => {
     const activeEditor = editorRef.current
@@ -387,8 +443,27 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       }
     }
     const { top, left } = computeMathPopoverPosition(anchor)
+    setFootnoteTarget(null)
     setMathTarget({ kind, pos, latex, top, left })
   }, [])
+
+  useEffect(() => {
+    if (!footnoteTarget) return
+    const frame = window.requestAnimationFrame(() => {
+      footnoteBodyInputRef.current?.focus()
+    })
+    function handleOutsidePointer(event: MouseEvent) {
+      const target = event.target as HTMLElement | null
+      if (target && footnotePopoverRef.current?.contains(target)) return
+      if (target?.closest('[data-footnote-ref]')) return
+      setFootnoteTarget(null)
+    }
+    document.addEventListener('mousedown', handleOutsidePointer)
+    return () => {
+      window.cancelAnimationFrame(frame)
+      document.removeEventListener('mousedown', handleOutsidePointer)
+    }
+  }, [footnoteTarget])
 
   useEffect(() => {
     if (!mathTarget) return
@@ -518,7 +593,9 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         },
       }),
       GithubAlert,
-      FootnoteRef,
+      FootnoteRef.configure({
+        onEdit: openFootnotePopover,
+      }),
       FootnoteDefinition,
       AnchoredImage.configure({
         onDisallowedImage: notifyDisallowedImage,
@@ -923,6 +1000,91 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       editor.chain().focus().deleteBlockMath({ pos: mathTarget.pos }).run()
     }
     setMathTarget(null)
+  }
+
+  function applyFootnoteEdit() {
+    if (!editor || !footnoteTarget) return
+    const nextId = footnoteTarget.identifier.replace(/[^a-zA-Z0-9_-]/g, '') || '1'
+    const nextBody = footnoteTarget.body.trim()
+    const { state, view } = editor
+    const { schema } = state
+    const tr = state.tr
+
+    const refNode = tr.doc.nodeAt(footnoteTarget.refPos)
+    if (refNode && refNode.type.name === 'footnoteRef' && String(refNode.attrs.identifier ?? '') !== nextId) {
+      tr.setNodeMarkup(footnoteTarget.refPos, undefined, { ...refNode.attrs, identifier: nextId })
+    }
+
+    // 寻找对应脚注定义：优先复用原标识符（当仅此一处引用被改名时同步更名），否则匹配目标标识符
+    let targetDefPos: number | null = null
+    let targetDefOldText = ''
+    let otherRefsUsingOriginal = false
+    if (nextId !== footnoteTarget.originalIdentifier) {
+      tr.doc.descendants((node, pos) => {
+        if (
+          node.type.name === 'footnoteRef'
+          && pos !== footnoteTarget.refPos
+          && String(node.attrs.identifier ?? '') === footnoteTarget.originalIdentifier
+        ) {
+          otherRefsUsingOriginal = true
+          return false
+        }
+        return undefined
+      })
+    }
+
+    tr.doc.descendants((node, pos) => {
+      if (node.type.name !== 'footnoteDefinition') return undefined
+      const idAttr = String(node.attrs.identifier ?? '')
+      if (idAttr === nextId) {
+        targetDefPos = pos
+        targetDefOldText = node.textContent
+        return false
+      }
+      if (!otherRefsUsingOriginal && idAttr === footnoteTarget.originalIdentifier && targetDefPos === null) {
+        targetDefPos = pos
+        targetDefOldText = node.textContent
+      }
+      return undefined
+    })
+
+    const paragraphType = schema.nodes.paragraph
+    const defType = schema.nodes.footnoteDefinition
+    if (targetDefPos !== null && paragraphType) {
+      const defNode = tr.doc.nodeAt(targetDefPos)
+      if (defNode && defNode.type.name === 'footnoteDefinition') {
+        if (String(defNode.attrs.identifier ?? '') !== nextId) {
+          tr.setNodeMarkup(targetDefPos, undefined, { ...defNode.attrs, identifier: nextId })
+        }
+        if (targetDefOldText.trim() !== nextBody) {
+          const para = nextBody ? paragraphType.create(null, schema.text(nextBody)) : paragraphType.create()
+          tr.replaceWith(targetDefPos + 1, targetDefPos + defNode.nodeSize - 1, para)
+        }
+      }
+    } else if (nextBody && defType && paragraphType) {
+      const newDef = defType.create(
+        { identifier: nextId },
+        paragraphType.create(null, schema.text(nextBody)),
+      )
+      tr.insert(tr.doc.content.size, newDef)
+    }
+
+    if (tr.docChanged) {
+      view.dispatch(tr.scrollIntoView())
+    }
+    view.focus()
+    setFootnoteTarget(null)
+  }
+
+  function deleteFootnoteRef() {
+    if (!editor || !footnoteTarget) return
+    const { state, view } = editor
+    const refNode = state.doc.nodeAt(footnoteTarget.refPos)
+    if (refNode && refNode.type.name === 'footnoteRef') {
+      view.dispatch(state.tr.delete(footnoteTarget.refPos, footnoteTarget.refPos + refNode.nodeSize))
+      view.focus()
+    }
+    setFootnoteTarget(null)
   }
 
   const isInline = variant === 'inline' || chromeless
@@ -1379,6 +1541,86 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
               variant="ghost"
               aria-label={t.editor.cancelBtn}
               onClick={() => setMathTarget(null)}
+            >
+              <XIcon />
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {footnoteTarget && (
+        <div
+          ref={footnotePopoverRef}
+          role="dialog"
+          aria-label={t.editor.editFootnoteTitle}
+          style={{ top: footnoteTarget.top, left: footnoteTarget.left }}
+          className="fixed z-50 w-[min(26rem,calc(100vw-24px))] space-y-2 rounded-xl border border-border bg-popover p-2.5 text-xs text-popover-foreground shadow-lg"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-medium text-foreground">{t.editor.editFootnoteTitle}</span>
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              aria-label={t.common.delete}
+              title={t.common.delete}
+              className="size-6 text-destructive hover:text-destructive"
+              onClick={deleteFootnoteRef}
+            >
+              <Trash2Icon className="size-3.5" />
+            </Button>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <label htmlFor={`${id}-fn-id`} className="shrink-0 font-mono text-muted-foreground">
+              {t.editor.footnoteIdLabel}
+            </label>
+            <Input
+              id={`${id}-fn-id`}
+              value={footnoteTarget.identifier}
+              onChange={event =>
+                setFootnoteTarget(prev => (prev ? { ...prev, identifier: event.target.value } : null))
+              }
+              onKeyDown={event => {
+                if (event.key === 'Enter') {
+                  event.preventDefault()
+                  applyFootnoteEdit()
+                } else if (event.key === 'Escape') {
+                  event.preventDefault()
+                  setFootnoteTarget(null)
+                }
+              }}
+              className="h-8 w-24 shrink-0 font-mono text-xs"
+            />
+            <Input
+              ref={footnoteBodyInputRef}
+              id={`${id}-fn-body`}
+              aria-label={t.editor.footnoteBodyPlaceholder}
+              value={footnoteTarget.body}
+              onChange={event =>
+                setFootnoteTarget(prev => (prev ? { ...prev, body: event.target.value } : null))
+              }
+              onKeyDown={event => {
+                if (event.key === 'Enter') {
+                  event.preventDefault()
+                  applyFootnoteEdit()
+                } else if (event.key === 'Escape') {
+                  event.preventDefault()
+                  setFootnoteTarget(null)
+                }
+              }}
+              placeholder={t.editor.footnoteBodyPlaceholder}
+              className="h-8 min-w-0 flex-1 text-xs"
+            />
+            <Button type="button" size="sm" onClick={applyFootnoteEdit}>
+              <CheckIcon />
+              {t.editor.applyBtn}
+            </Button>
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              aria-label={t.editor.cancelBtn}
+              onClick={() => setFootnoteTarget(null)}
             >
               <XIcon />
             </Button>

@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useState } from 'react'
 import { Extension, InputRule, mergeAttributes, Node, type MarkdownLexerConfiguration, type MarkdownRendererHelpers } from '@tiptap/core'
 import Image from '@tiptap/extension-image'
 import { TaskList } from '@tiptap/extension-list'
@@ -289,14 +290,101 @@ export const DoubleDollarBlockMath = BlockMath.extend({
   },
 })
 
+function computeFootnoteOrderMap(doc: Parameters<typeof DecorationSet.create>[0]): Map<string, number> {
+  const order = new Map<string, number>()
+  let next = 1
+  doc.descendants(node => {
+    if (node.type.name === 'footnoteRef') {
+      const id = String(node.attrs.identifier ?? '1')
+      if (!order.has(id)) {
+        order.set(id, next)
+        next += 1
+      }
+    }
+    return undefined
+  })
+  doc.descendants(node => {
+    if (node.type.name === 'footnoteDefinition') {
+      const id = String(node.attrs.identifier ?? '1')
+      if (!order.has(id)) {
+        order.set(id, next)
+        next += 1
+      }
+    }
+    return undefined
+  })
+  return order
+}
+
+function useFootnoteNumber(editor: NodeViewProps['editor'], identifier: string): number {
+  const [num, setNum] = useState(() => computeFootnoteOrderMap(editor.state.doc).get(identifier) ?? 1)
+  useEffect(() => {
+    const sync = () => {
+      const resolved = computeFootnoteOrderMap(editor.state.doc).get(identifier) ?? 1
+      setNum(prev => (prev === resolved ? prev : resolved))
+    }
+    sync()
+    editor.on('update', sync)
+    return () => {
+      editor.off('update', sync)
+    }
+  }, [editor, identifier])
+  return num
+}
+
+export type FootnoteRefEditHandler = (target: {
+  pos: number
+  identifier: string
+  anchor: HTMLElement
+}) => void
+
+function FootnoteRefNodeView({ node, getPos, editor, extension }: NodeViewProps) {
+  const identifier = String(node.attrs.identifier ?? '1')
+  const number = useFootnoteNumber(editor, identifier)
+  const onEdit = (extension.options as { onEdit?: FootnoteRefEditHandler }).onEdit
+
+  return (
+    <NodeViewWrapper
+      as="sup"
+      data-footnote-ref=""
+      data-identifier={identifier}
+      className="inline"
+    >
+      <button
+        type="button"
+        contentEditable={false}
+        aria-label={`Footnote ${number} (${identifier})`}
+        title={`[^${identifier}]`}
+        onClick={event => {
+          if (!editor.isEditable) return
+          event.preventDefault()
+          event.stopPropagation()
+          const pos = typeof getPos === 'function' ? getPos() : undefined
+          if (typeof pos === 'number') {
+            onEdit?.({ pos, identifier, anchor: event.currentTarget })
+          }
+        }}
+      >
+        [{number}]
+      </button>
+    </NodeViewWrapper>
+  )
+}
+
 /**
- * 行内注脚引用 `[^id]`。
+ * 行内注脚引用 `[^id]`：与公开阅读态共用紧凑固定占位 `[1]` 上标样式，编辑态点击弹出贴身浮层。
  */
-export const FootnoteRef = Node.create({
+export const FootnoteRef = Node.create<{ onEdit?: FootnoteRefEditHandler }>({
   name: 'footnoteRef',
   inline: true,
   group: 'inline',
   atom: true,
+
+  addOptions() {
+    return {
+      onEdit: undefined,
+    }
+  },
 
   addAttributes() {
     return {
@@ -318,11 +406,13 @@ export const FootnoteRef = Node.create({
   renderHTML({ node, HTMLAttributes }) {
     return [
       'sup',
-      mergeAttributes(HTMLAttributes, {
-        class: 'mx-0.5 inline-flex items-center rounded bg-muted px-1 py-0.2 text-xs font-mono text-foreground',
-      }),
+      mergeAttributes(HTMLAttributes),
       `[${String(node.attrs.identifier ?? '1')}]`,
     ]
+  },
+
+  addNodeView() {
+    return ReactNodeViewRenderer(FootnoteRefNodeView, { as: 'span', className: 'inline' })
   },
 
   markdownTokenName: 'footnoteRef',
@@ -356,30 +446,50 @@ export const FootnoteRef = Node.create({
   },
 })
 
-function FootnoteDefinitionNodeView({ node, updateAttributes, editor }: NodeViewProps) {
+function FootnoteDefinitionNodeView({ node, updateAttributes, deleteNode, editor }: NodeViewProps) {
   const identifier = String(node.attrs.identifier ?? '1')
+  const number = useFootnoteNumber(editor, identifier)
 
   return (
     <NodeViewWrapper
       data-footnote-definition=""
-      className="my-3 flex items-baseline gap-2.5 rounded-lg border border-border/80 bg-muted/25 px-3 py-2 text-sm text-muted-foreground"
+      data-identifier={identifier}
+      className="group/fn flex items-start gap-2 text-muted-foreground"
     >
-      <span contentEditable={false} className="inline-flex shrink-0 items-center font-mono text-xs text-foreground">
-        [^
-        {editor.isEditable ? (
-          <input
-            type="text"
-            aria-label="Footnote identifier"
-            value={identifier}
-            onChange={event => updateAttributes({ identifier: event.target.value.replace(/[^a-zA-Z0-9_-]/g, '') || '1' })}
-            className="w-8 bg-transparent text-center font-mono text-xs text-foreground outline-none focus-visible:underline"
-          />
-        ) : (
-          identifier
-        )}
-        ]:
+      <span
+        contentEditable={false}
+        className="w-5 shrink-0 select-none text-right font-normal tabular-nums text-muted-foreground"
+      >
+        {number}.
       </span>
-      <NodeViewContent className="min-w-0 flex-1 text-foreground [&>p]:my-0" />
+      <NodeViewContent className="min-w-0 flex-1 [&_p]:my-0" />
+      {editor.isEditable && (
+        <span
+          contentEditable={false}
+          className="inline-flex shrink-0 items-center gap-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover/fn:opacity-100"
+        >
+          <span className="inline-flex items-center font-mono text-xs text-muted-foreground/80">
+            [^
+            <input
+              type="text"
+              aria-label="Footnote identifier"
+              value={identifier}
+              onChange={event => updateAttributes({ identifier: event.target.value.replace(/[^a-zA-Z0-9_-]/g, '') || '1' })}
+              className="w-10 bg-transparent text-center font-mono text-xs text-foreground outline-none focus-visible:underline"
+            />
+            ]
+          </span>
+          <button
+            type="button"
+            aria-label="Delete footnote"
+            title="Delete footnote"
+            onClick={() => deleteNode()}
+            className="inline-flex size-5 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          >
+            <Trash2Icon className="size-3" aria-hidden="true" />
+          </button>
+        </span>
+      )}
     </NodeViewWrapper>
   )
 }

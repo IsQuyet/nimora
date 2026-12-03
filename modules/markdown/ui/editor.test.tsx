@@ -80,7 +80,8 @@ describe('Markdown Tiptap WYSIWYG 编辑器', () => {
     expect(dom.querySelector('[data-type="inline-math"] .katex')).not.toBeNull()
     expect(dom.querySelectorAll('li[data-type="taskItem"] input[type="checkbox"]')).toHaveLength(2)
     expect(dom.querySelector('.markdown-alert-note')?.textContent).toContain('Callout body')
-    expect(dom.querySelector('sup[data-footnote-ref]')?.textContent).toContain('[note1]')
+    expect(dom.querySelector('sup[data-footnote-ref]')?.textContent).toContain('[1]')
+    expect(dom.querySelector('sup[data-footnote-ref]')?.getAttribute('data-identifier')).toBe('note1')
     expect(dom.querySelector('[data-footnote-definition]')?.textContent).toContain('Footnote detail.')
     expect(onChange).not.toHaveBeenCalled()
   })
@@ -549,6 +550,37 @@ describe('Markdown Tiptap WYSIWYG 编辑器', () => {
     await waitFor(() => {
       expect(dom.querySelector('.markdown-alert')).toBeNull()
       expect(dom.textContent).toContain('Important callout body.')
+    })
+  })
+
+  it('行内脚注上标按序编号为 [1]，点击弹出贴身浮层可直接同步修改文末脚注内容与标识', async () => {
+    const onChange = vi.fn()
+    const source = ['Hello world.[^ref]', '', '[^ref]: Initial note.'].join('\n')
+
+    render(
+      <>
+        <label id="body-label">Body</label>
+        <MarkdownEditor id="body" labelId="body-label" variant="inline" chromeless value={source} onChange={onChange} />
+      </>,
+    )
+
+    const dom = await visualTextbox()
+    const refButton = await screen.findByRole('button', { name: 'Footnote 1 (ref)' })
+    expect(refButton.textContent).toBe('[1]')
+    expect(dom.querySelector('[data-footnote-definition]')?.textContent).toContain('Initial note.')
+
+    fireEvent.click(refButton)
+    const dialog = await screen.findByRole('dialog', { name: 'Edit footnote' })
+    expect(dialog.className).toContain('fixed')
+
+    const bodyInput = within(dialog).getByLabelText('Footnote content…') as HTMLInputElement
+    expect(bodyInput.value).toBe('Initial note.')
+    fireEvent.change(bodyInput, { target: { value: 'Updated footnote body.' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Apply' }))
+
+    await waitFor(() => {
+      const latest = onChange.mock.calls.at(-1)?.[0] as string | undefined
+      expect(latest).toContain('[^ref]: Updated footnote body.')
     })
   })
 })

@@ -132,13 +132,82 @@
   user-select: none;
 }
 
-/* 文末脚注区与正文保持明确分隔。 */
-.prose :where(section[data-footnotes]):not(:where(.not-prose, .not-prose *)) {
+/* 行内脚注上标：阅读态 a[data-footnote-ref] 与编辑态 sup[data-footnote-ref] 共用同一套紧凑固定占位 [1] 徽标。 */
+.prose :where(sup:has(> a[data-footnote-ref]), sup[data-footnote-ref]):not(:where(.not-prose, .not-prose *)) {
+  font-size: 0.75em;
+  line-height: 0;
+  vertical-align: super;
+}
+
+.prose :where(a[data-footnote-ref], sup[data-footnote-ref] > button):not(:where(.not-prose, .not-prose *)) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.35rem;
+  margin: 0 0.125rem;
+  padding: 0.0625rem 0.25rem;
+  border-radius: 0.25rem;
+  background: color-mix(in oklab, var(--muted) 85%, transparent);
+  color: var(--muted-foreground);
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 1.15;
+  text-decoration: none;
+  cursor: pointer;
+  vertical-align: baseline;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.prose :where(a[data-footnote-ref]:hover, sup[data-footnote-ref] > button:hover):not(:where(.not-prose, .not-prose *)) {
+  background: var(--accent);
+  color: var(--foreground);
+}
+
+.prose :where(a[data-footnote-ref]):not(:where(.not-prose, .not-prose *))::before {
+  content: '[';
+}
+
+.prose :where(a[data-footnote-ref]):not(:where(.not-prose, .not-prose *))::after {
+  content: ']';
+}
+
+/* 文末脚注区：阅读态 section[data-footnotes] 与编辑态首个 .node-footnoteDefinition 共用分割线、字号与紧凑列表间距。 */
+.prose :where(section[data-footnotes]):not(:where(.not-prose, .not-prose *)),
+.ProseMirror > .node-footnoteDefinition {
   margin-top: 2.5rem;
   border-top: 1px solid var(--border);
   padding-top: 1.5rem;
   font-size: 0.875rem;
+  line-height: 1.65;
   color: var(--muted-foreground);
+}
+
+.ProseMirror > .node-footnoteDefinition + .node-footnoteDefinition {
+  margin-top: 0.5rem;
+  border-top: 0;
+  padding-top: 0;
+}
+
+.prose :where(section[data-footnotes] ol):not(:where(.not-prose, .not-prose *)) {
+  margin-top: 0;
+  margin-bottom: 0;
+  padding-inline-start: 1.5rem;
+}
+
+.prose :where(section[data-footnotes] li):not(:where(.not-prose, .not-prose *)) {
+  margin-top: 0.5rem;
+  margin-bottom: 0;
+  padding-inline-start: 0.25rem;
+}
+
+.prose :where(section[data-footnotes] li:first-child):not(:where(.not-prose, .not-prose *)) {
+  margin-top: 0;
+}
+
+.prose :where(section[data-footnotes] li > p, [data-footnote-definition] p):not(:where(.not-prose, .not-prose *)) {
+  margin-top: 0;
+  margin-bottom: 0;
 }
 
 .prose :where([data-footnote-backref]):not(:where(.not-prose, .not-prose *)) {
