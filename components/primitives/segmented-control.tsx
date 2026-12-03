@@ -60,10 +60,10 @@ export function SegmentedControl<T extends string>({
             aria-checked={active}
             onClick={() => onValueChange(optionValue)}
             className={cn(
-              'inline-flex h-7 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+              'inline-flex h-7 items-center justify-center gap-1.5 rounded-md px-2 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
               active
-                ? 'bg-background font-medium text-foreground shadow-xs'
-                : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
+                ? 'cursor-default bg-background font-medium text-foreground shadow-xs'
+                : 'cursor-pointer text-muted-foreground hover:bg-accent hover:text-accent-foreground',
             )}
           >
             {Icon && <Icon className="size-3.5 shrink-0" aria-hidden="true" />}
