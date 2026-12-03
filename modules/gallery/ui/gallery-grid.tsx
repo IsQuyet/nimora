@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Spotlight } from '@/components/motion/spotlight'
 import { Tilt } from '@/components/motion/tilt'
 import { Card } from '@/components/ui/card'
+import { Carousel, CarouselContent, CarouselItem } from '@/components/ui/carousel'
 import { formatYearMonth, useI18n, type Locale } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import { cn } from '@/lib/utils'
@@ -142,19 +143,43 @@ export function GalleryGrid({ items, variant = 'archive' }: GalleryGridProps) {
   return (
     <>
       {variant === 'showcase' ? (
-        <ul aria-label="Featured gallery" className="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3">
-          {items.map((item, index) => (
-            <li key={item.id} className="relative hover:z-10">
-              <GalleryPhotoCard
-                item={item}
-                variant="showcase"
-                locale={locale}
-                previewLabel={t.gallery.previewItem(item.title)}
-                onPreview={() => setActiveIndex(index)}
-              />
-            </li>
-          ))}
-        </ul>
+        <>
+          {/* 手机端（< sm）：居中起始 + 左右无限循环轻滑轨（零特殊逻辑，不引发整页横向滚动） */}
+          <Carousel
+            opts={{ align: 'center', loop: true }}
+            aria-label="Featured gallery"
+            className="-mx-(--canvas-margin) sm:hidden"
+          >
+            <CarouselContent className="-ml-3 py-1">
+              {items.map((item, index) => (
+                <CarouselItem key={item.id} className="basis-[82%] pl-3">
+                  <GalleryPhotoCard
+                    item={item}
+                    variant="showcase"
+                    locale={locale}
+                    previewLabel={t.gallery.previewItem(item.title)}
+                    onPreview={() => setActiveIndex(index)}
+                  />
+                </CarouselItem>
+              ))}
+            </CarouselContent>
+          </Carousel>
+
+          {/* 平板与桌面端（sm+）：2/3 列画册精选网格 */}
+          <ul aria-label="Featured gallery" className="hidden gap-6 sm:grid sm:grid-cols-2 md:grid-cols-3">
+            {items.map((item, index) => (
+              <li key={item.id} className="relative hover:z-10">
+                <GalleryPhotoCard
+                  item={item}
+                  variant="showcase"
+                  locale={locale}
+                  previewLabel={t.gallery.previewItem(item.title)}
+                  onPreview={() => setActiveIndex(index)}
+                />
+              </li>
+            ))}
+          </ul>
+        </>
       ) : (
         <ul aria-label="Gallery photos" className="columns-1 gap-6 space-y-6 sm:columns-2 md:columns-3">
           {items.map((item, index) => (
