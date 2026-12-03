@@ -22,7 +22,7 @@
 | 组件 | 定制程度 | 本地站点调整摘要 |
 | --- | --- | --- |
 | [`button.tsx`](./ui/button.tsx) | 深度定制 | 改为站点胶囊圆角 `rounded-full`、`select-none`；新增 `quiet`（`rounded-md`）变体与 `icon-sm`、`text`（扩展热区）尺寸；`outline` / `ghost` 对齐 v4 深色通透底面（`dark:bg-input/30`、`dark:hover:bg-accent/*`）并原生支持 `aria-[pressed=true]` 与 `data-[state=on]`；`icon` / `lg` 图标尺寸对齐 `18px`，其余对齐 `16px` |
-| [`toggle.tsx`](./ui/toggle.tsx)、[`toggle-group.tsx`](./ui/toggle-group.tsx) | 局部定制 | 新增 `segmented` 变体（浅灰底槽 + 纸底选中卡默认光标 + 未选悬停 `hover:bg-accent`），统一承接偏好设置与版本对比分段切换 |
+| [`toggle.tsx`](./ui/toggle.tsx)、[`toggle-group.tsx`](./ui/toggle-group.tsx) | 局部定制 | 新增 `segmented` 变体（浅灰底槽 + 选中卡默认光标，浅色 `bg-background`、深色对齐官方 v4 `Tabs` 的 `dark:border-input dark:bg-input/30` 浮起材质 + 未选悬停 `hover:bg-accent`），统一承接偏好设置与版本对比分段切换 |
 | [`alert.tsx`](./ui/alert.tsx) | 局部定制 | 统一圆角 `rounded-xl`；`default` 使用 `bg-muted/40`，`destructive` 使用 `border-destructive/40 bg-destructive/5 text-destructive` |
 | [`card.tsx`](./ui/card.tsx) | 局部定制 | 默认卡片改为站点静谧无重阴影风格（`rounded-2xl border bg-card p-5 gap-5`） |
 | [`alert-dialog.tsx`](./ui/alert-dialog.tsx)、[`dialog.tsx`](./ui/dialog.tsx)、[`sheet.tsx`](./ui/sheet.tsx) | 局部定制 | 遮罩与面板统一改为 `bg-overlay` / `bg-popover`；`dialog` 关闭钮复用 `Button variant="ghost" size="icon"`；`sheet` 支持 `side: 'left' | 'right' | 'bottom'` |
