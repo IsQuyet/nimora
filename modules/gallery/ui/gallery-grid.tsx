@@ -76,7 +76,7 @@ function GalleryPhotoCard({
             onClick={onPreview}
             aria-label={previewLabel}
             className={cn(
-              'relative block w-full cursor-zoom-in overflow-hidden bg-muted outline-offset-[-2px] outline-ring focus-visible:outline-2',
+              'group/photo relative block w-full cursor-zoom-in overflow-hidden bg-muted outline-offset-[-2px] outline-ring focus-visible:outline-2',
               isShowcase && 'aspect-[4/3]',
             )}
             style={
@@ -101,7 +101,7 @@ function GalleryPhotoCard({
             />
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute top-2.5 right-2.5 inline-flex size-7 items-center justify-center rounded-full border border-background/20 bg-overlay text-background opacity-0 backdrop-blur-sm transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100 dark:border-foreground/15 dark:text-foreground"
+              className="pointer-events-none absolute top-2.5 right-2.5 inline-flex size-7 items-center justify-center rounded-full border border-background/20 bg-overlay text-background opacity-0 backdrop-blur-sm transition-[opacity,transform] duration-200 group-hover:opacity-100 group-hover/photo:scale-105 group-focus-within:opacity-100 dark:border-foreground/15 dark:text-foreground"
             >
               <Maximize2Icon className="size-3.5" />
             </span>
@@ -110,7 +110,7 @@ function GalleryPhotoCard({
           <Link
             href={routes.galleryItem(item.id)}
             className={cn(
-              'block space-y-1 border-t border-border/60 px-3.5 py-3 transition-colors outline-offset-[-2px] outline-ring hover:bg-accent focus-visible:outline-2',
+              'group/caption block space-y-1 border-t border-border/60 px-3.5 py-3 transition-colors outline-offset-[-2px] outline-ring group-hover:bg-accent group-focus-within:bg-accent focus-visible:outline-2',
               isShowcase && 'flex-1',
             )}
           >
@@ -118,7 +118,7 @@ function GalleryPhotoCard({
               <span className="flex min-w-0 items-center gap-1">
                 <span className="truncate font-medium text-foreground">{item.title}</span>
                 <ArrowUpRightIcon
-                  className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100"
+                  className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-[opacity,color] duration-200 group-hover:opacity-100 group-hover/caption:text-foreground group-focus-within:opacity-100"
                   aria-hidden="true"
                 />
               </span>
