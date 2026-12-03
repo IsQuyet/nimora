@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mermaid = vi.hoisted(() => ({ initialize: vi.fn(), render: vi.fn() }))
@@ -42,7 +42,7 @@ describe('Mermaid 图表渲染', () => {
     expect(imgs[0]?.getAttribute('src')).toContain('light')
     expect(imgs[1]?.getAttribute('src')).toContain('dark')
     expect(container.querySelector('pre')).toBeNull()
-    expect(container.querySelector('svg')).toBeNull()
+    expect(container.querySelector('figure svg')).toBeNull()
     expect(mermaid.render).not.toHaveBeenCalled()
   })
 
@@ -90,12 +90,18 @@ describe('Mermaid 图表渲染', () => {
     await waitFor(() => expect(screen.getByText(/Diagram could not be rendered/)).toBeDefined())
   })
 
-  it('围栏元数据 title 在静态缓存直出与客户端懒加载兜底两种路径下均渲染为图注，且不影响源码哈希命中', async () => {
+  it('围栏元数据 title 在静态缓存直出与客户端懒加载兜底两种路径下均展示在统一顶栏，且支持一键复制 Mermaid 源码', async () => {
+    const writeText = vi.fn(async () => {})
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    })
+
     const titledMarkdown = `\`\`\`mermaid title="发布流程"\n${diagramSource}\n\`\`\``
     const hash = hashMermaidSource(diagramSource)
 
-    // 1. 静态缓存命中路径
-    const { unmount } = render(
+    // 1. 静态缓存命中路径：统一顶栏展示 mermaid / 发布流程 与 Copy 源码按钮，不重复输出 figcaption
+    const { container, unmount } = render(
       await MarkdownContent({
         source: titledMarkdown,
         mermaidSvgs: {
@@ -108,19 +114,28 @@ describe('Mermaid 图表渲染', () => {
     )
 
     expect(screen.getAllByRole('img', { name: '发布流程' })).toHaveLength(2)
-    expect(screen.getByText('发布流程').tagName).toBe('FIGCAPTION')
+    expect(screen.getByText('mermaid')).toBeDefined()
+    expect(screen.getByText('发布流程')).toBeDefined()
+    expect(container.querySelector('figcaption')).toBeNull()
     expect(mermaid.render).not.toHaveBeenCalled()
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Copy code' }))
+    })
+    expect(writeText).toHaveBeenCalledWith(diagramSource)
     unmount()
 
-    // 2. 缺缓存懒加载兜底路径
+    // 2. 缺缓存懒加载兜底路径：同样共享统一顶栏与标题展示
     mermaid.render.mockResolvedValue({ svg: '<svg data-theme="titled-fallback"></svg>' })
-    render(await MarkdownContent({ source: titledMarkdown }))
+    const fallbackResult = render(await MarkdownContent({ source: titledMarkdown }))
 
     await waitFor(() => {
       const img = screen.getByRole('img', { name: '发布流程' })
       expect(img.getAttribute('src')).toContain('titled-fallback')
     })
-    expect(screen.getByText('发布流程').tagName).toBe('FIGCAPTION')
+    expect(screen.getByText('mermaid')).toBeDefined()
+    expect(screen.getByText('发布流程')).toBeDefined()
+    expect(fallbackResult.container.querySelector('figcaption')).toBeNull()
   })
 
   it('当 React 19 RSC 将高亮 children 懒序列化为非普通元素时，仍通过 data-mermaid-source 正常命中缓存并渲染图表', () => {

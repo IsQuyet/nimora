@@ -25,7 +25,7 @@ type CodeBlockPreviewRenderer = (source: string, fallback: ReactNode) => ReactNo
  * 统一的 `Preview / Edit` 切换按钮，并在预览区渲染结果，而无需在壳层中特判语言。
  */
 const CODE_BLOCK_PREVIEWERS: Record<string, CodeBlockPreviewRenderer> = {
-  mermaid: (source, fallback) => <LazyMermaidDiagram source={source} fallback={fallback} />,
+  mermaid: (source, fallback) => <LazyMermaidDiagram source={source} embedded fallback={fallback} />,
 }
 
 function getCodeBlockPreviewer(rawLanguage: string): CodeBlockPreviewRenderer | null {
@@ -218,11 +218,11 @@ function ShikiCodeBlockNodeView({ node, updateAttributes, deleteNode, editor }: 
           onDoubleClick={() => {
             if (editor.isEditable) setPreferPreview(false)
           }}
-          className="cursor-pointer overflow-hidden rounded-b-lg border-x border-b border-border bg-background text-foreground [&>figure]:my-0 [&>figure]:rounded-none [&>figure]:border-0"
+          className="cursor-pointer overflow-hidden"
         >
           {previewer(
             trimmedCode,
-            <pre className="overflow-x-auto bg-code p-4 font-mono text-sm text-code-foreground">
+            <pre className="overflow-x-auto bg-code px-4 py-3 font-mono text-sm leading-6 text-code-foreground">
               <code>{trimmedCode}</code>
             </pre>,
           )}

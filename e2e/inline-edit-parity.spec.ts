@@ -118,18 +118,18 @@ test('阅读态与就地编辑态全篇逐块布局零跳动审计', async ({ pa
   expect(Math.abs(editMetrics.proseTop - readMetrics.proseTop)).toBeLessThanOrEqual(1)
   expect(editMetrics.sidebarOverflow).toBe(false)
 
-  // 2. 从首节到「流程图（Mermaid）」共 14 个章节（覆盖标题、段落、链接、引用、5 类提示块、普通列表、任务清单、表格、6 处代码块与块级公式）累计纵向偏移 ≤ 2px
-  const mermaidHeadingIndex = readMetrics.headings.findIndex(heading => heading.text.includes('Mermaid'))
-  expect(mermaidHeadingIndex).toBeGreaterThanOrEqual(10)
-  for (let i = 0; i <= mermaidHeadingIndex; i += 1) {
+  // 2. 从首节跨过「流程图（Mermaid）」一直到「脚注」共 15 个章节（覆盖标题、段落、链接、引用、5 类提示块、普通列表、任务清单、表格、代码块、块级公式与 Mermaid 图表卡片）累计纵向偏移 ≤ 2px
+  const footnotesHeadingIndex = readMetrics.headings.findIndex(heading => heading.text.includes('脚注'))
+  expect(footnotesHeadingIndex).toBeGreaterThanOrEqual(14)
+  for (let i = 0; i <= footnotesHeadingIndex; i += 1) {
     const r = readMetrics.headings[i]
     const e = editMetrics.headings[i]
     expect(e?.text, `heading[${i}]`).toBe(r.text)
     expect(Math.abs(e.top - r.top), `heading "${r.text}" cumulative dy`).toBeLessThanOrEqual(2)
   }
 
-  // 3. 逐块校验提示卡片、任务清单、表格、普通代码块与块级公式高度零偏移（≤ 1px）
-  for (const kind of ['alert', 'taskList', 'table', 'blockMath'] as const) {
+  // 3. 逐块校验提示卡片、任务清单、表格、块级公式、Mermaid 图表与全部代码块卡片高度/坐标零偏移（≤ 1px）
+  for (const kind of ['alert', 'taskList', 'table', 'blockMath', 'mermaid'] as const) {
     const readBlocks = readMetrics.blocks.filter(block => block.kind === kind)
     expect(readBlocks.length, `${kind} count`).toBeGreaterThan(0)
     for (const rb of readBlocks) {
@@ -141,7 +141,7 @@ test('阅读态与就地编辑态全篇逐块布局零跳动审计', async ({ pa
     }
   }
 
-  for (let i = 0; i <= 5; i += 1) {
+  for (let i = 0; i <= 6; i += 1) {
     const rb = readMetrics.blocks.find(block => block.kind === 'codeWrap' && block.index === i)
     const eb = editMetrics.blocks.find(block => block.kind === 'codeWrap' && block.index === i)
     expect(rb, `read codeWrap[${i}]`).toBeDefined()

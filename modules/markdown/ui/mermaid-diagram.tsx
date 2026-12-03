@@ -6,8 +6,10 @@ import { sanitizeMermaidSvg, toMermaidSvgDataUri } from '../mermaid-static'
 
 type MermaidDiagramProps = {
   source: string
-  /** 可选图表标题（来自围栏 `title="..."` 元数据），渲染为图注与无障碍标签。 */
+  /** 可选图表标题（来自围栏 `title="..."` 元数据），用于无障碍标签；独立展示时同步渲染为图注。 */
   title?: string
+  /** 是否嵌入在统一的 `CodeBlockFrame` / 编辑器代码块壳层内部。 */
+  embedded?: boolean
   /** 图尚未渲染、渲染失败或没有 JavaScript 时显示的内容，通常是源码代码块。 */
   fallback: ReactNode
 }
@@ -27,7 +29,7 @@ export function enqueueMermaidRender<T>(task: () => Promise<T>): Promise<T> {
  * Mermaid 图表：服务端先输出源码代码块，浏览器里再按需加载 mermaid 把它替换为 SVG。
  * 通过模块级串行队列与单调递增 renderId 避免全局单例主题覆盖与 DOM ID 竞态冲突。
  */
-export function MermaidDiagram({ source, title, fallback }: MermaidDiagramProps) {
+export function MermaidDiagram({ source, title, embedded = false, fallback }: MermaidDiagramProps) {
   const { resolvedTheme } = useTheme()
   const theme = resolvedTheme === 'dark' ? 'dark' : 'neutral'
   const baseId = `mermaid-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
@@ -72,14 +74,18 @@ export function MermaidDiagram({ source, title, fallback }: MermaidDiagramProps)
     return (
       <figure
         aria-label={label}
-        className="not-prose my-5 overflow-x-auto rounded-lg border bg-background p-4"
+        className={
+          embedded
+            ? 'overflow-x-auto rounded-b-lg border-x border-b border-border bg-background p-4 text-foreground'
+            : 'not-prose my-5 overflow-x-auto rounded-lg border bg-background p-4'
+        }
       >
         <img
           src={toMermaidSvgDataUri(current.svg)}
           alt={label}
           className="mx-auto h-auto max-w-full"
         />
-        {cleanTitle && (
+        {!embedded && cleanTitle && (
           <figcaption className="mt-3 text-center text-xs text-muted-foreground">
             {cleanTitle}
           </figcaption>
@@ -92,7 +98,13 @@ export function MermaidDiagram({ source, title, fallback }: MermaidDiagramProps)
     return (
       <>
         {fallback}
-        <p className="not-prose -mt-3 mb-5 text-xs text-muted-foreground">
+        <p
+          className={
+            embedded
+              ? 'border-t border-code-foreground/10 bg-code px-4 py-2 text-xs text-code-foreground/70'
+              : 'not-prose -mt-3 mb-5 text-xs text-muted-foreground'
+          }
+        >
           Diagram could not be rendered. Showing the source instead.
         </p>
       </>
