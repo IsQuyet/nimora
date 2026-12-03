@@ -3,16 +3,14 @@
 import { useEffect, useId, useMemo, useState, useTransition, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import {
-  LanguagesIcon,
+  BlendIcon,
+  GlobeIcon,
   MonitorIcon,
   MoonIcon,
   PaletteIcon,
   RotateCcwIcon,
-  SparklesIcon,
   SunIcon,
   SunMoonIcon,
-  ZapIcon,
-  ZapOffIcon,
   type LucideIcon,
 } from 'lucide-react'
 import { useTheme } from 'next-themes'
@@ -235,11 +233,10 @@ export function PreferencesPanel({
   const motionOptions: ReadonlyArray<{
     id: ReducedMotionPreference
     label: string
-    icon: LucideIcon
   }> = [
-    { id: 'system', label: t.nav.motionSystem, icon: MonitorIcon },
-    { id: 'reduce', label: t.nav.motionReduce, icon: ZapOffIcon },
-    { id: 'normal', label: t.nav.motionNormal, icon: ZapIcon },
+    { id: 'system', label: t.nav.motionSystem },
+    { id: 'reduce', label: t.nav.motionReduce },
+    { id: 'normal', label: t.nav.motionNormal },
   ]
 
   const accentMeta =
@@ -250,7 +247,7 @@ export function PreferencesPanel({
       {/* 1. 可扩展语言下拉选择器（恒定单行布局，支持 N 种语言滚动扩展） */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <LanguagesIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <GlobeIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <label
             htmlFor={localeSelectId}
             className="min-w-0 truncate text-[13px] font-medium text-foreground"
@@ -356,7 +353,7 @@ export function PreferencesPanel({
 
       {/* 4. 减弱动效本地偏好 */}
       <PreferenceSection
-        icon={SparklesIcon}
+        icon={BlendIcon}
         label={t.nav.reducedMotion}
         resetAction={
           <ResetButton
@@ -371,7 +368,7 @@ export function PreferencesPanel({
           aria-label={t.nav.reducedMotion}
           className="grid h-9 grid-cols-3 gap-1 rounded-lg bg-muted/60 p-1"
         >
-          {motionOptions.map(({ id, label, icon: Icon }) => {
+          {motionOptions.map(({ id, label }) => {
             const active = reducedMotion === id
             return (
               <button
@@ -381,13 +378,12 @@ export function PreferencesPanel({
                 aria-checked={active}
                 onClick={() => handleReducedMotionChange(id)}
                 className={cn(
-                  'inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md px-2 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+                  'inline-flex cursor-pointer items-center justify-center rounded-md px-2 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
                   active
                     ? 'bg-background font-medium text-foreground shadow-xs'
                     : 'text-muted-foreground hover:text-foreground',
                 )}
               >
-                <Icon className="size-3.5 shrink-0" aria-hidden="true" />
                 <span className="truncate">{label}</span>
               </button>
             )
