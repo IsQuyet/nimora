@@ -27,7 +27,7 @@ export function CommentWebhookSettings({
   function setFeedback(next: FeedbackNotice | null) {
     setFeedbackState(next)
     if (next) {
-      notifyFeedback(next, { id: 'nimora-comment-webhook' })
+      notifyFeedback(next)
     }
   }
 

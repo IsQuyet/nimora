@@ -55,7 +55,6 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
   function reportFeedback(notice: FeedbackNotice) {
     setFeedback(notice)
     notifyFeedback(notice, {
-      id: 'nimora-gallery-admin',
       signInLabel: t.authUi.signInTitle,
       onSignIn: () => router.push(routes.admin.login),
     })

@@ -98,7 +98,6 @@ export function MediaLibrary({ items }: { items: SiteMediaItem[] }) {
             signInRequired: 'signInRequired' in result ? result.signInRequired : undefined,
           },
           {
-            id: 'nimora-media-library',
             signInLabel: t.authUi.signInTitle,
             onSignIn: () => router.push(routes.admin.login),
           },
@@ -109,10 +108,7 @@ export function MediaLibrary({ items }: { items: SiteMediaItem[] }) {
         id: target.asset.id,
         result: { status: 'error', message: t.mediaAdmin.deleteErrorFallback },
       })
-      notifyFeedback(
-        { status: 'error', message: t.mediaAdmin.deleteErrorFallback },
-        { id: 'nimora-media-library' },
-      )
+      notifyFeedback({ status: 'error', message: t.mediaAdmin.deleteErrorFallback })
     } finally {
       setDeletingId(null)
     }

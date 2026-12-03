@@ -44,7 +44,7 @@ export function CommentsAdmin({ initialItems }: { initialItems: AdminCommentItem
   function setFeedback(next: FeedbackNotice | null) {
     setFeedbackState(next)
     if (next) {
-      notifyFeedback(next, { id: 'nimora-comments-admin' })
+      notifyFeedback(next)
     }
   }
 

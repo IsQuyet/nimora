@@ -57,7 +57,6 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
   function reportFeedback(notice: FeedbackNotice) {
     setFeedback(notice)
     notifyFeedback(notice, {
-      id: 'nimora-home-settings',
       signInLabel: t.authUi.signInTitle,
       onSignIn: () => router.push(routes.admin.login),
     })

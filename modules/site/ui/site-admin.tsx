@@ -79,10 +79,9 @@ export function SiteAdmin({
   const [feedback, setFeedback] = useState<FeedbackNotice | null>(null)
   const isDirty = JSON.stringify(config) !== savedSnapshot
 
-  function reportFeedback(notice: FeedbackNotice, toastId = 'nimora-site-settings') {
+  function reportFeedback(notice: FeedbackNotice) {
     setFeedback(notice)
     notifyFeedback(notice, {
-      id: toastId,
       signInLabel: t.authUi.signInTitle,
       onSignIn: () => router.push(routes.admin.login),
     })
@@ -137,10 +136,7 @@ export function SiteAdmin({
         },
       }
     })
-    notifyFeedback(
-      { status: 'success', message: t.siteSettings.duplicatedSocialLinkFeedback },
-      { id: 'nimora-site-settings-duplicate' },
-    )
+    notifyFeedback({ status: 'success', message: t.siteSettings.duplicatedSocialLinkFeedback })
   }
 
   function addProject() {
@@ -172,10 +168,7 @@ export function SiteAdmin({
       next.splice(index + 1, 0, { ...target, id })
       return { ...current, projects: next }
     })
-    notifyFeedback(
-      { status: 'success', message: t.siteSettings.duplicatedProjectFeedback(previewId) },
-      { id: 'nimora-site-settings-duplicate' },
-    )
+    notifyFeedback({ status: 'success', message: t.siteSettings.duplicatedProjectFeedback(previewId) })
   }
 
   function addExperience() {
@@ -208,10 +201,7 @@ export function SiteAdmin({
       next.splice(index + 1, 0, { ...target, id })
       return { ...current, workExperience: next }
     })
-    notifyFeedback(
-      { status: 'success', message: t.siteSettings.duplicatedExperienceFeedback(previewId) },
-      { id: 'nimora-site-settings-duplicate' },
-    )
+    notifyFeedback({ status: 'success', message: t.siteSettings.duplicatedExperienceFeedback(previewId) })
   }
 
   async function handleSave() {

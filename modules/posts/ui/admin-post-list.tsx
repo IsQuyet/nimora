@@ -45,7 +45,7 @@ export function AdminPostList({
 
   function reportError(message: string) {
     setErrorMessage(message)
-    notifyFeedback({ status: 'error', message }, { id: 'nimora-admin-post-list' })
+    notifyFeedback({ status: 'error', message })
   }
 
   const items = useMemo(

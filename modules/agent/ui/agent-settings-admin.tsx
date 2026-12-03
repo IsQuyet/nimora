@@ -272,7 +272,6 @@ export function AgentSettingsAdmin({
     setFeedbackState(next)
     if (next) {
       notifyFeedback(next, {
-        id: 'nimora-agent-settings',
         signInLabel: t.authUi.signInTitle,
         onSignIn: () => router.push(routes.admin.login),
       })

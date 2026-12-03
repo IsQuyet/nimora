@@ -7,13 +7,13 @@ describe('notifyFeedback', () => {
     vi.restoreAllMocks()
   })
 
-  it('成功状态调用 toast.success 并透传 id', () => {
+  it('成功状态直接调用 toast.success，不传固定 id 以保留 Sonner 原生叠卡', () => {
     const successSpy = vi.spyOn(toast, 'success').mockImplementation(() => 'toast-1')
     const errorSpy = vi.spyOn(toast, 'error').mockImplementation(() => 'toast-2')
 
-    notifyFeedback({ status: 'success', message: '已保存。' }, { id: 'save-settings' })
+    notifyFeedback({ status: 'success', message: '已保存。' })
 
-    expect(successSpy).toHaveBeenCalledWith('已保存。', { id: 'save-settings' })
+    expect(successSpy).toHaveBeenCalledWith('已保存。', undefined)
     expect(errorSpy).not.toHaveBeenCalled()
   })
 
@@ -23,11 +23,10 @@ describe('notifyFeedback', () => {
 
     notifyFeedback(
       { status: 'error', message: '请重新登录。', signInRequired: true },
-      { id: 'site-settings', signInLabel: '登录', onSignIn },
+      { signInLabel: '登录', onSignIn },
     )
 
     expect(errorSpy).toHaveBeenCalledWith('请重新登录。', {
-      id: 'site-settings',
       action: {
         label: '登录',
         onClick: onSignIn,
@@ -44,6 +43,6 @@ describe('notifyFeedback', () => {
       { signInLabel: '登录', onSignIn },
     )
 
-    expect(errorSpy).toHaveBeenCalledWith('链接格式无效。', {})
+    expect(errorSpy).toHaveBeenCalledWith('链接格式无效。', undefined)
   })
 })

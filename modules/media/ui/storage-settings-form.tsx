@@ -39,7 +39,6 @@ export function StorageSettingsForm({ initial }: { initial: MediaStorageSettings
   function reportFeedback(notice: FeedbackNotice) {
     setFeedback(notice)
     notifyFeedback(notice, {
-      id: 'nimora-storage-settings',
       signInLabel: t.authUi.signInTitle,
       onSignIn: () => router.push(routes.admin.login),
     })

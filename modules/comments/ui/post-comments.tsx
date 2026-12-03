@@ -318,7 +318,7 @@ function usePostCommentsController(
   function setFeedback(next: FeedbackNotice | null) {
     setFeedbackState(next)
     if (next) {
-      notifyFeedback(next, { id: 'nimora-post-comments' })
+      notifyFeedback(next)
     }
   }
   const hasHydratedViewerRef = useRef(false)
