@@ -9,10 +9,11 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { useActionFeedback } from '@/hooks/useActionFeedback'
+import { useBeforeUnload } from '@/hooks/useBeforeUnload'
 import type { BalancedGridMaxCols } from '@/lib/balanced-grid'
 import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
-import { notifyFeedback, type FeedbackNotice } from '@/lib/toast-feedback'
 import {
   HOME_DESKTOP_COLUMN_OPTIONS,
   expectedKindForSection,
@@ -50,17 +51,13 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
     experience: t.homeAdmin.hintExperience,
   }
   const [sections, setSections] = useState<AdminHomeSectionState[]>(initial.sections)
+  const [savedSnapshot, setSavedSnapshot] = useState(() => JSON.stringify(initial.sections))
   const [selectedAddIds, setSelectedAddIds] = useState<Partial<Record<'writing' | 'gallery', string>>>({})
   const [saving, setSaving] = useState(false)
-  const [feedback, setFeedback] = useState<FeedbackNotice | null>(null)
+  const { feedback, notify: reportFeedback, clear: clearFeedback } = useActionFeedback()
+  const isDirty = JSON.stringify(sections) !== savedSnapshot
 
-  function reportFeedback(notice: FeedbackNotice) {
-    setFeedback(notice)
-    notifyFeedback(notice, {
-      signInLabel: t.authUi.signInTitle,
-      onSignIn: () => router.push(routes.admin.login),
-    })
-  }
+  useBeforeUnload(isDirty)
 
   const writingSection = sections.find(section => section.sectionKey === 'writing')!
   const fullWidthSections = sections.filter(section => section.sectionKey !== 'writing')
@@ -69,7 +66,7 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
     setSections(previous => previous.map(section => (
       section.sectionKey === sectionKey ? updater(section) : section
     )))
-    setFeedback(null)
+    clearFeedback()
   }
 
   function moveFullWidthSection(index: number, direction: -1 | 1) {
@@ -77,7 +74,7 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
     if (target < 0 || target >= fullWidthSections.length) return
     const reordered = moveEntry(fullWidthSections, index, direction)
     setSections([writingSection, ...reordered])
-    setFeedback(null)
+    clearFeedback()
   }
 
   function addDynamicItem(sectionKey: 'writing' | 'gallery') {
@@ -111,7 +108,7 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
   async function handleSave() {
     if (saving) return
     setSaving(true)
-    setFeedback(null)
+    clearFeedback()
     try {
       const normalized = [writingSection, ...fullWidthSections].map((section, index) => ({
         sectionKey: section.sectionKey,
@@ -129,6 +126,7 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
       }))
       const result = await saveHomeConfigAction({ sections: normalized })
       if (result.status === 'success') {
+        setSavedSnapshot(JSON.stringify(sections))
         reportFeedback({ status: 'success', message: t.homeAdmin.savedFeedback })
         router.refresh()
       } else {

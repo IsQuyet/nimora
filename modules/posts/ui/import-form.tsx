@@ -6,6 +6,7 @@ import { FileUpIcon, Loader2Icon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { useActionStateToast } from '@/hooks/useActionFeedback'
 import { useI18n } from '@/lib/i18n'
 import { MAX_MARKDOWN_UPLOAD_BYTES, type PostFileFormState } from '../files'
 import { routes } from '@/lib/routes'
@@ -31,6 +32,8 @@ export function ImportForm({ newPostId, action }: ImportFormProps) {
       }
     }
   }, { status: 'idle' })
+
+  useActionStateToast(state)
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()

@@ -38,9 +38,10 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { useActionFeedback, type FeedbackNotice } from '@/hooks/useActionFeedback'
+import { useBeforeUnload } from '@/hooks/useBeforeUnload'
 import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
-import { notifyFeedback, type FeedbackNotice } from '@/lib/toast-feedback'
 import type { ManagedUserSummary } from '@/modules/auth/model'
 import { setUserControlStatusAction } from '@/modules/auth/server/actions/users'
 import {
@@ -266,17 +267,22 @@ export function AgentSettingsAdmin({
   const [blockIpInput, setBlockIpInput] = useState('')
   const [blockIpReason, setBlockIpReason] = useState('')
   const [writingMemoryDraft, setWritingMemoryDraft] = useState<string>(initial.writingMemory ?? '')
-  const [feedback, setFeedbackState] = useState<FeedbackState | null>(null)
+  const { feedback, notify, clear } = useActionFeedback()
 
   function setFeedback(next: FeedbackState | null) {
-    setFeedbackState(next)
     if (next) {
-      notifyFeedback(next, {
-        signInLabel: t.authUi.signInTitle,
-        onSignIn: () => router.push(routes.admin.login),
-      })
+      notify(next)
+    } else {
+      clear()
     }
   }
+
+  useBeforeUnload(
+    writingMemoryDraft !== (data.writingMemory ?? '') ||
+      customDraft.name.trim().length > 0 ||
+      customDraft.baseUrl.trim().length > 0 ||
+      customDraft.apiKey.trim().length > 0,
+  )
 
   function reportUnexpectedError() {
     setFeedback({ status: 'error', message: t.agentSettings.unexpectedActionError })

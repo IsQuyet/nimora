@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
+import { toast } from 'sonner'
 import {
   BookOpenIcon,
   FilePlusIcon,
@@ -58,6 +59,7 @@ export function AdminEntry() {
   async function handleSignOut() {
     if (!(await signOut())) {
       setFailed(true)
+      toast.error(t.admin.signOutFailed)
       return
     }
     if (pathname.startsWith(routes.admin.home)) router.replace(routes.admin.login)

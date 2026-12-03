@@ -17,9 +17,9 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
+import { useActionFeedback } from '@/hooks/useActionFeedback'
 import { formatDate, useI18n, type Locale } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
-import { notifyFeedback } from '@/lib/toast-feedback'
 import type { PostSummary } from '../model'
 import { deletePostAction, unpublishPostAction } from '../server/actions/lifecycle'
 
@@ -41,11 +41,11 @@ export function AdminPostList({
   const [unpublishedIds, setUnpublishedIds] = useState<ReadonlySet<string>>(() => new Set())
   const [pendingAction, setPendingAction] = useState<PendingLifecycleAction | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
-  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const { feedback, notify, clear, toastOnly } = useActionFeedback()
+  const errorMessage = feedback?.status === 'error' ? feedback.message : null
 
   function reportError(message: string) {
-    setErrorMessage(message)
-    notifyFeedback({ status: 'error', message })
+    notify({ status: 'error', message })
   }
 
   const items = useMemo(
@@ -66,7 +66,7 @@ export function AdminPostList({
     if (!pendingAction || busyId) return
     const current = pendingAction
     setBusyId(current.id)
-    setErrorMessage(null)
+    clear()
     try {
       if (current.kind === 'unpublish') {
         const result = await unpublishPostAction(current.id)
@@ -76,6 +76,7 @@ export function AdminPostList({
         }
         setUnpublishedIds(prev => new Set(prev).add(current.id))
         setPendingAction(null)
+        toastOnly({ status: 'success', message: t.posts.unpublishSuccess })
         router.refresh()
         return
       }
@@ -87,6 +88,7 @@ export function AdminPostList({
       }
       setDeletedIds(prev => new Set(prev).add(current.id))
       setPendingAction(null)
+      toastOnly({ status: 'success', message: t.posts.deleteSuccess })
       router.refresh()
     } catch {
       reportError(t.common.operationFailed)

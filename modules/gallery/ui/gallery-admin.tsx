@@ -19,9 +19,10 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { useActionFeedback } from '@/hooks/useActionFeedback'
+import { useBeforeUnload } from '@/hooks/useBeforeUnload'
 import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
-import { notifyFeedback, type FeedbackNotice } from '@/lib/toast-feedback'
 import { mediaImageFormats, type MediaAsset } from '@/modules/media/model'
 import { uploadMediaFile } from '@/modules/media/upload-client'
 import type { GalleryItem, GalleryStatus } from '../model'
@@ -50,15 +51,15 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
   const [saving, setSaving] = useState(false)
   const [busyItemId, setBusyItemId] = useState<string | null>(null)
   const [pendingDelete, setPendingDelete] = useState<GalleryItem | null>(null)
-  const [feedback, setFeedback] = useState<FeedbackNotice | null>(null)
+  const { feedback, notify: reportFeedback, clear: clearFeedback } = useActionFeedback()
+  const isDirty =
+    editingId !== null ||
+    title.trim().length > 0 ||
+    caption.trim().length > 0 ||
+    location.trim().length > 0 ||
+    takenAt.trim().length > 0
 
-  function reportFeedback(notice: FeedbackNotice) {
-    setFeedback(notice)
-    notifyFeedback(notice, {
-      signInLabel: t.authUi.signInTitle,
-      onSignIn: () => router.push(routes.admin.login),
-    })
-  }
+  useBeforeUnload(isDirty)
 
   const mediaOptions = useMemo(() => {
     const assetIds = new Set(assets.map(item => item.id))
@@ -86,7 +87,7 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
     setCaption(item.caption)
     setLocation(item.location)
     setTakenAt(item.takenAt ?? '')
-    setFeedback(null)
+    clearFeedback()
   }
 
   async function handleFileSelect(event: ChangeEvent<HTMLInputElement>) {
@@ -95,7 +96,7 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
     if (!file || uploading) return
 
     setUploading(true)
-    setFeedback(null)
+    clearFeedback()
     try {
       const uploaded = await uploadMediaFile({ id: crypto.randomUUID(), file })
       const asset: MediaAsset = {
@@ -134,7 +135,7 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
       return
     }
     setSaving(true)
-    setFeedback(null)
+    clearFeedback()
     try {
       const result = await saveGalleryItemAction({
         ...(editingId ? { id: editingId } : {}),
@@ -170,7 +171,7 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
     if (busyItemId) return
     const nextStatus: GalleryStatus = item.status === 'published' ? 'draft' : 'published'
     setBusyItemId(item.id)
-    setFeedback(null)
+    clearFeedback()
     try {
       const result = await setGalleryStatusAction(item.id, nextStatus)
       if (result.status === 'success') {
@@ -198,7 +199,7 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
     const target = pendingDelete
     setPendingDelete(null)
     setBusyItemId(target.id)
-    setFeedback(null)
+    clearFeedback()
     try {
       const result = await deleteGalleryItemAction(target.id)
       if (result.status === 'success') {

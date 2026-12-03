@@ -569,11 +569,13 @@ export const enMessages = {
     unpublishConfirmTitle: 'Unpublish this post?',
     unpublishConfirmBody: (title: string) =>
       `“${title}” will be removed from the public blog, homepage, and search results, while keeping its draft and revision history intact.`,
+    unpublishSuccess: 'Post unpublished and kept as a draft.',
     deletePostBtn: 'Delete',
     deletingPostBtn: 'Deleting…',
     deletePostConfirmTitle: 'Permanently delete this post?',
     deletePostConfirmBody: (title: string) =>
       `“${title}” along with all of its revisions, publications, and comments will be permanently deleted. This cannot be undone.`,
+    deleteSuccess: 'Post permanently deleted.',
     draftFormLabel: 'Draft',
     savingStatusLabel: 'Saving status',
     draftToolsLabel: 'Draft tools',
@@ -939,6 +941,7 @@ export const enMessages = {
     copyMarkdown: 'Copy Markdown',
     copiedMarkdown: 'Copied Markdown',
     deleteErrorFallback: 'Could not delete the media file. Please try again.',
+    mediaRemoved: 'Media file deleted.',
     noMediaYet: 'No media uploaded yet.',
     filterAll: (count: number) => `All (${count})`,
     filterUnreferenced: (count: number) => `Unreferenced (${count})`,
@@ -1594,10 +1597,12 @@ export type Messages = {
     unpublishingBtn: string
     unpublishConfirmTitle: string
     unpublishConfirmBody: (title: string) => string
+    unpublishSuccess: string
     deletePostBtn: string
     deletingPostBtn: string
     deletePostConfirmTitle: string
     deletePostConfirmBody: (title: string) => string
+    deleteSuccess: string
     draftFormLabel: string
     savingStatusLabel: string
     draftToolsLabel: string
@@ -1844,6 +1849,7 @@ export type Messages = {
     copyMarkdown: string
     copiedMarkdown: string
     deleteErrorFallback: string
+    mediaRemoved: string
     noMediaYet: string
     filterAll: (count: number) => string
     filterUnreferenced: (count: number) => string

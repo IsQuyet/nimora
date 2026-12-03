@@ -11,9 +11,10 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { useActionFeedback } from '@/hooks/useActionFeedback'
+import { useBeforeUnload } from '@/hooks/useBeforeUnload'
 import { routes } from '@/lib/routes'
 import { useI18n } from '@/lib/i18n'
-import { notifyFeedback, type FeedbackNotice } from '@/lib/toast-feedback'
 import type { MediaStorageMode, MediaStorageSettingsView } from '../model'
 import {
   saveMediaStorageSettingsAction,
@@ -34,15 +35,18 @@ export function StorageSettingsForm({ initial }: { initial: MediaStorageSettings
   const [forcePathStyle, setForcePathStyle] = useState(initial.forcePathStyle)
   const [saving, setSaving] = useState(false)
   const [testing, setTesting] = useState(false)
-  const [feedback, setFeedback] = useState<FeedbackNotice | null>(null)
+  const { feedback, notify: reportFeedback, clear: clearFeedback } = useActionFeedback()
+  const isDirty =
+    mode !== settings.mode ||
+    bucket.trim() !== settings.bucket ||
+    (region.trim() || 'auto') !== settings.region ||
+    endpoint.trim() !== settings.endpoint ||
+    accessKeyId.trim() !== settings.accessKeyId ||
+    secretAccessKey.trim().length > 0 ||
+    (keyPrefix.trim() || 'media') !== settings.keyPrefix ||
+    forcePathStyle !== settings.forcePathStyle
 
-  function reportFeedback(notice: FeedbackNotice) {
-    setFeedback(notice)
-    notifyFeedback(notice, {
-      signInLabel: t.authUi.signInTitle,
-      onSignIn: () => router.push(routes.admin.login),
-    })
-  }
+  useBeforeUnload(isDirty)
 
   const inputPayload = {
     mode,
@@ -57,7 +61,7 @@ export function StorageSettingsForm({ initial }: { initial: MediaStorageSettings
 
   async function handleTest() {
     setTesting(true)
-    setFeedback(null)
+    clearFeedback()
     try {
       const result = await testMediaStorageConnectionAction(inputPayload)
       reportFeedback({
@@ -77,7 +81,7 @@ export function StorageSettingsForm({ initial }: { initial: MediaStorageSettings
 
   async function handleSave() {
     setSaving(true)
-    setFeedback(null)
+    clearFeedback()
     try {
       const result = await saveMediaStorageSettingsAction(inputPayload)
       if (result.status === 'error') {

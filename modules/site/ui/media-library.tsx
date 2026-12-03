@@ -16,9 +16,9 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { TextMorph } from '@/components/motion/text-morph'
+import { useActionFeedback } from '@/hooks/useActionFeedback'
 import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
-import { notifyFeedback } from '@/lib/toast-feedback'
 import { formatMarkdownImage } from '@/modules/media/model'
 import type { DeleteMediaFeedback, SiteMediaItem } from '../media'
 import { deleteMediaAssetAction } from '../server/actions/media'
@@ -66,6 +66,7 @@ export function MediaLibrary({ items }: { items: SiteMediaItem[] }) {
   const [filterMode, setFilterMode] = useState<'all' | 'unreferenced'>('all')
   const [pendingDelete, setPendingDelete] = useState<SiteMediaItem | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
+  const { toastOnly } = useActionFeedback()
   const [feedback, setFeedback] = useState<{
     id: string
     result: Exclude<DeleteMediaFeedback, { status: 'success' }>
@@ -88,27 +89,22 @@ export function MediaLibrary({ items }: { items: SiteMediaItem[] }) {
     try {
       const result = await deleteMediaAssetAction(target.asset.id)
       if (result.status === 'success') {
+        toastOnly({ status: 'success', message: t.mediaAdmin.mediaRemoved })
         router.refresh()
       } else {
         setFeedback({ id: target.asset.id, result })
-        notifyFeedback(
-          {
-            status: 'error',
-            message: result.message,
-            signInRequired: 'signInRequired' in result ? result.signInRequired : undefined,
-          },
-          {
-            signInLabel: t.authUi.signInTitle,
-            onSignIn: () => router.push(routes.admin.login),
-          },
-        )
+        toastOnly({
+          status: 'error',
+          message: result.message,
+          signInRequired: 'signInRequired' in result ? result.signInRequired : undefined,
+        })
       }
     } catch {
       setFeedback({
         id: target.asset.id,
         result: { status: 'error', message: t.mediaAdmin.deleteErrorFallback },
       })
-      notifyFeedback({ status: 'error', message: t.mediaAdmin.deleteErrorFallback })
+      toastOnly({ status: 'error', message: t.mediaAdmin.deleteErrorFallback })
     } finally {
       setDeletingId(null)
     }

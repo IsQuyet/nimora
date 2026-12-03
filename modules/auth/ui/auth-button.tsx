@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Loader2Icon, LogOutIcon } from 'lucide-react'
+import { toast } from 'sonner'
 import { GitHubBrandIcon } from '@/components/icons/brand-icons'
 import { authClient } from '../client'
 import { signOut } from './sign-out'
@@ -43,12 +44,14 @@ export function AuthButton({
         })
         if (result.error) {
           setError(true)
+          toast.error(t.admin.signInFailed)
         } else if (result.data && 'redirect' in result.data && result.data.redirect) {
           navigating = true
         }
       } else {
         if (!(await signOut())) {
           setError(true)
+          toast.error(t.admin.signOutCompleteFailed)
           return
         }
         router.replace(routes.admin.login)
@@ -56,6 +59,7 @@ export function AuthButton({
       }
     } catch {
       setError(true)
+      toast.error(isSignIn ? t.admin.signInFailed : t.admin.signOutCompleteFailed)
     } finally {
       if (!navigating) setPending(false)
     }

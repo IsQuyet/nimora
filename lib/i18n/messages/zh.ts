@@ -562,11 +562,13 @@ export const zhMessages: Messages = {
     unpublishConfirmTitle: '确认撤回发布这篇文章？',
     unpublishConfirmBody: (title: string) =>
       `《${title}》将从公开博客、首页与站内搜索下线，草稿内容与完整修订历史仍会保留。`,
+    unpublishSuccess: '已撤回发布，文章保留为草稿。',
     deletePostBtn: '删除',
     deletingPostBtn: '删除中…',
     deletePostConfirmTitle: '确认永久删除这篇文章？',
     deletePostConfirmBody: (title: string) =>
       `将永久删除《${title}》及其全部修订历史、发布记录与评论，操作不可撤销。`,
+    deleteSuccess: '已永久删除该文章。',
     draftFormLabel: '文章草稿',
     savingStatusLabel: '保存状态',
     draftToolsLabel: '草稿工具',
@@ -920,6 +922,7 @@ export const zhMessages: Messages = {
     copyMarkdown: '复制 Markdown',
     copiedMarkdown: '已复制 Markdown',
     deleteErrorFallback: '无法删除该媒体文件，请稍后重试。',
+    mediaRemoved: '已删除该媒体文件。',
     noMediaYet: '尚未上传任何媒体文件。',
     filterAll: (count: number) => `全部（${count}）`,
     filterUnreferenced: (count: number) => `仅看未引用（${count}）`,

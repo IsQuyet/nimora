@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties } from 'react'
+import { useRef, useState, type ChangeEvent, type CSSProperties } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ArrowDownIcon, ArrowUpIcon, CopyIcon, DownloadIcon, Loader2Icon, PlusIcon, SaveIcon, Trash2Icon, UploadIcon } from 'lucide-react'
@@ -30,10 +30,11 @@ import { Switch } from '@/components/ui/switch'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { useActionFeedback } from '@/hooks/useActionFeedback'
+import { useBeforeUnload } from '@/hooks/useBeforeUnload'
 import { LOCALE_META, SITE_LOCALE_PREFERENCES, SUPPORTED_LOCALES, useI18n, type LocalePreference } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import { applyAccentToDocument, normalizeAccentTheme, readLocalAccentOverride } from '@/lib/theme-accent'
-import { notifyFeedback, type FeedbackNotice } from '@/lib/toast-feedback'
 import {
   nextCopyEntryId,
   serializeSiteConfigBundle,
@@ -76,16 +77,10 @@ export function SiteAdmin({
   const [saving, setSaving] = useState(false)
   const [importing, setImporting] = useState(false)
   const [pendingImportSource, setPendingImportSource] = useState<string | null>(null)
-  const [feedback, setFeedback] = useState<FeedbackNotice | null>(null)
+  const { feedback, notify: reportFeedback, clear: clearFeedback, toastOnly } = useActionFeedback()
   const isDirty = JSON.stringify(config) !== savedSnapshot
 
-  function reportFeedback(notice: FeedbackNotice) {
-    setFeedback(notice)
-    notifyFeedback(notice, {
-      signInLabel: t.authUi.signInTitle,
-      onSignIn: () => router.push(routes.admin.login),
-    })
-  }
+  useBeforeUnload(isDirty)
 
   function collectEntryIds(current: SiteConfig) {
     return new Set([
@@ -94,19 +89,9 @@ export function SiteAdmin({
     ])
   }
 
-  useEffect(() => {
-    if (!isDirty) return
-    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault()
-      event.returnValue = ''
-    }
-    window.addEventListener('beforeunload', handleBeforeUnload)
-    return () => window.removeEventListener('beforeunload', handleBeforeUnload)
-  }, [isDirty])
-
   function updateConfig(updater: (current: SiteConfig) => SiteConfig) {
     setConfig(updater)
-    setFeedback(null)
+    clearFeedback()
   }
 
   function addSocialLink() {
@@ -136,7 +121,7 @@ export function SiteAdmin({
         },
       }
     })
-    notifyFeedback({ status: 'success', message: t.siteSettings.duplicatedSocialLinkFeedback })
+    toastOnly({ status: 'success', message: t.siteSettings.duplicatedSocialLinkFeedback })
   }
 
   function addProject() {
@@ -168,7 +153,7 @@ export function SiteAdmin({
       next.splice(index + 1, 0, { ...target, id })
       return { ...current, projects: next }
     })
-    notifyFeedback({ status: 'success', message: t.siteSettings.duplicatedProjectFeedback(previewId) })
+    toastOnly({ status: 'success', message: t.siteSettings.duplicatedProjectFeedback(previewId) })
   }
 
   function addExperience() {
@@ -201,13 +186,13 @@ export function SiteAdmin({
       next.splice(index + 1, 0, { ...target, id })
       return { ...current, workExperience: next }
     })
-    notifyFeedback({ status: 'success', message: t.siteSettings.duplicatedExperienceFeedback(previewId) })
+    toastOnly({ status: 'success', message: t.siteSettings.duplicatedExperienceFeedback(previewId) })
   }
 
   async function handleSave() {
     if (saving || importing) return
     setSaving(true)
-    setFeedback(null)
+    clearFeedback()
     try {
       const result = await saveSiteConfigAction(config)
       if (result.status === 'success') {
@@ -257,7 +242,7 @@ export function SiteAdmin({
     try {
       const source = await file.text()
       setPendingImportSource(source)
-      setFeedback(null)
+      clearFeedback()
     } catch {
       reportFeedback({ status: 'error', message: t.siteSettings.importErrorFeedback })
     }
@@ -268,7 +253,7 @@ export function SiteAdmin({
     const source = pendingImportSource
     setPendingImportSource(null)
     setImporting(true)
-    setFeedback(null)
+    clearFeedback()
     try {
       const result = await importSiteConfigAction(source)
       if (result.status === 'success') {
