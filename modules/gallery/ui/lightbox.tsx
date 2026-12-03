@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
-import * as DialogPrimitive from '@radix-ui/react-dialog'
+import { Dialog as DialogPrimitive } from 'radix-ui'
 import Link from 'next/link'
 import { ChevronLeftIcon, ChevronRightIcon, ExternalLinkIcon, XIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
