@@ -1,8 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import Link from 'next/link'
-import { ArrowUpRightIcon, Maximize2Icon } from 'lucide-react'
 import { Spotlight } from '@/components/motion/spotlight'
 import { Tilt } from '@/components/motion/tilt'
 import { Card } from '@/components/ui/card'
@@ -44,95 +42,89 @@ function GalleryPhotoCard({
   const isShowcase = variant === 'showcase'
 
   return (
-    <Tilt
-      rotationFactor={5}
-      isReverse
+    <button
+      type="button"
+      onClick={onPreview}
+      aria-label={previewLabel}
       className={cn(
-        'group rounded-2xl transition-shadow duration-200 hover:shadow-lg',
+        'group block w-full cursor-pointer rounded-2xl text-left outline-offset-4 outline-ring focus-visible:outline-2',
         isShowcase && 'h-full',
       )}
     >
-      {/* 外层 1px 边框微光壳：复用 Spotlight 仅照亮卡片边缘，呼应首页卡片材质 */}
-      <div
+      <Tilt
+        rotationFactor={5}
+        isReverse
         className={cn(
-          'relative overflow-hidden rounded-2xl bg-border p-px',
+          'rounded-2xl transition-shadow duration-200 group-hover:shadow-lg',
           isShowcase && 'h-full',
         )}
       >
-        <Spotlight
-          size={180}
-          className="from-foreground/60 via-foreground/30 to-transparent blur-xl"
-        />
-
-        {/* 单个官方 shadcn Card 承载完整通栏画册卡（照片零缩放，保留原片完整构图） */}
-        <Card
+        {/* 外层 1px 边框微光壳：复用 Spotlight 照亮卡片边缘，与首页卡片材质呼应 */}
+        <div
           className={cn(
-            'relative gap-0 overflow-hidden rounded-[15px] border-0 bg-card p-0',
+            'relative overflow-hidden rounded-2xl bg-border p-px',
             isShowcase && 'h-full',
           )}
         >
-          <button
-            type="button"
-            onClick={onPreview}
-            aria-label={previewLabel}
-            className={cn(
-              'group/photo relative block w-full cursor-zoom-in overflow-hidden bg-muted outline-offset-[-2px] outline-ring focus-visible:outline-2',
-              isShowcase && 'aspect-[4/3]',
-            )}
-            style={
-              isShowcase
-                ? undefined
-                : { aspectRatio: `${item.media.width} / ${item.media.height}` }
-            }
-          >
-            { }
-            <img
-              src={routes.media(item.mediaId)}
-              alt={item.title}
-              width={item.media.width}
-              height={item.media.height}
-              loading="lazy"
-              className="h-full w-full object-cover"
-            />
-            {/* 相纸表面极淡跟随柔光：轻模拟实体覆膜画册倾斜反光，保持克制不抢画面原色 */}
-            <Spotlight
-              size={260}
-              className="from-background/28 via-background/10 to-transparent blur-2xl dark:from-foreground/14 dark:via-foreground/5 dark:to-transparent"
-            />
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute top-2.5 right-2.5 inline-flex size-7 items-center justify-center rounded-full border border-background/20 bg-overlay text-background opacity-0 backdrop-blur-sm transition-[opacity,transform] duration-200 group-hover:opacity-100 group-hover/photo:scale-105 group-focus-within:opacity-100 dark:border-foreground/15 dark:text-foreground"
-            >
-              <Maximize2Icon className="size-3.5" />
-            </span>
-          </button>
+          <Spotlight
+            size={180}
+            className="from-foreground/60 via-foreground/30 to-transparent blur-xl"
+          />
 
-          <Link
-            href={routes.galleryItem(item.id)}
+          {/* 单个官方 shadcn Card 承载完整通栏画册卡（整卡统一点击进灯箱，照片零缩放） */}
+          <Card
             className={cn(
-              'group/caption block space-y-1 border-t border-border/60 px-3.5 py-3 transition-colors outline-offset-[-2px] outline-ring group-hover:bg-accent group-focus-within:bg-accent focus-visible:outline-2',
-              isShowcase && 'flex-1',
+              'relative gap-0 overflow-hidden rounded-[15px] border-0 bg-card p-0',
+              isShowcase && 'h-full',
             )}
           >
-            <div className="flex items-center justify-between gap-2">
-              <span className="flex min-w-0 items-center gap-1">
-                <span className="truncate font-medium text-foreground">{item.title}</span>
-                <ArrowUpRightIcon
-                  className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-[opacity,color] duration-200 group-hover:opacity-100 group-hover/caption:text-foreground group-focus-within:opacity-100"
-                  aria-hidden="true"
-                />
-              </span>
-              <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                {formatMeta(item, locale)}
-              </span>
+            <div
+              className={cn(
+                'relative w-full overflow-hidden bg-muted',
+                isShowcase && 'aspect-[4/3]',
+              )}
+              style={
+                isShowcase
+                  ? undefined
+                  : { aspectRatio: `${item.media.width} / ${item.media.height}` }
+              }
+            >
+              { }
+              <img
+                src={routes.media(item.mediaId)}
+                alt={item.title}
+                width={item.media.width}
+                height={item.media.height}
+                loading="lazy"
+                className="h-full w-full object-cover"
+              />
+              {/* 相纸表面极淡跟随柔光：轻模拟实体覆膜画册倾斜反光 */}
+              <Spotlight
+                size={260}
+                className="from-background/28 via-background/10 to-transparent blur-2xl dark:from-foreground/14 dark:via-foreground/5 dark:to-transparent"
+              />
             </div>
-            {!isShowcase && item.caption && (
-              <p className="line-clamp-2 text-sm text-muted-foreground">{item.caption}</p>
-            )}
-          </Link>
-        </Card>
-      </div>
-    </Tilt>
+
+            <div
+              className={cn(
+                'space-y-1 border-t border-border/60 px-3.5 py-3 transition-colors group-hover:bg-accent group-focus-visible:bg-accent',
+                isShowcase && 'flex-1',
+              )}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="truncate font-medium text-foreground">{item.title}</span>
+                <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                  {formatMeta(item, locale)}
+                </span>
+              </div>
+              {!isShowcase && item.caption && (
+                <p className="line-clamp-2 text-sm text-muted-foreground">{item.caption}</p>
+              )}
+            </div>
+          </Card>
+        </div>
+      </Tilt>
+    </button>
   )
 }
 

@@ -77,8 +77,8 @@ test('画廊从草稿到公开灯箱与详情页，以及首页独立策展控�
     expect(await publicPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 
     await publicPage.setViewportSize({ width: 1280, height: 800 })
-    await expect(publicPage.getByRole('link', { name: /^Harbor Dawn/ })).toBeVisible()
-    await expect(publicPage.getByRole('link', { name: /^Night Tram/ })).toBeVisible()
+    await expect(publicPage.getByRole('button', { name: 'Preview Harbor Dawn', exact: true })).toBeVisible()
+    await expect(publicPage.getByRole('button', { name: 'Preview Night Tram', exact: true })).toBeVisible()
 
     await publicPage.getByRole('button', { name: 'Preview Night Tram', exact: true }).click()
     const dialog = publicPage.getByRole('dialog')
