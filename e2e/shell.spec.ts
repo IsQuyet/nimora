@@ -33,15 +33,73 @@ test('页头、主体和页脚的内容沿同一画布对齐，各宽度下页�
   }
 })
 
-test('主题菜单切换明暗并在刷新后保持', async ({ page }) => {
+test('桌面端唯一 ⚙️ 偏好浮层与移动端抽屉底部直出偏好区均支持语言、明暗、强调色与减弱动效并持久化', async ({ page }) => {
+  // 1. 桌面端（1280×800）：顶栏仅保留唯一 ⚙️ 偏好设置钮（无分散语言/主题图标）
+  await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('/')
-  await page.getByRole('button', { name: 'Theme' }).click()
-  await page.getByRole('menuitemradio', { name: 'Dark' }).click()
+  const header = page.locator('header')
+  await expect(header.getByRole('button', { name: 'Preferences', exact: true })).toBeVisible()
+  await expect(header.getByRole('button', { name: 'Language', exact: true })).toHaveCount(0)
+  await expect(header.getByRole('button', { name: 'Theme', exact: true })).toHaveCount(0)
+
+  await header.getByRole('button', { name: 'Preferences', exact: true }).click()
+
+  // 1a. 语言下拉展示原生语言名（Autonym）并可切换持久化
+  await page.getByRole('combobox', { name: 'Language', exact: true }).click()
+  await expect(page.getByRole('option', { name: 'English', exact: true })).toBeVisible()
+  await expect(page.getByRole('option', { name: '简体中文', exact: true })).toBeVisible()
+  await page.getByRole('option', { name: '简体中文', exact: true }).click()
+  // 切换语言后整页切至中文 I18nProvider，重新打开 ⚙️ 偏好设置验证语言已持久化为简体中文
+  await expect(header.getByRole('button', { name: '偏好设置', exact: true })).toBeVisible()
+  await header.getByRole('button', { name: '偏好设置', exact: true }).click()
+  await expect(page.getByRole('combobox', { name: '语言切换', exact: true })).toContainText('简体中文')
+
+  // 1b. 明暗主题与强调色彼此隔离，独立生效并持久化
+  const themeGroup = page.getByRole('radiogroup', { name: '主题切换' })
+  await themeGroup.getByRole('radio', { name: '深色', exact: true }).click()
   await expect(page.locator('html')).toHaveClass(/dark/)
+
+  const hueSlider = page.getByRole('slider', { name: '强调色色相角度' })
+  await hueSlider.fill('205')
+  await expect(page.locator('html')).toHaveAttribute('data-accent', 'hue')
+
+  // 1c. 减弱动效本地偏好生效并在刷新后首帧保持
+  const motionGroup = page.getByRole('radiogroup', { name: '减弱动效' })
+  await motionGroup.getByRole('radio', { name: '开启', exact: true }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-reduced-motion', 'reduce')
+
   await page.reload()
   await expect(page.locator('html')).toHaveClass(/dark/)
-  await page.getByRole('button', { name: 'Theme' }).click()
-  await expect(page.getByRole('menuitemradio', { name: 'Dark' })).toBeChecked()
+  await expect(page.locator('html')).toHaveAttribute('data-accent', 'hue')
+  await expect(page.locator('html')).toHaveAttribute('data-reduced-motion', 'reduce')
+
+  await header.getByRole('button', { name: '偏好设置', exact: true }).click()
+  await expect(page.getByRole('radiogroup', { name: '主题切换' }).getByRole('radio', { name: '深色', exact: true })).toBeChecked()
+  await expect(page.getByRole('radiogroup', { name: '减弱动效' }).getByRole('radio', { name: '开启', exact: true })).toBeChecked()
+  await page.keyboard.press('Escape')
+
+  // 2. 移动端（390×844）：顶栏彻底精简（无 ⚙️/语言/主题图标），左侧导航抽屉底部直出带边界的偏好设置区
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(header.getByRole('button', { name: '偏好设置', exact: true })).toBeHidden()
+  await header.getByRole('button', { name: '打开导航菜单', exact: true }).click()
+
+  const drawer = page.getByRole('dialog')
+  const prefSection = drawer.getByRole('region', { name: '偏好设置' })
+  await expect(prefSection).toBeVisible()
+  await expect(prefSection.getByRole('combobox', { name: '语言切换', exact: true })).toBeVisible()
+  await expect(prefSection.getByRole('radiogroup', { name: '主题切换' })).toBeVisible()
+  await expect(prefSection.getByRole('slider', { name: '强调色色相角度' })).toBeVisible()
+  await expect(prefSection.getByRole('radiogroup', { name: '减弱动效' })).toBeVisible()
+
+  // 在移动端抽屉直接切换纯中性与关闭减弱动效，刷新后持久生效
+  await prefSection.getByRole('button', { name: '纯中性', exact: true }).click()
+  await expect(page.locator('html')).not.toHaveAttribute('data-accent', 'hue')
+  await prefSection.getByRole('radiogroup', { name: '减弱动效' }).getByRole('radio', { name: '关闭', exact: true }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-reduced-motion', 'normal')
+
+  await page.reload()
+  await expect(page.locator('html')).not.toHaveAttribute('data-accent', 'hue')
+  await expect(page.locator('html')).toHaveAttribute('data-reduced-motion', 'normal')
 })
 
 test('访客从页头进入登录页，管理员从页头菜单进入管理、新建草稿并退出', async ({ page, login }) => {
@@ -160,7 +218,7 @@ test('短页面与长页面切换时保持同一视口内容宽度，不因滚�
   expect(longMetrics.headerX).toBe(shortMetrics.headerX)
   expect(longMetrics.headerWidth).toBe(shortMetrics.headerWidth)
 
-  await page.getByRole('button', { name: 'Theme' }).click()
+  await page.getByRole('button', { name: 'Preferences', exact: true }).click()
   const lockedMetrics = await page.evaluate(() => {
     const box = document.querySelector('header .canvas')!.getBoundingClientRect()
     return {

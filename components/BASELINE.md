@@ -26,7 +26,7 @@
 | [`ui/dialog.tsx`](./ui/dialog.tsx) | shadcn `dialog`（随 `@ai-elements/model-selector` 引入） | 遮罩改用语义变量 `bg-overlay`（替代 `bg-black/50`），右上角关闭按钮复用 `Button variant="ghost" size="icon"` 补足 `size-9` 热区与焦点环，`cn` 导入统一收口为 `@/lib/utils` |
 | [`ui/command.tsx`](./ui/command.tsx)、[`ui/select.tsx`](./ui/select.tsx)、[`ui/input-group.tsx`](./ui/input-group.tsx)、[`ui/textarea.tsx`](./ui/textarea.tsx) | 原版 shadcn 原语 | 统一列表项圆角（`rounded-lg`）、`cursor-pointer` 与 `SelectTrigger` hover 反馈；`Textarea` 补齐 `selection:bg-primary`；`InputGroupAddon` 支持点击聚焦内嵌 `textarea`；`cn` 导入统一改为 `@/lib/utils` |
 | [`ui/sonner.tsx`](./ui/sonner.tsx) | shadcn `sonner` | 保持上游原版行为，自动跟随 `next-themes` 主题并使用站点语义变量（`--popover`、`--popover-foreground`、`--border`、`--radius`） |
-| 其余原版 shadcn 原语 | `button-group`、`collapsible`、`hover-card`、`input`、`separator`、`spinner`、`tooltip` | 保持上游原版行为；`cn` 导入统一改为 `@/lib/utils` |
+| 其余原版 shadcn 原语 | `button-group`、`collapsible`、`hover-card`、`input`、`popover`、`separator`、`spinner`、`tooltip` | 保持上游原版行为；`cn` 导入统一改为 `@/lib/utils` |
 
 ---
 

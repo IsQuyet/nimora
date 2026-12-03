@@ -6,8 +6,7 @@ import { routes } from '@/lib/routes'
 import type { AccentTheme } from '@/lib/theme-accent'
 import { DEFAULT_PROFILE } from '../data'
 import { NavigationDrawer, PinnedNavigation } from './site-navigation'
-import { LocaleMenu } from './locale-menu'
-import { ThemeMenu } from './theme-menu'
+import { PreferencesMenu } from './preferences-menu'
 
 export function Header({
   title = DEFAULT_PROFILE.name,
@@ -21,7 +20,7 @@ export function Header({
   return (
     <header className="sticky top-0 z-40 h-(--header-height) border-b bg-background/80 backdrop-blur-xl">
       <div className="canvas flex h-full items-center gap-2">
-        <NavigationDrawer title={title} />
+        <NavigationDrawer title={title} defaultAccent={defaultAccent} />
         <Link href={routes.home} className="mr-2 min-w-0 truncate font-medium sm:mr-4">
           {title}
         </Link>
@@ -29,8 +28,7 @@ export function Header({
         <div className="ml-auto flex shrink-0 items-center gap-1">
           <SearchTrigger />
           {agentSlot}
-          <LocaleMenu />
-          <ThemeMenu defaultAccent={defaultAccent} />
+          <PreferencesMenu defaultAccent={defaultAccent} />
           <AdminEntry />
         </div>
       </div>
