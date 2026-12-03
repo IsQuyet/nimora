@@ -99,14 +99,6 @@
   --ring: oklch(0.72 0.13 var(--accent-hue, 250));
 }
 
-.accent-swatch-hue {
-  background: oklch(0.56 0.14 var(--swatch-hue, 250));
-}
-
-.dark .accent-swatch-hue {
-  background: oklch(0.74 0.13 var(--swatch-hue, 250));
-}
-
 .accent-hue-slider {
   -webkit-appearance: none;
   appearance: none;

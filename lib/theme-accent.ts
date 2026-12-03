@@ -14,16 +14,6 @@ export const ACCENT_CHANGE_EVENT = 'nimora-accent-change'
 export const DEFAULT_BRAND_HUE = 250
 export const DEFAULT_PROJECT_ACCENT: AccentTheme = { mode: 'neutral' }
 
-export const ACCENT_PRESETS = [
-  { id: 'slate', hue: 250 },
-  { id: 'cyan', hue: 205 },
-  { id: 'pine', hue: 155 },
-  { id: 'amber', hue: 70 },
-  { id: 'terracotta', hue: 35 },
-  { id: 'rose', hue: 350 },
-  { id: 'violet', hue: 295 },
-] as const
-
 export function normalizeAccentHue(hue: number): number {
   if (!Number.isFinite(hue)) return DEFAULT_BRAND_HUE
   const rounded = Math.round(hue)
