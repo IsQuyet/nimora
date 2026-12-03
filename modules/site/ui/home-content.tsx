@@ -3,7 +3,6 @@ import { motion } from 'motion/react'
 import { ArrowRightIcon, ArrowUpRightIcon, MailIcon, XIcon } from 'lucide-react'
 import { SocialBrandIcon } from '@/components/icons/brand-icons'
 import { Spotlight } from '@/components/motion/spotlight'
-import { Magnetic } from '@/components/motion/magnetic'
 import { MagneticButton } from '@/components/motion/magnetic-button'
 import {
   MorphingDialog,
@@ -113,21 +112,21 @@ function MagneticSocialLink({
   label?: string
 }) {
   return (
-    <Magnetic springOptions={{ bounce: 0 }} intensity={0.28}>
+    <MagneticButton asChild variant="default" size="default">
       <a
         href={link}
         target="_blank"
         rel="noopener noreferrer"
-        className="group relative inline-flex h-9 shrink-0 select-none items-center gap-1.5 rounded-full bg-secondary px-3.5 text-sm font-medium text-secondary-foreground transition-colors duration-200 outline-offset-2 outline-ring hover:bg-primary hover:text-primary-foreground focus-visible:outline-2"
+        className="group font-medium"
       >
         <SocialBrandIcon url={link} label={label} className="size-4 shrink-0" />
         <span>{children}</span>
         <ArrowUpRightIcon
-          className="size-3.5 opacity-70 transition-opacity duration-200 group-hover:opacity-100"
+          className="size-3.5 opacity-75 transition-opacity duration-200 group-hover:opacity-100"
           aria-hidden="true"
         />
       </a>
-    </Magnetic>
+    </MagneticButton>
   )
 }
 
