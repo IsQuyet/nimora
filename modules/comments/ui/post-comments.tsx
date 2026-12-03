@@ -705,7 +705,7 @@ function PostCommentsThreadBody({
             disabled={busy}
             onChange={event => setBody(event.target.value)}
             onKeyDown={event => handleComposerKeyDown(event, () => void handleSubmitTopLevel())}
-            className="min-h-24 bg-background text-[15px]"
+            className="min-h-24 bg-background text-[15px] dark:bg-input/30"
           />
           <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground sm:text-sm">
             <span>{isAdmin ? t.comments.adminComposerHint : t.comments.memberComposerHint}</span>
@@ -768,7 +768,7 @@ function PostCommentsThreadBody({
                     onKeyDown={event =>
                       handleComposerKeyDown(event, () => void handleSubmitReply(replyTarget))
                     }
-                    className="min-h-20 bg-background text-[15px]"
+                    className="min-h-20 bg-background text-[15px] dark:bg-input/30"
                   />
                   <div className="flex items-center justify-end gap-2">
                     <Button

@@ -274,7 +274,7 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
                 id="gallery-media-select"
                 value={mediaId}
                 onChange={event => setMediaId(event.target.value)}
-                className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground outline-offset-2 outline-ring focus-visible:outline-2"
+                className="h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm text-foreground shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30 [&_option]:bg-popover [&_option]:text-popover-foreground"
               >
                 {mediaOptions.length === 0 && <option value="">{t.mediaAdmin.noUploadedMediaOption}</option>}
                 {mediaOptions.map(asset => (

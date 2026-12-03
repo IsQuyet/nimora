@@ -1081,7 +1081,7 @@ export function AgentSettingsAdmin({
                       protocol: event.target.value as AgentProtocol,
                     }))
                   }
-                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                  className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30 [&_option]:bg-popover [&_option]:text-popover-foreground"
                 >
                   {AGENT_PROTOCOLS.map(protocol => (
                     <option key={protocol} value={protocol}>
@@ -1209,7 +1209,7 @@ export function AgentSettingsAdmin({
                 id="manual-model-provider"
                 value={manualProviderId}
                 onChange={event => setManualProviderId(event.target.value)}
-                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30 [&_option]:bg-popover [&_option]:text-popover-foreground"
               >
                 {data.providers.map(provider => (
                   <option key={provider.id} value={provider.id}>
