@@ -5,6 +5,13 @@ import { Spotlight } from '@/components/motion/spotlight'
 import { Tilt } from '@/components/motion/tilt'
 import { Card } from '@/components/ui/card'
 import { Carousel, CarouselContent, CarouselItem } from '@/components/ui/carousel'
+import {
+  MD_COL_SPAN_CLASS,
+  SM_COL_SPAN_CLASS,
+  computeBalancedRowSpans,
+  type BalancedGridMaxCols,
+  type GridColSpan12,
+} from '@/lib/balanced-grid'
 import { formatYearMonth, useI18n, type Locale } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import { cn } from '@/lib/utils'
@@ -14,6 +21,8 @@ import { GalleryLightbox } from './lightbox'
 type GalleryGridProps = {
   items: PublishedGalleryItem[]
   variant?: 'archive' | 'showcase'
+  /** 首页精选桌面端单行最大列数（默认为 3，遵循 12 列均衡分行）。 */
+  maxColumns?: BalancedGridMaxCols
 }
 
 function formatMeta(item: PublishedGalleryItem, locale: Locale) {
@@ -33,14 +42,22 @@ function GalleryPhotoCard({
   locale,
   previewLabel,
   onPreview,
+  desktopColSpan,
 }: {
   item: PublishedGalleryItem
   variant: 'archive' | 'showcase'
   locale: Locale
   previewLabel: string
   onPreview: () => void
+  desktopColSpan?: GridColSpan12
 }) {
   const isShowcase = variant === 'showcase'
+  const showcaseAspectClass =
+    desktopColSpan === 12
+      ? 'aspect-[4/3] md:aspect-[16/9] md:max-h-[460px]'
+      : desktopColSpan === 6
+        ? 'aspect-[4/3] md:aspect-[16/10]'
+        : 'aspect-[4/3]'
 
   return (
     <button
@@ -82,7 +99,7 @@ function GalleryPhotoCard({
             <div
               className={cn(
                 'relative w-full shrink-0 overflow-hidden bg-muted',
-                isShowcase && 'aspect-[4/3]',
+                isShowcase && showcaseAspectClass,
               )}
               style={
                 isShowcase
@@ -132,13 +149,23 @@ function GalleryPhotoCard({
 /**
  * 画廊展示网格：`archive` 在 `/gallery` 按原始宽高比排布；`showcase` 在首页用 3 列 4:3 精选窗。
  */
-export function GalleryGrid({ items, variant = 'archive' }: GalleryGridProps) {
+export function GalleryGrid({
+  items,
+  variant = 'archive',
+  maxColumns = 3,
+}: GalleryGridProps) {
   const { locale, t } = useI18n()
   const [activeIndex, setActiveIndex] = useState<number | null>(null)
 
   if (items.length === 0) {
     return <p className="text-muted-foreground">{t.gallery.noPublishedWorks}</p>
   }
+
+  const smSpans = computeBalancedRowSpans(
+    items.length,
+    Math.min(maxColumns, 2) as BalancedGridMaxCols,
+  )
+  const mdSpans = computeBalancedRowSpans(items.length, maxColumns)
 
   return (
     <>
@@ -165,19 +192,31 @@ export function GalleryGrid({ items, variant = 'archive' }: GalleryGridProps) {
             </CarouselContent>
           </Carousel>
 
-          {/* 平板与桌面端（sm+）：2/3 列画册精选网格 */}
-          <ul aria-label="Featured gallery" className="hidden gap-6 sm:grid sm:grid-cols-2 md:grid-cols-3">
-            {items.map((item, index) => (
-              <li key={item.id} className="relative hover:z-10">
-                <GalleryPhotoCard
-                  item={item}
-                  variant="showcase"
-                  locale={locale}
-                  previewLabel={t.gallery.previewItem(item.title)}
-                  onPreview={() => setActiveIndex(index)}
-                />
-              </li>
-            ))}
+          {/* 平板与桌面端（sm+）：12 列均衡分行画册网格（消除右侧空洞与末行孤卡） */}
+          <ul aria-label="Featured gallery" className="hidden grid-cols-12 gap-6 sm:grid">
+            {items.map((item, index) => {
+              const smSpan = smSpans[index] ?? 6
+              const mdSpan = mdSpans[index] ?? 4
+              return (
+                <li
+                  key={item.id}
+                  className={cn(
+                    'relative col-span-12 hover:z-10',
+                    SM_COL_SPAN_CLASS[smSpan],
+                    MD_COL_SPAN_CLASS[mdSpan],
+                  )}
+                >
+                  <GalleryPhotoCard
+                    item={item}
+                    variant="showcase"
+                    locale={locale}
+                    desktopColSpan={mdSpan}
+                    previewLabel={t.gallery.previewItem(item.title)}
+                    onPreview={() => setActiveIndex(index)}
+                  />
+                </li>
+              )
+            })}
           </ul>
         </>
       ) : (

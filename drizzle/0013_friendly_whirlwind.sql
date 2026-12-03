@@ -1,0 +1,1 @@
+ALTER TABLE "site_home_sections" ADD COLUMN "max_columns" integer;

@@ -1022,6 +1022,8 @@ export const zhMessages: Messages = {
     moveSectionDown: (key: string) => `下移 ${key} 区块`,
     headingLabel: '区块标题',
     maxItemsLabel: '最大条数',
+    maxColumnsLabel: '桌面列上限',
+    columnCountOption: (count: number) => `${count} 列`,
     selectionModeLabel: '选品方式',
     modeLatest: '自动展示最新发布',
     modeManual: '仅手动精选列表',

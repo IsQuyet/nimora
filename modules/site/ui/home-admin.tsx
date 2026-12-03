@@ -9,10 +9,13 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import type { BalancedGridMaxCols } from '@/lib/balanced-grid'
 import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import {
+  HOME_DESKTOP_COLUMN_OPTIONS,
   expectedKindForSection,
+  resolveSectionMaxColumns,
   type AdminHomeData,
   type AdminHomeItemSummary,
   type AdminHomeSectionState,
@@ -112,6 +115,7 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
         sortOrder: index,
         sourceMode: section.sourceMode,
         maxItems: Number.isFinite(section.maxItems) ? Math.min(12, Math.max(1, section.maxItems)) : 4,
+        maxColumns: resolveSectionMaxColumns(section.sectionKey, section.maxColumns),
         items: section.items.map(item => ({
           itemKind: item.itemKind,
           itemId: item.itemId,
@@ -207,7 +211,7 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
-          <div className="space-y-1.5 sm:col-span-6">
+          <div className={isDynamic && typeof fullWidthIndex === 'number' ? 'space-y-1.5 sm:col-span-4' : 'space-y-1.5 sm:col-span-6'}>
             <Label htmlFor={`home-title-${section.sectionKey}`}>{t.homeAdmin.headingLabel}</Label>
             <Input
               id={`home-title-${section.sectionKey}`}
@@ -219,7 +223,7 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
             />
           </div>
 
-          <div className="space-y-1.5 sm:col-span-2">
+          <div className={!isDynamic && typeof fullWidthIndex === 'number' ? 'space-y-1.5 sm:col-span-3' : 'space-y-1.5 sm:col-span-2'}>
             <Label htmlFor={`home-max-${section.sectionKey}`}>{t.homeAdmin.maxItemsLabel}</Label>
             <Input
               id={`home-max-${section.sectionKey}`}
@@ -236,6 +240,30 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
               }}
             />
           </div>
+
+          {typeof fullWidthIndex === 'number' && (
+            <div className={isDynamic ? 'space-y-1.5 sm:col-span-2' : 'space-y-1.5 sm:col-span-3'}>
+              <Label htmlFor={`home-cols-${section.sectionKey}`}>{t.homeAdmin.maxColumnsLabel}</Label>
+              <select
+                id={`home-cols-${section.sectionKey}`}
+                value={resolveSectionMaxColumns(section.sectionKey, section.maxColumns)}
+                onChange={event => {
+                  const next = Number.parseInt(event.target.value, 10) as BalancedGridMaxCols
+                  updateSection(section.sectionKey, current => ({
+                    ...current,
+                    maxColumns: resolveSectionMaxColumns(section.sectionKey, next),
+                  }))
+                }}
+                className="h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm text-foreground shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30 [&_option]:bg-popover [&_option]:text-popover-foreground"
+              >
+                {HOME_DESKTOP_COLUMN_OPTIONS.map(option => (
+                  <option key={option} value={option}>
+                    {t.homeAdmin.columnCountOption(option)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {isDynamic && (
             <div className="space-y-1.5 sm:col-span-4">

@@ -15,9 +15,16 @@ import Link from 'next/link'
 import { AnimatedBackground } from '@/components/motion/animated-background'
 import { useReducedMotionPreference } from '@/components/motion/motion-provider'
 import { GalleryGrid } from '@/modules/gallery/ui/gallery-grid'
+import {
+  MD_COL_SPAN_CLASS,
+  SM_COL_SPAN_CLASS,
+  computeBalancedRowSpans,
+  type BalancedGridMaxCols,
+} from '@/lib/balanced-grid'
 import { useI18n } from '@/lib/i18n'
-import type { HomepageData } from '../home-model'
+import { resolveSectionMaxColumns, type HomepageData } from '../home-model'
 import { routes } from '@/lib/routes'
+import { cn } from '@/lib/utils'
 
 const VARIANTS_CONTAINER = {
   hidden: { opacity: 0 },
@@ -249,6 +256,7 @@ export function HomeContent({ data }: HomeContentProps) {
 
       {sections.map((entry) => {
         if (entry.kind === 'gallery') {
+          const maxCols = resolveSectionMaxColumns('gallery', entry.section.maxColumns)
           return (
             <Section key="gallery" reducedMotion={shouldReduceMotion} className="col-span-full">
               <SectionHeading
@@ -263,16 +271,22 @@ export function HomeContent({ data }: HomeContentProps) {
               >
                 {entry.section.title}
               </SectionHeading>
-              <GalleryGrid items={entry.items} variant="showcase" />
+              <GalleryGrid items={entry.items} variant="showcase" maxColumns={maxCols} />
             </Section>
           )
         }
 
         if (entry.kind === 'projects') {
+          const maxCols = resolveSectionMaxColumns('projects', entry.section.maxColumns)
+          const smSpans = computeBalancedRowSpans(
+            entry.items.length,
+            Math.min(maxCols, 2) as BalancedGridMaxCols,
+          )
+          const mdSpans = computeBalancedRowSpans(entry.items.length, maxCols)
           return (
             <Section key="projects" reducedMotion={shouldReduceMotion} className="col-span-full">
               <SectionHeading>{entry.section.title}</SectionHeading>
-              <div className="-mx-3 grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3">
+              <div className="-mx-3 grid grid-cols-12 gap-2">
                 <AnimatedBackground
                   enableHover
                   fullWidth
@@ -283,7 +297,12 @@ export function HomeContent({ data }: HomeContentProps) {
                     duration: 0.2,
                   }}
                 >
-                  {entry.items.map((project) => {
+                  {entry.items.map((project, index) => {
+                    const spanClass = cn(
+                      'col-span-12',
+                      SM_COL_SPAN_CLASS[smSpans[index] ?? 6],
+                      MD_COL_SPAN_CLASS[mdSpans[index] ?? 4],
+                    )
                     const cardContent = (
                       <div className="flex flex-1 flex-col space-y-1">
                         <h3 className="inline-flex items-center gap-1 font-medium text-foreground">
@@ -324,7 +343,10 @@ export function HomeContent({ data }: HomeContentProps) {
                           href={project.link}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="group flex h-full select-none flex-col rounded-2xl p-3 outline-offset-2 outline-ring focus-visible:outline-2"
+                          className={cn(
+                            spanClass,
+                            'group flex h-full select-none flex-col rounded-2xl p-3 outline-offset-2 outline-ring focus-visible:outline-2',
+                          )}
                         >
                           {cardContent}
                         </a>
@@ -340,7 +362,10 @@ export function HomeContent({ data }: HomeContentProps) {
                           if ((event.target as HTMLElement).closest('a, button')) return
                           window.open(project.link, '_blank', 'noopener,noreferrer')
                         }}
-                        className="group relative flex h-full cursor-pointer select-none flex-col rounded-2xl p-3 outline-offset-2 outline-ring has-[h3_a:focus-visible]:outline-2"
+                        className={cn(
+                          spanClass,
+                          'group relative flex h-full cursor-pointer select-none flex-col rounded-2xl p-3 outline-offset-2 outline-ring has-[h3_a:focus-visible]:outline-2',
+                        )}
                       >
                         <div className="flex h-full flex-col gap-3">
                           <div className="relative z-20 rounded-xl bg-muted/40 p-1 ring-1 ring-border/50 ring-inset">
@@ -357,13 +382,25 @@ export function HomeContent({ data }: HomeContentProps) {
           )
         }
 
+        const expMaxCols = resolveSectionMaxColumns('experience', entry.section.maxColumns)
+        const expSmSpans = computeBalancedRowSpans(
+          entry.items.length,
+          Math.min(expMaxCols, 2) as BalancedGridMaxCols,
+        )
+        const expMdSpans = computeBalancedRowSpans(entry.items.length, expMaxCols)
+
         return (
           <Section key="experience" reducedMotion={shouldReduceMotion} className="col-span-full">
             <SectionHeading>{entry.section.title}</SectionHeading>
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              {entry.items.map((job) => (
+            <div className="grid grid-cols-12 gap-3">
+              {entry.items.map((job, index) => (
                 <a
-                  className="group relative overflow-hidden rounded-2xl bg-border p-[1px] outline-offset-2 outline-ring focus-visible:outline-2"
+                  className={cn(
+                    'col-span-12',
+                    SM_COL_SPAN_CLASS[expSmSpans[index] ?? 12],
+                    MD_COL_SPAN_CLASS[expMdSpans[index] ?? 6],
+                    'group relative overflow-hidden rounded-2xl bg-border p-[1px] outline-offset-2 outline-ring focus-visible:outline-2',
+                  )}
                   href={job.link}
                   target="_blank"
                   rel="noopener noreferrer"

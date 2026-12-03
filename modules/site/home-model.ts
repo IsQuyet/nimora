@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { BalancedGridMaxCols } from '@/lib/balanced-grid'
 import type { PublishedGalleryItem } from '@/modules/gallery/model'
 import type { PublishedPostSummary } from '@/modules/posts/model'
 import type { ProfileInfo, ProjectEntry, WorkExperienceEntry } from './site-model'
@@ -8,6 +9,32 @@ export type HomeSectionKey = (typeof HOME_SECTION_KEYS)[number]
 
 export const HOME_FULL_WIDTH_SECTION_KEYS = ['gallery', 'projects', 'experience'] as const
 export type HomeFullWidthSectionKey = (typeof HOME_FULL_WIDTH_SECTION_KEYS)[number]
+
+/** 全宽区块允许站长选择的桌面最大列数（均为 12 的约数，避免拥挤的 6 列）。 */
+export const HOME_DESKTOP_COLUMN_OPTIONS = [2, 3, 4] as const
+
+export function defaultMaxColumnsForSection(sectionKey: HomeSectionKey): BalancedGridMaxCols {
+  switch (sectionKey) {
+    case 'writing':
+      return 1
+    case 'experience':
+      return 2
+    case 'gallery':
+    case 'projects':
+      return 3
+  }
+}
+
+export function resolveSectionMaxColumns(
+  sectionKey: HomeSectionKey,
+  maxColumns?: number | null,
+): BalancedGridMaxCols {
+  if (sectionKey === 'writing') return 1
+  if (maxColumns === 1 || maxColumns === 2 || maxColumns === 3 || maxColumns === 4) {
+    return maxColumns
+  }
+  return defaultMaxColumnsForSection(sectionKey)
+}
 
 export const homeSectionKeySchema = z.enum(HOME_SECTION_KEYS)
 export const homeSourceModeSchema = z.enum(['latest', 'manual'])
@@ -23,6 +50,7 @@ export type HomeSectionConfig = {
   sortOrder: number
   sourceMode: HomeSourceMode
   maxItems: number
+  maxColumns?: BalancedGridMaxCols
 }
 
 export type HomeCuratedItem = {
@@ -46,6 +74,7 @@ export const saveHomeSectionSchema = z.object({
   sortOrder: z.number().int().min(0).max(20),
   sourceMode: homeSourceModeSchema,
   maxItems: z.number().int().min(1).max(12),
+  maxColumns: z.number().int().min(1).max(4).optional(),
   items: z.array(saveHomeItemSchema).max(50),
 }).strict()
 

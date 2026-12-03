@@ -25,6 +25,7 @@ export const siteHomeSections = pgTable('site_home_sections', {
   sortOrder: integer('sort_order').notNull(),
   sourceMode: text('source_mode', { enum: ['latest', 'manual'] }).notNull(),
   maxItems: integer('max_items').notNull(),
+  maxColumns: integer('max_columns'),
   updatedAt: text('updated_at').notNull(),
 })
 

@@ -1043,6 +1043,8 @@ export const enMessages = {
     moveSectionDown: (key: string) => `Move ${key} section down`,
     headingLabel: 'Heading',
     maxItemsLabel: 'Max items',
+    maxColumnsLabel: 'Max columns',
+    columnCountOption: (count: number) => `${count} columns`,
     selectionModeLabel: 'Selection mode',
     modeLatest: 'Latest published automatically',
     modeManual: 'Manual curated list only',
@@ -1937,6 +1939,8 @@ export type Messages = {
     moveSectionDown: (key: string) => string
     headingLabel: string
     maxItemsLabel: string
+    maxColumnsLabel: string
+    columnCountOption: (count: number) => string
     selectionModeLabel: string
     modeLatest: string
     modeManual: string

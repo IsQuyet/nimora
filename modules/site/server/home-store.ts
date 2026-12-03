@@ -8,6 +8,8 @@ import { createSiteStore } from './site-store'
 import {
   HOME_FULL_WIDTH_SECTION_KEYS,
   HOME_SECTION_KEYS,
+  defaultMaxColumnsForSection,
+  resolveSectionMaxColumns,
   type AdminHomeData,
   type AdminHomeItemSummary,
   type AdminHomeSectionState,
@@ -52,7 +54,11 @@ const DEFAULT_SECTIONS: Record<HomeSectionKey, Omit<HomeSectionConfig, 'sectionK
 }
 
 function defaultSection(sectionKey: HomeSectionKey): HomeSectionConfig {
-  return { sectionKey, ...DEFAULT_SECTIONS[sectionKey] }
+  return {
+    sectionKey,
+    ...DEFAULT_SECTIONS[sectionKey],
+    maxColumns: defaultMaxColumnsForSection(sectionKey),
+  }
 }
 
 async function readSections(database: AppDatabase): Promise<Map<HomeSectionKey, HomeSectionConfig>> {
@@ -72,6 +78,7 @@ async function readSections(database: AppDatabase): Promise<Map<HomeSectionKey, 
       sortOrder: row.sortOrder,
       sourceMode: row.sourceMode,
       maxItems: row.maxItems,
+      maxColumns: resolveSectionMaxColumns(key, row.maxColumns),
     })
   }
   return byKey
@@ -313,6 +320,7 @@ export function createHomeStore(database: AppDatabase): HomeStore {
     await database.transaction(async transaction => {
       const now = new Date().toISOString()
       for (const section of input.sections) {
+        const maxColumns = resolveSectionMaxColumns(section.sectionKey, section.maxColumns)
         await transaction
           .insert(siteHomeSections)
           .values({
@@ -322,6 +330,7 @@ export function createHomeStore(database: AppDatabase): HomeStore {
             sortOrder: section.sortOrder,
             sourceMode: section.sourceMode,
             maxItems: section.maxItems,
+            maxColumns,
             updatedAt: now,
           })
           .onConflictDoUpdate({
@@ -332,6 +341,7 @@ export function createHomeStore(database: AppDatabase): HomeStore {
               sortOrder: section.sortOrder,
               sourceMode: section.sourceMode,
               maxItems: section.maxItems,
+              maxColumns,
               updatedAt: now,
             },
           })
