@@ -2,6 +2,7 @@
 
 import { useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react'
 import { CheckIcon, CopyIcon } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
 type CodeBlockFrameProps = {
@@ -52,15 +53,17 @@ export function CodeBlockFrame({
             </>
           )}
         </div>
-        <button
+        <Button
           type="button"
+          variant="quiet"
+          size="sm"
           aria-label={copied ? 'Copied code' : 'Copy code'}
           onClick={() => void handleCopy()}
-          className="inline-flex h-6 cursor-pointer items-center gap-1 rounded px-1.5 text-code-foreground/75 transition-colors hover:bg-code-foreground/10 hover:text-code-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-code-foreground/40"
+          className="h-7 gap-1 px-2 text-xs text-code-foreground/75 hover:bg-code-foreground/10 hover:text-code-foreground [&_svg:not([class*='size-'])]:size-3.5"
         >
-          {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
+          {copied ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
           <span>{copied ? 'Copied' : 'Copy'}</span>
-        </button>
+        </Button>
       </div>
       {children}
     </div>

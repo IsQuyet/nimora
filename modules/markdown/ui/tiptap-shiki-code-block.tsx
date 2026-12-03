@@ -7,6 +7,7 @@ import { Plugin, PluginKey, type EditorState } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react'
 import { CheckIcon, Code2Icon, CopyIcon, EyeIcon, Trash2Icon } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import {
   resolveShikiLanguage,
   tokenizeMarkdownCode,
@@ -180,34 +181,40 @@ function ShikiCodeBlockNodeView({ node, updateAttributes, deleteNode, editor }: 
 
         <div className="flex shrink-0 items-center gap-1">
           {previewer && editor.isEditable && (
-            <button
+            <Button
               type="button"
+              variant="quiet"
+              size="sm"
               onClick={() => setPreferPreview(prev => !prev)}
-              className="inline-flex h-6 cursor-pointer items-center gap-1 rounded px-2 text-code-foreground/85 transition-colors hover:bg-code-foreground/10 hover:text-code-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-code-foreground/40"
+              className="h-7 gap-1 px-2 text-xs text-code-foreground/85 hover:bg-code-foreground/10 hover:text-code-foreground [&_svg:not([class*='size-'])]:size-3.5"
             >
-              {isPreviewing ? <Code2Icon className="size-3.5" /> : <EyeIcon className="size-3.5" />}
+              {isPreviewing ? <Code2Icon aria-hidden="true" /> : <EyeIcon aria-hidden="true" />}
               <span>{isPreviewing ? 'Edit' : 'Preview'}</span>
-            </button>
+            </Button>
           )}
-          <button
+          <Button
             type="button"
+            variant="quiet"
+            size="sm"
             aria-label={copied ? 'Copied code' : 'Copy code'}
             onClick={() => void handleCopy()}
-            className="inline-flex h-6 cursor-pointer items-center gap-1 rounded px-1.5 text-code-foreground/75 transition-colors hover:bg-code-foreground/10 hover:text-code-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-code-foreground/40"
+            className="h-7 gap-1 px-2 text-xs text-code-foreground/75 hover:bg-code-foreground/10 hover:text-code-foreground [&_svg:not([class*='size-'])]:size-3.5"
           >
-            {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
+            {copied ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
             <span>{copied ? 'Copied' : 'Copy'}</span>
-          </button>
+          </Button>
           {editor.isEditable && (
-            <button
+            <Button
               type="button"
+              variant="quiet"
+              size="icon-sm"
               aria-label="Delete code block"
               title="Delete code block"
               onClick={() => deleteNode()}
-              className="inline-flex size-6 cursor-pointer items-center justify-center rounded text-code-foreground/65 transition-colors hover:bg-destructive/20 hover:text-destructive focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-code-foreground/40"
+              className="size-7 text-code-foreground/65 hover:bg-destructive/20 hover:text-destructive [&_svg:not([class*='size-'])]:size-3.5"
             >
-              <Trash2Icon className="size-3.5" aria-hidden="true" />
-            </button>
+              <Trash2Icon aria-hidden="true" />
+            </Button>
           )}
         </div>
       </div>
