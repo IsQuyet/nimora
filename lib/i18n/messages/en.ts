@@ -1168,6 +1168,16 @@ export const enMessages = {
     envAdminIdSource: 'Numeric user ID looked up in Step 2',
     envAuthSecretSource: 'Random 32-byte key generated in Step 3',
   },
+  errors: {
+    notFoundCode: '404',
+    notFoundTitle: 'Page not found',
+    notFoundDesc: 'The page you are looking for may have been moved, deleted, or the link may be incorrect.',
+    runtimeTitle: 'Something went wrong',
+    runtimeDesc: 'We could not complete this request. Try reloading the page or return home.',
+    retryBtn: 'Try again',
+    backHomeBtn: 'Back to home',
+    browseBlogBtn: 'Browse writing',
+  },
 }
 
 export type Messages = {
@@ -2032,5 +2042,15 @@ export type Messages = {
     envClientSecretSource: string
     envAdminIdSource: string
     envAuthSecretSource: string
+  }
+  errors: {
+    notFoundCode: string
+    notFoundTitle: string
+    notFoundDesc: string
+    runtimeTitle: string
+    runtimeDesc: string
+    retryBtn: string
+    backHomeBtn: string
+    browseBlogBtn: string
   }
 }

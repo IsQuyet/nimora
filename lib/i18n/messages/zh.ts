@@ -1142,4 +1142,14 @@ export const zhMessages: Messages = {
     envAdminIdSource: '在第二步查询得到的 GitHub 数字用户 ID',
     envAuthSecretSource: '在第三步生成的 32 字节随机密钥',
   },
+  errors: {
+    notFoundCode: '404',
+    notFoundTitle: '页面不存在',
+    notFoundDesc: '你要访问的页面可能已移动、删除，或链接输入有误。',
+    runtimeTitle: '页面加载出现意外错误',
+    runtimeDesc: '刚才的请求未能正常完成。你可以重试当前页面，或先返回首页。',
+    retryBtn: '重试',
+    backHomeBtn: '返回首页',
+    browseBlogBtn: '浏览文章',
+  },
 }
