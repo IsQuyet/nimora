@@ -15,6 +15,7 @@ import {
   ModelSelectorTrigger,
 } from '@/components/ai-elements/model-selector'
 import { PromptInputButton } from '@/components/ai-elements/prompt-input'
+import { Badge } from '@/components/ui/badge'
 import { useI18n } from '@/lib/i18n'
 import type { AgentModelOption } from '../model'
 
@@ -139,9 +140,9 @@ export function AgentModelPicker({
                     </p>
                   </div>
                   {(option.isDefault || option.modelId === defaultModel) && (
-                    <span className="rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+                    <Badge variant="secondary" className="font-normal text-muted-foreground">
                       {t.common.defaultLabel}
-                    </span>
+                    </Badge>
                   )}
                   {active && <CheckIcon className="size-4 shrink-0" />}
                 </ModelSelectorItem>

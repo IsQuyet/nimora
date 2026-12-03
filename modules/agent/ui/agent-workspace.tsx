@@ -49,6 +49,7 @@ import {
 } from '@/components/ai-elements/prompt-input'
 import { SpeechInput } from '@/components/ai-elements/speech-input'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -276,9 +277,9 @@ function ToolCallCard({
             <Loader2Icon className="size-3.5 animate-spin text-muted-foreground" />
           )}
           <span>{label}</span>
-          <span className="rounded-full border px-2 py-0.5 text-xs font-normal text-muted-foreground">
+          <Badge variant="outline" className="font-normal text-muted-foreground">
             {statusText}
-          </span>
+          </Badge>
         </div>
         {(part.input !== undefined || part.state === 'output-available') && (
           <Button

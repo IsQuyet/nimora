@@ -6,6 +6,7 @@ import { ChevronLeftIcon } from 'lucide-react'
 import { MobileDock, MobileDockDivider } from '@/components/layout/mobile-dock'
 import { Panes } from '@/components/layout/panes'
 import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
 import { formatDate, useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import { authClient } from '@/modules/auth/client'
@@ -190,12 +191,11 @@ export function BlogPostInlineShell({
               {publishedContent.category && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <Link
-                    href={routes.searchWith(publishedContent.category, 'posts')}
-                    className="rounded-full border border-border px-2.5 py-0.5 text-xs text-foreground transition-colors hover:bg-accent"
-                  >
-                    {publishedContent.category}
-                  </Link>
+                  <Badge asChild variant="outline" className="font-normal">
+                    <Link href={routes.searchWith(publishedContent.category, 'posts')}>
+                      {publishedContent.category}
+                    </Link>
+                  </Badge>
                 </>
               )}
             </div>
@@ -210,12 +210,11 @@ export function BlogPostInlineShell({
             <ul className="flex flex-wrap gap-1.5">
               {publishedContent.tags.map(tag => (
                 <li key={tag}>
-                  <Link
-                    href={routes.searchWith(tag, 'posts')}
-                    className="inline-block rounded-full bg-muted px-2.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                  >
-                    #{tag}
-                  </Link>
+                  <Badge asChild variant="secondary" className="font-normal text-muted-foreground hover:bg-accent hover:text-accent-foreground">
+                    <Link href={routes.searchWith(tag, 'posts')}>
+                      #{tag}
+                    </Link>
+                  </Badge>
                 </li>
               ))}
             </ul>

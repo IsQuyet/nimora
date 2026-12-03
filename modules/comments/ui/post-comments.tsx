@@ -13,6 +13,7 @@ import { usePathname } from 'next/navigation'
 import { CheckIcon, EyeOffIcon, MessageSquareIcon, PencilIcon, ReplyIcon, SendIcon, Trash2Icon, XIcon } from 'lucide-react'
 import { MobileDockButton } from '@/components/layout/mobile-dock'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -88,15 +89,15 @@ function CommentStatusBadge({
   if (status === 'published') return null
   if (status === 'hidden') {
     return (
-      <span className="rounded border border-destructive/40 bg-destructive/5 px-2 py-0.5 text-xs font-medium text-destructive">
+      <Badge variant="outline" className="border-destructive/40 bg-destructive/5 text-destructive">
         {t.comments.statusHidden}
-      </span>
+      </Badge>
     )
   }
   return (
-    <span className="rounded border bg-muted/60 px-2 py-0.5 text-xs font-medium text-muted-foreground">
+    <Badge variant="secondary" className="text-muted-foreground">
       {isAdmin ? t.comments.statusPendingAdmin : t.comments.statusPendingMember}
-    </span>
+    </Badge>
   )
 }
 
@@ -158,9 +159,7 @@ function CommentEntryCard({
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="font-medium text-foreground">{entry.author.name}</span>
           {entry.author.isAdmin && (
-            <span className="rounded bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">
-              {t.comments.authorBadge}
-            </span>
+            <Badge variant="default">{t.comments.authorBadge}</Badge>
           )}
           <CommentStatusBadge status={entry.status} isAdmin={isAdmin} />
           <time dateTime={entry.createdAt} className="text-xs text-muted-foreground sm:text-sm">

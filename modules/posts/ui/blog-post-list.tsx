@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { AnimatedBackground } from '@/components/motion/animated-background'
+import { Badge } from '@/components/ui/badge'
 import { formatDate, type Locale } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import type { PublishedPostSummary } from '../model'
@@ -35,12 +36,11 @@ export function BlogPostList({
                     {formatDate(post.publishedAt, locale)}
                   </time>
                   {post.category && (
-                    <Link
-                      href={routes.searchWith(post.category, 'posts')}
-                      className="relative z-10 inline-flex w-fit rounded-full border border-border px-2.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
-                    >
-                      {post.category}
-                    </Link>
+                    <Badge asChild variant="outline" className="relative z-10 font-normal text-muted-foreground hover:bg-background hover:text-foreground">
+                      <Link href={routes.searchWith(post.category, 'posts')}>
+                        {post.category}
+                      </Link>
+                    </Badge>
                   )}
                 </div>
                 <div className="col-span-full space-y-2 md:col-span-8">
@@ -58,13 +58,16 @@ export function BlogPostList({
                   {post.tags.length > 0 && (
                     <div className="flex flex-wrap gap-1.5 pt-0.5">
                       {post.tags.map(tag => (
-                        <Link
+                        <Badge
                           key={tag}
-                          href={routes.searchWith(tag, 'posts')}
-                          className="relative z-10 rounded-full bg-muted px-2.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
+                          asChild
+                          variant="secondary"
+                          className="relative z-10 font-normal text-muted-foreground hover:bg-background hover:text-foreground"
                         >
-                          #{tag}
-                        </Link>
+                          <Link href={routes.searchWith(tag, 'posts')}>
+                            #{tag}
+                          </Link>
+                        </Badge>
                       ))}
                     </div>
                   )}

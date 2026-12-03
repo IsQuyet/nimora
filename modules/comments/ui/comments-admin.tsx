@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { CheckIcon, ClockIcon, EyeOffIcon, ListFilterIcon, RotateCcwIcon, ShieldBanIcon, ShieldCheckIcon, Trash2Icon } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -190,18 +191,16 @@ export function CommentsAdmin({ initialItems }: { initialItems: AdminCommentItem
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                   <span className="font-medium text-foreground">{item.author.name}</span>
                   {item.author.isAdmin && (
-                    <span className="rounded bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">
-                      {t.comments.authorBadge}
-                    </span>
+                    <Badge variant="default">{t.comments.authorBadge}</Badge>
                   )}
                   {item.authorStatus === 'blocked' && (
-                    <span className="rounded border border-destructive/40 bg-destructive/5 px-2 py-0.5 text-xs font-medium text-destructive">
+                    <Badge variant="outline" className="border-destructive/40 bg-destructive/5 text-destructive">
                       {t.common.blockedLabel}
-                    </span>
+                    </Badge>
                   )}
-                  <span className="rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+                  <Badge variant="secondary" className="font-normal text-muted-foreground">
                     {item.status}
-                  </span>
+                  </Badge>
                   {item.parentId && (
                     <span className="text-xs text-muted-foreground">{t.commentsAdmin.replyBadge}</span>
                   )}

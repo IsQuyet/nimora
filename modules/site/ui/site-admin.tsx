@@ -24,6 +24,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -224,9 +225,9 @@ export function SiteAdmin({
       <section className="rounded-2xl border bg-card p-5 text-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-medium">{t.siteSettings.runtimeStatusHeading}</h2>
-          <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs text-secondary-foreground">
+          <Badge variant="secondary" className="font-normal">
             {environment.deployMode} ({environment.providerLabel})
-          </span>
+          </Badge>
         </div>
         <dl className="mt-4 grid grid-cols-1 gap-3 text-muted-foreground sm:grid-cols-2 lg:grid-cols-4">
           <div>
