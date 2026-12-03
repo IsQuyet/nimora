@@ -129,11 +129,46 @@ const sharedPlugins = {
   urlTransform: defaultUrlTransform,
 } satisfies Omit<MarkdownRenderOptions, 'components'>
 
+type MarkdownPreAdapterProps = ComponentPropsWithoutRef<'pre'> & {
+  'data-language'?: string
+  'data-title'?: string
+  'data-mermaid-source'?: string
+  node?: unknown
+}
+
+type MarkdownTableAdapterProps = ComponentPropsWithoutRef<'table'> & {
+  node?: unknown
+}
+
+/**
+ * 服务端组件适配层：在跨越 Server → Client RSC 边界之前就地剥离 `react-markdown`
+ * 注入的整棵 `node`（HAST AST）以及非空 Mermaid 块用不到的高亮 `children` 子树，
+ * 避免无用 AST JSON 与高亮 span 被序列化进 HTML 的 RSC Flight 载荷。
+ */
+function createPreAdapter(mermaidSvgs?: MermaidSvgMap) {
+  return function MarkdownPreAdapter({ node: _node, children, ...props }: MarkdownPreAdapterProps) {
+    void _node
+    const isNonEmptyMermaid =
+      props['data-language']?.trim().toLowerCase() === 'mermaid' &&
+      Boolean(props['data-mermaid-source']?.trim())
+    return createElement(
+      MarkdownPre,
+      mermaidSvgs ? { ...props, mermaidSvgs } : props,
+      isNonEmptyMermaid ? null : children,
+    )
+  }
+}
+
+function MarkdownTableAdapter({ node: _node, ...props }: MarkdownTableAdapterProps) {
+  void _node
+  return createElement(MarkdownTable, props)
+}
+
 export const markdownRenderOptions: MarkdownRenderOptions = {
   ...sharedPlugins,
   components: {
-    pre: MarkdownPre,
-    table: MarkdownTable,
+    pre: createPreAdapter(),
+    table: MarkdownTableAdapter,
   },
 }
 
@@ -145,14 +180,8 @@ export function createMarkdownRenderOptions(mermaidSvgs?: MermaidSvgMap): Markdo
   return {
     ...sharedPlugins,
     components: {
-      pre: (
-        props: ComponentPropsWithoutRef<'pre'> & {
-          'data-language'?: string
-          'data-title'?: string
-          'data-mermaid-source'?: string
-        },
-      ) => createElement(MarkdownPre, { ...props, mermaidSvgs }),
-      table: MarkdownTable,
+      pre: createPreAdapter(mermaidSvgs),
+      table: MarkdownTableAdapter,
     },
   }
 }
