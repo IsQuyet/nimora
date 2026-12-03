@@ -4,7 +4,7 @@ import { FileTextIcon, ImageIcon, LayoutGridIcon, SearchIcon } from 'lucide-reac
 import { Canvas } from '@/components/layout/canvas'
 import { PageHeader } from '@/components/layout/page-header'
 import { MagneticButton } from '@/components/motion/magnetic-button'
-import { Input } from '@/components/primitives/field'
+import { Input } from '@/components/ui/input'
 import { getMessages } from '@/lib/i18n'
 import { getRequestLocale } from '@/lib/i18n/server'
 import { routes } from '@/lib/routes'

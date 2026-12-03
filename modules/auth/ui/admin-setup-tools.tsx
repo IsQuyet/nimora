@@ -4,7 +4,8 @@ import { useState, useSyncExternalStore } from 'react'
 import { CheckIcon, CopyIcon, ExternalLinkIcon, KeyRoundIcon, Loader2Icon, SearchIcon } from 'lucide-react'
 import { GitHubBrandIcon } from '@/components/icons/brand-icons'
 import { Button } from '@/components/ui/button'
-import { Input, Label } from '@/components/primitives/field'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { useI18n } from '@/lib/i18n'
 
 const emptySubscribe = () => () => {}
