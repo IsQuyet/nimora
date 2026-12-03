@@ -10,7 +10,7 @@ const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger
 const DropdownMenuRadioGroup = DropdownMenuPrimitive.RadioGroup
 
 const itemClassName =
-  "relative flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm outline-none select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-60 data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground aria-[current=page]:bg-accent/70 aria-[current=page]:font-medium aria-[current=page]:text-foreground data-[active=true]:bg-accent/70 data-[active=true]:font-medium data-[active=true]:text-foreground [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground aria-[current=page]:[&_svg]:text-foreground data-[active=true]:[&_svg]:text-foreground"
+  "relative flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm outline-none select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-60 data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[highlighted]:[&_svg]:text-accent-foreground aria-[current=page]:bg-accent/70 aria-[current=page]:font-medium aria-[current=page]:text-foreground data-[active=true]:bg-accent/70 data-[active=true]:font-medium data-[active=true]:text-foreground [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground aria-[current=page]:[&_svg]:text-foreground data-[active=true]:[&_svg]:text-foreground"
 
 function DropdownMenuContent({
   className,

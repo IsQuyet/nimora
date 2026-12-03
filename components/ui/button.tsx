@@ -12,9 +12,9 @@ const buttonVariants = cva(
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-primary hover:text-primary-foreground",
         outline:
-          "border border-input bg-background hover:bg-accent hover:text-accent-foreground aria-[pressed=true]:border-primary aria-[pressed=true]:bg-primary aria-[pressed=true]:text-primary-foreground aria-[pressed=true]:hover:bg-primary/90 data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground",
+          "border border-input bg-background hover:border-primary/25 hover:bg-accent hover:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-accent/70 aria-[pressed=true]:border-primary aria-[pressed=true]:bg-primary aria-[pressed=true]:text-primary-foreground aria-[pressed=true]:hover:bg-primary/90 data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground",
         ghost:
-          "hover:bg-accent hover:text-accent-foreground aria-[pressed=true]:bg-accent aria-[pressed=true]:text-foreground aria-[pressed=true]:ring-1 aria-[pressed=true]:ring-border/80 aria-[pressed=true]:hover:bg-accent data-[state=on]:bg-accent data-[state=on]:text-foreground data-[state=on]:ring-1 data-[state=on]:ring-border/80",
+          "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/60 aria-[pressed=true]:bg-accent aria-[pressed=true]:text-foreground aria-[pressed=true]:ring-1 aria-[pressed=true]:ring-border/80 aria-[pressed=true]:hover:bg-accent data-[state=on]:bg-accent data-[state=on]:text-foreground data-[state=on]:ring-1 data-[state=on]:ring-border/80",
         destructive: "bg-destructive text-background hover:bg-destructive/85",
         link: "rounded-sm underline underline-offset-4 hover:text-muted-foreground",
         quiet: "rounded-md text-muted-foreground hover:bg-accent/60 hover:text-foreground",

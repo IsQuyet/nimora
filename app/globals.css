@@ -72,7 +72,8 @@
 
 /*
   OKLCH 品牌强调色（当 html 挂载 data-accent="hue" 与 --accent-hue 时启用）：
-  保持背景、正文、代码块与危险色纯中性，仅驱动主操作、焦点轮廓、目录指示与勾选态，
+  保持背景、正文、前景色、代码块与危险色纯中性（文字与图标绝不染彩，杜绝深色荧光感）；
+  色相驱动 --primary / --ring，--accent 仅在悬停/选中底面保留极克制的微弱冷暖呼应，
   借助 OKLCH 恒定感知亮度在 0–360° 任意色相与明暗模式下保持稳定对比度。
 */
 [data-accent='neutral'] {
@@ -94,18 +95,18 @@
 
 [data-accent='hue'] {
   --primary: oklch(0.46 0.14 var(--accent-hue, 250));
-  --primary-foreground: oklch(0.985 0.005 var(--accent-hue, 250));
-  --accent: oklch(0.955 0.022 var(--accent-hue, 250));
-  --accent-foreground: oklch(0.34 0.09 var(--accent-hue, 250));
+  --primary-foreground: oklch(0.985 0 0);
+  --accent: oklch(0.962 0.01 var(--accent-hue, 250));
+  --accent-foreground: oklch(0.21 0.006 285.885);
   --ring: oklch(0.52 0.13 var(--accent-hue, 250));
 }
 
 .dark[data-accent='hue'],
 .dark [data-accent='hue'] {
   --primary: oklch(0.75 0.13 var(--accent-hue, 250));
-  --primary-foreground: oklch(0.16 0.02 var(--accent-hue, 250));
-  --accent: oklch(0.24 0.032 var(--accent-hue, 250));
-  --accent-foreground: oklch(0.88 0.07 var(--accent-hue, 250));
+  --primary-foreground: oklch(0.141 0.005 285.823);
+  --accent: oklch(0.274 0.014 var(--accent-hue, 250));
+  --accent-foreground: oklch(0.985 0 0);
   --ring: oklch(0.72 0.13 var(--accent-hue, 250));
 }
 
