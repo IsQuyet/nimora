@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, type CSSProperties } from 'react'
+import { type CSSProperties } from 'react'
 import { RotateCcwIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
@@ -102,7 +102,6 @@ export function AccentPaletteControls({
   compact = false,
 }: AccentPaletteControlsProps) {
   const { t } = useI18n()
-  const switchId = useId()
   const isNeutral = value.mode === 'neutral'
   const currentHue = normalizeAccentHue(value.hue ?? fallbackHue)
 
@@ -120,12 +119,9 @@ export function AccentPaletteControls({
     <div className={cn('w-full space-y-2', !compact && 'max-w-md')}>
       <div className="flex h-6 items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <label
-            htmlFor={switchId}
-            className="cursor-pointer truncate text-[13px] font-medium text-foreground"
-          >
+          <span className="truncate text-[13px] font-medium text-foreground">
             {t.nav.accentColor}
-          </label>
+          </span>
           {onReset && hasOverride && (
             <Button
               type="button"
@@ -141,7 +137,6 @@ export function AccentPaletteControls({
           )}
         </div>
         <Switch
-          id={switchId}
           checked={!isNeutral}
           onCheckedChange={handleCheckedChange}
           aria-label={t.nav.accentColor}

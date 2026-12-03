@@ -71,7 +71,7 @@ describe('PreferencesMenu 与移动端抽屉偏好设置', () => {
 
     // 2. OKLCH 色相强调：细条颜色带调色 → 关闭开关切中性（颜色带禁用只读、模型保留色相）→ 重新开启无损还原 → 恢复站点默认
     const slider = screen.getByRole('slider', { name: '强调色色相角度' }) as HTMLInputElement
-    const accentSwitch = screen.getByRole('switch', { name: '色相强调' })
+    const accentSwitch = screen.getByRole('switch', { name: '强调色' })
     expect(accentSwitch.getAttribute('aria-checked')).toBe('true')
     expect(slider.disabled).toBe(false)
     fireEvent.change(slider, { target: { value: '145' } })
@@ -119,7 +119,7 @@ describe('PreferencesMenu 与移动端抽屉偏好设置', () => {
     const prefSection = screen.getByRole('region', { name: 'Preferences' })
     expect(prefSection.className).toContain('border')
     expect(within(prefSection).getByRole('combobox', { name: 'Language' })).toBeDefined()
-    expect(within(prefSection).getByRole('switch', { name: 'Hue accent' })).toBeDefined()
+    expect(within(prefSection).getByRole('switch', { name: 'Accent color' })).toBeDefined()
     expect(within(prefSection).getByRole('slider', { name: 'Accent hue angle' })).toBeDefined()
     expect(within(prefSection).getByRole('radiogroup', { name: 'Theme' })).toBeDefined()
     expect(within(prefSection).getByRole('radiogroup', { name: 'Reduced motion' })).toBeDefined()

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useId, useMemo, useState, useTransition, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, useTransition, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   BlendIcon,
@@ -157,14 +157,12 @@ function ResetButton({
 function PreferenceSection({
   icon: Icon,
   label,
-  htmlFor,
   resetAction,
   trailingAction,
   children,
 }: {
   icon: LucideIcon
   label: string
-  htmlFor?: string
   resetAction?: ReactNode
   trailingAction?: ReactNode
   children: ReactNode
@@ -174,16 +172,7 @@ function PreferenceSection({
       <div className="flex h-6 items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          {htmlFor ? (
-            <label
-              htmlFor={htmlFor}
-              className="cursor-pointer truncate text-[13px] font-medium text-foreground"
-            >
-              {label}
-            </label>
-          ) : (
-            <span className="truncate text-[13px] font-medium text-foreground">{label}</span>
-          )}
+          <span className="truncate text-[13px] font-medium text-foreground">{label}</span>
           {resetAction}
         </div>
         {trailingAction}
@@ -209,8 +198,6 @@ export function PreferencesPanel({
   const { preference: localePreference, t } = useI18n()
   const { theme, setTheme } = useTheme()
   const [localePending, startLocaleTransition] = useTransition()
-  const localeSelectId = useId()
-  const accentSwitchId = useId()
   const { siteDefault, hasOverride, effectiveAccent, setAccent, resetAccent } =
     useAccentPreference(defaultAccent)
   const [reducedMotion, setReducedMotion] = useState<ReducedMotionPreference>(DEFAULT_REDUCED_MOTION)
@@ -294,7 +281,6 @@ export function PreferencesPanel({
       <PreferenceSection
         icon={GlobeIcon}
         label={t.nav.language}
-        htmlFor={localeSelectId}
         resetAction={
           <ResetButton
             visible={localePreference !== 'auto'}
@@ -310,7 +296,6 @@ export function PreferencesPanel({
           disabled={localePending}
         >
           <SelectTrigger
-            id={localeSelectId}
             aria-label={t.nav.language}
             aria-busy={localePending}
             className="h-9 w-full rounded-lg border-transparent bg-muted/60 px-3 text-[13px] shadow-none hover:bg-accent hover:text-accent-foreground dark:bg-muted/60 dark:hover:bg-accent"
@@ -328,11 +313,10 @@ export function PreferencesPanel({
         </Select>
       </PreferenceSection>
 
-      {/* 2. OKLCH 色相强调：标题行右侧标准 Switch（关 = 纯中性，开 = 色相强调）+ 下方满宽预览/调色色带 */}
+      {/* 2. OKLCH 强调色：标题行右侧标准 Switch（关 = 纯中性，开 = 自定义强调色）+ 下方满宽预览/调色色带 */}
       <PreferenceSection
         icon={DropletIcon}
         label={t.nav.accentColor}
-        htmlFor={accentSwitchId}
         resetAction={
           <ResetButton
             visible={hasOverride}
@@ -342,7 +326,6 @@ export function PreferencesPanel({
         }
         trailingAction={
           <Switch
-            id={accentSwitchId}
             checked={isAccentHue}
             onCheckedChange={handleAccentSwitchChange}
             aria-label={t.nav.accentColor}

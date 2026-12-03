@@ -61,9 +61,9 @@ test('桌面端唯一 ⚙️ 偏好浮层与移动端抽屉底部直出偏好区
   await expect(page.locator('html')).toHaveClass(/dark/)
   await expect(page.getByRole('button', { name: '恢复默认: 主题', exact: true })).toBeVisible()
 
-  // 默认纯中性态下预览颜色带只读不可拖，须先打开「色相强调」开关再调色
+  // 默认纯中性态下预览颜色带只读不可拖，须先打开「强调色」开关再调色
   const hueSlider = page.getByRole('slider', { name: '强调色色相角度' })
-  const accentSwitch = page.getByRole('switch', { name: '色相强调', exact: true })
+  const accentSwitch = page.getByRole('switch', { name: '强调色', exact: true })
   await expect(accentSwitch).toHaveAttribute('aria-checked', 'false')
   await expect(hueSlider).toBeDisabled()
   await accentSwitch.click()
@@ -102,7 +102,7 @@ test('桌面端唯一 ⚙️ 偏好浮层与移动端抽屉底部直出偏好区
   await expect(prefSection.getByRole('radiogroup', { name: '减弱动效' })).toBeVisible()
 
   // 验证强调色开关关 ↔ 开无损来回切换（关闭后颜色带禁点且重新开启仍保留 205°），最后停在中性与关闭减弱动效并持久化
-  const mobileAccentSwitch = prefSection.getByRole('switch', { name: '色相强调', exact: true })
+  const mobileAccentSwitch = prefSection.getByRole('switch', { name: '强调色', exact: true })
   await expect(mobileAccentSwitch).toHaveAttribute('aria-checked', 'true')
   await mobileAccentSwitch.click()
   await expect(mobileAccentSwitch).toHaveAttribute('aria-checked', 'false')

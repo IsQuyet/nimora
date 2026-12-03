@@ -45,7 +45,7 @@ export const zhMessages: Messages = {
     themeSystem: '系统',
     preferences: '偏好设置',
     resetToDefault: '恢复默认',
-    accentColor: '色相强调',
+    accentColor: '强调色',
     accentNeutral: '纯中性',
     accentModeLabel: '强调色模式',
     accentModeNeutral: '中性',
