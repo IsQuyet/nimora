@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { ChevronLeftIcon, ChevronRightIcon, ExternalLinkIcon, XIcon } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -25,9 +26,9 @@ type GalleryLightboxProps = {
 const SWIPE_THRESHOLD_PX = 48
 
 /**
- * 基于官方 shadcn Dialog 的全屏沉浸暗室灯箱：
- * - 去掉厚重卡片外壳，让照片在全视口暗室中充分舒展；
- * - 舞台左右两侧提供垂直贯穿的宽大翻页热区，同时支持移动端左右滑动手势与桌面端键盘 `← / →`；
+ * 基于官方 shadcn Dialog 的全屏沉浸灯箱：
+ * - 完整遵循全站明暗主题、强调色语义变量与标准 Button / Badge 控件；
+ * - 舞台左右两侧提供宽大可点热区（克制背景与箭头提亮，无多余位移），同时支持移动端滑动与桌面端键盘翻页；
  * - 独立详情页入口收口在底栏右侧，点空白舞台背景或右上角关闭钮即可退出。
  */
 export function GalleryLightbox({
@@ -100,16 +101,16 @@ export function GalleryLightbox({
     <Dialog open={active !== null} onOpenChange={open => { if (!open) onClose() }}>
       <DialogContent
         showCloseButton={false}
-        className="inset-0 top-0 left-0 flex h-dvh max-h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 bg-code/95 p-0 text-code-foreground shadow-none backdrop-blur-md sm:max-w-none"
+        className="inset-0 top-0 left-0 flex h-dvh max-h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 bg-background/95 p-0 text-foreground shadow-none backdrop-blur-md sm:max-w-none"
       >
         {active && activeIndex !== null && (
           <>
-            {/* 顶部极简浮层：左上计数，右上独立关闭钮（彻底远离翻页热区防误触） */}
+            {/* 顶部极简浮层：左上标准 Badge 计数，右上标准 Button 关闭钮 */}
             <div className="flex shrink-0 items-center justify-between gap-4 px-4 pt-4 pb-2 sm:px-6 sm:pt-5">
               {hasMultiple ? (
-                <span className="inline-flex items-center rounded-full border border-code-foreground/15 bg-code-foreground/10 px-3 py-1 text-xs tabular-nums text-code-foreground/80">
+                <Badge variant="secondary" className="px-3 py-1 tabular-nums">
                   {activeIndex + 1} / {items.length}
-                </span>
+                </Badge>
               ) : (
                 <span aria-hidden="true" />
               )}
@@ -120,14 +121,13 @@ export function GalleryLightbox({
                   variant="ghost"
                   size="icon"
                   aria-label={t.gallery.closeLightbox}
-                  className="size-10 border border-code-foreground/15 bg-code-foreground/10 text-code-foreground hover:bg-code-foreground/20 hover:text-code-foreground dark:hover:bg-code-foreground/20"
                 >
                   <XIcon />
                 </Button>
               </DialogClose>
             </div>
 
-            {/* 中央暗室舞台：支持点击空白遮罩关闭、左右大热区点击与移动端左右滑动切图 */}
+            {/* 中央舞台：支持点击空白关闭、左右宽大热区克制高亮与移动端左右滑动切图 */}
             <div
               data-testid="gallery-lightbox-stage"
               onClick={event => {
@@ -143,16 +143,12 @@ export function GalleryLightbox({
                   type="button"
                   aria-label={t.gallery.previousPhoto}
                   onClick={goPrev}
-                  className="group/nav absolute inset-y-0 left-0 z-10 flex w-1/5 min-w-16 max-w-36 cursor-pointer items-center justify-start px-3 outline-none sm:px-6"
+                  className="group/nav absolute inset-y-3 left-2 z-10 flex w-1/5 min-w-14 max-w-32 cursor-pointer items-center justify-start rounded-2xl px-3 text-muted-foreground transition-colors outline-offset-2 outline-ring hover:bg-accent/60 hover:text-foreground focus-visible:outline-2 sm:left-4 sm:px-5"
                 >
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 bg-gradient-to-r from-code-foreground/12 to-transparent opacity-0 transition-opacity duration-200 group-hover/nav:opacity-100 group-focus-visible/nav:opacity-100"
-                  />
                   <ChevronLeftIcon
                     strokeWidth={1.75}
                     aria-hidden="true"
-                    className="relative size-7 rounded-md text-code-foreground/45 transition-[color,transform] duration-200 group-hover/nav:-translate-x-1 group-hover/nav:text-code-foreground group-focus-visible/nav:text-code-foreground group-focus-visible/nav:outline-2 group-focus-visible/nav:outline-offset-4 group-focus-visible/nav:outline-ring sm:size-8"
+                    className="size-7 sm:size-8"
                   />
                 </button>
               )}
@@ -165,7 +161,7 @@ export function GalleryLightbox({
                 width={active.media.width}
                 height={active.media.height}
                 draggable={false}
-                className="max-h-[76dvh] w-auto max-w-full select-none rounded-lg object-contain shadow-2xl"
+                className="max-h-[76dvh] w-auto max-w-full select-none rounded-lg border border-border/60 object-contain shadow-xl"
               />
 
               {hasMultiple && (
@@ -173,29 +169,25 @@ export function GalleryLightbox({
                   type="button"
                   aria-label={t.gallery.nextPhoto}
                   onClick={goNext}
-                  className="group/nav absolute inset-y-0 right-0 z-10 flex w-1/5 min-w-16 max-w-36 cursor-pointer items-center justify-end px-3 outline-none sm:px-6"
+                  className="group/nav absolute inset-y-3 right-2 z-10 flex w-1/5 min-w-14 max-w-32 cursor-pointer items-center justify-end rounded-2xl px-3 text-muted-foreground transition-colors outline-offset-2 outline-ring hover:bg-accent/60 hover:text-foreground focus-visible:outline-2 sm:right-4 sm:px-5"
                 >
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 bg-gradient-to-l from-code-foreground/12 to-transparent opacity-0 transition-opacity duration-200 group-hover/nav:opacity-100 group-focus-visible/nav:opacity-100"
-                  />
                   <ChevronRightIcon
                     strokeWidth={1.75}
                     aria-hidden="true"
-                    className="relative size-7 rounded-md text-code-foreground/45 transition-[color,transform] duration-200 group-hover/nav:translate-x-1 group-hover/nav:text-code-foreground group-focus-visible/nav:text-code-foreground group-focus-visible/nav:outline-2 group-focus-visible/nav:outline-offset-4 group-focus-visible/nav:outline-ring sm:size-8"
+                    className="size-7 sm:size-8"
                   />
                 </button>
               )}
             </div>
 
-            {/* 底部极简信息与独立详情页入口 */}
-            <div className="flex shrink-0 flex-wrap items-end justify-between gap-4 px-4 pt-2 pb-5 sm:px-6 sm:pb-6">
+            {/* 底部极简信息与标准 Button 详情页入口 */}
+            <div className="flex shrink-0 flex-wrap items-end justify-between gap-4 border-t border-border/60 px-4 py-3.5 sm:px-6 sm:py-4">
               <div className="min-w-0 flex-1 space-y-1">
-                <DialogTitle className="truncate text-base font-medium text-code-foreground">
+                <DialogTitle className="truncate text-base font-medium text-foreground">
                   {active.title}
                 </DialogTitle>
                 {active.caption ? (
-                  <DialogDescription className="max-w-2xl text-sm text-code-foreground/75">
+                  <DialogDescription className="max-w-2xl text-sm text-muted-foreground">
                     {active.caption}
                   </DialogDescription>
                 ) : (
@@ -203,7 +195,7 @@ export function GalleryLightbox({
                     {active.title}
                   </DialogDescription>
                 )}
-                <p className="text-xs tabular-nums text-code-foreground/55">
+                <p className="text-xs tabular-nums text-muted-foreground">
                   {[
                     active.location || null,
                     active.takenAt ? formatDate(`${active.takenAt}T00:00:00Z`) : null,
@@ -211,12 +203,7 @@ export function GalleryLightbox({
                   ].filter(Boolean).join(' · ')}
                 </p>
               </div>
-              <Button
-                asChild
-                variant="outline"
-                size="sm"
-                className="border-code-foreground/20 bg-code-foreground/10 text-code-foreground hover:border-code-foreground/35 hover:bg-code-foreground/20 hover:text-code-foreground dark:border-code-foreground/20 dark:bg-code-foreground/10 dark:hover:bg-code-foreground/20"
-              >
+              <Button asChild variant="outline" size="sm">
                 <Link href={routes.galleryItem(active.id)} onClick={onClose}>
                   <span>{t.gallery.openDetailPage}</span>
                   <ExternalLinkIcon aria-hidden="true" />
