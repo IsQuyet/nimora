@@ -36,10 +36,10 @@ describe('全站媒体删除 Server Action', () => {
     expect(revalidatePath).not.toHaveBeenCalled()
   })
 
-  it('删除成功后刷新媒体管理页面', async () => {
+  it('删除成功后刷新后台概览与媒体管理页面', async () => {
     expect(await deleteMediaAssetAction(mediaId)).toEqual({ status: 'success', id: mediaId })
     expect(deleteSiteAdminMedia).toHaveBeenCalledWith(db, storage, mediaId)
-    expect(revalidatePath).toHaveBeenCalledExactlyOnceWith('/admin/media')
+    expect(vi.mocked(revalidatePath).mock.calls).toEqual([['/admin'], ['/admin/media']])
   })
 
   it('被引用、缺失或非法 ID 返回可见错误，不刷新页面', async () => {

@@ -1,7 +1,6 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
-import { routes } from '@/lib/routes'
+import { revalidatePostMutation } from '@/lib/server/revalidate'
 import { postIdSchema } from '../../model'
 import { withAdminPostStore } from '../admin'
 import { runAdminAction } from './run'
@@ -15,15 +14,7 @@ export type DeletePostResult =
   | { status: 'missing' | 'invalid' | 'error'; message: string; signInRequired?: boolean }
 
 function revalidatePostPaths(postId: string) {
-  revalidatePath(routes.home)
-  revalidatePath(routes.blog)
-  revalidatePath(routes.post(postId))
-  revalidatePath('/sitemap.xml')
-  revalidatePath(routes.admin.home)
-  revalidatePath(routes.admin.posts)
-  revalidatePath(routes.admin.post(postId))
-  revalidatePath(routes.admin.postHistory(postId))
-  revalidatePath(routes.admin.media)
+  revalidatePostMutation({ postId, published: true })
 }
 
 export async function unpublishPostAction(postId: unknown): Promise<UnpublishPostResult> {

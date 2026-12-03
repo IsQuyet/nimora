@@ -1,7 +1,6 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
-import { routes } from '@/lib/routes'
+import { revalidateSiteConfigMutation } from '@/lib/server/revalidate'
 import { runAdminAction, type AdminActionError } from '@/modules/auth/server/admin-action'
 import {
   formatSiteConfigIssue,
@@ -38,11 +37,7 @@ export async function saveSiteConfigAction(
       }
       await store.saveConfig(parsed.data)
       const config = await store.getConfig()
-      revalidatePath('/', 'layout')
-      revalidatePath(routes.home)
-      revalidatePath(routes.admin.home)
-      revalidatePath(routes.admin.settingsSite)
-      revalidatePath(routes.admin.settingsHomepage)
+      revalidateSiteConfigMutation()
       return { status: 'success', config }
     },
   )
@@ -63,11 +58,7 @@ export async function importSiteConfigAction(source: string): Promise<SaveSiteCo
       }
       await store.saveConfig(parsed.value)
       const config = await store.getConfig()
-      revalidatePath('/', 'layout')
-      revalidatePath(routes.home)
-      revalidatePath(routes.admin.home)
-      revalidatePath(routes.admin.settingsSite)
-      revalidatePath(routes.admin.settingsHomepage)
+      revalidateSiteConfigMutation()
       return { status: 'success', config }
     },
   )

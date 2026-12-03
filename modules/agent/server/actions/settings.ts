@@ -1,11 +1,10 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { getMessages } from '@/lib/i18n'
 import { getRequestLocale } from '@/lib/i18n/server'
-import { routes } from '@/lib/routes'
 import { withDatabase, type AppDatabase } from '@/lib/server/database'
+import { revalidateAgentSettingsMutation } from '@/lib/server/revalidate'
 import { runAdminAction } from '@/modules/auth/server/admin-action'
 import { withAdmin } from '@/modules/auth/server/admin'
 import {
@@ -41,9 +40,7 @@ import { reencryptAllStoredSecrets } from '../reencrypt'
 type ActionError = { status: 'error'; message: string; signInRequired?: boolean }
 
 function revalidateAgentPaths() {
-  revalidatePath(routes.admin.home)
-  revalidatePath(routes.admin.settingsAgent)
-  revalidatePath(routes.home, 'layout')
+  revalidateAgentSettingsMutation()
 }
 
 function withAdminAgentDatabase<T>(operation: (database: AppDatabase) => Promise<T> | T) {

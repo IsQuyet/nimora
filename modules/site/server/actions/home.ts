@@ -1,7 +1,6 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
-import { routes } from '@/lib/routes'
+import { revalidateHomeConfigMutation } from '@/lib/server/revalidate'
 import { runAdminAction, type AdminActionError } from '@/modules/auth/server/admin-action'
 import { saveHomeConfigSchema, type SaveHomeConfigInput } from '../../home-model'
 import { withAdminHomeStore } from '../home'
@@ -31,9 +30,7 @@ export async function saveHomeConfigAction(
         }
       }
       await store.saveConfig(parsed.data)
-      revalidatePath(routes.home)
-      revalidatePath(routes.admin.home)
-      revalidatePath(routes.admin.settingsHomepage)
+      revalidateHomeConfigMutation()
       return { status: 'success' }
     },
   )

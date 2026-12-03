@@ -1,11 +1,10 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { getMessages } from '@/lib/i18n'
 import { getRequestLocale } from '@/lib/i18n/server'
-import { routes } from '@/lib/routes'
 import { withDatabase } from '@/lib/server/database'
+import { revalidateCommentWebhookMutation } from '@/lib/server/revalidate'
 import { withAdmin } from '@/modules/auth/server/admin'
 import {
   saveCommentWebhookSettings,
@@ -39,8 +38,7 @@ export async function saveCommentWebhookSettingsAction(
     return withDatabase(async database => {
       try {
         const settings = await saveCommentWebhookSettings(database, parsed.data)
-        revalidatePath(routes.admin.settingsSite)
-        revalidatePath(routes.admin.comments)
+        revalidateCommentWebhookMutation()
         return { status: 'success' as const, settings }
       } catch (error) {
         return {

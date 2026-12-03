@@ -59,6 +59,7 @@ describe('修订恢复入口', () => {
       ['/admin/posts'],
       [`/admin/posts/${id}`],
       [`/admin/posts/${id}/history`],
+      ['/admin/media'],
     ])
     expect(mocks.redirect).toHaveBeenCalledExactlyOnceWith(`/admin/posts/${id}`)
   })

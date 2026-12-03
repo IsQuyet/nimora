@@ -7,6 +7,7 @@ import { routes } from '@/lib/routes'
 import { withDatabase } from '@/lib/server/database'
 import { isDatabaseConfigured } from '@/lib/server/platform'
 import { hasAllowedOrigin } from '@/lib/server/request-guards'
+import { revalidateMediaMutation } from '@/lib/server/revalidate'
 import { withAdmin } from '@/modules/auth/server/admin'
 import {
   MAX_MEDIA_IMAGE_PIXELS,
@@ -172,6 +173,7 @@ export async function POST(request: Request) {
           return jsonError('This upload ID already belongs to a different image.', 409)
         }
 
+        revalidateMediaMutation()
         return Response.json(
           mediaUploadResponseSchema.parse({
             status: 'success',

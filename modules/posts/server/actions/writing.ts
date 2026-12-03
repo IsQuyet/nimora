@@ -1,14 +1,13 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { withDatabase } from '@/lib/server/database'
+import { revalidatePostMutation, revalidatePostReadingPage } from '@/lib/server/revalidate'
 import { withAdmin } from '@/modules/auth/server/admin'
 import { postIdSchema } from '../../model'
 import { withAdminWritingStore } from '../admin'
 import { savePostMermaidSvgs } from '../store'
 import { operationIdentitySchema, writingCommandSchema, type ReceiptFeedback, type WritingFeedback, type WritingTransport } from '../../writing'
-import { routes } from '@/lib/routes'
 import { runAdminAction } from './run'
 
 export async function writeDraftAction(input: unknown): Promise<WritingFeedback> {
@@ -22,17 +21,10 @@ export async function writeDraftAction(input: unknown): Promise<WritingFeedback>
     const command = parsed.data
     const written = await store.write(command)
     if (written.status === 'success') {
-      revalidatePath(routes.admin.home)
-      revalidatePath(routes.admin.posts)
-      revalidatePath(routes.admin.post(command.postId))
-      revalidatePath(routes.admin.postHistory(command.postId))
-      if (command.intent === 'publish') {
-        revalidatePath(routes.home)
-        revalidatePath(routes.blog)
-        revalidatePath(routes.post(command.postId))
-        revalidatePath(routes.admin.media)
-        revalidatePath('/sitemap.xml')
-      }
+      revalidatePostMutation({
+        postId: command.postId,
+        published: command.intent === 'publish',
+      })
     }
     return written
   })
@@ -88,7 +80,7 @@ export async function savePostMermaidSvgsAction(
     const saved = await withDatabase(database =>
       savePostMermaidSvgs(database, parsed.data.postId, parsed.data.svgs),
     )
-    revalidatePath(routes.post(parsed.data.postId))
+    revalidatePostReadingPage(parsed.data.postId)
     return { status: 'success' as const, saved }
   })
   if (!result.authorized) {

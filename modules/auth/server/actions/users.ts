@@ -1,8 +1,7 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
-import { routes } from '@/lib/routes'
 import { withDatabase } from '@/lib/server/database'
+import { revalidateUserControlMutation } from '@/lib/server/revalidate'
 import type { ManagedUserSummary } from '../../model'
 import { userControlInputSchema } from '../../model'
 import { withAdmin } from '../admin'
@@ -39,7 +38,7 @@ export async function setUserControlStatusAction(input: unknown): Promise<SetUse
       if (result.status !== 'success') {
         return { status: 'error' as const, message: 'Could not update the user status.' }
       }
-      revalidatePath(routes.admin.settingsAgent)
+      revalidateUserControlMutation()
       return { status: 'success' as const, user: result.user }
     },
   )

@@ -137,7 +137,7 @@ describe('Markdown 文件上传入口', () => {
     )
     expect(mocks.importDraft).not.toHaveBeenCalled()
     expect(mocks.revalidatePath.mock.calls).toEqual([
-      ['/admin'], ['/admin/posts'], [`/admin/posts/${newPostId}`], [`/admin/posts/${newPostId}/history`], ['/admin/import'],
+      ['/admin'], ['/admin/posts'], [`/admin/posts/${newPostId}`], [`/admin/posts/${newPostId}/history`], ['/admin/media'], ['/admin/import'],
     ])
   })
 
@@ -151,7 +151,7 @@ describe('Markdown 文件上传入口', () => {
     })
     expect(mocks.createImportedDraftOnce).not.toHaveBeenCalled()
     expect(mocks.revalidatePath.mock.calls).toEqual([
-      ['/admin'], ['/admin/posts'], [`/admin/posts/${targetId}`], [`/admin/posts/${targetId}/history`], ['/admin/import'],
+      ['/admin'], ['/admin/posts'], [`/admin/posts/${targetId}`], [`/admin/posts/${targetId}/history`], ['/admin/media'], ['/admin/import'],
     ])
   })
 

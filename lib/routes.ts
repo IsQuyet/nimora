@@ -35,6 +35,7 @@ export const routes = {
   galleryItem: (id: string) => route(`/gallery/${id}`),
   search: route('/search'),
   searchWith: searchParamsQuery,
+  sitemap: '/sitemap.xml' as const,
   searchApi: route('/api/search'),
   commentsApi: route('/api/comments'),
   agentApi: route('/api/agent'),

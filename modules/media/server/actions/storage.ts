@@ -1,10 +1,9 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
 import { getMessages } from '@/lib/i18n'
 import { getRequestLocale } from '@/lib/i18n/server'
-import { routes } from '@/lib/routes'
 import { withDatabase, type AppDatabase } from '@/lib/server/database'
+import { revalidateStorageSettingsMutation } from '@/lib/server/revalidate'
 import { runAdminAction } from '@/modules/auth/server/admin-action'
 import { withAdmin } from '@/modules/auth/server/admin'
 import type { MediaStorageSettingsInput, MediaStorageSettingsView } from '../../model'
@@ -36,9 +35,7 @@ export async function saveMediaStorageSettingsAction(
     async database => {
       try {
         const settings = await saveMediaStorageSettings(database, input)
-        revalidatePath(routes.admin.home)
-        revalidatePath(routes.admin.media)
-        revalidatePath(routes.admin.settingsStorage)
+        revalidateStorageSettingsMutation()
         return { status: 'success' as const, settings }
       } catch (error) {
         return {

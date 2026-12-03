@@ -1,7 +1,7 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
+import { revalidatePostMutation } from '@/lib/server/revalidate'
 import { withAdminPostStore } from '../admin'
 import { postIdSchema, revisionIdSchema, type PostRevision } from '../../model'
 import { restoreRevisionSchema, type PostRevisionHistory, type RestoreFormState } from '../../history'
@@ -68,9 +68,6 @@ export async function restoreRevisionAction(
   })
   if (result.status === 'error') return result
 
-  revalidatePath(routes.admin.home)
-  revalidatePath(routes.admin.posts)
-  revalidatePath(routes.admin.post(id))
-  revalidatePath(routes.admin.postHistory(id))
+  revalidatePostMutation({ postId: id })
   redirect(routes.admin.post(id))
 }

@@ -7,6 +7,7 @@ import { prepareMediaUpload } from '@/modules/media/server/upload'
 import { createMediaStore } from '@/modules/media/server/store'
 import { createConfiguredMediaStorage, hasConfiguredMediaStorage } from '@/modules/media/server/storage'
 import { withDatabase } from '@/lib/server/database'
+import { revalidateMediaMutation } from '@/lib/server/revalidate'
 import { routes } from '@/lib/routes'
 
 export const runtime = 'nodejs'
@@ -81,6 +82,7 @@ async function acceptUpload(request: Request) {
     return jsonError('This upload ID already belongs to a different image.', 409)
   }
   if (result.value.state !== 'ready') return jsonError('The image upload is still being finalized. Retry the same upload.', 503)
+  revalidateMediaMutation()
   return Response.json(mediaUploadResponseSchema.parse({
     status: 'success',
     media: {

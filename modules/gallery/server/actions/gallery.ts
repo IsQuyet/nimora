@@ -1,7 +1,6 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
-import { routes } from '@/lib/routes'
+import { revalidateGalleryMutation } from '@/lib/server/revalidate'
 import { runAdminAction, type AdminActionError } from '@/modules/auth/server/admin-action'
 import {
   galleryIdSchema,
@@ -33,13 +32,7 @@ export type DeleteGalleryFeedback =
   | AdminActionError
 
 function revalidateGalleryPaths(id?: string) {
-  revalidatePath(routes.home)
-  revalidatePath(routes.gallery)
-  if (id) revalidatePath(routes.galleryItem(id))
-  revalidatePath(routes.admin.home)
-  revalidatePath(routes.admin.media)
-  revalidatePath(routes.admin.settingsHomepage)
-  revalidatePath('/sitemap.xml')
+  revalidateGalleryMutation(id)
 }
 
 export async function saveGalleryItemAction(input: SaveGalleryItemInput): Promise<SaveGalleryFeedback> {

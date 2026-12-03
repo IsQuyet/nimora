@@ -1,7 +1,7 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
+import { revalidatePostMutation } from '@/lib/server/revalidate'
 import { withAdminPostStore } from '../admin'
 import { postIdSchema, type DraftPost } from '../../model'
 import { MAX_MARKDOWN_UPLOAD_BYTES, type PostFileFormState } from '../../files'
@@ -60,10 +60,6 @@ export async function importMarkdownAction(
   if (result.status === 'error') return result
 
   const id = result.value.id
-  revalidatePath(routes.admin.home)
-  revalidatePath(routes.admin.posts)
-  revalidatePath(routes.admin.post(id))
-  revalidatePath(routes.admin.postHistory(id))
-  revalidatePath(routes.admin.import)
+  revalidatePostMutation({ postId: id, includeImport: true })
   redirect(routes.admin.post(id))
 }

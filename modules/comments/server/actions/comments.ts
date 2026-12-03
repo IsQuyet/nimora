@@ -1,11 +1,10 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
 import { after } from 'next/server'
 import { getMessages } from '@/lib/i18n'
 import { getRequestLocale } from '@/lib/i18n/server'
-import { routes } from '@/lib/routes'
 import { withDatabase } from '@/lib/server/database'
+import { revalidateCommentMutation } from '@/lib/server/revalidate'
 import { withAdmin } from '@/modules/auth/server/admin'
 import { getAdminSession } from '@/modules/auth/server/auth'
 import { withAuthUser } from '@/modules/auth/server/user'
@@ -29,8 +28,7 @@ export type ModerateCommentActionResult =
   | { status: 'error'; message: string; signInRequired?: boolean }
 
 function revalidateCommentPaths(postId: string) {
-  revalidatePath(routes.post(postId))
-  revalidatePath(routes.admin.comments)
+  revalidateCommentMutation(postId)
 }
 
 function mapCreateErrorMessage(

@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { revalidatePath } from 'next/cache'
 import sharp from 'sharp'
 import { closeDatabaseConnections, openDatabase } from '@/lib/server/database'
 import { startSharedTestDatabase, type SharedTestDatabase } from '@/test/pglite-db'
@@ -14,6 +15,7 @@ import { createTestAdminSession } from '@/test/admin-session'
 import { createTestImage } from '@/test/media-fixtures'
 import { POST } from './route'
 
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@/modules/auth/server/auth', () => ({ getAdminSession: vi.fn() }))
 vi.mock('@/lib/server/data-paths', async importOriginal => {
   const actual = await importOriginal<typeof import('@/lib/server/data-paths')>()
@@ -81,6 +83,8 @@ describe('管理员图片上传 Route Handler', () => {
   it('完整解码后保存 WebP，重复同 ID 上传返回同一响应', async () => {
     const response = await POST(await request(form(id)))
     expect(response.status).toBe(200)
+    expect(revalidatePath).toHaveBeenCalledWith('/admin')
+    expect(revalidatePath).toHaveBeenCalledWith('/admin/media')
     const value = mediaUploadResponseSchema.parse(await response.json())
     expect(value).toMatchObject({ status: 'success', media: { id, mediaType: 'image/webp', width: 2, height: 3, url: `/media/${id}` } })
     const retry = await POST(await request(form(id)))

@@ -1,8 +1,7 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
-import { routes } from '@/lib/routes'
 import type { AppDatabase } from '@/lib/server/database'
+import { revalidateMediaMutation } from '@/lib/server/revalidate'
 import { runAdminAction } from '@/modules/auth/server/admin-action'
 import type { MediaStorage } from '@/modules/media/server/storage'
 import type { DeleteMediaFeedback } from '../../media'
@@ -28,7 +27,7 @@ export async function deleteMediaAssetAction(id: unknown): Promise<DeleteMediaFe
       if (deleted.status === 'missing') {
         return { status: 'error' as const, message: 'This media asset no longer exists.' }
       }
-      revalidatePath(routes.admin.media)
+      revalidateMediaMutation()
       return deleted
     },
   )
