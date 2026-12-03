@@ -14,6 +14,7 @@ import { getRequestLocaleContext } from '@/lib/i18n/server'
 import { buildReducedMotionInitScript } from '@/lib/motion-preference'
 import { getSiteUrl } from '@/lib/server/site-config'
 import { buildAccentInitScript, normalizeAccentTheme } from '@/lib/theme-accent'
+import { buildThemeStorageMigrationScript, THEME_STORAGE_KEY } from '@/lib/theme-storage'
 import { getPublicAgentRuntimeStatus } from '@/modules/agent/server/runtime-status'
 import { SiteAgentDrawer } from '@/modules/agent/ui/site-agent-drawer'
 import { getSiteShell } from '@/modules/site/server/site'
@@ -107,7 +108,7 @@ export default async function RootLayout({
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{if(!localStorage.getItem('nimora-theme')){var t=localStorage.getItem('theme');if(t){localStorage.setItem('nimora-theme',t);localStorage.removeItem('theme');}}}catch(e){}})();${buildAccentInitScript(siteAccent)}${buildReducedMotionInitScript()}`,
+            __html: `${buildThemeStorageMigrationScript()}${buildAccentInitScript(siteAccent)}${buildReducedMotionInitScript()}`,
           }}
         />
       </head>
@@ -116,7 +117,7 @@ export default async function RootLayout({
           <ThemeProvider
             enableSystem={true}
             attribute="class"
-            storageKey="nimora-theme"
+            storageKey={THEME_STORAGE_KEY}
             defaultTheme="system"
           >
             {locale === 'zh' ? (

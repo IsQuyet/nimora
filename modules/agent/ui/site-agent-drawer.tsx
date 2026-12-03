@@ -16,7 +16,9 @@ import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import {
   AGENT_INLINE_ASK_EVENT,
+  AGENT_SETTINGS_UPDATED_EVENT,
   getCurrentLiveWritingContext,
+  notifyAgentDraftSaved,
   WRITING_DRAFT_CONTEXT_EVENT,
   type AgentInlineAskPayload,
   type LiveWritingDraftContext,
@@ -197,8 +199,8 @@ export function SiteAgentDrawer({
     const handleSettingsUpdated = () => {
       void refreshAdminModels()
     }
-    window.addEventListener('nimora:agent-settings-updated', handleSettingsUpdated)
-    return () => window.removeEventListener('nimora:agent-settings-updated', handleSettingsUpdated)
+    window.addEventListener(AGENT_SETTINGS_UPDATED_EVENT, handleSettingsUpdated)
+    return () => window.removeEventListener(AGENT_SETTINGS_UPDATED_EVENT, handleSettingsUpdated)
   }, [isAdmin, refreshAdminModels])
 
   const handleOpenChange = useCallback(
@@ -268,7 +270,7 @@ export function SiteAgentDrawer({
   const isCircuitPaused = Boolean(quotaStatus && (!quotaStatus.enabled || quotaStatus.tripped))
 
   function handleDraftSaved(saved: { id: string }) {
-    window.dispatchEvent(new CustomEvent('nimora:draft-saved', { detail: { postId: saved.id } }))
+    notifyAgentDraftSaved(saved.id)
     router.refresh()
   }
 

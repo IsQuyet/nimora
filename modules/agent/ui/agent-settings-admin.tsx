@@ -37,11 +37,19 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { useActionFeedback, type FeedbackNotice } from '@/hooks/useActionFeedback'
 import { useBeforeUnload } from '@/hooks/useBeforeUnload'
 import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
+import { notifyAgentSettingsUpdated } from '@/lib/writing-context-bridge'
 import type { ManagedUserSummary } from '@/modules/auth/model'
 import { setUserControlStatusAction } from '@/modules/auth/server/actions/users'
 import {
@@ -326,7 +334,7 @@ export function AgentSettingsAdmin({
     if (message) {
       setFeedback({ status: 'success', message })
     }
-    window.dispatchEvent(new CustomEvent('nimora:agent-settings-updated'))
+    notifyAgentSettingsUpdated()
     router.refresh()
   }
 
@@ -1086,23 +1094,26 @@ export function AgentSettingsAdmin({
 
               <div className="space-y-2">
                 <Label htmlFor="provider-protocol">{t.agentSettings.protocol}</Label>
-                <select
-                  id="provider-protocol"
+                <Select
                   value={customDraft.protocol}
-                  onChange={event =>
+                  onValueChange={nextValue =>
                     setCustomDraft(current => ({
                       ...current,
-                      protocol: event.target.value as AgentProtocol,
+                      protocol: nextValue as AgentProtocol,
                     }))
                   }
-                  className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30 [&_option]:bg-popover [&_option]:text-popover-foreground"
                 >
-                  {AGENT_PROTOCOLS.map(protocol => (
-                    <option key={protocol} value={protocol}>
-                      {PROTOCOL_LABELS[protocol]}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger id="provider-protocol" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {AGENT_PROTOCOLS.map(protocol => (
+                      <SelectItem key={protocol} value={protocol}>
+                        {PROTOCOL_LABELS[protocol]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="space-y-2">
@@ -1223,18 +1234,21 @@ export function AgentSettingsAdmin({
           <div className="grid grid-cols-1 gap-3 rounded-2xl border p-4 md:grid-cols-12 md:items-end">
             <div className="space-y-1.5 md:col-span-3">
               <Label htmlFor="manual-model-provider">{t.agentSettings.providerLabel}</Label>
-              <select
-                id="manual-model-provider"
-                value={manualProviderId}
-                onChange={event => setManualProviderId(event.target.value)}
-                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30 [&_option]:bg-popover [&_option]:text-popover-foreground"
+              <Select
+                value={manualProviderId || undefined}
+                onValueChange={setManualProviderId}
               >
-                {data.providers.map(provider => (
-                  <option key={provider.id} value={provider.id}>
-                    {provider.name}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger id="manual-model-provider" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {data.providers.map(provider => (
+                    <SelectItem key={provider.id} value={provider.id}>
+                      {provider.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div className="space-y-1.5 md:col-span-4">
               <Label htmlFor="manual-model-id">{t.agentSettings.modelIdLabel}</Label>

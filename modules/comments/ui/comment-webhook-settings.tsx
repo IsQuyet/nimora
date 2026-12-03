@@ -2,6 +2,16 @@
 
 import { useState } from 'react'
 import { BellIcon, Loader2Icon, SaveIcon, SendIcon, Trash2Icon } from 'lucide-react'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -17,12 +27,12 @@ export function CommentWebhookSettings({
 }: {
   initial: CommentWebhookSettingsView
 }) {
-  const { locale } = useI18n()
-  const isZh = locale === 'zh'
+  const { t } = useI18n()
   const [settings, setSettings] = useState<CommentWebhookSettingsView>(initial)
   const [enabled, setEnabled] = useState(initial.enabled)
   const [webhookUrl, setWebhookUrl] = useState('')
   const [busy, setBusy] = useState<'save' | 'test' | 'clear' | null>(null)
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false)
   const { feedback, notify, clear } = useActionFeedback()
 
   function setFeedback(next: FeedbackNotice | null) {
@@ -49,7 +59,7 @@ export function CommentWebhookSettings({
         setWebhookUrl('')
         setFeedback({
           status: 'success',
-          message: isZh ? '新评论 Webhook 通知设置已保存。' : 'Comment webhook settings saved.',
+          message: t.commentWebhook.savedFeedback,
         })
       } else {
         setFeedback({ status: 'error', message: result.message })
@@ -60,6 +70,7 @@ export function CommentWebhookSettings({
   }
 
   async function handleClear() {
+    setConfirmClearOpen(false)
     setBusy('clear')
     setFeedback(null)
     try {
@@ -73,7 +84,7 @@ export function CommentWebhookSettings({
         setWebhookUrl('')
         setFeedback({
           status: 'success',
-          message: isZh ? '已清除 Webhook 通知配置。' : 'Comment webhook configuration cleared.',
+          message: t.commentWebhook.clearedFeedback,
         })
       } else {
         setFeedback({ status: 'error', message: result.message })
@@ -104,12 +115,10 @@ export function CommentWebhookSettings({
       <div className="space-y-1">
         <h2 id="comment-webhook-heading" className="flex items-center gap-2 text-lg font-medium">
           <BellIcon className="size-4 text-muted-foreground" aria-hidden="true" />
-          <span>{isZh ? '新评论 Webhook 通知（可选）' : 'New Comment Webhook Notification (Optional)'}</span>
+          <span>{t.commentWebhook.heading}</span>
         </h2>
         <p className="text-sm text-muted-foreground">
-          {isZh
-            ? '留空时不发送任何外部请求；配置后，每当有新的待审（pending）评论入库，系统将以非阻塞方式异步推送 JSON 提醒（兼容 Slack / Discord / 飞书 / 自定义 Webhook），URL 密文入库不回显。'
-            : 'Leave blank to disable outbound notifications. When configured, new pending comments trigger a non-blocking JSON webhook push (compatible with Slack / Discord / custom endpoints). URLs are encrypted at rest.'}
+          {t.commentWebhook.description}
         </p>
       </div>
 
@@ -124,13 +133,13 @@ export function CommentWebhookSettings({
             }}
           />
           <Label htmlFor="comment-webhook-enabled" className="cursor-pointer font-normal">
-            {isZh ? '有新待审评论时发送 Webhook 通知' : 'Send webhook notification on new pending comments'}
+            {t.commentWebhook.enableLabel}
           </Label>
         </div>
 
         <div className="space-y-1.5">
           <Label htmlFor="comment-webhook-url">
-            {isZh ? 'Webhook URL（只进不出）' : 'Webhook URL (write-only)'}
+            {t.commentWebhook.urlLabel}
           </Label>
           <Input
             id="comment-webhook-url"
@@ -148,9 +157,7 @@ export function CommentWebhookSettings({
           />
           {settings.hasWebhookUrl && (
             <p className="text-xs text-muted-foreground">
-              {isZh
-                ? `当前已加密保存：${settings.webhookUrlMask}（留空保存将保留原地址）`
-                : `Encrypted URL stored: ${settings.webhookUrlMask} (leave blank to keep existing)`}
+              {t.commentWebhook.storedMaskHint(settings.webhookUrlMask)}
             </p>
           )}
         </div>
@@ -165,7 +172,7 @@ export function CommentWebhookSettings({
               onClick={() => void handleTest()}
             >
               {busy === 'test' ? <Loader2Icon className="animate-spin" /> : <SendIcon />}
-              {isZh ? '发送测试通知' : 'Test webhook'}
+              {t.commentWebhook.testBtn}
             </Button>
             {settings.hasWebhookUrl && (
               <Button
@@ -173,10 +180,10 @@ export function CommentWebhookSettings({
                 variant="ghost"
                 size="sm"
                 disabled={busy !== null}
-                onClick={() => void handleClear()}
+                onClick={() => setConfirmClearOpen(true)}
               >
                 <Trash2Icon />
-                {isZh ? '清除配置' : 'Clear'}
+                {t.commentWebhook.clearBtn}
               </Button>
             )}
           </div>
@@ -187,7 +194,7 @@ export function CommentWebhookSettings({
             onClick={() => void handleSave()}
           >
             {busy === 'save' ? <Loader2Icon className="animate-spin" /> : <SaveIcon />}
-            {isZh ? '保存通知设置' : 'Save notification settings'}
+            {t.commentWebhook.saveBtn}
           </Button>
         </div>
 
@@ -200,6 +207,21 @@ export function CommentWebhookSettings({
           </p>
         )}
       </div>
+
+      <AlertDialog open={confirmClearOpen} onOpenChange={setConfirmClearOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t.commentWebhook.clearConfirmTitle}</AlertDialogTitle>
+            <AlertDialogDescription>{t.commentWebhook.clearConfirmDesc}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void handleClear()}>
+              {t.commentWebhook.clearConfirmAction}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </section>
   )
 }

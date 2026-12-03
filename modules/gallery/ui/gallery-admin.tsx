@@ -18,6 +18,13 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { useActionFeedback } from '@/hooks/useActionFeedback'
 import { useBeforeUnload } from '@/hooks/useBeforeUnload'
@@ -276,19 +283,22 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
 
             <div className="space-y-1.5">
               <Label htmlFor="gallery-media-select">{t.mediaAdmin.existingMediaAsset}</Label>
-              <select
-                id="gallery-media-select"
-                value={mediaId}
-                onChange={event => setMediaId(event.target.value)}
-                className="h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm text-foreground shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30 [&_option]:bg-popover [&_option]:text-popover-foreground"
+              <Select
+                value={mediaId || undefined}
+                disabled={mediaOptions.length === 0}
+                onValueChange={setMediaId}
               >
-                {mediaOptions.length === 0 && <option value="">{t.mediaAdmin.noUploadedMediaOption}</option>}
-                {mediaOptions.map(asset => (
-                  <option key={asset.id} value={asset.id}>
-                    {asset.originalName} ({asset.width}×{asset.height})
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger id="gallery-media-select" className="w-full">
+                  <SelectValue placeholder={t.mediaAdmin.noUploadedMediaOption} />
+                </SelectTrigger>
+                <SelectContent>
+                  {mediaOptions.map(asset => (
+                    <SelectItem key={asset.id} value={asset.id}>
+                      {asset.originalName} ({asset.width}×{asset.height})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
 

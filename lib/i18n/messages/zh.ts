@@ -1152,4 +1152,20 @@ export const zhMessages: Messages = {
     backHomeBtn: '返回首页',
     browseBlogBtn: '浏览文章',
   },
+  commentWebhook: {
+    heading: '新评论 Webhook 通知（可选）',
+    description:
+      '留空时不发送任何外部请求；配置后，每当有新的待审（pending）评论入库，系统将以非阻塞方式异步推送 JSON 提醒（兼容 Slack / Discord / 飞书 / 自定义 Webhook），URL 密文入库不回显。',
+    enableLabel: '有新待审评论时发送 Webhook 通知',
+    urlLabel: 'Webhook URL（只进不出）',
+    storedMaskHint: (mask: string) => `当前已加密保存：${mask}（留空保存将保留原地址）`,
+    testBtn: '发送测试通知',
+    clearBtn: '清除配置',
+    saveBtn: '保存通知设置',
+    savedFeedback: '新评论 Webhook 通知设置已保存。',
+    clearedFeedback: '已清除 Webhook 通知配置。',
+    clearConfirmTitle: '确认清除 Webhook 通知配置？',
+    clearConfirmDesc: '清除后将立即停用新评论 Webhook 推送并删除已加密保存的地址，后续需要时可重新填写。',
+    clearConfirmAction: '确认清除',
+  },
 }

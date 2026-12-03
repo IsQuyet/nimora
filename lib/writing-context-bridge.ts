@@ -5,6 +5,8 @@
 
 export const WRITING_DRAFT_CONTEXT_EVENT = 'nimora:writing-context-updated'
 export const AGENT_INLINE_ASK_EVENT = 'nimora:agent-inline-ask'
+export const AGENT_DRAFT_SAVED_EVENT = 'nimora:draft-saved'
+export const AGENT_SETTINGS_UPDATED_EVENT = 'nimora:agent-settings-updated'
 
 export type LiveWritingDraftContext = {
   id: string
@@ -18,6 +20,10 @@ export type AgentInlineAskPayload = {
   postId: string | null
   selectedText: string
   prompt?: string
+}
+
+export type AgentDraftSavedPayload = {
+  postId: string
 }
 
 let currentLiveContext: LiveWritingDraftContext = null
@@ -49,4 +55,18 @@ export function requestAgentInlineAsk(payload: AgentInlineAskPayload) {
       },
     }),
   )
+}
+
+export function notifyAgentDraftSaved(postId: string) {
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(
+    new CustomEvent<AgentDraftSavedPayload>(AGENT_DRAFT_SAVED_EVENT, {
+      detail: { postId },
+    }),
+  )
+}
+
+export function notifyAgentSettingsUpdated() {
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(new CustomEvent(AGENT_SETTINGS_UPDATED_EVENT))
 }

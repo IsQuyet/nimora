@@ -50,7 +50,11 @@ import { useSettled } from '@/hooks/useSettled'
 import { formatDate, useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import { cn } from '@/lib/utils'
-import { publishLiveWritingContext } from '@/lib/writing-context-bridge'
+import {
+  AGENT_DRAFT_SAVED_EVENT,
+  publishLiveWritingContext,
+  type AgentDraftSavedPayload,
+} from '@/lib/writing-context-bridge'
 import { extractMarkdownHeadings, type MarkdownHeading } from '@/modules/markdown/headings'
 import { extractMermaidBlocks } from '@/modules/markdown/mermaid-static'
 import { MarkdownEditor, type MarkdownEditorHandle } from '@/modules/markdown/ui/editor'
@@ -174,16 +178,16 @@ export function PostEditor({
   useEffect(() => {
     const check = () => { void session.checkServer() }
     const handleAgentDraftSaved = (event: Event) => {
-      const detail = (event as CustomEvent<{ postId?: string }>).detail
+      const detail = (event as CustomEvent<Partial<AgentDraftSavedPayload>>).detail
       if (detail?.postId === snapshot.postId) {
         void session.checkServer({ acceptIfClean: true })
       }
     }
     window.addEventListener('online', check)
-    window.addEventListener('nimora:draft-saved', handleAgentDraftSaved)
+    window.addEventListener(AGENT_DRAFT_SAVED_EVENT, handleAgentDraftSaved)
     return () => {
       window.removeEventListener('online', check)
-      window.removeEventListener('nimora:draft-saved', handleAgentDraftSaved)
+      window.removeEventListener(AGENT_DRAFT_SAVED_EVENT, handleAgentDraftSaved)
     }
   }, [session, snapshot.postId])
 

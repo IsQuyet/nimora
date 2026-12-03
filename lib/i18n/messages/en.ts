@@ -1178,6 +1178,23 @@ export const enMessages = {
     backHomeBtn: 'Back to home',
     browseBlogBtn: 'Browse writing',
   },
+  commentWebhook: {
+    heading: 'New Comment Webhook Notification (Optional)',
+    description:
+      'Leave blank to disable outbound notifications. When configured, new pending comments trigger a non-blocking JSON webhook push (compatible with Slack / Discord / custom endpoints). URLs are encrypted at rest.',
+    enableLabel: 'Send webhook notification on new pending comments',
+    urlLabel: 'Webhook URL (write-only)',
+    storedMaskHint: (mask: string) => `Encrypted URL stored: ${mask} (leave blank to keep existing)`,
+    testBtn: 'Test webhook',
+    clearBtn: 'Clear',
+    saveBtn: 'Save notification settings',
+    savedFeedback: 'Comment webhook settings saved.',
+    clearedFeedback: 'Comment webhook configuration cleared.',
+    clearConfirmTitle: 'Clear comment webhook configuration?',
+    clearConfirmDesc:
+      'This disables new-comment webhook notifications and deletes the encrypted webhook URL immediately.',
+    clearConfirmAction: 'Clear configuration',
+  },
 }
 
 export type Messages = {
@@ -2052,5 +2069,20 @@ export type Messages = {
     retryBtn: string
     backHomeBtn: string
     browseBlogBtn: string
+  }
+  commentWebhook: {
+    heading: string
+    description: string
+    enableLabel: string
+    urlLabel: string
+    storedMaskHint: (mask: string) => string
+    testBtn: string
+    clearBtn: string
+    saveBtn: string
+    savedFeedback: string
+    clearedFeedback: string
+    clearConfirmTitle: string
+    clearConfirmDesc: string
+    clearConfirmAction: string
   }
 }

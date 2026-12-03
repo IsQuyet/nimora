@@ -10,7 +10,6 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react'
 import {
   AlertTriangleIcon,
-  ChevronDownIcon,
   CornerUpLeftIcon,
   InfoIcon,
   LightbulbIcon,
@@ -18,6 +17,13 @@ import {
   OctagonAlertIcon,
   Trash2Icon,
 } from 'lucide-react'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { ALERT_TITLES } from '../alerts'
 import { assignHeadingIds } from '../heading-slugs'
 
@@ -58,22 +64,25 @@ function GithubAlertNodeView({ node, updateAttributes, deleteNode, getPos, edito
         <div className="flex h-5 items-center gap-1.5">
           <Icon className="size-4 shrink-0" aria-hidden="true" />
           {editor.isEditable ? (
-            <span className="relative inline-flex h-5 items-center gap-1 rounded leading-5 font-medium focus-within:ring-1 focus-within:ring-ring">
-              <span>{ALERT_TITLES[alertType]}</span>
-              <ChevronDownIcon className="size-3 shrink-0 opacity-60" aria-hidden="true" />
-              <select
+            <Select
+              value={alertType}
+              onValueChange={nextValue => updateAttributes({ alertType: nextValue })}
+            >
+              <SelectTrigger
+                size="sm"
                 aria-label="Alert type"
-                value={alertType}
-                onChange={event => updateAttributes({ alertType: event.target.value })}
-                className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                className="h-5 gap-1 border-0 bg-transparent px-1 py-0 text-inherit shadow-none hover:bg-transparent focus-visible:ring-1 dark:bg-transparent dark:hover:bg-transparent"
               >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
                 {ALERT_KINDS.map(kind => (
-                  <option key={kind} value={kind} className="bg-background text-foreground">
+                  <SelectItem key={kind} value={kind}>
                     {ALERT_TITLES[kind]}
-                  </option>
+                  </SelectItem>
                 ))}
-              </select>
-            </span>
+              </SelectContent>
+            </Select>
           ) : (
             <span>{ALERT_TITLES[alertType]}</span>
           )}

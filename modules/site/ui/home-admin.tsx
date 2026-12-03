@@ -9,6 +9,13 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { useActionFeedback } from '@/hooks/useActionFeedback'
 import { useBeforeUnload } from '@/hooks/useBeforeUnload'
 import type { BalancedGridMaxCols } from '@/lib/balanced-grid'
@@ -247,42 +254,48 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
           {typeof fullWidthIndex === 'number' && (
             <div className={isDynamic ? 'space-y-1.5 sm:col-span-2' : 'space-y-1.5 sm:col-span-3'}>
               <Label htmlFor={`home-cols-${section.sectionKey}`}>{t.homeAdmin.maxColumnsLabel}</Label>
-              <select
-                id={`home-cols-${section.sectionKey}`}
-                value={resolveSectionMaxColumns(section.sectionKey, section.maxColumns)}
-                onChange={event => {
-                  const next = Number.parseInt(event.target.value, 10) as BalancedGridMaxCols
+              <Select
+                value={String(resolveSectionMaxColumns(section.sectionKey, section.maxColumns))}
+                onValueChange={nextValue => {
+                  const next = Number.parseInt(nextValue, 10) as BalancedGridMaxCols
                   updateSection(section.sectionKey, current => ({
                     ...current,
                     maxColumns: resolveSectionMaxColumns(section.sectionKey, next),
                   }))
                 }}
-                className="h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm text-foreground shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30 [&_option]:bg-popover [&_option]:text-popover-foreground"
               >
-                {HOME_DESKTOP_COLUMN_OPTIONS.map(option => (
-                  <option key={option} value={option}>
-                    {t.homeAdmin.columnCountOption(option)}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger id={`home-cols-${section.sectionKey}`} className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {HOME_DESKTOP_COLUMN_OPTIONS.map(option => (
+                    <SelectItem key={option} value={String(option)}>
+                      {t.homeAdmin.columnCountOption(option)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           )}
 
           {isDynamic && (
             <div className="space-y-1.5 sm:col-span-4">
               <Label htmlFor={`home-mode-${section.sectionKey}`}>{t.homeAdmin.selectionModeLabel}</Label>
-              <select
-                id={`home-mode-${section.sectionKey}`}
+              <Select
                 value={section.sourceMode}
-                onChange={event => updateSection(section.sectionKey, current => ({
+                onValueChange={nextValue => updateSection(section.sectionKey, current => ({
                   ...current,
-                  sourceMode: event.target.value as HomeSourceMode,
+                  sourceMode: nextValue as HomeSourceMode,
                 }))}
-                className="h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm text-foreground shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30 [&_option]:bg-popover [&_option]:text-popover-foreground"
               >
-                <option value="latest">{t.homeAdmin.modeLatest}</option>
-                <option value="manual">{t.homeAdmin.modeManual}</option>
-              </select>
+                <SelectTrigger id={`home-mode-${section.sectionKey}`} className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="latest">{t.homeAdmin.modeLatest}</SelectItem>
+                  <SelectItem value="manual">{t.homeAdmin.modeManual}</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
           )}
         </div>
@@ -384,26 +397,28 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
 
           {isDynamic && (
             <div className="flex flex-wrap items-center gap-2 pt-1">
-              <select
-                aria-label={t.homeAdmin.chooseEntryAria(section.sectionKey)}
-                value={currentAddId}
+              <Select
+                value={currentAddId || undefined}
                 disabled={availablePool.length === 0}
-                onChange={event => setSelectedAddIds(previous => ({
+                onValueChange={nextValue => setSelectedAddIds(previous => ({
                   ...previous,
-                  [section.sectionKey]: event.target.value,
+                  [section.sectionKey]: nextValue,
                 }))}
-                className="h-9 min-w-56 flex-1 rounded-md border border-input bg-transparent px-3 py-1 text-sm text-foreground shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60 dark:bg-input/30 [&_option]:bg-popover [&_option]:text-popover-foreground"
               >
-                {availablePool.length === 0 ? (
-                  <option value="">{t.homeAdmin.noMorePublished}</option>
-                ) : (
-                  availablePool.map(entry => (
-                    <option key={entry.id} value={entry.id}>
+                <SelectTrigger
+                  aria-label={t.homeAdmin.chooseEntryAria(section.sectionKey)}
+                  className="min-w-56 flex-1"
+                >
+                  <SelectValue placeholder={t.homeAdmin.noMorePublished} />
+                </SelectTrigger>
+                <SelectContent>
+                  {availablePool.map(entry => (
+                    <SelectItem key={entry.id} value={entry.id}>
                       {entry.title}
-                    </option>
-                  ))
-                )}
-              </select>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               <Button
                 type="button"
                 variant="outline"
