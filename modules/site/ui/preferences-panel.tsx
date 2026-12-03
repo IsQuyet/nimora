@@ -284,7 +284,7 @@ export function PreferencesPanel({
             id={localeSelectId}
             aria-label={t.nav.language}
             aria-busy={localePending}
-            className="h-9 w-full rounded-lg border-transparent bg-muted/60 px-3 text-[13px] shadow-none hover:bg-muted/80 dark:bg-muted/60 dark:hover:bg-muted/80"
+            className="h-9 w-full rounded-lg border-transparent bg-muted/60 px-3 text-[13px] shadow-none hover:bg-accent hover:text-accent-foreground dark:bg-muted/60 dark:hover:bg-accent"
           >
             <SelectValue />
           </SelectTrigger>

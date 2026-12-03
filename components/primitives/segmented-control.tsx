@@ -23,8 +23,8 @@ type SegmentedControlProps<T extends string> = {
 }
 
 /**
- * 无业务通用分段切换原语：统一选中胶囊的强调色语义（`text-primary` + 柔和 `ring-primary/20`）与焦点环，
- * 供偏好设置与其它单选分段控件共享。
+ * 无业务通用分段切换原语：选中项保持干净纸底卡片，未选中项悬停复用 `<Button variant="ghost">` 同款
+ * `hover:bg-accent hover:text-accent-foreground` 强调色反馈，供偏好设置与其它单选分段控件共享。
  */
 export function SegmentedControl<T extends string>({
   options,
@@ -62,8 +62,8 @@ export function SegmentedControl<T extends string>({
             className={cn(
               'inline-flex h-7 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
               active
-                ? 'bg-background font-medium text-primary shadow-xs ring-1 ring-primary/20'
-                : 'text-muted-foreground hover:text-foreground',
+                ? 'bg-background font-medium text-foreground shadow-xs'
+                : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
             )}
           >
             {Icon && <Icon className="size-3.5 shrink-0" aria-hidden="true" />}
