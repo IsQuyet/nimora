@@ -401,7 +401,9 @@ export const enMessages = {
     socialUrlAria: (n: number) => `Social URL ${n}`,
     moveSocialUp: 'Move social link up',
     moveSocialDown: 'Move social link down',
+    duplicateSocialLink: 'Duplicate social link',
     removeSocialLink: 'Remove social link',
+    duplicatedSocialLinkFeedback: 'Social link duplicated. Save settings to apply.',
     projectsHeading: 'Selected projects',
     projectsDesc: 'Manage project entries stored in the database. Order and section visibility can still be curated in Homepage.',
     addProjectBtn: 'Add project',
@@ -409,7 +411,9 @@ export const enMessages = {
     projectNumber: (n: number) => `Project #${n}`,
     moveProjectUp: 'Move project up',
     moveProjectDown: 'Move project down',
+    duplicateProject: 'Duplicate project',
     removeProject: 'Remove project',
+    duplicatedProjectFeedback: (id: string) => `Project duplicated (new ID: ${id}). Save settings to apply.`,
     fieldId: 'ID',
     fieldName: 'Name',
     fieldLink: 'Link',
@@ -422,7 +426,9 @@ export const enMessages = {
     experienceNumber: (n: number) => `Experience #${n}`,
     moveExperienceUp: 'Move experience up',
     moveExperienceDown: 'Move experience down',
+    duplicateExperience: 'Duplicate experience',
     removeExperience: 'Remove experience',
+    duplicatedExperienceFeedback: (id: string) => `Experience duplicated (new ID: ${id}). Save settings to apply.`,
     fieldCompany: 'Company',
     fieldTitle: 'Title',
     fieldStart: 'Start',
@@ -1431,7 +1437,9 @@ export type Messages = {
     socialUrlAria: (n: number) => string
     moveSocialUp: string
     moveSocialDown: string
+    duplicateSocialLink: string
     removeSocialLink: string
+    duplicatedSocialLinkFeedback: string
     projectsHeading: string
     projectsDesc: string
     addProjectBtn: string
@@ -1439,7 +1447,9 @@ export type Messages = {
     projectNumber: (n: number) => string
     moveProjectUp: string
     moveProjectDown: string
+    duplicateProject: string
     removeProject: string
+    duplicatedProjectFeedback: (id: string) => string
     fieldId: string
     fieldName: string
     fieldLink: string
@@ -1452,7 +1462,9 @@ export type Messages = {
     experienceNumber: (n: number) => string
     moveExperienceUp: string
     moveExperienceDown: string
+    duplicateExperience: string
     removeExperience: string
+    duplicatedExperienceFeedback: (id: string) => string
     fieldCompany: string
     fieldTitle: string
     fieldStart: string

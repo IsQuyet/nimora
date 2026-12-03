@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { routes } from '@/lib/routes'
 import { runAdminAction, type AdminActionError } from '@/modules/auth/server/admin-action'
 import {
+  formatSiteConfigIssue,
   parseSiteConfigBundle,
   siteConfigInputSchema,
   type SaveSiteConfigInput,
@@ -32,7 +33,7 @@ export async function saveSiteConfigAction(
       if (!parsed.success) {
         return {
           status: 'invalid',
-          message: parsed.error.issues[0]?.message ?? 'Check site settings and try again.',
+          message: formatSiteConfigIssue(parsed.error.issues[0], 'Check site settings and try again.'),
         }
       }
       await store.saveConfig(parsed.data)

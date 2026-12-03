@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowDownIcon, ArrowUpIcon, DownloadIcon, Loader2Icon, PlusIcon, SaveIcon, Trash2Icon, UploadIcon } from 'lucide-react'
+import { ArrowDownIcon, ArrowUpIcon, CopyIcon, DownloadIcon, Loader2Icon, PlusIcon, SaveIcon, Trash2Icon, UploadIcon } from 'lucide-react'
 import { GitHubBrandIcon } from '@/components/icons/brand-icons'
 import { MagneticButton } from '@/components/motion/magnetic-button'
 import {
@@ -33,7 +33,9 @@ import { Textarea } from '@/components/ui/textarea'
 import { LOCALE_META, SITE_LOCALE_PREFERENCES, SUPPORTED_LOCALES, useI18n, type LocalePreference } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import { applyAccentToDocument, normalizeAccentTheme, readLocalAccentOverride } from '@/lib/theme-accent'
+import { notifyFeedback, type FeedbackNotice } from '@/lib/toast-feedback'
 import {
+  nextCopyEntryId,
   serializeSiteConfigBundle,
   type ProjectEntry,
   type SiteConfig,
@@ -74,12 +76,24 @@ export function SiteAdmin({
   const [saving, setSaving] = useState(false)
   const [importing, setImporting] = useState(false)
   const [pendingImportSource, setPendingImportSource] = useState<string | null>(null)
-  const [feedback, setFeedback] = useState<{
-    status: 'success' | 'error'
-    message: string
-    signInRequired?: boolean
-  } | null>(null)
+  const [feedback, setFeedback] = useState<FeedbackNotice | null>(null)
   const isDirty = JSON.stringify(config) !== savedSnapshot
+
+  function reportFeedback(notice: FeedbackNotice, toastId = 'nimora-site-settings') {
+    setFeedback(notice)
+    notifyFeedback(notice, {
+      id: toastId,
+      signInLabel: t.authUi.signInTitle,
+      onSignIn: () => router.push(routes.admin.login),
+    })
+  }
+
+  function collectEntryIds(current: SiteConfig) {
+    return new Set([
+      ...current.projects.map(item => item.id),
+      ...current.workExperience.map(item => item.id),
+    ])
+  }
 
   useEffect(() => {
     if (!isDirty) return
@@ -107,9 +121,31 @@ export function SiteAdmin({
     }))
   }
 
+  function duplicateSocialLink(index: number) {
+    const source = config.profile.socialLinks[index]
+    if (!source) return
+    updateConfig(current => {
+      const target = current.profile.socialLinks[index]
+      if (!target) return current
+      const next = [...current.profile.socialLinks]
+      next.splice(index + 1, 0, { ...target })
+      return {
+        ...current,
+        profile: {
+          ...current.profile,
+          socialLinks: next,
+        },
+      }
+    })
+    notifyFeedback(
+      { status: 'success', message: t.siteSettings.duplicatedSocialLinkFeedback },
+      { id: 'nimora-site-settings-duplicate' },
+    )
+  }
+
   function addProject() {
     updateConfig(current => {
-      const existing = new Set(current.projects.map(item => item.id))
+      const existing = collectEntryIds(current)
       const entry: ProjectEntry = {
         id: nextSlugId('project', existing),
         name: '',
@@ -121,9 +157,30 @@ export function SiteAdmin({
     })
   }
 
+  function duplicateProject(index: number) {
+    const source = config.projects[index]
+    if (!source) return
+    const previewId = nextCopyEntryId(source.id, 'project', collectEntryIds(config))
+    updateConfig(current => {
+      const target = current.projects[index]
+      if (!target) return current
+      const existing = collectEntryIds(current)
+      const id = existing.has(previewId)
+        ? nextCopyEntryId(target.id, 'project', existing)
+        : previewId
+      const next = [...current.projects]
+      next.splice(index + 1, 0, { ...target, id })
+      return { ...current, projects: next }
+    })
+    notifyFeedback(
+      { status: 'success', message: t.siteSettings.duplicatedProjectFeedback(previewId) },
+      { id: 'nimora-site-settings-duplicate' },
+    )
+  }
+
   function addExperience() {
     updateConfig(current => {
-      const existing = new Set(current.workExperience.map(item => item.id))
+      const existing = collectEntryIds(current)
       const entry: WorkExperienceEntry = {
         id: nextSlugId('experience', existing),
         company: '',
@@ -136,6 +193,27 @@ export function SiteAdmin({
     })
   }
 
+  function duplicateExperience(index: number) {
+    const source = config.workExperience[index]
+    if (!source) return
+    const previewId = nextCopyEntryId(source.id, 'experience', collectEntryIds(config))
+    updateConfig(current => {
+      const target = current.workExperience[index]
+      if (!target) return current
+      const existing = collectEntryIds(current)
+      const id = existing.has(previewId)
+        ? nextCopyEntryId(target.id, 'experience', existing)
+        : previewId
+      const next = [...current.workExperience]
+      next.splice(index + 1, 0, { ...target, id })
+      return { ...current, workExperience: next }
+    })
+    notifyFeedback(
+      { status: 'success', message: t.siteSettings.duplicatedExperienceFeedback(previewId) },
+      { id: 'nimora-site-settings-duplicate' },
+    )
+  }
+
   async function handleSave() {
     if (saving || importing) return
     setSaving(true)
@@ -145,20 +223,20 @@ export function SiteAdmin({
       if (result.status === 'success') {
         setConfig(result.config)
         setSavedSnapshot(JSON.stringify(result.config))
-        setFeedback({ status: 'success', message: t.siteSettings.savedFeedback })
+        reportFeedback({ status: 'success', message: t.siteSettings.savedFeedback })
         if (readLocalAccentOverride() === null) {
           applyAccentToDocument(normalizeAccentTheme(result.config.site.accent))
         }
         router.refresh()
       } else {
-        setFeedback({
+        reportFeedback({
           status: 'error',
           message: result.message,
           signInRequired: 'signInRequired' in result ? result.signInRequired : undefined,
         })
       }
     } catch {
-      setFeedback({ status: 'error', message: t.siteSettings.saveErrorFeedback })
+      reportFeedback({ status: 'error', message: t.siteSettings.saveErrorFeedback })
     } finally {
       setSaving(false)
     }
@@ -177,7 +255,7 @@ export function SiteAdmin({
       link.remove()
       URL.revokeObjectURL(url)
     } catch {
-      setFeedback({ status: 'error', message: t.siteSettings.exportInvalidFeedback })
+      reportFeedback({ status: 'error', message: t.siteSettings.exportInvalidFeedback })
     }
   }
 
@@ -191,7 +269,7 @@ export function SiteAdmin({
       setPendingImportSource(source)
       setFeedback(null)
     } catch {
-      setFeedback({ status: 'error', message: t.siteSettings.importErrorFeedback })
+      reportFeedback({ status: 'error', message: t.siteSettings.importErrorFeedback })
     }
   }
 
@@ -206,17 +284,17 @@ export function SiteAdmin({
       if (result.status === 'success') {
         setConfig(result.config)
         setSavedSnapshot(JSON.stringify(result.config))
-        setFeedback({ status: 'success', message: t.siteSettings.importedFeedback })
+        reportFeedback({ status: 'success', message: t.siteSettings.importedFeedback })
         router.refresh()
       } else {
-        setFeedback({
+        reportFeedback({
           status: 'error',
           message: result.message,
           signInRequired: 'signInRequired' in result ? result.signInRequired : undefined,
         })
       }
     } catch {
-      setFeedback({ status: 'error', message: t.siteSettings.importErrorFeedback })
+      reportFeedback({ status: 'error', message: t.siteSettings.importErrorFeedback })
     } finally {
       setImporting(false)
     }
@@ -532,6 +610,7 @@ export function SiteAdmin({
                       size="icon-sm"
                       variant="ghost"
                       aria-label={t.siteSettings.moveSocialUp}
+                      title={t.siteSettings.moveSocialUp}
                       disabled={index === 0}
                       onClick={() =>
                         updateConfig(current => ({
@@ -550,6 +629,7 @@ export function SiteAdmin({
                       size="icon-sm"
                       variant="ghost"
                       aria-label={t.siteSettings.moveSocialDown}
+                      title={t.siteSettings.moveSocialDown}
                       disabled={index === config.profile.socialLinks.length - 1}
                       onClick={() =>
                         updateConfig(current => ({
@@ -567,7 +647,18 @@ export function SiteAdmin({
                       type="button"
                       size="icon-sm"
                       variant="ghost"
+                      aria-label={t.siteSettings.duplicateSocialLink}
+                      title={t.siteSettings.duplicateSocialLink}
+                      onClick={() => duplicateSocialLink(index)}
+                    >
+                      <CopyIcon />
+                    </Button>
+                    <Button
+                      type="button"
+                      size="icon-sm"
+                      variant="ghost"
                       aria-label={t.siteSettings.removeSocialLink}
+                      title={t.siteSettings.removeSocialLink}
                       onClick={() =>
                         updateConfig(current => ({
                           ...current,
@@ -616,6 +707,7 @@ export function SiteAdmin({
                       size="icon-sm"
                       variant="ghost"
                       aria-label={t.siteSettings.moveProjectUp}
+                      title={t.siteSettings.moveProjectUp}
                       disabled={index === 0}
                       onClick={() =>
                         updateConfig(current => ({
@@ -631,6 +723,7 @@ export function SiteAdmin({
                       size="icon-sm"
                       variant="ghost"
                       aria-label={t.siteSettings.moveProjectDown}
+                      title={t.siteSettings.moveProjectDown}
                       disabled={index === config.projects.length - 1}
                       onClick={() =>
                         updateConfig(current => ({
@@ -645,7 +738,18 @@ export function SiteAdmin({
                       type="button"
                       size="icon-sm"
                       variant="ghost"
+                      aria-label={t.siteSettings.duplicateProject}
+                      title={t.siteSettings.duplicateProject}
+                      onClick={() => duplicateProject(index)}
+                    >
+                      <CopyIcon />
+                    </Button>
+                    <Button
+                      type="button"
+                      size="icon-sm"
+                      variant="ghost"
                       aria-label={t.siteSettings.removeProject}
+                      title={t.siteSettings.removeProject}
                       onClick={() =>
                         updateConfig(current => ({
                           ...current,
@@ -768,6 +872,7 @@ export function SiteAdmin({
                       size="icon-sm"
                       variant="ghost"
                       aria-label={t.siteSettings.moveExperienceUp}
+                      title={t.siteSettings.moveExperienceUp}
                       disabled={index === 0}
                       onClick={() =>
                         updateConfig(current => ({
@@ -783,6 +888,7 @@ export function SiteAdmin({
                       size="icon-sm"
                       variant="ghost"
                       aria-label={t.siteSettings.moveExperienceDown}
+                      title={t.siteSettings.moveExperienceDown}
                       disabled={index === config.workExperience.length - 1}
                       onClick={() =>
                         updateConfig(current => ({
@@ -797,7 +903,18 @@ export function SiteAdmin({
                       type="button"
                       size="icon-sm"
                       variant="ghost"
+                      aria-label={t.siteSettings.duplicateExperience}
+                      title={t.siteSettings.duplicateExperience}
+                      onClick={() => duplicateExperience(index)}
+                    >
+                      <CopyIcon />
+                    </Button>
+                    <Button
+                      type="button"
+                      size="icon-sm"
+                      variant="ghost"
                       aria-label={t.siteSettings.removeExperience}
+                      title={t.siteSettings.removeExperience}
                       onClick={() =>
                         updateConfig(current => ({
                           ...current,

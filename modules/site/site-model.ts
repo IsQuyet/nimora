@@ -5,6 +5,42 @@ import { accentThemeSchema, type AccentTheme } from '@/lib/theme-accent'
 export const SITE_CONFIG_FORMAT = 'nimora-site/v1'
 export const SITE_SETTINGS_SCHEMA_VERSION = 1
 
+const ENTRY_ID_MAX_LENGTH = 100
+
+/**
+ * 基于源条目 ID 生成满足 `entryIdSchema` 且在 `existingIds` 中唯一的副本 ID。
+ * 连续复制同一条目时自动递增后缀（`-copy` → `-copy-2`），避免叠加出 `-copy-copy`。
+ */
+export function nextCopyEntryId(
+  sourceId: string,
+  fallbackPrefix: string,
+  existingIds: ReadonlySet<string>,
+): string {
+  const sanitized = sourceId
+    .trim()
+    .replace(/[^a-zA-Z0-9._-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .replace(/-copy(?:-\d+)?$/, '')
+  const rawBase = sanitized || fallbackPrefix
+
+  const makeCandidate = (suffix: string) => {
+    const maxBaseLength = Math.max(1, ENTRY_ID_MAX_LENGTH - suffix.length)
+    const clipped =
+      rawBase.slice(0, maxBaseLength).replace(/-+$/, '') ||
+      fallbackPrefix.slice(0, maxBaseLength)
+    return `${clipped}${suffix}`
+  }
+
+  const first = makeCandidate('-copy')
+  if (!existingIds.has(first)) return first
+
+  let index = 2
+  while (existingIds.has(makeCandidate(`-copy-${index}`))) {
+    index += 1
+  }
+  return makeCandidate(`-copy-${index}`)
+}
+
 export type SiteInfo = {
   name: string
   description: string
@@ -192,6 +228,22 @@ export const bootstrapSeedStateSchema = z.object({
 export type SaveSiteConfigInput = z.input<typeof siteConfigInputSchema>
 export type ParsedSiteConfigInput = z.output<typeof siteConfigInputSchema>
 
+export function formatSiteConfigIssue(
+  issue: z.ZodIssue | undefined,
+  fallback: string,
+): string {
+  if (!issue) return fallback
+  const [section, index] = issue.path
+  if (typeof index === 'number') {
+    if (section === 'projects') return `Project #${index + 1}: ${issue.message}`
+    if (section === 'workExperience') return `Work experience #${index + 1}: ${issue.message}`
+  }
+  if (section === 'profile' && issue.path[1] === 'socialLinks' && typeof issue.path[2] === 'number') {
+    return `Social link #${issue.path[2] + 1}: ${issue.message}`
+  }
+  return issue.message || fallback
+}
+
 export function parseSiteConfigBundle(source: string):
   | { status: 'success'; value: ParsedSiteConfigInput }
   | { status: 'invalid'; message: string } {
@@ -206,7 +258,7 @@ export function parseSiteConfigBundle(source: string):
   if (!parsed.success) {
     return {
       status: 'invalid',
-      message: parsed.error.issues[0]?.message ?? 'Site configuration JSON is invalid.',
+      message: formatSiteConfigIssue(parsed.error.issues[0], 'Site configuration JSON is invalid.'),
     }
   }
 
