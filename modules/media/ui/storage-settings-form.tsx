@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { CheckCircle2Icon, CloudIcon, HardDriveIcon, Loader2Icon, PlugZapIcon, SaveIcon } from 'lucide-react'
 import { GitHubBrandIcon } from '@/components/icons/brand-icons'
 import { MagneticButton } from '@/components/motion/magnetic-button'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -123,19 +124,16 @@ export function StorageSettingsForm({ initial }: { initial: MediaStorageSettings
       </div>
 
       {!settings.encryptionReady && (
-        <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">
-          {t.mediaAdmin.storageEncryptionMissing}
-        </p>
+        <Alert variant="destructive">
+          <AlertDescription>{t.mediaAdmin.storageEncryptionMissing}</AlertDescription>
+        </Alert>
       )}
 
       {feedback && (
-        <div
+        <Alert
           role={feedback.status === 'error' ? 'alert' : 'status'}
-          className={`flex flex-wrap items-center justify-between gap-4 rounded-xl border px-4 py-3 text-sm ${
-            feedback.status === 'error'
-              ? 'border-destructive/40 bg-destructive/5 text-destructive'
-              : 'bg-muted/50 text-foreground'
-          }`}
+          variant={feedback.status === 'error' ? 'destructive' : 'default'}
+          className="flex flex-wrap items-center justify-between gap-4"
         >
           <span className="inline-flex items-center gap-2">
             {feedback.status === 'success' && <CheckCircle2Icon className="size-4 shrink-0" />}
@@ -149,7 +147,7 @@ export function StorageSettingsForm({ initial }: { initial: MediaStorageSettings
               </Link>
             </Button>
           )}
-        </div>
+        </Alert>
       )}
 
       <section className="space-y-5 rounded-2xl border p-5">

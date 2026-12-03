@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { CheckIcon, ClockIcon, EyeOffIcon, ListFilterIcon, RotateCcwIcon, ShieldBanIcon, ShieldCheckIcon, Trash2Icon } from 'lucide-react'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -146,16 +147,12 @@ export function CommentsAdmin({ initialItems }: { initialItems: AdminCommentItem
   return (
     <div className="space-y-6">
       {feedback && (
-        <p
+        <Alert
           role={feedback.status === 'error' ? 'alert' : 'status'}
-          className={
-            feedback.status === 'error'
-              ? 'rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive'
-              : 'rounded-xl border bg-muted/40 px-4 py-3 text-sm text-foreground'
-          }
+          variant={feedback.status === 'error' ? 'destructive' : 'default'}
         >
-          {feedback.message}
-        </p>
+          <AlertDescription>{feedback.message}</AlertDescription>
+        </Alert>
       )}
 
       <div className="flex flex-wrap gap-2" role="group" aria-label={t.commentsAdmin.title}>

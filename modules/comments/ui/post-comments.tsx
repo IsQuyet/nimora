@@ -12,6 +12,7 @@ import {
 import { usePathname } from 'next/navigation'
 import { CheckIcon, EyeOffIcon, MessageSquareIcon, PencilIcon, ReplyIcon, SendIcon, Trash2Icon, XIcon } from 'lucide-react'
 import { MobileDockButton } from '@/components/layout/mobile-dock'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -668,16 +669,12 @@ function PostCommentsThreadBody({
       )}
 
       {feedback && (
-        <p
+        <Alert
           role={feedback.status === 'error' ? 'alert' : 'status'}
-          className={
-            feedback.status === 'error'
-              ? 'rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive'
-              : 'rounded-xl border bg-muted/40 px-4 py-3 text-sm text-foreground'
-          }
+          variant={feedback.status === 'error' ? 'destructive' : 'default'}
         >
-          {feedback.message}
-        </p>
+          <AlertDescription>{feedback.message}</AlertDescription>
+        </Alert>
       )}
 
       {!isSignedIn ? (
@@ -693,9 +690,9 @@ function PostCommentsThreadBody({
           />
         </div>
       ) : isBlocked ? (
-        <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">
-          {t.comments.blockedNotice}
-        </p>
+        <Alert variant="destructive">
+          <AlertDescription>{t.comments.blockedNotice}</AlertDescription>
+        </Alert>
       ) : (
         <div className="space-y-3 rounded-2xl border bg-muted/20 p-4 sm:p-5">
           <label htmlFor="new-comment-body" className="sr-only">

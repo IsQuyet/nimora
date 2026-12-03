@@ -32,6 +32,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -818,19 +819,16 @@ export function AgentSettingsAdmin({
   return (
     <div className="space-y-8">
       {!data.encryptionReady && (
-        <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">
-          {t.agentSettings.encryptionMissing}
-        </p>
+        <Alert variant="destructive">
+          <AlertDescription>{t.agentSettings.encryptionMissing}</AlertDescription>
+        </Alert>
       )}
 
       {feedback && (
-        <div
+        <Alert
           role={feedback.status === 'error' ? 'alert' : 'status'}
-          className={`flex flex-wrap items-center justify-between gap-4 rounded-xl border px-4 py-3 text-sm ${
-            feedback.status === 'error'
-              ? 'border-destructive/40 bg-destructive/5 text-destructive'
-              : 'bg-muted/50 text-foreground'
-          }`}
+          variant={feedback.status === 'error' ? 'destructive' : 'default'}
+          className="flex flex-wrap items-center justify-between gap-4"
         >
           <span className="inline-flex items-center gap-2">
             {feedback.status === 'success' && <CheckCircle2Icon className="size-4 shrink-0" />}
@@ -844,7 +842,7 @@ export function AgentSettingsAdmin({
               </Link>
             </Button>
           )}
-        </div>
+        </Alert>
       )}
 
       {/* 三个官方入口 */}

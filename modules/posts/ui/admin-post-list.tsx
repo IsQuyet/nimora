@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ArchiveRestoreIcon, DownloadIcon, ExternalLinkIcon, HistoryIcon, Trash2Icon } from 'lucide-react'
 import { AnimatedBackground } from '@/components/motion/animated-background'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -91,9 +92,9 @@ export function AdminPostList({
   return (
     <div className="space-y-4">
       {errorMessage && (
-        <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">
-          {errorMessage}
-        </p>
+        <Alert variant="destructive">
+          <AlertDescription>{errorMessage}</AlertDescription>
+        </Alert>
       )}
       <ul aria-label={t.admin.posts} className="divide-y divide-border border-y">
         <AnimatedBackground

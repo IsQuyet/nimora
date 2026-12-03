@@ -48,6 +48,7 @@ import {
   usePromptInputController,
 } from '@/components/ai-elements/prompt-input'
 import { SpeechInput } from '@/components/ai-elements/speech-input'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -1182,15 +1183,15 @@ function AgentWorkspaceInner({
         </Conversation>
 
         {conversationError && (
-          <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">
-            {conversationError}
-          </p>
+          <Alert variant="destructive">
+            <AlertDescription>{conversationError}</AlertDescription>
+          </Alert>
         )}
 
         {error && (
-          <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">
-            {error.message || t.agent.requestFailed}
-          </p>
+          <Alert variant="destructive">
+            <AlertDescription>{error.message || t.agent.requestFailed}</AlertDescription>
+          </Alert>
         )}
 
         {attachmentError && (

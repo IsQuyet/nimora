@@ -27,7 +27,8 @@
 | [`ui/command.tsx`](./ui/command.tsx)、[`ui/select.tsx`](./ui/select.tsx)、[`ui/input-group.tsx`](./ui/input-group.tsx)、[`ui/textarea.tsx`](./ui/textarea.tsx) | 原版 shadcn 原语 | 统一列表项圆角（`rounded-lg`）、`cursor-pointer` 与 `SelectTrigger` hover 反馈；`Textarea` 补齐 `selection:bg-primary`；`InputGroupAddon` 支持点击聚焦内嵌 `textarea`；`cn` 导入统一改为 `@/lib/utils` |
 | [`ui/sonner.tsx`](./ui/sonner.tsx) | shadcn `sonner` | 保持上游原版行为，自动跟随 `next-themes` 主题并使用站点语义变量（`--popover`、`--popover-foreground`、`--border`、`--radius`） |
 | [`ui/toggle.tsx`](./ui/toggle.tsx)、[`ui/toggle-group.tsx`](./ui/toggle-group.tsx) | 原版 shadcn 原语 | 新增站点 `segmented` 变体（浅灰底槽 + 纸底选中卡默认光标 + 未选悬停强调色），统一承接偏好设置与版本对比分段切换 |
-| 其余原版 shadcn 原语 | `alert`、`badge`、`button-group`、`card`、`checkbox`、`collapsible`、`hover-card`、`input`、`label`、`popover`、`separator`、`skeleton`、`spinner`、`switch`、`tooltip` | 保持上游原版行为；`cn` 导入统一改为 `@/lib/utils`，`badge` 危险态改用语义 `text-background`，`skeleton` 改用中性 `bg-muted`，`checkbox` / `switch` 补齐 `cursor-pointer` |
+| [`ui/alert.tsx`](./ui/alert.tsx) | 原版 shadcn 原语 | 统一圆角 `rounded-xl`，`default` 使用 `bg-muted/40`，`destructive` 使用 `border-destructive/40 bg-destructive/5 text-destructive` 以匹配站点提示条 |
+| 其余原版 shadcn 原语 | `badge`、`button-group`、`card`、`checkbox`、`collapsible`、`hover-card`、`input`、`label`、`popover`、`separator`、`skeleton`、`spinner`、`switch`、`tooltip` | 保持上游原版行为；`cn` 导入统一改为 `@/lib/utils`，`badge` 危险态改用语义 `text-background`，`skeleton` 改用中性 `bg-muted`，`checkbox` / `switch` 补齐 `cursor-pointer` |
 
 ---
 
