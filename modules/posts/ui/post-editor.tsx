@@ -43,6 +43,7 @@ import {
 import { MagneticButton } from '@/components/motion/magnetic-button'
 import { MobileDock, MobileDockButton, MobileDockDivider } from '@/components/layout/mobile-dock'
 import { Panes } from '@/components/layout/panes'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { useSettled } from '@/hooks/useSettled'
@@ -589,13 +590,14 @@ export function PostEditor({
                   )}
                   {displayedDate && content.category && <span aria-hidden="true">·</span>}
                   {content.category && (
-                    <button
-                      type="button"
-                      onClick={() => setMetadataDialogOpen(true)}
-                      className="rounded-full border border-border px-2.5 py-0.5 text-xs text-foreground transition-colors hover:bg-muted"
-                    >
-                      {content.category}
-                    </button>
+                    <Badge asChild variant="outline" className="cursor-pointer font-normal hover:bg-accent hover:text-accent-foreground">
+                      <button
+                        type="button"
+                        onClick={() => setMetadataDialogOpen(true)}
+                      >
+                        {content.category}
+                      </button>
+                    </Badge>
                   )}
                 </div>
                 {headerActionControls}
@@ -606,7 +608,7 @@ export function PostEditor({
                   type="button"
                   onClick={() => setMetadataDialogOpen(true)}
                   className={cn(
-                    'group inline-flex max-w-full cursor-pointer items-baseline gap-2 rounded-md text-left transition-colors outline-offset-4 outline-ring hover:text-foreground/80 focus-visible:outline-2',
+                    'group -mx-2 inline-flex max-w-full cursor-pointer items-baseline gap-2 rounded-lg px-2 py-0.5 text-left transition-colors outline-offset-2 outline-ring hover:bg-accent/60 focus-visible:outline-2',
                     !content.title && 'text-muted-foreground',
                   )}
                 >
@@ -622,13 +624,14 @@ export function PostEditor({
                 <ul className="flex flex-wrap gap-1.5">
                   {content.tags.map(tag => (
                     <li key={tag}>
-                      <button
-                        type="button"
-                        onClick={() => setMetadataDialogOpen(true)}
-                        className="rounded-full bg-muted px-2.5 py-0.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
-                      >
-                        #{tag}
-                      </button>
+                      <Badge asChild variant="secondary" className="cursor-pointer font-normal text-muted-foreground hover:bg-accent hover:text-accent-foreground">
+                        <button
+                          type="button"
+                          onClick={() => setMetadataDialogOpen(true)}
+                        >
+                          #{tag}
+                        </button>
+                      </Badge>
                     </li>
                   ))}
                 </ul>
@@ -639,7 +642,7 @@ export function PostEditor({
                   <button
                     type="button"
                     onClick={() => setMetadataDialogOpen(true)}
-                    className="cursor-pointer rounded-md text-left text-muted-foreground transition-colors outline-offset-4 outline-ring hover:text-foreground focus-visible:outline-2"
+                    className="-mx-2 cursor-pointer rounded-lg px-2 py-1 text-left text-muted-foreground transition-colors outline-offset-2 outline-ring hover:bg-accent/60 hover:text-foreground focus-visible:outline-2"
                   >
                     {content.description}
                   </button>
@@ -651,7 +654,7 @@ export function PostEditor({
                   type="button"
                   onClick={() => setMetadataDialogOpen(true)}
                   aria-label={t.posts.coverImageLabel}
-                  className="mt-2 block w-full overflow-hidden rounded-xl border border-border bg-muted text-left transition-opacity hover:opacity-95"
+                  className="mt-2 block w-full cursor-pointer overflow-hidden rounded-xl border border-border bg-muted text-left transition-all outline-offset-2 outline-ring hover:border-foreground/25 hover:opacity-95 focus-visible:outline-2"
                 >
                   <img
                     src={content.coverImage}

@@ -113,7 +113,7 @@ export function StickyPostHeader({
                     : t.blog.tableOfContents
                 }
                 onClick={() => setTocOpen(open => !open)}
-                className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left md:pointer-events-none md:cursor-default"
+                className="-mx-2 flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-left transition-colors outline-offset-2 outline-ring hover:bg-accent/60 focus-visible:outline-2 md:pointer-events-none md:mx-0 md:cursor-default md:px-0 md:py-0 md:hover:bg-transparent"
               >
                 <div className="min-w-0 flex-1">{barTitle}</div>
                 <ChevronDownIcon
