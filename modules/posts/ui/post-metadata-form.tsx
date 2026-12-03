@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
@@ -289,7 +290,11 @@ export function PostMetadataForm({ prefix, value, onChange }: PostMetadataFormPr
         {pickerOpen && (
           <div className="mt-2 rounded-lg border border-border bg-background p-3">
             {pickerLoading ? (
-              <p className="text-sm text-muted-foreground">{t.common.loading}</p>
+              <div aria-busy="true" className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5">
+                {Array.from({ length: 5 }).map((_, index) => (
+                  <Skeleton key={index} className="aspect-square w-full rounded-lg" />
+                ))}
+              </div>
             ) : pickerItems.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t.posts.noReadyMedia}</p>
             ) : (

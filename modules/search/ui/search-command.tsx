@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ArrowRightIcon, FileTextIcon, ImageIcon, LayoutGridIcon, SearchIcon, XIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
 import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import {
@@ -213,6 +214,18 @@ export function SearchTrigger() {
           <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
             {activeError ? (
               <p role="alert" className="text-sm text-destructive">{activeError}</p>
+            ) : isLoading && trimmedQuery && activeResponse.hits.length === 0 ? (
+              <div aria-busy="true" className="space-y-3 py-1">
+                {Array.from({ length: 3 }).map((_, index) => (
+                  <div key={index} className="space-y-2 rounded-xl p-3">
+                    <div className="flex items-center justify-between gap-4">
+                      <Skeleton className="h-4 w-1/2 rounded-md" />
+                      <Skeleton className="h-3.5 w-20 rounded-md" />
+                    </div>
+                    <Skeleton className="h-3.5 w-5/6 rounded-md" />
+                  </div>
+                ))}
+              </div>
             ) : (
               <SearchResults
                 response={activeResponse}
