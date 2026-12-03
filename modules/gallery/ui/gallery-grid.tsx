@@ -81,7 +81,7 @@ function GalleryPhotoCard({
           >
             <div
               className={cn(
-                'relative w-full overflow-hidden bg-muted',
+                'relative w-full shrink-0 overflow-hidden bg-muted',
                 isShowcase && 'aspect-[4/3]',
               )}
               style={
@@ -97,7 +97,7 @@ function GalleryPhotoCard({
                 width={item.media.width}
                 height={item.media.height}
                 loading="lazy"
-                className="h-full w-full object-cover"
+                className="absolute inset-0 h-full w-full object-cover"
               />
               {/* 相纸表面极淡跟随柔光：轻模拟实体覆膜画册倾斜反光 */}
               <Spotlight
