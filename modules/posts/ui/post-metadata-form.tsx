@@ -2,6 +2,7 @@
 
 import { useState, type ChangeEvent, type KeyboardEvent } from 'react'
 import { CheckIcon, ImagePlusIcon, RotateCcwIcon, UploadIcon, XIcon } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -199,20 +200,21 @@ export function PostMetadataForm({ prefix, value, onChange }: PostMetadataFormPr
         {value.tags.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
             {value.tags.map(tag => (
-              <span
+              <Badge
                 key={tag}
-                className="inline-flex items-center gap-1 rounded-full border border-border bg-background py-0.5 pr-1.5 pl-3 text-sm text-foreground"
+                variant="outline"
+                className="gap-1 py-0.5 pr-1.5 pl-3 text-sm font-normal"
               >
                 <span>{tag}</span>
                 <button
                   type="button"
                   aria-label={t.posts.removeTagLabel(tag)}
                   onClick={() => onChange({ tags: value.tags.filter(item => item !== tag) })}
-                  className="inline-flex size-5 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors outline-offset-1 outline-ring hover:bg-muted hover:text-foreground focus-visible:outline-2"
+                  className="inline-flex size-5 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors outline-offset-1 outline-ring hover:bg-accent hover:text-foreground focus-visible:outline-2"
                 >
                   <XIcon className="size-3.5" />
                 </button>
-              </span>
+              </Badge>
             ))}
           </div>
         )}

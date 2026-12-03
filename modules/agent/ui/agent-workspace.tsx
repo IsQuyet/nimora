@@ -987,15 +987,17 @@ function AgentWorkspaceInner({
                                 {item.messageCount}
                               </span>
                             </DropdownMenuItem>
-                            <button
+                            <Button
                               type="button"
+                              variant="quiet"
+                              size="icon-sm"
                               aria-label={t.agent.deleteConversation(item.title)}
                               disabled={isBusy || deletingConversationId === item.id}
                               onClick={() => setPendingDeleteConversation({ id: item.id, title: item.title })}
-                              className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors outline-offset-2 outline-ring hover:bg-muted hover:text-destructive focus-visible:outline-2"
+                              className="hover:text-destructive"
                             >
                               <Trash2Icon className="size-3.5" aria-hidden="true" />
-                            </button>
+                            </Button>
                           </div>
                         )
                       })

@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Canvas } from '@/components/layout/canvas'
 import { PageHeader } from '@/components/layout/page-header'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { getMessages } from '@/lib/i18n'
 import { getRequestLocale } from '@/lib/i18n/server'
 import { routes } from '@/lib/routes'
@@ -32,13 +33,17 @@ export default async function AdminMediaPage() {
         />
 
         {!storageReady && (
-          <p role="status" className="rounded-xl border bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
-            {t.mediaAdmin.storageMissingPrefix}{' '}
-            <Link href={routes.admin.settingsStorage} className="font-medium text-foreground underline underline-offset-4">
-              {t.mediaAdmin.storageMissingLink}
-            </Link>{' '}
-            {t.mediaAdmin.storageMissingSuffix}
-          </p>
+          <Alert role="status">
+            <AlertDescription className="text-muted-foreground">
+              <p>
+                {t.mediaAdmin.storageMissingPrefix}{' '}
+                <Link href={routes.admin.settingsStorage} className="font-medium text-foreground underline underline-offset-4">
+                  {t.mediaAdmin.storageMissingLink}
+                </Link>{' '}
+                {t.mediaAdmin.storageMissingSuffix}
+              </p>
+            </AlertDescription>
+          </Alert>
         )}
 
         <section aria-label={t.mediaAdmin.gallerySectionLabel} className="space-y-4">

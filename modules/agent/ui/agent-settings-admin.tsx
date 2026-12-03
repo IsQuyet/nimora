@@ -34,6 +34,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -1119,28 +1120,32 @@ export function AgentSettingsAdmin({
             </div>
 
             <div className="flex flex-wrap gap-6 text-sm">
-              <label className="flex cursor-pointer items-center gap-2">
-                <input
-                  type="checkbox"
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id="custom-provider-enabled"
                   checked={customDraft.enabled}
-                  onChange={event => setCustomDraft(current => ({ ...current, enabled: event.target.checked }))}
-                  className="size-4 accent-primary"
+                  onCheckedChange={checked =>
+                    setCustomDraft(current => ({ ...current, enabled: checked === true }))
+                  }
                 />
-                <span>{t.agentSettings.enabledLabel}</span>
-              </label>
+                <Label htmlFor="custom-provider-enabled" className="cursor-pointer font-normal">
+                  {t.agentSettings.enabledLabel}
+                </Label>
+              </div>
 
               {customDraft.protocol === 'openai-responses' && (
-                <label className="flex cursor-pointer items-center gap-2">
-                  <input
-                    type="checkbox"
+                <div className="flex items-center gap-2">
+                  <Checkbox
+                    id="custom-provider-stateless"
                     checked={customDraft.statelessStore}
-                    onChange={event =>
-                      setCustomDraft(current => ({ ...current, statelessStore: event.target.checked }))
+                    onCheckedChange={checked =>
+                      setCustomDraft(current => ({ ...current, statelessStore: checked === true }))
                     }
-                    className="size-4 accent-primary"
                   />
-                  <span>{t.agentSettings.statelessStoreLabel}</span>
-                </label>
+                  <Label htmlFor="custom-provider-stateless" className="cursor-pointer font-normal">
+                    {t.agentSettings.statelessStoreLabel}
+                  </Label>
+                </div>
               )}
             </div>
 
