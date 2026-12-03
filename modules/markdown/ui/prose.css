@@ -317,10 +317,8 @@
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .markdown-heading-anchor {
-    transition: opacity 150ms ease;
-  }
+.markdown-heading-anchor {
+  transition: opacity 150ms ease;
 }
 
 /* Tiptap 可视化编辑器与公开站共用 .prose 排版，仅补充空行提示、数学公式交互与表格选区语义色。 */

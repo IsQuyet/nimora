@@ -111,6 +111,27 @@
   background: color-mix(in oklab, var(--primary) 22%, transparent);
 }
 
+/* 访客主动开启「减弱动效」，或处于「跟随系统」且系统偏好减弱动效时，同步收敛全站 CSS 过渡与动画。 */
+html[data-reduced-motion='reduce'] *,
+html[data-reduced-motion='reduce'] *::before,
+html[data-reduced-motion='reduce'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-reduced-motion='normal']) *,
+  html:not([data-reduced-motion='normal']) *::before,
+  html:not([data-reduced-motion='normal']) *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 .accent-hue-slider {
   -webkit-appearance: none;
   appearance: none;

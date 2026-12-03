@@ -2,6 +2,7 @@
 import React, { useRef, useState, useCallback, useEffect } from 'react'
 import { motion, useSpring, useTransform, SpringOptions } from 'motion/react'
 import { cn } from '@/lib/utils'
+import { useReducedMotionPreference } from './motion-provider'
 
 export type SpotlightProps = {
   className?: string
@@ -14,6 +15,7 @@ export function Spotlight({
   size = 200,
   springOptions = { bounce: 0 },
 }: SpotlightProps) {
+  const { shouldReduceMotion } = useReducedMotionPreference()
   const containerRef = useRef<HTMLDivElement>(null)
   const [isHovered, setIsHovered] = useState(false)
   const [parentElement, setParentElement] = useState<HTMLElement | null>(null)
@@ -46,18 +48,23 @@ export function Spotlight({
   )
 
   useEffect(() => {
-    if (!parentElement) return
+    if (!parentElement || shouldReduceMotion) return
+
+    const handleEnter = () => setIsHovered(true)
+    const handleLeave = () => setIsHovered(false)
 
     parentElement.addEventListener('mousemove', handleMouseMove)
-    parentElement.addEventListener('mouseenter', () => setIsHovered(true))
-    parentElement.addEventListener('mouseleave', () => setIsHovered(false))
+    parentElement.addEventListener('mouseenter', handleEnter)
+    parentElement.addEventListener('mouseleave', handleLeave)
 
     return () => {
       parentElement.removeEventListener('mousemove', handleMouseMove)
-      parentElement.removeEventListener('mouseenter', () => setIsHovered(true))
-      parentElement.removeEventListener('mouseleave', () => setIsHovered(false))
+      parentElement.removeEventListener('mouseenter', handleEnter)
+      parentElement.removeEventListener('mouseleave', handleLeave)
     }
-  }, [parentElement, handleMouseMove])
+  }, [parentElement, handleMouseMove, shouldReduceMotion])
+
+  const visible = isHovered && !shouldReduceMotion
 
   return (
     <motion.div
@@ -65,7 +72,7 @@ export function Spotlight({
       className={cn(
         'pointer-events-none absolute rounded-full bg-[radial-gradient(circle_at_center,var(--tw-gradient-stops),transparent_80%)] blur-xl transition-opacity duration-200',
         'from-background via-muted to-border',
-        isHovered ? 'opacity-100' : 'opacity-0',
+        visible ? 'opacity-100' : 'opacity-0',
         className,
       )}
       style={{

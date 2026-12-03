@@ -7,6 +7,7 @@ import {
   useSpring,
   type SpringOptions,
 } from 'motion/react'
+import { useReducedMotionPreference } from './motion-provider'
 
 const SPRING_CONFIG = { stiffness: 26.7, damping: 4.1, mass: 0.2 }
 
@@ -19,12 +20,9 @@ export type MagneticProps = {
   springOptions?: SpringOptions
 }
 
-function canUseMagnetic(): boolean {
+function supportsFineHoverPointer(): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
-  return (
-    window.matchMedia('(hover: hover) and (pointer: fine)').matches &&
-    !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  )
+  return window.matchMedia('(hover: hover) and (pointer: fine)').matches
 }
 
 export function Magnetic({
@@ -36,6 +34,7 @@ export function Magnetic({
   springOptions = SPRING_CONFIG,
 }: MagneticProps) {
   const [isHovered, setIsHovered] = useState(false)
+  const { shouldReduceMotion } = useReducedMotionPreference()
   const ref = useRef<HTMLDivElement>(null)
 
   const x = useMotionValue(0)
@@ -45,9 +44,11 @@ export function Magnetic({
   const springY = useSpring(y, springOptions)
 
   useEffect(() => {
-    if (!canUseMagnetic()) {
+    if (shouldReduceMotion || !supportsFineHoverPointer()) {
       x.set(0)
       y.set(0)
+      springX.jump(0)
+      springY.jump(0)
       return
     }
 
@@ -77,7 +78,7 @@ export function Magnetic({
     return () => {
       document.removeEventListener('mousemove', calculateDistance)
     }
-  }, [actionArea, isHovered, intensity, range, x, y])
+  }, [actionArea, isHovered, intensity, range, shouldReduceMotion, springX, springY, x, y])
 
   useEffect(() => {
     if (actionArea === 'parent' && ref.current?.parentElement) {

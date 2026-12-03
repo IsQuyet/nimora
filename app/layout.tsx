@@ -5,11 +5,13 @@ import './globals.css'
 import { Header } from '@/modules/site/ui/header'
 import { Footer } from '@/modules/site/ui/footer'
 import { OverlayScrollbar } from '@/components/layout/overlay-scrollbar'
+import { AppMotionProvider } from '@/components/motion/motion-provider'
 import { Toaster } from '@/components/ui/sonner'
 import { ThemeProvider } from 'next-themes'
 import { EnI18nProvider } from '@/lib/i18n/provider-en'
 import { ZhI18nProvider } from '@/lib/i18n/provider-zh'
 import { getRequestLocaleContext } from '@/lib/i18n/server'
+import { buildReducedMotionInitScript } from '@/lib/motion-preference'
 import { getSiteUrl } from '@/lib/server/site-config'
 import { buildAccentInitScript, normalizeAccentTheme } from '@/lib/theme-accent'
 import { getPublicAgentRuntimeStatus } from '@/modules/agent/server/runtime-status'
@@ -103,21 +105,27 @@ export default async function RootLayout({
       suppressHydrationWarning
     >
       <head>
-        <script dangerouslySetInnerHTML={{ __html: buildAccentInitScript(siteAccent) }} />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `${buildAccentInitScript(siteAccent)}${buildReducedMotionInitScript()}`,
+          }}
+        />
       </head>
       <body className="bg-background text-foreground tracking-tight antialiased">
-        <ThemeProvider
-          enableSystem={true}
-          attribute="class"
-          storageKey="theme"
-          defaultTheme="system"
-        >
-          {locale === 'zh' ? (
-            <ZhI18nProvider preference={preference}>{shell}</ZhI18nProvider>
-          ) : (
-            <EnI18nProvider preference={preference}>{shell}</EnI18nProvider>
-          )}
-        </ThemeProvider>
+        <AppMotionProvider>
+          <ThemeProvider
+            enableSystem={true}
+            attribute="class"
+            storageKey="theme"
+            defaultTheme="system"
+          >
+            {locale === 'zh' ? (
+              <ZhI18nProvider preference={preference}>{shell}</ZhI18nProvider>
+            ) : (
+              <EnI18nProvider preference={preference}>{shell}</EnI18nProvider>
+            )}
+          </ThemeProvider>
+        </AppMotionProvider>
       </body>
     </html>
   )

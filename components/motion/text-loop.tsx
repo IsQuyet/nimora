@@ -8,6 +8,7 @@ import {
   AnimatePresenceProps,
 } from 'motion/react'
 import { useState, useEffect, Children } from 'react'
+import { useReducedMotionPreference } from './motion-provider'
 
 export type TextLoopProps = {
   children: React.ReactNode[]
@@ -31,10 +32,11 @@ export function TextLoop({
   mode = 'popLayout',
 }: TextLoopProps) {
   const [currentIndex, setCurrentIndex] = useState(0)
+  const { shouldReduceMotion } = useReducedMotionPreference()
   const items = Children.toArray(children)
 
   useEffect(() => {
-    if (!trigger) return
+    if (!trigger || shouldReduceMotion) return
 
     const intervalMs = interval * 1000
     const timer = setInterval(() => {
@@ -45,13 +47,19 @@ export function TextLoop({
       })
     }, intervalMs)
     return () => clearInterval(timer)
-  }, [items.length, interval, onIndexChange, trigger])
+  }, [items.length, interval, onIndexChange, shouldReduceMotion, trigger])
 
-  const motionVariants: Variants = {
-    initial: { y: 20, opacity: 0 },
-    animate: { y: 0, opacity: 1 },
-    exit: { y: -20, opacity: 0 },
-  }
+  const motionVariants: Variants = shouldReduceMotion
+    ? {
+        initial: { opacity: 1 },
+        animate: { opacity: 1 },
+        exit: { opacity: 0 },
+      }
+    : {
+        initial: { y: 20, opacity: 0 },
+        animate: { y: 0, opacity: 1 },
+        exit: { y: -20, opacity: 0 },
+      }
 
   return (
     <div className={cn('relative inline-block whitespace-nowrap', className)}>
@@ -61,8 +69,8 @@ export function TextLoop({
           initial="initial"
           animate="animate"
           exit="exit"
-          transition={transition}
-          variants={variants || motionVariants}
+          transition={shouldReduceMotion ? { duration: 0 } : transition}
+          variants={shouldReduceMotion ? motionVariants : variants || motionVariants}
         >
           {items[currentIndex]}
         </motion.div>

@@ -3,6 +3,7 @@
 import { motion, SpringOptions, useScroll, useSpring } from 'motion/react'
 import { cn } from '@/lib/utils'
 import { RefObject } from 'react'
+import { useReducedMotionPreference } from './motion-provider'
 
 export type ScrollProgressProps = {
   className?: string
@@ -21,6 +22,7 @@ export function ScrollProgress({
   springOptions,
   containerRef,
 }: ScrollProgressProps) {
+  const { shouldReduceMotion } = useReducedMotionPreference()
   const { scrollYProgress } = useScroll({
     container: containerRef,
     // 父级 DOM ref 附着后再订阅，避免误将页面当作滚动容器。
@@ -36,7 +38,7 @@ export function ScrollProgress({
     <motion.div
       className={cn('inset-x-0 top-0 h-1 origin-left', className)}
       style={{
-        scaleX,
+        scaleX: shouldReduceMotion ? scrollYProgress : scaleX,
       }}
     />
   )

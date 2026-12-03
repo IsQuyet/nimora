@@ -21,6 +21,7 @@ import { cn } from '@/lib/utils'
 import { XIcon } from 'lucide-react'
 import { useClickOutside } from '@/hooks/useClickOutside'
 import { useIsClient } from '@/hooks/useIsClient'
+import { useReducedMotionPreference } from './motion-provider'
 
 export type MorphingDialogContextType = {
   isOpen: boolean
@@ -51,6 +52,7 @@ function MorphingDialogProvider({
   children,
   transition,
 }: MorphingDialogProviderProps) {
+  const { shouldReduceMotion } = useReducedMotionPreference()
   const [isOpen, setIsOpen] = useState(false)
   const uniqueId = useId()
   const triggerRef = useRef<HTMLDivElement>(null!)
@@ -67,7 +69,9 @@ function MorphingDialogProvider({
 
   return (
     <MorphingDialogContext.Provider value={contextValue}>
-      <MotionConfig transition={transition}>{children}</MotionConfig>
+      <MotionConfig transition={shouldReduceMotion ? { duration: 0 } : transition}>
+        {children}
+      </MotionConfig>
     </MorphingDialogContext.Provider>
   )
 }
@@ -78,9 +82,12 @@ export type MorphingDialogProps = {
 }
 
 function MorphingDialog({ children, transition }: MorphingDialogProps) {
+  const { shouldReduceMotion } = useReducedMotionPreference()
   return (
     <MorphingDialogProvider>
-      <MotionConfig transition={transition}>{children}</MotionConfig>
+      <MotionConfig transition={shouldReduceMotion ? { duration: 0 } : transition}>
+        {children}
+      </MotionConfig>
     </MorphingDialogProvider>
   )
 }

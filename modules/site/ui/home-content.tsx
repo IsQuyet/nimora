@@ -14,6 +14,7 @@ import {
 } from '@/components/motion/morphing-dialog'
 import Link from 'next/link'
 import { AnimatedBackground } from '@/components/motion/animated-background'
+import { useReducedMotionPreference } from '@/components/motion/motion-provider'
 import { GalleryGrid } from '@/modules/gallery/ui/gallery-grid'
 import { useI18n } from '@/lib/i18n'
 import type { HomepageData } from '../home-model'
@@ -29,13 +30,27 @@ const VARIANTS_CONTAINER = {
   },
 }
 
+const VARIANTS_CONTAINER_REDUCED = {
+  hidden: { opacity: 1 },
+  visible: { opacity: 1, transition: { staggerChildren: 0 } },
+}
+
 const VARIANTS_SECTION = {
   hidden: { opacity: 0, y: 20, filter: 'blur(8px)' },
   visible: { opacity: 1, y: 0, filter: 'blur(0px)' },
 }
 
+const VARIANTS_SECTION_REDUCED = {
+  hidden: { opacity: 1, y: 0, filter: 'blur(0px)' },
+  visible: { opacity: 1, y: 0, filter: 'blur(0px)' },
+}
+
 const TRANSITION_SECTION = {
   duration: 0.3,
+}
+
+const TRANSITION_INSTANT = {
+  duration: 0,
 }
 
 type ProjectVideoProps = {
@@ -120,9 +135,21 @@ type HomeContentProps = {
   data: HomepageData
 }
 
-function Section({ className, children }: { className: string; children: React.ReactNode }) {
+function Section({
+  className,
+  reducedMotion,
+  children,
+}: {
+  className: string
+  reducedMotion: boolean
+  children: React.ReactNode
+}) {
   return (
-    <motion.section className={className} variants={VARIANTS_SECTION} transition={TRANSITION_SECTION}>
+    <motion.section
+      className={className}
+      variants={reducedMotion ? VARIANTS_SECTION_REDUCED : VARIANTS_SECTION}
+      transition={reducedMotion ? TRANSITION_INSTANT : TRANSITION_SECTION}
+    >
       {children}
     </motion.section>
   )
@@ -139,16 +166,17 @@ function SectionHeading({ children, action }: { children: React.ReactNode; actio
 
 export function HomeContent({ data }: HomeContentProps) {
   const { t } = useI18n()
+  const { shouldReduceMotion } = useReducedMotionPreference()
   const { profile, writing, sections } = data
 
   return (
     <motion.main
       className="canvas-grid gap-y-14 md:gap-y-20"
-      variants={VARIANTS_CONTAINER}
-      initial="hidden"
+      variants={shouldReduceMotion ? VARIANTS_CONTAINER_REDUCED : VARIANTS_CONTAINER}
+      initial={shouldReduceMotion ? 'visible' : 'hidden'}
       animate="visible"
     >
-      <Section className="col-span-full space-y-6 md:col-span-7">
+      <Section reducedMotion={shouldReduceMotion} className="col-span-full space-y-6 md:col-span-7">
         <div>
           <h1 className="text-3xl font-medium md:text-4xl">{profile.name}</h1>
           {profile.role && <p className="mt-2 text-lg text-muted-foreground">{profile.role}</p>}
@@ -174,7 +202,7 @@ export function HomeContent({ data }: HomeContentProps) {
       </Section>
 
       {writing.section.visible && (
-        <Section className="col-span-full md:col-span-5">
+        <Section reducedMotion={shouldReduceMotion} className="col-span-full md:col-span-5">
           <SectionHeading
             action={
               <MagneticButton asChild variant="quiet" size="sm">
@@ -223,7 +251,7 @@ export function HomeContent({ data }: HomeContentProps) {
       {sections.map((entry) => {
         if (entry.kind === 'gallery') {
           return (
-            <Section key="gallery" className="col-span-full">
+            <Section key="gallery" reducedMotion={shouldReduceMotion} className="col-span-full">
               <SectionHeading
                 action={
                   <MagneticButton asChild variant="quiet" size="sm">
@@ -243,7 +271,7 @@ export function HomeContent({ data }: HomeContentProps) {
 
         if (entry.kind === 'projects') {
           return (
-            <Section key="projects" className="col-span-full">
+            <Section key="projects" reducedMotion={shouldReduceMotion} className="col-span-full">
               <SectionHeading>{entry.section.title}</SectionHeading>
               <div className="-mx-3 grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3">
                 <AnimatedBackground
@@ -331,7 +359,7 @@ export function HomeContent({ data }: HomeContentProps) {
         }
 
         return (
-          <Section key="experience" className="col-span-full">
+          <Section key="experience" reducedMotion={shouldReduceMotion} className="col-span-full">
             <SectionHeading>{entry.section.title}</SectionHeading>
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               {entry.items.map((job) => (

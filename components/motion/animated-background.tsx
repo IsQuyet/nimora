@@ -9,6 +9,7 @@ import {
   useState,
   useId,
 } from 'react'
+import { useReducedMotionPreference } from './motion-provider'
 
 type AnimatedBackgroundItemProps = HTMLAttributes<HTMLElement> & {
   'data-id': string
@@ -44,6 +45,7 @@ export function AnimatedBackground({
   const [internalActiveId, setInternalActiveId] = useState<string | null>(
     defaultValue ?? null,
   )
+  const { shouldReduceMotion } = useReducedMotionPreference()
   const isControlled = value !== undefined
   const activeId = isControlled ? value : internalActiveId
   const uniqueId = useId()
@@ -104,10 +106,10 @@ export function AnimatedBackground({
         <AnimatePresence initial={false}>
           {activeId === id && (
             <motion.div
-              layoutId={`background-${uniqueId}`}
+              layoutId={shouldReduceMotion ? undefined : `background-${uniqueId}`}
               className={cn('pointer-events-none absolute inset-0', className)}
-              transition={transition}
-              initial={{ opacity: (value ?? defaultValue) ? 1 : 0 }}
+              transition={shouldReduceMotion ? { duration: 0 } : transition}
+              initial={{ opacity: shouldReduceMotion || (value ?? defaultValue) ? 1 : 0 }}
               animate={{
                 opacity: 1,
               }}
