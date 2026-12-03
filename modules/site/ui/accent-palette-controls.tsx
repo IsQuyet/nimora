@@ -60,11 +60,11 @@ export function AccentPaletteControls({
 
   const controlBar = (
     <div className="flex h-9 items-center gap-2.5 rounded-lg bg-muted/60 p-1 pr-3">
-      {/* 与主题 / 减弱动效完全同风格的分段切换控件 */}
+      {/* 与主题 / 减弱动效完全同风格的分段切换控件（按文案自适应宽度，避免英文拉宽挤占色带） */}
       <div
         role="radiogroup"
         aria-label={t.nav.accentModeLabel}
-        className="inline-grid h-7 shrink-0 grid-cols-2 gap-1"
+        className="inline-flex h-7 shrink-0 items-center gap-0.5"
       >
         {modeOptions.map(({ id, label }) => {
           const active = value.mode === id
@@ -82,13 +82,13 @@ export function AccentPaletteControls({
                   : 'text-muted-foreground hover:text-foreground',
               )}
             >
-              <span className="truncate">{label}</span>
+              <span>{label}</span>
             </button>
           )
         })}
       </div>
 
-      {/* 细条预览颜色带：中性态显示随明暗主题适配的中性色且只读；色相态显示彩虹带 + 中性圆点 */}
+      {/* 细条预览颜色带：中性态显示随明暗主题适配的中性色且只读；色相态显示彩虹带 + 柔和中性圆点 */}
       <div className="relative flex h-7 min-w-0 flex-1 items-center">
         <input
           type="range"
@@ -110,7 +110,7 @@ export function AccentPaletteControls({
         <div
           aria-hidden="true"
           className={cn(
-            'relative h-1.5 w-full rounded-full transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background',
+            'relative h-2 w-full rounded-full transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background',
             isNeutral ? 'bg-foreground' : 'accent-hue-band',
           )}
         >
@@ -119,7 +119,7 @@ export function AccentPaletteControls({
               style={{
                 left: `calc(7px + (100% - 14px) * ${indicatorRatio})`,
               }}
-              className="pointer-events-none absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-background ring-2 ring-foreground shadow-xs"
+              className="pointer-events-none absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-background shadow-sm ring-1 ring-foreground/25 dark:ring-foreground/30"
             />
           )}
         </div>

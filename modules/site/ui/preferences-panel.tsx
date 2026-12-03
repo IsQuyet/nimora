@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import {
   BlendIcon,
   CheckIcon,
-  ContrastIcon,
+  DropletIcon,
   GlobeIcon,
   MonitorIcon,
   MoonIcon,
@@ -299,7 +299,7 @@ export function PreferencesPanel({
 
       {/* 2. 独立明暗主题三态切换（系统居左，统一图标 + 文字） */}
       <PreferenceSection
-        icon={ContrastIcon}
+        icon={PaletteIcon}
         label={t.nav.theme}
         resetAction={
           <ResetButton
@@ -340,7 +340,7 @@ export function PreferencesPanel({
 
       {/* 3. OKLCH 强调色：两态分段（中性 | 色相）+ 细条预览颜色带 */}
       <PreferenceSection
-        icon={PaletteIcon}
+        icon={DropletIcon}
         label={t.nav.accentColor}
         resetAction={
           <ResetButton

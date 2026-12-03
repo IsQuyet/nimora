@@ -104,11 +104,11 @@ export function NavigationDrawer({
                 aria-current={isCurrent(destination, pathname) ? 'page' : undefined}
                 onClick={() => setOpen(false)}
                 className={cn(
-                  'inline-flex select-none items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm text-muted-foreground transition-colors outline-offset-2 outline-ring hover:bg-accent/60 hover:text-foreground focus-visible:outline-2 aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-accent-foreground',
+                  'inline-flex select-none items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground/85 transition-colors outline-offset-2 outline-ring hover:bg-accent/60 hover:text-foreground focus-visible:outline-2 aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground',
                   destination.pinned && 'md:hidden',
                 )}
               >
-                {Icon && <Icon className="size-4 shrink-0" aria-hidden="true" />}
+                {Icon && <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
                 <span>{labels[destination.href] ?? destination.label}</span>
               </Link>
             )
@@ -118,10 +118,10 @@ export function NavigationDrawer({
         {open && (
           <section
             aria-label={t.nav.preferences}
-            className="mt-auto space-y-4 rounded-xl border border-border/80 bg-muted/25 p-3.5 md:hidden"
+            className="mt-auto -mx-4 -mb-4 space-y-3.5 border-t border-border/60 px-4 pt-4 pb-6 md:hidden"
           >
-            <div className="flex items-center gap-2 border-b border-border/60 pb-2.5 text-sm font-medium text-foreground">
-              <SettingsIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+            <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+              <SettingsIcon className="size-3.5" aria-hidden="true" />
               <span>{t.nav.preferences}</span>
             </div>
             <PreferencesPanel defaultAccent={defaultAccent} />
