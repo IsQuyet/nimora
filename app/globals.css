@@ -4,8 +4,9 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
-  颜色按用途命名，明暗两套取值只在这里给出。界面代码使用 bg-background、
-  text-muted-foreground 这类角色类名，不直接写色板颜色。
+  颜色按用途命名，核心语义色直接对齐 shadcn/ui Tailwind v4 官方 zinc OKLCH 色板，
+  明暗两套取值只在这里给出。界面代码使用 bg-background、text-muted-foreground 这类角色类名，
+  不直接写色板字面色。
 
   background / foreground       页面底色与正文
   card / popover                成组的容器、浮在页面上方的容器
@@ -20,52 +21,52 @@
 */
 :root {
   --radius: 0.625rem;
-  --background: var(--color-white);
-  --foreground: var(--color-zinc-950);
-  --card: var(--color-white);
-  --card-foreground: var(--color-zinc-950);
-  --popover: var(--color-white);
-  --popover-foreground: var(--color-zinc-950);
-  --primary: var(--color-zinc-900);
-  --primary-foreground: var(--color-zinc-50);
-  --secondary: var(--color-zinc-100);
-  --secondary-foreground: var(--color-zinc-900);
-  --muted: var(--color-zinc-100);
-  --muted-foreground: var(--color-zinc-600);
-  --accent: var(--color-zinc-100);
-  --accent-foreground: var(--color-zinc-900);
-  --destructive: var(--color-red-600);
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.141 0.005 285.823);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.141 0.005 285.823);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.141 0.005 285.823);
+  --primary: oklch(0.21 0.006 285.885);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.967 0.001 286.375);
+  --secondary-foreground: oklch(0.21 0.006 285.885);
+  --muted: oklch(0.967 0.001 286.375);
+  --muted-foreground: oklch(0.552 0.016 285.938);
+  --accent: oklch(0.967 0.001 286.375);
+  --accent-foreground: oklch(0.21 0.006 285.885);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.92 0.004 286.32);
+  --input: oklch(0.92 0.004 286.32);
+  --ring: oklch(0.705 0.015 286.067);
   --diff-add: var(--color-emerald-700);
   --diff-modify: var(--color-amber-600);
-  --border: var(--color-zinc-200);
-  --input: var(--color-zinc-200);
-  --ring: var(--color-zinc-900);
-  --code: var(--color-zinc-900);
-  --code-foreground: var(--color-zinc-200);
+  --code: oklch(0.21 0.006 285.885);
+  --code-foreground: oklch(0.92 0.004 286.32);
   --overlay: oklch(0 0 0 / 50%);
 }
 
 .dark {
-  --background: var(--color-zinc-950);
-  --foreground: var(--color-zinc-50);
-  --card: var(--color-zinc-950);
-  --card-foreground: var(--color-zinc-50);
-  --popover: var(--color-zinc-900);
-  --popover-foreground: var(--color-zinc-50);
-  --primary: var(--color-zinc-100);
-  --primary-foreground: var(--color-zinc-900);
-  --secondary: var(--color-zinc-800);
-  --secondary-foreground: var(--color-zinc-100);
-  --muted: var(--color-zinc-900);
-  --muted-foreground: var(--color-zinc-400);
-  --accent: var(--color-zinc-800);
-  --accent-foreground: var(--color-zinc-100);
-  --destructive: var(--color-red-400);
+  --background: oklch(0.141 0.005 285.823);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.21 0.006 285.885);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.21 0.006 285.885);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.92 0.004 286.32);
+  --primary-foreground: oklch(0.21 0.006 285.885);
+  --secondary: oklch(0.274 0.006 286.033);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.274 0.006 286.033);
+  --muted-foreground: oklch(0.705 0.015 286.067);
+  --accent: oklch(0.274 0.006 286.033);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.552 0.016 285.938);
   --diff-add: var(--color-emerald-400);
   --diff-modify: var(--color-amber-400);
-  --border: var(--color-zinc-800);
-  --input: var(--color-zinc-800);
-  --ring: var(--color-zinc-200);
   --overlay: oklch(0 0 0 / 60%);
 }
 
@@ -75,19 +76,20 @@
   借助 OKLCH 恒定感知亮度在 0–360° 任意色相与明暗模式下保持稳定对比度。
 */
 [data-accent='neutral'] {
-  --primary: var(--color-zinc-900);
-  --primary-foreground: var(--color-zinc-50);
-  --accent: var(--color-zinc-100);
-  --accent-foreground: var(--color-zinc-900);
-  --ring: var(--color-zinc-900);
+  --primary: oklch(0.21 0.006 285.885);
+  --primary-foreground: oklch(0.985 0 0);
+  --accent: oklch(0.967 0.001 286.375);
+  --accent-foreground: oklch(0.21 0.006 285.885);
+  --ring: oklch(0.705 0.015 286.067);
 }
 
+.dark[data-accent='neutral'],
 .dark [data-accent='neutral'] {
-  --primary: var(--color-zinc-100);
-  --primary-foreground: var(--color-zinc-900);
-  --accent: var(--color-zinc-800);
-  --accent-foreground: var(--color-zinc-100);
-  --ring: var(--color-zinc-200);
+  --primary: oklch(0.92 0.004 286.32);
+  --primary-foreground: oklch(0.21 0.006 285.885);
+  --accent: oklch(0.274 0.006 286.033);
+  --accent-foreground: oklch(0.985 0 0);
+  --ring: oklch(0.552 0.016 285.938);
 }
 
 [data-accent='hue'] {
@@ -267,11 +269,6 @@ html[data-reduced-motion='reduce'] *::after {
   ::backdrop,
   ::file-selector-button {
     border-color: var(--border);
-  }
-
-  ::selection {
-    background-color: var(--primary);
-    color: var(--primary-foreground);
   }
 }
 
