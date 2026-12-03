@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import type { Metadata, Viewport } from 'next'
 import { Geist, Geist_Mono } from 'next/font/google'
 import './globals.css'
@@ -10,6 +11,7 @@ import { EnI18nProvider } from '@/lib/i18n/provider-en'
 import { ZhI18nProvider } from '@/lib/i18n/provider-zh'
 import { getRequestLocaleContext } from '@/lib/i18n/server'
 import { getSiteUrl } from '@/lib/server/site-config'
+import { buildAccentInitScript, normalizeAccentTheme } from '@/lib/theme-accent'
 import { getPublicAgentRuntimeStatus } from '@/modules/agent/server/runtime-status'
 import { SiteAgentDrawer } from '@/modules/agent/ui/site-agent-drawer'
 import { getSiteShell } from '@/modules/site/server/site'
@@ -61,12 +63,14 @@ export default async function RootLayout({
     getPublicAgentRuntimeStatus(),
   ])
   const { locale, preference } = await getRequestLocaleContext(site.defaultLocale ?? 'auto')
+  const siteAccent = normalizeAccentTheme(site.accent)
 
   const shell = (
     <>
       <div className="flex min-h-screen flex-col">
         <Header
           title={profileName}
+          defaultAccent={siteAccent}
           agentSlot={
             <SiteAgentDrawer
               databaseConfigured={agentRuntime.databaseConfigured}
@@ -85,8 +89,22 @@ export default async function RootLayout({
     </>
   )
 
+  const htmlAccentStyle =
+    siteAccent.mode === 'hue'
+      ? ({ '--accent-hue': String(siteAccent.hue) } as CSSProperties)
+      : undefined
+
   return (
-    <html lang={locale} className={`${geist.variable} ${geistMono.variable}`} suppressHydrationWarning>
+    <html
+      lang={locale}
+      data-accent={siteAccent.mode === 'hue' ? 'hue' : undefined}
+      style={htmlAccentStyle}
+      className={`${geist.variable} ${geistMono.variable}`}
+      suppressHydrationWarning
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: buildAccentInitScript(siteAccent) }} />
+      </head>
       <body className="bg-background text-foreground tracking-tight antialiased">
         <ThemeProvider
           enableSystem={true}

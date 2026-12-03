@@ -75,16 +75,16 @@
 }
 
 .prose :where(li.task-list-item input[type='checkbox'], li[data-type='taskItem'] > label input[type='checkbox']):not(:where(.not-prose, .not-prose *)):checked {
-  border-color: var(--foreground);
-  background: var(--foreground);
+  border-color: var(--primary);
+  background: var(--primary);
 }
 
 .prose :where(li.task-list-item input[type='checkbox'], li[data-type='taskItem'] > label input[type='checkbox']):not(:where(.not-prose, .not-prose *)):checked::after {
   content: '';
   width: 0.3125rem;
   height: 0.5625rem;
-  border-right: 1.75px solid var(--background);
-  border-bottom: 1.75px solid var(--background);
+  border-right: 1.75px solid var(--primary-foreground);
+  border-bottom: 1.75px solid var(--primary-foreground);
   transform: translateY(-0.0625rem) rotate(42deg);
 }
 

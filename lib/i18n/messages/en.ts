@@ -41,6 +41,11 @@ export const enMessages = {
     themeLight: 'Light',
     themeDark: 'Dark',
     themeSystem: 'System',
+    accentColor: 'Accent color',
+    accentNeutral: 'Neutral',
+    accentHueSlider: 'Accent hue angle',
+    accentResetSiteDefault: 'Follow site default',
+    accentFollowingDefault: 'Site default',
     language: 'Language',
     localeAuto: 'Auto (Browser)',
     localeEn: 'English',
@@ -342,6 +347,10 @@ export const enMessages = {
     defaultLocaleHint: 'Used when visitors have not explicitly chosen a language.',
     editorDiffGutterLabel: 'Editor diff gutter markers',
     editorDiffGutterHint: 'Show green, amber, and red change indicators beside edited blocks and source lines while editing (enabled by default).',
+    defaultAccentLabel: 'Default brand accent color',
+    defaultAccentHint: 'Sets the default OKLCH accent hue for new visitors (visitors can still customize their own preference locally from the header).',
+    defaultAccentPreviewBtn: 'Primary action',
+    defaultAccentPreviewActive: 'Active section',
     importConfirmTitle: 'Overwrite site configuration?',
     importConfirmDescription:
       'Importing site.json replaces your current site info, profile, projects, and work experience.',
@@ -1367,6 +1376,10 @@ export type Messages = {
     defaultLocaleHint: string
     editorDiffGutterLabel: string
     editorDiffGutterHint: string
+    defaultAccentLabel: string
+    defaultAccentHint: string
+    defaultAccentPreviewBtn: string
+    defaultAccentPreviewActive: string
     importConfirmTitle: string
     importConfirmDescription: string
     importConfirmAction: string

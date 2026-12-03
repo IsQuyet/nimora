@@ -83,7 +83,7 @@ export function HeadingList({
             key={heading.id}
             className={cn(
               '-ml-px border-l-2',
-              active ? 'border-foreground' : 'border-transparent',
+              active ? 'border-primary' : 'border-transparent',
             )}
           >
             <a

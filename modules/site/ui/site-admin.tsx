@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ArrowDownIcon, ArrowUpIcon, DownloadIcon, Loader2Icon, PlusIcon, SaveIcon, Trash2Icon, UploadIcon } from 'lucide-react'
@@ -27,6 +27,7 @@ import { Button } from '@/components/ui/button'
 import { Input, Label, Textarea } from '@/components/primitives/field'
 import { LOCALE_META, SITE_LOCALE_PREFERENCES, SUPPORTED_LOCALES, useI18n, type LocalePreference } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
+import { applyAccentToDocument, normalizeAccentTheme, readLocalAccentOverride } from '@/lib/theme-accent'
 import {
   serializeSiteConfigBundle,
   type ProjectEntry,
@@ -36,6 +37,7 @@ import {
   type WorkExperienceEntry,
 } from '../site-model'
 import { importSiteConfigAction, saveSiteConfigAction } from '../server/actions/site'
+import { AccentPaletteControls } from './accent-palette-controls'
 
 function moveItem<T>(list: T[], index: number, direction: -1 | 1): T[] {
   const target = index + direction
@@ -139,6 +141,9 @@ export function SiteAdmin({
         setConfig(result.config)
         setSavedSnapshot(JSON.stringify(result.config))
         setFeedback({ status: 'success', message: t.siteSettings.savedFeedback })
+        if (readLocalAccentOverride() === null) {
+          applyAccentToDocument(normalizeAccentTheme(result.config.site.accent))
+        }
         router.refresh()
       } else {
         setFeedback({
@@ -370,6 +375,44 @@ export function SiteAdmin({
                 {t.siteSettings.editorDiffGutterLabel}
               </Label>
               <p className="text-sm text-muted-foreground">{t.siteSettings.editorDiffGutterHint}</p>
+            </div>
+          </div>
+          <div className="space-y-3 border-t pt-4 md:col-span-2">
+            <div className="space-y-1">
+              <Label className="font-medium">{t.siteSettings.defaultAccentLabel}</Label>
+              <p className="text-sm text-muted-foreground">{t.siteSettings.defaultAccentHint}</p>
+            </div>
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+              <AccentPaletteControls
+                value={normalizeAccentTheme(config.site.accent)}
+                onChange={nextAccent =>
+                  updateConfig(current => ({
+                    ...current,
+                    site: { ...current.site, accent: nextAccent },
+                  }))
+                }
+              />
+              {(() => {
+                const previewAccent = normalizeAccentTheme(config.site.accent)
+                const previewStyle =
+                  previewAccent.mode === 'hue'
+                    ? ({ '--accent-hue': String(previewAccent.hue) } as CSSProperties)
+                    : undefined
+                return (
+                  <div
+                    data-accent={previewAccent.mode}
+                    style={previewStyle}
+                    className="flex shrink-0 items-center gap-3 rounded-xl border bg-background px-3.5 py-2.5"
+                  >
+                    <span className="inline-flex h-7 items-center rounded-full bg-primary px-3 text-xs font-medium text-primary-foreground">
+                      {t.siteSettings.defaultAccentPreviewBtn}
+                    </span>
+                    <span className="border-l-2 border-primary pl-2 text-xs font-medium text-foreground">
+                      {t.siteSettings.defaultAccentPreviewActive}
+                    </span>
+                  </div>
+                )
+              })()}
             </div>
           </div>
         </div>

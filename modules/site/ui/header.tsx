@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { AdminEntry } from '@/modules/auth/ui/admin-entry'
 import { SearchTrigger } from '@/modules/search/ui/search-command'
 import { routes } from '@/lib/routes'
+import type { AccentTheme } from '@/lib/theme-accent'
 import { DEFAULT_PROFILE } from '../data'
 import { NavigationDrawer, PinnedNavigation } from './site-navigation'
 import { LocaleMenu } from './locale-menu'
@@ -10,9 +11,11 @@ import { ThemeMenu } from './theme-menu'
 
 export function Header({
   title = DEFAULT_PROFILE.name,
+  defaultAccent,
   agentSlot,
 }: {
   title?: string
+  defaultAccent?: AccentTheme
   agentSlot?: ReactNode
 }) {
   return (
@@ -27,7 +30,7 @@ export function Header({
           <SearchTrigger />
           {agentSlot}
           <LocaleMenu />
-          <ThemeMenu />
+          <ThemeMenu defaultAccent={defaultAccent} />
           <AdminEntry />
         </div>
       </div>

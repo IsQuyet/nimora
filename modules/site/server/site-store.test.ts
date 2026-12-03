@@ -34,7 +34,12 @@ describe('站点配置与条目存储', () => {
     expect(initial.workExperience).toEqual([])
 
     await store.saveConfig({
-      site: { name: 'Quyet Studio', description: 'Notes and software.', editorDiffGutter: false },
+      site: {
+        name: 'Quyet Studio',
+        description: 'Notes and software.',
+        editorDiffGutter: false,
+        accent: { mode: 'hue', hue: 205 },
+      },
       profile: {
         name: 'Quyet',
         role: 'Engineer',
@@ -54,6 +59,7 @@ describe('站点配置与条目存储', () => {
     const saved = await store.getConfig()
     expect(saved.site.name).toBe('Quyet Studio')
     expect(saved.site.editorDiffGutter).toBe(false)
+    expect(saved.site.accent).toEqual({ mode: 'hue', hue: 205 })
     expect(saved.profile.socialLinks).toHaveLength(1)
     expect(saved.projects.map(item => item.id)).toEqual(['proj-b', 'proj-a'])
     expect(saved.workExperience.map(item => item.id)).toEqual(['exp-1'])

@@ -55,7 +55,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
 
   return (
     <>
-      <ScrollProgress className="fixed top-0 z-50 h-0.5 bg-foreground/30" springOptions={{ bounce: 0 }} />
+      <ScrollProgress className="fixed top-0 z-50 h-0.5 bg-primary/50" springOptions={{ bounce: 0 }} />
       <Canvas>
         <PostCommentsProvider postId={post.id} initialThreads={initialComments}>
           <BlogPostInlineShell
