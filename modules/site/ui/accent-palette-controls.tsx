@@ -1,5 +1,6 @@
 'use client'
 
+import type { CSSProperties } from 'react'
 import { RotateCcwIcon } from 'lucide-react'
 import { useI18n } from '@/lib/i18n'
 import {
@@ -117,9 +118,10 @@ export function AccentPaletteControls({
           {!isNeutral && (
             <span
               style={{
-                left: `calc(7px + (100% - 14px) * ${indicatorRatio})`,
-              }}
-              className="pointer-events-none absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-background shadow-sm ring-1 ring-foreground/25 dark:ring-foreground/30"
+                left: `calc(8px + (100% - 16px) * ${indicatorRatio})`,
+                '--slider-hue': String(currentHue),
+              } as CSSProperties}
+              className="accent-hue-thumb pointer-events-none absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full"
             />
           )}
         </div>
