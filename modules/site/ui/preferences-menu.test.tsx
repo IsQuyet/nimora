@@ -38,7 +38,7 @@ describe('PreferencesMenu 与移动端抽屉偏好设置', () => {
     delete document.documentElement.dataset.reducedMotion
   })
 
-  it('桌面端收口为无角标 ⚙️ 浮层，4 项偏好均带图标与一致重置按钮并独立生效', async () => {
+  it('桌面端收口为无角标 ⚙️ 浮层，4 项偏好按需提供重置钮且强调色支持中性/色相无损切换', async () => {
     currentTheme = 'dark'
     render(
       <I18nProvider locale="zh" preference="zh">
@@ -54,7 +54,7 @@ describe('PreferencesMenu 与移动端抽屉偏好设置', () => {
     expect(trigger.querySelector('span')).toBeNull()
     fireEvent.click(trigger)
 
-    // 1. 语言采用单行 Select 下拉触发器，偏离默认时提供恢复默认按钮
+    // 1. 语言采用通栏 Select 下拉触发器，偏离默认时按需提供恢复默认按钮
     expect(screen.getByRole('combobox', { name: '语言' })).toBeDefined()
     fireEvent.click(screen.getByRole('button', { name: '恢复默认: 语言' }))
     await waitFor(() => {
@@ -62,27 +62,37 @@ describe('PreferencesMenu 与移动端抽屉偏好设置', () => {
       expect(routerRefresh).toHaveBeenCalledTimes(1)
     })
 
-    // 2. 明暗主题独立三态单选 + 恢复默认按钮
+    // 2. 明暗主题独立三态单选 + 按需恢复默认按钮
     const themeGroup = screen.getByRole('radiogroup', { name: '主题' })
     fireEvent.click(within(themeGroup).getByRole('radio', { name: '浅色' }))
     expect(setTheme).toHaveBeenCalledWith('light')
     fireEvent.click(screen.getByRole('button', { name: '恢复默认: 主题' }))
     expect(setTheme).toHaveBeenCalledWith('system')
 
-    // 3. OKLCH 强调色滑块 + 纯中性圆形钮 + 恢复站点默认
+    // 3. OKLCH 强调色：细条颜色带调色 → 切至中性（颜色带禁用只读、模型保留色相）→ 切回色相无损还原 → 恢复站点默认
     const slider = screen.getByRole('slider', { name: '强调色色相角度' }) as HTMLInputElement
+    expect(slider.disabled).toBe(false)
     fireEvent.change(slider, { target: { value: '145' } })
     expect(document.documentElement.style.getPropertyValue('--accent-hue')).toBe('145')
     expect(window.localStorage.getItem(ACCENT_STORAGE_KEY)).toBe(JSON.stringify({ mode: 'hue', hue: 145 }))
 
-    fireEvent.click(screen.getByRole('button', { name: '纯中性' }))
+    const accentModeGroup = screen.getByRole('radiogroup', { name: '强调色模式' })
+    fireEvent.click(within(accentModeGroup).getByRole('radio', { name: '中性' }))
     expect(document.documentElement.dataset.accent).toBeUndefined()
+    expect(slider.disabled).toBe(true)
+    expect(window.localStorage.getItem(ACCENT_STORAGE_KEY)).toBe(JSON.stringify({ mode: 'neutral', hue: 145 }))
+
+    fireEvent.click(within(accentModeGroup).getByRole('radio', { name: '色相' }))
+    expect(document.documentElement.dataset.accent).toBe('hue')
+    expect(document.documentElement.style.getPropertyValue('--accent-hue')).toBe('145')
+    expect(slider.disabled).toBe(false)
 
     fireEvent.click(screen.getByRole('button', { name: '恢复站点默认' }))
     expect(window.localStorage.getItem(ACCENT_STORAGE_KEY)).toBeNull()
     expect(document.documentElement.style.getPropertyValue('--accent-hue')).toBe('250')
 
-    // 4. 减弱动效三态切换持久化到本地 + 恢复默认按钮
+    // 4. 减弱动效默认态不显示重置钮，修改后出现并可一键恢复
+    expect(screen.queryByRole('button', { name: '恢复默认: 减弱动效' })).toBeNull()
     const motionGroup = screen.getByRole('radiogroup', { name: '减弱动效' })
     fireEvent.click(within(motionGroup).getByRole('radio', { name: '开启' }))
     expect(window.localStorage.getItem(REDUCED_MOTION_STORAGE_KEY)).toBe('reduce')
@@ -107,6 +117,7 @@ describe('PreferencesMenu 与移动端抽屉偏好设置', () => {
     expect(prefSection.className).toContain('border')
     expect(within(prefSection).getByRole('combobox', { name: 'Language' })).toBeDefined()
     expect(within(prefSection).getByRole('radiogroup', { name: 'Theme' })).toBeDefined()
+    expect(within(prefSection).getByRole('radiogroup', { name: 'Accent mode' })).toBeDefined()
     expect(within(prefSection).getByRole('slider', { name: 'Accent hue angle' })).toBeDefined()
     expect(within(prefSection).getByRole('radiogroup', { name: 'Reduced motion' })).toBeDefined()
   })

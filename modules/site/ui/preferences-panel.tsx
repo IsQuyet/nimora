@@ -4,13 +4,15 @@ import { useEffect, useId, useMemo, useState, useTransition, type ReactNode } fr
 import { useRouter } from 'next/navigation'
 import {
   BlendIcon,
+  CheckIcon,
+  ContrastIcon,
   GlobeIcon,
   MonitorIcon,
   MoonIcon,
   PaletteIcon,
   RotateCcwIcon,
   SunIcon,
-  SunMoonIcon,
+  XIcon,
   type LucideIcon,
 } from 'lucide-react'
 import { useTheme } from 'next-themes'
@@ -34,6 +36,7 @@ import {
 import {
   ACCENT_CHANGE_EVENT,
   ACCENT_STORAGE_KEY,
+  DEFAULT_BRAND_HUE,
   DEFAULT_PROJECT_ACCENT,
   applyAccentToDocument,
   isSameAccentTheme,
@@ -45,17 +48,24 @@ import {
 import { cn } from '@/lib/utils'
 import { AccentPaletteControls } from './accent-palette-controls'
 
-function sameOptionalAccent(a: AccentTheme | null, b: AccentTheme | null): boolean {
-  return a === b || (a !== null && b !== null && isSameAccentTheme(a, b))
+function sameStoredAccent(a: AccentTheme | null, b: AccentTheme | null): boolean {
+  if (a === b) return true
+  if (a === null || b === null) return false
+  return a.mode === b.mode && a.hue === b.hue
 }
 
-/** 订阅站点默认与本地覆盖的强调色状态，确保跨标签与双端偏好面板实时一致。 */
+/** 订阅站点默认与本地覆盖的强调色状态，确保跨标签与偏好面板实时一致。 */
 export function useAccentPreference(defaultAccent: AccentTheme = DEFAULT_PROJECT_ACCENT) {
   const normalizedDefault = normalizeAccentTheme(defaultAccent)
   const defaultMode = normalizedDefault.mode
-  const defaultHue = normalizedDefault.mode === 'hue' ? normalizedDefault.hue : -1
+  const defaultHue = normalizedDefault.hue
   const siteDefault = useMemo<AccentTheme>(
-    () => (defaultMode === 'hue' ? { mode: 'hue', hue: defaultHue } : { mode: 'neutral' }),
+    () =>
+      defaultMode === 'hue'
+        ? { mode: 'hue', hue: defaultHue ?? DEFAULT_BRAND_HUE }
+        : defaultHue === undefined
+          ? { mode: 'neutral' }
+          : { mode: 'neutral', hue: defaultHue },
     [defaultHue, defaultMode],
   )
   const [localOverride, setLocalOverride] = useState<AccentTheme | null>(null)
@@ -63,7 +73,7 @@ export function useAccentPreference(defaultAccent: AccentTheme = DEFAULT_PROJECT
   useEffect(() => {
     const syncFromStorage = () => {
       const stored = readLocalAccentOverride()
-      setLocalOverride(prev => (sameOptionalAccent(prev, stored) ? prev : stored))
+      setLocalOverride(prev => (sameStoredAccent(prev, stored) ? prev : stored))
       applyAccentToDocument(stored ?? siteDefault)
     }
 
@@ -71,7 +81,7 @@ export function useAccentPreference(defaultAccent: AccentTheme = DEFAULT_PROJECT
 
     const onCustomChange = () => {
       const stored = readLocalAccentOverride()
-      setLocalOverride(prev => (sameOptionalAccent(prev, stored) ? prev : stored))
+      setLocalOverride(prev => (sameStoredAccent(prev, stored) ? prev : stored))
     }
     const onStorage = (event: StorageEvent) => {
       if (event.key === null || event.key === ACCENT_STORAGE_KEY) {
@@ -88,9 +98,12 @@ export function useAccentPreference(defaultAccent: AccentTheme = DEFAULT_PROJECT
   }, [siteDefault])
 
   const effectiveAccent = localOverride ?? siteDefault
+  const hasOverride = localOverride !== null && !isSameAccentTheme(localOverride, siteDefault)
 
   function setAccent(next: AccentTheme) {
-    const nextOverride = isSameAccentTheme(next, siteDefault) ? null : next
+    // 若仅因中性态携带记忆色相而视觉上等于站点默认，仍保留本地记忆以免丢失色相；否则等于默认时清空覆写。
+    const keepMemory = next.mode === 'neutral' && next.hue !== undefined
+    const nextOverride = !keepMemory && isSameAccentTheme(next, siteDefault) ? null : next
     setLocalOverride(nextOverride)
     saveLocalAccentOverride(nextOverride, siteDefault)
   }
@@ -103,6 +116,7 @@ export function useAccentPreference(defaultAccent: AccentTheme = DEFAULT_PROJECT
   return {
     siteDefault,
     localOverride,
+    hasOverride,
     effectiveAccent,
     setAccent,
     resetAccent,
@@ -138,26 +152,27 @@ function ResetButton({
 function PreferenceSection({
   icon: Icon,
   label,
-  meta,
+  htmlFor,
   resetAction,
   children,
 }: {
   icon: LucideIcon
   label: string
-  meta?: string
+  htmlFor?: string
   resetAction?: ReactNode
   children: ReactNode
 }) {
   return (
-    <div className="space-y-2">
+    <div className="space-y-1.5">
       <div className="flex h-6 items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          <span className="truncate text-[13px] font-medium text-foreground">{label}</span>
-          {meta && (
-            <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
-              {meta}
-            </span>
+          {htmlFor ? (
+            <label htmlFor={htmlFor} className="truncate text-[13px] font-medium text-foreground">
+              {label}
+            </label>
+          ) : (
+            <span className="truncate text-[13px] font-medium text-foreground">{label}</span>
           )}
         </div>
         {resetAction}
@@ -168,12 +183,11 @@ function PreferenceSection({
 }
 
 /**
- * 桌面端 ⚙️ 浮层与移动端抽屉底部共用的 4 项访客通用本地偏好控件：
- * 统一采用「图标 + 标题 + 统一重置钮」行首结构与等高 `h-9` 圆角控件面：
- * 1. 可扩展语言下拉选择器（动态遍历注册语言，展示原生语言名 Autonym）
- * 2. 明暗主题三态切换（独立于强调色）
- * 3. OKLCH 强调色调色板（同高滑轨容器 + 单行色相滑块 + 纯中性圆形钮）
- * 4. 减弱动效三态切换（跟随系统 / 开启 / 关闭，同步 MotionConfig 与 CSS）
+ * 访客通用本地偏好面板（4 项统一采用「上标题 + 按需右侧重置钮 + 下通栏 h-9 bg-muted/60 控件」）：
+ * 1. 可扩展语言下拉选择器（通栏同材质 Select，展示各语言原生名 Autonym）
+ * 2. 明暗主题三态切换（系统 / 浅色 / 深色，统一图标 + 文字）
+ * 3. OKLCH 强调色（同风格中性/色相两态分段 + 细条预览颜色带）
+ * 4. 减弱动效三态切换（系统 / 开启 / 关闭，统一图标 + 文字）
  */
 export function PreferencesPanel({
   defaultAccent = DEFAULT_PROJECT_ACCENT,
@@ -185,7 +199,8 @@ export function PreferencesPanel({
   const { theme, setTheme } = useTheme()
   const [localePending, startLocaleTransition] = useTransition()
   const localeSelectId = useId()
-  const { localOverride, effectiveAccent, setAccent, resetAccent } = useAccentPreference(defaultAccent)
+  const { siteDefault, hasOverride, effectiveAccent, setAccent, resetAccent } =
+    useAccentPreference(defaultAccent)
   const [reducedMotion, setReducedMotion] = useState<ReducedMotionPreference>(DEFAULT_REDUCED_MOTION)
 
   useEffect(() => {
@@ -225,71 +240,66 @@ export function PreferencesPanel({
 
   const currentTheme = theme ?? 'system'
   const themes = [
+    { id: 'system', label: t.nav.themeSystem, icon: MonitorIcon },
     { id: 'light', label: t.nav.themeLight, icon: SunIcon },
     { id: 'dark', label: t.nav.themeDark, icon: MoonIcon },
-    { id: 'system', label: t.nav.themeSystem, icon: MonitorIcon },
   ] as const
 
   const motionOptions: ReadonlyArray<{
     id: ReducedMotionPreference
     label: string
+    icon: LucideIcon
   }> = [
-    { id: 'system', label: t.nav.motionSystem },
-    { id: 'reduce', label: t.nav.motionReduce },
-    { id: 'normal', label: t.nav.motionNormal },
+    { id: 'system', label: t.nav.motionSystem, icon: MonitorIcon },
+    { id: 'reduce', label: t.nav.motionReduce, icon: CheckIcon },
+    { id: 'normal', label: t.nav.motionNormal, icon: XIcon },
   ]
 
-  const accentMeta =
-    effectiveAccent.mode === 'neutral' ? t.nav.accentNeutral : `${effectiveAccent.hue}°`
+  const fallbackHue = siteDefault.hue ?? DEFAULT_BRAND_HUE
 
   return (
-    <div className="space-y-4">
-      {/* 1. 可扩展语言下拉选择器（恒定单行布局，支持 N 种语言滚动扩展） */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <GlobeIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          <label
-            htmlFor={localeSelectId}
-            className="min-w-0 truncate text-[13px] font-medium text-foreground"
-          >
-            {t.nav.language}
-          </label>
-        </div>
-        <div className="flex shrink-0 items-center gap-1.5">
+    <div className="space-y-3.5">
+      {/* 1. 可扩展语言下拉选择器（通栏同材质控件，避免截断并支持 N 种语言滚动扩展） */}
+      <PreferenceSection
+        icon={GlobeIcon}
+        label={t.nav.language}
+        htmlFor={localeSelectId}
+        resetAction={
           <ResetButton
             visible={localePreference !== 'auto'}
             disabled={localePending}
             label={`${t.nav.resetToDefault}: ${t.nav.language}`}
             onClick={() => handleLocaleChange('auto')}
           />
-          <Select
-            value={localePreference}
-            onValueChange={handleLocaleChange}
-            disabled={localePending}
+        }
+      >
+        <Select
+          value={localePreference}
+          onValueChange={handleLocaleChange}
+          disabled={localePending}
+        >
+          <SelectTrigger
+            id={localeSelectId}
+            aria-label={t.nav.language}
+            aria-busy={localePending}
+            className="h-9 w-full rounded-lg border-transparent bg-muted/60 px-3 text-[13px] shadow-none hover:bg-muted/80 dark:bg-muted/60 dark:hover:bg-muted/80"
           >
-            <SelectTrigger
-              id={localeSelectId}
-              aria-label={t.nav.language}
-              aria-busy={localePending}
-              className="h-9 w-36 shrink-0 rounded-lg text-[13px]"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent position="popper" align="end" className="max-h-60">
-              <SelectItem value="auto">{t.nav.localeAuto}</SelectItem>
-              {SUPPORTED_LOCALES.map(code => (
-                <SelectItem key={code} value={code}>
-                  {LOCALE_META[code].nativeLabel}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent position="popper" align="end" className="max-h-60">
+            <SelectItem value="auto">{t.nav.localeAuto}</SelectItem>
+            {SUPPORTED_LOCALES.map(code => (
+              <SelectItem key={code} value={code}>
+                {LOCALE_META[code].nativeLabel}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </PreferenceSection>
 
-      {/* 2. 独立明暗主题三态切换 */}
+      {/* 2. 独立明暗主题三态切换（系统居左，统一图标 + 文字） */}
       <PreferenceSection
-        icon={SunMoonIcon}
+        icon={ContrastIcon}
         label={t.nav.theme}
         resetAction={
           <ResetButton
@@ -314,7 +324,7 @@ export function PreferencesPanel({
                 aria-checked={active}
                 onClick={() => setTheme(id)}
                 className={cn(
-                  'inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md px-2 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+                  'inline-flex h-7 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
                   active
                     ? 'bg-background font-medium text-foreground shadow-xs'
                     : 'text-muted-foreground hover:text-foreground',
@@ -328,14 +338,13 @@ export function PreferencesPanel({
         </div>
       </PreferenceSection>
 
-      {/* 3. OKLCH 强调色调色板（与明暗主题分栏隔开，等高圆角容器统一节奏） */}
+      {/* 3. OKLCH 强调色：两态分段（中性 | 色相）+ 细条预览颜色带 */}
       <PreferenceSection
         icon={PaletteIcon}
         label={t.nav.accentColor}
-        meta={accentMeta}
         resetAction={
           <ResetButton
-            visible={localOverride !== null}
+            visible={hasOverride}
             label={t.nav.accentResetSiteDefault}
             onClick={resetAccent}
           />
@@ -345,13 +354,14 @@ export function PreferencesPanel({
           compact
           hideHeader
           value={effectiveAccent}
+          fallbackHue={fallbackHue}
           onChange={setAccent}
-          hasOverride={localOverride !== null}
+          hasOverride={hasOverride}
           onReset={resetAccent}
         />
       </PreferenceSection>
 
-      {/* 4. 减弱动效本地偏好 */}
+      {/* 4. 减弱动效本地偏好（系统居左，统一图标 + 文字） */}
       <PreferenceSection
         icon={BlendIcon}
         label={t.nav.reducedMotion}
@@ -368,7 +378,7 @@ export function PreferencesPanel({
           aria-label={t.nav.reducedMotion}
           className="grid h-9 grid-cols-3 gap-1 rounded-lg bg-muted/60 p-1"
         >
-          {motionOptions.map(({ id, label }) => {
+          {motionOptions.map(({ id, label, icon: Icon }) => {
             const active = reducedMotion === id
             return (
               <button
@@ -378,12 +388,13 @@ export function PreferencesPanel({
                 aria-checked={active}
                 onClick={() => handleReducedMotionChange(id)}
                 className={cn(
-                  'inline-flex cursor-pointer items-center justify-center rounded-md px-2 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+                  'inline-flex h-7 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
                   active
                     ? 'bg-background font-medium text-foreground shadow-xs'
                     : 'text-muted-foreground hover:text-foreground',
                 )}
               >
+                <Icon className="size-3.5 shrink-0" aria-hidden="true" />
                 <span className="truncate">{label}</span>
               </button>
             )

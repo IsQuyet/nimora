@@ -27,6 +27,7 @@ describe('OKLCH 强调色偏好模型与首帧初始化', () => {
 
     expect(normalizeAccentTheme({ mode: 'hue', hue: 205.4 })).toEqual({ mode: 'hue', hue: 205 })
     expect(normalizeAccentTheme({ mode: 'neutral' })).toEqual({ mode: 'neutral' })
+    expect(normalizeAccentTheme({ mode: 'neutral', hue: 164.2 })).toEqual({ mode: 'neutral', hue: 164 })
     expect(normalizeAccentTheme({ mode: 'unknown' })).toEqual(DEFAULT_PROJECT_ACCENT)
     expect(parseStoredAccent('not-json')).toBeNull()
   })

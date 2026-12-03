@@ -6,7 +6,7 @@ import { z } from 'zod'
  * - `hue`：基于 OKLCH 恒定感知亮度的克制品牌强调色（0–360°）。
  */
 export type AccentTheme =
-  | { mode: 'neutral' }
+  | { mode: 'neutral'; hue?: number }
   | { mode: 'hue'; hue: number }
 
 export const ACCENT_STORAGE_KEY = 'nimora-accent'
@@ -23,7 +23,12 @@ export function normalizeAccentHue(hue: number): number {
 }
 
 export const accentThemeSchema = z.discriminatedUnion('mode', [
-  z.object({ mode: z.literal('neutral') }).strict(),
+  z
+    .object({
+      mode: z.literal('neutral'),
+      hue: z.number().finite().min(0).max(360).transform(normalizeAccentHue).optional(),
+    })
+    .strict(),
   z
     .object({
       mode: z.literal('hue'),
@@ -44,9 +49,12 @@ export function isSameAccentTheme(a: AccentTheme, b: AccentTheme): boolean {
 }
 
 export function serializeAccentTheme(accent: AccentTheme): string {
-  return accent.mode === 'neutral'
-    ? JSON.stringify({ mode: 'neutral' })
-    : JSON.stringify({ mode: 'hue', hue: normalizeAccentHue(accent.hue) })
+  if (accent.mode === 'neutral') {
+    return accent.hue === undefined
+      ? JSON.stringify({ mode: 'neutral' })
+      : JSON.stringify({ mode: 'neutral', hue: normalizeAccentHue(accent.hue) })
+  }
+  return JSON.stringify({ mode: 'hue', hue: normalizeAccentHue(accent.hue) })
 }
 
 /** 解析浏览器 localStorage 中的访客个人覆盖；不存在或损坏时返回 null（表示跟随站点默认）。 */
