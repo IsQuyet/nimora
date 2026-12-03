@@ -121,6 +121,7 @@ export function GalleryLightbox({
                   variant="ghost"
                   size="icon"
                   aria-label={t.gallery.closeLightbox}
+                  className="size-11 [&_svg:not([class*='size-'])]:size-5"
                 >
                   <XIcon />
                 </Button>
@@ -143,7 +144,7 @@ export function GalleryLightbox({
                   type="button"
                   aria-label={t.gallery.previousPhoto}
                   onClick={goPrev}
-                  className="group/nav absolute inset-y-3 left-2 z-10 flex w-1/5 min-w-14 max-w-32 cursor-pointer items-center justify-start rounded-2xl px-3 text-muted-foreground transition-colors outline-offset-2 outline-ring hover:bg-accent/60 hover:text-foreground focus-visible:outline-2 sm:left-4 sm:px-5"
+                  className="group/nav absolute inset-y-3 left-2 z-10 flex w-1/5 min-w-14 max-w-32 cursor-pointer items-center justify-center rounded-2xl text-muted-foreground transition-colors outline-offset-2 outline-ring hover:bg-accent/60 hover:text-foreground focus-visible:outline-2 sm:left-4"
                 >
                   <ChevronLeftIcon
                     strokeWidth={1.75}
@@ -169,7 +170,7 @@ export function GalleryLightbox({
                   type="button"
                   aria-label={t.gallery.nextPhoto}
                   onClick={goNext}
-                  className="group/nav absolute inset-y-3 right-2 z-10 flex w-1/5 min-w-14 max-w-32 cursor-pointer items-center justify-end rounded-2xl px-3 text-muted-foreground transition-colors outline-offset-2 outline-ring hover:bg-accent/60 hover:text-foreground focus-visible:outline-2 sm:right-4 sm:px-5"
+                  className="group/nav absolute inset-y-3 right-2 z-10 flex w-1/5 min-w-14 max-w-32 cursor-pointer items-center justify-center rounded-2xl text-muted-foreground transition-colors outline-offset-2 outline-ring hover:bg-accent/60 hover:text-foreground focus-visible:outline-2 sm:right-4"
                 >
                   <ChevronRightIcon
                     strokeWidth={1.75}
