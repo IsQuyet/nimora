@@ -139,13 +139,13 @@ function ResetButton({
   return (
     <Button
       type="button"
-      variant="ghost"
+      variant="quiet"
       size="icon-sm"
       disabled={disabled}
       aria-label={label}
       title={label}
       onClick={onClick}
-      className="-my-1 -mr-1.5 text-muted-foreground"
+      className="-my-1 -mr-1.5"
     >
       <RotateCcwIcon className="size-3.5" aria-hidden="true" />
     </Button>
