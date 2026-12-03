@@ -11,8 +11,8 @@ export type AccentTheme =
 
 export const ACCENT_STORAGE_KEY = 'nimora-accent'
 export const ACCENT_CHANGE_EVENT = 'nimora-accent-change'
-export const DEFAULT_BRAND_HUE = 250
-export const DEFAULT_PROJECT_ACCENT: AccentTheme = { mode: 'neutral' }
+export const DEFAULT_BRAND_HUE = 205
+export const DEFAULT_PROJECT_ACCENT: AccentTheme = { mode: 'hue', hue: DEFAULT_BRAND_HUE }
 
 export function normalizeAccentHue(hue: number): number {
   if (!Number.isFinite(hue)) return DEFAULT_BRAND_HUE

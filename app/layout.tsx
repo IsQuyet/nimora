@@ -107,7 +107,7 @@ export default async function RootLayout({
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `${buildAccentInitScript(siteAccent)}${buildReducedMotionInitScript()}`,
+            __html: `(function(){try{if(!localStorage.getItem('nimora-theme')){var t=localStorage.getItem('theme');if(t){localStorage.setItem('nimora-theme',t);localStorage.removeItem('theme');}}}catch(e){}})();${buildAccentInitScript(siteAccent)}${buildReducedMotionInitScript()}`,
           }}
         />
       </head>
@@ -116,7 +116,7 @@ export default async function RootLayout({
           <ThemeProvider
             enableSystem={true}
             attribute="class"
-            storageKey="theme"
+            storageKey="nimora-theme"
             defaultTheme="system"
           >
             {locale === 'zh' ? (
