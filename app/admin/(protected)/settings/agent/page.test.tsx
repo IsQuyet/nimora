@@ -49,7 +49,9 @@ describe('后台 Settings → Agent 管理页', () => {
     expect(screen.getByLabelText('Base URL')).toBeDefined()
     expect(screen.getByPlaceholderText('https://.../v1')).toBeDefined()
 
-    fireEvent.change(screen.getByLabelText('Protocol'), { target: { value: 'google' } })
+    const protocolTrigger = screen.getByRole('combobox', { name: 'Protocol' })
+    fireEvent.keyDown(protocolTrigger, { key: 'ArrowDown' })
+    fireEvent.click(screen.getByRole('option', { name: 'Google Generative AI' }))
     expect(screen.getByPlaceholderText('https://.../v1beta')).toBeDefined()
     expect(screen.getAllByPlaceholderText('AIza...').some(el => el.id === 'provider-api-key')).toBe(true)
   })

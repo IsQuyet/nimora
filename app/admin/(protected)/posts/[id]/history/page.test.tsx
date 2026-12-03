@@ -127,20 +127,20 @@ describe('管理员修订历史页', () => {
   it('默认展示 GitHub 源码左右对比，支持切换块级 Diff 与并排成文对照，排除当前草稿指针正文', async () => {
     const { container } = await renderHistory()
     const comparison = screen.getByRole('region', { name: 'Rendered version comparison' })
-    expect(within(comparison).getByRole('button', { name: 'Source Diff' }).getAttribute('aria-pressed')).toBe('true')
+    expect(within(comparison).getByRole('radio', { name: 'Source Diff' }).getAttribute('aria-checked')).toBe('true')
     const splitTable = within(comparison).getByRole('table', { name: 'Source Diff' })
     expect(splitTable.textContent).toContain('PUBLIC_BODY_NOT_SELECTED')
     expect(splitTable.textContent).toContain('# Selected snapshot')
     expect(splitTable.textContent).toContain('| Selected | 1 |')
     expect(container.textContent).not.toContain('DRAFT_BODY_NOT_SELECTED')
 
-    fireEvent.click(within(comparison).getByRole('button', { name: 'Diff' }))
+    fireEvent.click(within(comparison).getByRole('radio', { name: 'Diff' }))
     await waitFor(() => {
       expect(within(comparison).getByRole('heading', { name: /Selected snapshot/ })).toBeDefined()
     })
     expect(within(comparison).getByRole('table')).toBeDefined()
 
-    fireEvent.click(within(comparison).getByRole('button', { name: 'Rendered' }))
+    fireEvent.click(within(comparison).getByRole('radio', { name: 'Rendered' }))
     await waitFor(() => {
       expect(screen.queryByText('Rendering preview…')).toBeNull()
     })
