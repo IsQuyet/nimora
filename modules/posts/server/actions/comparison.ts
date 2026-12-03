@@ -12,8 +12,15 @@ export async function readPublishedPostAction(input: unknown) {
     errorMessage: 'Could not load the published version.',
   }, async store => {
     const parsed = postIdSchema.safeParse(input)
-    return parsed.success
-      ? publishedPostReadSchema.parse({ status: 'success', value: await store.getPublishedPost(parsed.data) })
-      : { status: 'error' as const, message: 'Invalid post ID.' }
+    if (!parsed.success) {
+      return { status: 'error' as const, message: 'Invalid post ID.' }
+    }
+    const validated = publishedPostReadSchema.safeParse({
+      status: 'success',
+      value: await store.getPublishedPost(parsed.data),
+    })
+    return validated.success
+      ? validated.data
+      : { status: 'error' as const, message: 'Could not load the published version.' }
   })
 }

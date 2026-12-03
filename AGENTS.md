@@ -22,7 +22,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   - 新增 `modules/<能力>/` 时必须同步登记到 `eslint.config.mjs` 的 `moduleTiers`。
   - 同层模块禁止互引；下层禁止引用上层；跨模块和跨顶层目录统一使用 `@/` 路径导入。
 - **前后端隔离**：`modules/*/server/` 仅允许服务端调用；客户端组件只能通过 `server/actions/` 或 `app/api/` 路由与服务端通信（ESLint `serverOnly` 规则强拦截）。
-- **国际化与跨模块通信**：多语言词典与 SSR/CSR 解析入口统一放在 `lib/i18n/`（无业务依赖，`components/` 与所有 `modules/` 共用）；文章编辑器的实时草稿上下文通过 `lib/writing-context-bridge.ts` 事件桥接 `posts` 与 `agent`，禁止反向引入。
+- **国际化与跨模块通信**：多语言词典与 SSR/CSR 解析入口统一放在 `lib/i18n/`（无业务依赖，`components/` 与所有 `modules/` 共用，ESLint 禁止在 UI 组件里用 `locale === 'zh'/'en'` 绕过词典）；跨模块浏览器事件收口于 `lib/writing-context-bridge.ts`（禁止裸写 `new CustomEvent('nimora:...')`）；前端主题/强调色/减弱动效存储键统一由 `lib/theme-storage.ts`、`lib/theme-accent.ts`、`lib/motion-preference.ts` 维护。
+- **对称反馈、缓存失效与架构守门**：服务端后台 Action 统一走 `runAdminAction` 并使用 `.safeParse()` + `UserFacingError`（`lib/server/user-facing-error.ts`）保证不泄漏原始 `ZodError` JSON 或数据库异常；跨路由缓存失效统一收口在 `lib/server/revalidate.ts`；客户端写操作反馈与未保存离开保护分别收口于 `hooks/useActionFeedback.ts`（同步内联状态栏与 Sonner 原生叠卡通知）与 `hooks/useBeforeUnload.ts`，并由 `eslint.config.mjs` 与 `test/architecture-guards.test.ts` 全仓自动守门。
 
 ## 2. UI 组件存放与视觉规范
 
@@ -40,7 +41,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 **视觉与样式铁律**：
 - 公开站与管理后台共享同一套 shadcn + Motion 设计体系；全站对齐 1200px 12 列画布与 `app/globals.css` 语义变量。
 - **严禁直接写 Tailwind 色板字面色**（如 `bg-zinc-*`、`text-white`，由 ESLint `semanticColors` 自动拦截），统一使用 `bg-background`、`text-muted-foreground`、`bg-code` 等语义角色。
-- 所有路由常量统一收口在 `lib/routes.ts`（开启 `typedRoutes` 校验），导航遵循“同一栏目任一时刻只在一处显示”。
+- 所有路由常量统一收口在 `lib/routes.ts`（开启 `typedRoutes` 校验），导航遵循“同一栏目任一时刻只在一处显示”；ESLint 禁止业务代码中直接写原生 `<select>` 或 `window.confirm/alert/prompt`，统一使用 shadcn `Select`、`AlertDialog` 与 Sonner。
 
 ## 3. 数据、安全与 AI 配置边界
 

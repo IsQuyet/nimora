@@ -69,23 +69,84 @@ const boundaries = [
 const paletteColor = '(?:^|[\\s:!])(?:bg|text|border|ring|outline|divide|fill|stroke|from|via|to|decoration|shadow|accent|caret|placeholder)-'
   + '(?:(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\\d{2,3}|white|black)(?![\\w-])'
 const paletteMessage = '这里直接写了色板颜色。改用 app/globals.css 定义的语义颜色，需要新的用途时先在那里增加角色。'
-const semanticColors = {
-  files: ['app/**', 'components/**', 'hooks/**', 'modules/**'],
-  ignores: tests,
-  rules: {
-    'no-restricted-syntax': ['error',
-      { selector: `Literal[value=/${paletteColor}/]`, message: paletteMessage },
-      { selector: `TemplateElement[value.raw=/${paletteColor}/]`, message: paletteMessage },
-    ],
-  },
+const paletteSelectors = [
+  { selector: `Literal[value=/${paletteColor}/]`, message: paletteMessage },
+  { selector: `TemplateElement[value.raw=/${paletteColor}/]`, message: paletteMessage },
+]
+
+// 结构性一致性静态防线（零误报硬约束，不覆盖 semanticColors）
+const nativeSelectSelector = {
+  selector: 'JSXOpeningElement[name.name="select"]',
+  message: '禁止直接写原生 <select>，统一使用 @/components/ui/select。',
 }
+const browserDialogSelector = {
+  selector: 'CallExpression[callee.type="MemberExpression"][callee.object.name="window"][callee.property.name=/^(confirm|alert|prompt)$/]',
+  message: '禁止调用原生 window.confirm / alert / prompt，改用 AlertDialog 或 Sonner Toast。',
+}
+const inlineLocaleBranchSelector = {
+  selector: 'BinaryExpression[left.name="locale"][right.value=/^(zh|en)$/]',
+  message: '禁止在 UI 组件中用 locale === "zh"/"en" 硬编码双语文案，请统一收入 lib/i18n/messages/。',
+}
+const wildCustomEventSelector = {
+  selector: 'NewExpression[callee.name="CustomEvent"][arguments.0.value=/^nimora:/]',
+  message: '禁止在业务代码中硬编码 "nimora:*" 自定义事件，请统一收口到 lib/writing-context-bridge.ts 或对应 lib/ 模块。',
+}
+const zodParseInActionsSelector = {
+  selector: 'CallExpression[callee.type="MemberExpression"][callee.property.name="parse"][callee.object.name!=/^(JSON|Date|URL|Number|Int|BigInt)$/]',
+  message: 'Server Action 中禁止直接调用 .parse()，请改用 .safeParse() 或显式 UserFacingError，避免 ZodError JSON 直漏前端。',
+}
+
+// 与 boundaries 同理，按互斥文件块组合 no-restricted-syntax，确保每类文件只落在一个块内不互相覆盖。
+const syntaxGuards = [
+  {
+    files: ['components/**', 'modules/*/ui/**'],
+    ignores: tests,
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...paletteSelectors,
+        nativeSelectSelector,
+        browserDialogSelector,
+        inlineLocaleBranchSelector,
+        wildCustomEventSelector,
+      ],
+    },
+  },
+  {
+    files: ['app/**', 'hooks/**'],
+    ignores: tests,
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...paletteSelectors,
+        nativeSelectSelector,
+        browserDialogSelector,
+        wildCustomEventSelector,
+      ],
+    },
+  },
+  {
+    files: ['modules/*/server/actions/**'],
+    ignores: tests,
+    rules: {
+      'no-restricted-syntax': ['error', ...paletteSelectors, zodParseInActionsSelector],
+    },
+  },
+  {
+    files: ['modules/**'],
+    ignores: [...tests, 'modules/*/ui/**', 'modules/*/server/actions/**'],
+    rules: {
+      'no-restricted-syntax': ['error', ...paletteSelectors],
+    },
+  },
+]
 
 export default defineConfig([
   ...nextVitals,
   ...nextTs,
   prettier,
   ...boundaries,
-  semanticColors,
+  ...syntaxGuards,
   {
     // 站内存在任意外链封面、Markdown 配图及智能体 blob:/data: 附件预览，不强制统一改用 Next <Image />。
     rules: {

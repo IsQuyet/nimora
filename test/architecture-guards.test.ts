@@ -1,0 +1,173 @@
+// @vitest-environment node
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { join, relative, resolve } from 'node:path'
+import { describe, expect, it, vi } from 'vitest'
+
+const ROOT = resolve(__dirname, '..')
+
+function walkFiles(dir: string): string[] {
+  if (!existsSync(dir)) return []
+  const results: string[] = []
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name.startsWith('.') || entry.name === 'node_modules') continue
+    const full = join(dir, entry.name)
+    if (entry.isDirectory()) {
+      results.push(...walkFiles(full))
+    } else {
+      results.push(full)
+    }
+  }
+  return results
+}
+
+function toPosixRelative(filePath: string): string {
+  return relative(ROOT, filePath).replaceAll('\\', '/')
+}
+
+function isSourceFile(filePath: string): boolean {
+  return /\.(ts|tsx)$/.test(filePath) && !/\.test\.(ts|tsx)$/.test(filePath)
+}
+
+function isClientComponent(source: string): boolean {
+  const head = source.trimStart()
+  return head.startsWith("'use client'") || head.startsWith('"use client"')
+}
+
+/**
+ * 仅做只读数据拉取、不触发写操作反馈的客户端组件白名单（每项须注明原因）。
+ * 任何新增的写操作表单/管理面板导入 `server/actions/` 时，必须接入 `useActionFeedback` / `useActionStateToast` / `toast`。
+ */
+const READ_ONLY_CLIENT_ACTION_CALLERS = new Set([
+  'modules/posts/ui/blog-post-inline-shell.tsx', // 仅只读拉取草稿并内联渲染加载错误卡片
+  'modules/posts/ui/post-image-dialog.tsx', // 仅拉取媒体库只读列表
+  'modules/posts/ui/post-metadata-form.tsx', // 仅拉取封面媒体库只读列表
+  'modules/posts/ui/post-versions-drawer.tsx', // 仅只读拉取修订历史列表与快照
+])
+
+describe('全仓架构一致性守门（Architecture Fitness Tests）', () => {
+  it('关键公开与后台路由均具备必备错误、404 与加载骨架屏边界文件', () => {
+    const requiredBoundaryFiles = [
+      'app/not-found.tsx',
+      'app/error.tsx',
+      'app/admin/(protected)/loading.tsx',
+      'app/blog/loading.tsx',
+      'app/blog/[id]/loading.tsx',
+      'app/gallery/loading.tsx',
+      'app/search/loading.tsx',
+    ]
+
+    const missing = requiredBoundaryFiles.filter(rel => !existsSync(join(ROOT, rel)))
+    expect(missing).toEqual([])
+  })
+
+  it('所有导入 server/actions/ 的写操作客户端组件均已接入统一通知通道', () => {
+    const roots = [join(ROOT, 'modules'), join(ROOT, 'components'), join(ROOT, 'app')]
+    const offenders: string[] = []
+
+    for (const root of roots) {
+      for (const file of walkFiles(root)) {
+        if (!isSourceFile(file)) continue
+        const source = readFileSync(file, 'utf8')
+        if (!isClientComponent(source)) continue
+        if (!source.includes('server/actions/')) continue
+
+        const rel = toPosixRelative(file)
+        if (READ_ONLY_CLIENT_ACTION_CALLERS.has(rel)) continue
+
+        const hasFeedbackChannel =
+          source.includes('useActionFeedback') ||
+          source.includes('useActionStateToast') ||
+          /from ['"]sonner['"]/.test(source)
+
+        if (!hasFeedbackChannel) {
+          offenders.push(rel)
+        }
+      }
+    }
+
+    expect(offenders).toEqual([])
+  })
+
+  it('所有 Server Action 与 API Route 均通过 lib/server/revalidate.ts 统一执行缓存失效，不直接调用 revalidatePath', () => {
+    const scanDirs = [join(ROOT, 'modules'), join(ROOT, 'app', 'api')]
+    const offenders: string[] = []
+
+    for (const dir of scanDirs) {
+      for (const file of walkFiles(dir)) {
+        if (!isSourceFile(file)) continue
+        const rel = toPosixRelative(file)
+        const isActionOrApi =
+          rel.includes('/server/actions/') || rel.startsWith('app/api/')
+        if (!isActionOrApi) continue
+
+        const source = readFileSync(file, 'utf8')
+        if (/from ['"]next\/cache['"]/.test(source) && /\brevalidatePath\b/.test(source)) {
+          offenders.push(rel)
+        }
+      }
+    }
+
+    expect(offenders).toEqual([])
+  })
+
+  it('Agent 与对象存储 Action 在收到非法参数或底层异常时不向前端泄漏 ZodError JSON 或数据库报错原文', async () => {
+    vi.doMock('@/modules/auth/server/admin', () => ({
+      withAdmin: async <T,>(op: () => Promise<T> | T) => ({ authorized: true as const, value: await op() }),
+    }))
+    vi.doMock('@/lib/i18n/server', () => ({
+      getRequestLocale: async () => 'zh' as const,
+    }))
+    vi.doMock('@/lib/server/database', () => ({
+      withDatabase: async <T,>(op: (db: unknown) => Promise<T> | T) => op({}),
+    }))
+    vi.doMock('next/cache', () => ({
+      revalidatePath: vi.fn(),
+    }))
+
+    const { deleteAgentProviderAction, saveAgentProviderAction } = await import(
+      '@/modules/agent/server/actions/settings'
+    )
+    const { saveMediaStorageSettingsAction } = await import(
+      '@/modules/media/server/actions/storage'
+    )
+
+    const badUuidResult = await deleteAgentProviderAction('not-a-valid-uuid')
+    expect(badUuidResult.status).toBe('error')
+    if (badUuidResult.status === 'error') {
+      expect(badUuidResult.message).not.toContain('syntax for type uuid')
+      expect(badUuidResult.message.trim().startsWith('[')).toBe(false)
+    }
+
+    const badProviderResult = await saveAgentProviderAction({
+      name: '',
+      protocol: 'openai-chat',
+      baseUrl: '',
+      apiKey: '',
+      enabled: true,
+      statelessStore: false,
+    })
+    expect(badProviderResult.status).toBe('error')
+    if (badProviderResult.status === 'error') {
+      expect(badProviderResult.message.trim().startsWith('[')).toBe(false)
+    }
+
+    const badStorageResult = await saveMediaStorageSettingsAction({
+      mode: 's3',
+      bucket: '',
+      region: 'auto',
+      endpoint: '',
+      accessKeyId: '',
+      keyPrefix: 'media',
+      forcePathStyle: false,
+    })
+    expect(badStorageResult.status).toBe('error')
+    if (badStorageResult.status === 'error') {
+      expect(badStorageResult.message.trim().startsWith('[')).toBe(false)
+    }
+
+    vi.doUnmock('@/modules/auth/server/admin')
+    vi.doUnmock('@/lib/i18n/server')
+    vi.doUnmock('@/lib/server/database')
+    vi.doUnmock('next/cache')
+  })
+})
