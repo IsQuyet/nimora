@@ -25,6 +25,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -222,14 +223,14 @@ export function SiteAdmin({
 
   return (
     <div className="space-y-8">
-      <section className="rounded-2xl border bg-card p-5 text-sm">
+      <Card className="gap-4 text-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-medium">{t.siteSettings.runtimeStatusHeading}</h2>
           <Badge variant="secondary" className="font-normal">
             {environment.deployMode} ({environment.providerLabel})
           </Badge>
         </div>
-        <dl className="mt-4 grid grid-cols-1 gap-3 text-muted-foreground sm:grid-cols-2 lg:grid-cols-4">
+        <dl className="grid grid-cols-1 gap-3 text-muted-foreground sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <dt className="text-xs uppercase">{t.siteSettings.localDiskLabel}</dt>
             <dd className="text-foreground">{environment.hasPersistentDisk ? t.siteSettings.localDiskPersistent : t.siteSettings.localDiskEphemeral}</dd>
@@ -249,7 +250,7 @@ export function SiteAdmin({
             <dd className="text-foreground">{environment.authConfigured ? t.siteSettings.adminOAuthConfigured : t.siteSettings.adminOAuthDisabled}</dd>
           </div>
         </dl>
-      </section>
+      </Card>
 
       <div className="flex flex-wrap items-center justify-between gap-4 border-y py-4">
         <div className="flex flex-wrap items-center gap-2">
