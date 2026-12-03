@@ -2,6 +2,7 @@
 
 import type { CSSProperties } from 'react'
 import { RotateCcwIcon } from 'lucide-react'
+import { SegmentedControl } from '@/components/primitives/segmented-control'
 import { useI18n } from '@/lib/i18n'
 import {
   DEFAULT_BRAND_HUE,
@@ -45,8 +46,8 @@ export function AccentPaletteControls({
   const indicatorRatio = currentHue / 360
 
   const modeOptions = [
-    { id: 'neutral', label: t.nav.accentModeNeutral },
-    { id: 'hue', label: t.nav.accentModeHue },
+    { value: 'neutral', label: t.nav.accentModeNeutral },
+    { value: 'hue', label: t.nav.accentModeHue },
   ] as const
 
   function handleModeSelect(mode: 'neutral' | 'hue') {
@@ -61,33 +62,14 @@ export function AccentPaletteControls({
 
   const controlBar = (
     <div className="flex h-9 items-center gap-2.5 rounded-lg bg-muted/60 p-1 pr-3">
-      {/* 与主题 / 减弱动效完全同风格的分段切换控件（按文案自适应宽度，避免英文拉宽挤占色带） */}
-      <div
-        role="radiogroup"
-        aria-label={t.nav.accentModeLabel}
-        className="inline-flex h-7 shrink-0 items-center gap-0.5"
-      >
-        {modeOptions.map(({ id, label }) => {
-          const active = value.mode === id
-          return (
-            <button
-              key={id}
-              type="button"
-              role="radio"
-              aria-checked={active}
-              onClick={() => handleModeSelect(id)}
-              className={cn(
-                'inline-flex h-7 cursor-pointer items-center justify-center rounded-md px-2 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
-                active
-                  ? 'bg-background font-medium text-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              <span>{label}</span>
-            </button>
-          )
-        })}
-      </div>
+      {/* 与主题 / 减弱动效共用 SegmentedControl 原语（按文案自适应宽度，避免英文拉宽挤占色带） */}
+      <SegmentedControl
+        layout="inline"
+        ariaLabel={t.nav.accentModeLabel}
+        options={modeOptions}
+        value={value.mode}
+        onValueChange={handleModeSelect}
+      />
 
       {/* 细条预览颜色带：中性态显示随明暗主题适配的中性色且只读；色相态显示彩虹带 + 柔和中性圆点 */}
       <div className="relative flex h-7 min-w-0 flex-1 items-center">

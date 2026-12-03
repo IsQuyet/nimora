@@ -50,4 +50,4 @@
 
 - **动效原语（`components/motion/`）**：`animated-background`（支持键盘 `focus` 联动、事件透传与 `fullWidth`）、`magnetic` / `magnetic-button`（细指针与非减弱动效保护下的轻度磁吸按钮封装）、`morphing-dialog`（支持 `tabIndex={0}` 与标准关闭热区）、`scroll-progress`、`spotlight`、`text-effect`、`text-loop`、`text-morph`（源自模板与 Motion-Primitives 体系，已适配语义颜色与滚动容器时序）。
 - **品牌图标（`components/icons/`）**：[`icons/brand-icons.tsx`](./icons/brand-icons.tsx)（基于 Simple Icons v11.15.0 / v16.39.0 CC0 路径封装的品牌、AI 厂商与社交平台 SVG 图标）。
-- **自写基础控件（`components/primitives/`）**：[`primitives/field.tsx`](./primitives/field.tsx)（`Input`、`Textarea`、`Label` 统一样式包装，与 `ui/input` 对齐焦点环与 `select-none`）。
+- **自写基础控件（`components/primitives/`）**：[`primitives/field.tsx`](./primitives/field.tsx)（`Input`、`Textarea`、`Label` 统一样式包装，与 `ui/input` 对齐焦点环与 `select-none`）、[`primitives/segmented-control.tsx`](./primitives/segmented-control.tsx)（通用分段单选切换原语，统一强调色选中态 `text-primary + ring-primary/20` 与 `fill / inline` 两种布局）。

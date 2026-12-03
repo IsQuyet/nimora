@@ -16,6 +16,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useTheme } from 'next-themes'
+import { SegmentedControl, type SegmentedOption } from '@/components/primitives/segmented-control'
 import {
   Select,
   SelectContent,
@@ -45,7 +46,6 @@ import {
   saveLocalAccentOverride,
   type AccentTheme,
 } from '@/lib/theme-accent'
-import { cn } from '@/lib/utils'
 import { AccentPaletteControls } from './accent-palette-controls'
 
 function sameStoredAccent(a: AccentTheme | null, b: AccentTheme | null): boolean {
@@ -238,21 +238,20 @@ export function PreferencesPanel({
     saveLocalReducedMotion(next)
   }
 
-  const currentTheme = theme ?? 'system'
-  const themes = [
-    { id: 'system', label: t.nav.themeSystem, icon: MonitorIcon },
-    { id: 'light', label: t.nav.themeLight, icon: SunIcon },
-    { id: 'dark', label: t.nav.themeDark, icon: MoonIcon },
-  ] as const
+  const currentTheme = (theme === 'light' || theme === 'dark' ? theme : 'system') as
+    | 'system'
+    | 'light'
+    | 'dark'
+  const themes: ReadonlyArray<SegmentedOption<'system' | 'light' | 'dark'>> = [
+    { value: 'system', label: t.nav.themeSystem, icon: MonitorIcon },
+    { value: 'light', label: t.nav.themeLight, icon: SunIcon },
+    { value: 'dark', label: t.nav.themeDark, icon: MoonIcon },
+  ]
 
-  const motionOptions: ReadonlyArray<{
-    id: ReducedMotionPreference
-    label: string
-    icon: LucideIcon
-  }> = [
-    { id: 'system', label: t.nav.motionSystem, icon: MonitorIcon },
-    { id: 'reduce', label: t.nav.motionReduce, icon: CheckIcon },
-    { id: 'normal', label: t.nav.motionNormal, icon: XIcon },
+  const motionOptions: ReadonlyArray<SegmentedOption<ReducedMotionPreference>> = [
+    { value: 'system', label: t.nav.motionSystem, icon: MonitorIcon },
+    { value: 'reduce', label: t.nav.motionReduce, icon: CheckIcon },
+    { value: 'normal', label: t.nav.motionNormal, icon: XIcon },
   ]
 
   const fallbackHue = siteDefault.hue ?? DEFAULT_BRAND_HUE
@@ -309,33 +308,12 @@ export function PreferencesPanel({
           />
         }
       >
-        <div
-          role="radiogroup"
-          aria-label={t.nav.theme}
-          className="grid h-9 grid-cols-3 gap-1 rounded-lg bg-muted/60 p-1"
-        >
-          {themes.map(({ id, label, icon: Icon }) => {
-            const active = currentTheme === id
-            return (
-              <button
-                key={id}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                onClick={() => setTheme(id)}
-                className={cn(
-                  'inline-flex h-7 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
-                  active
-                    ? 'bg-background font-medium text-foreground shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                <Icon className="size-3.5 shrink-0" aria-hidden="true" />
-                <span className="truncate">{label}</span>
-              </button>
-            )
-          })}
-        </div>
+        <SegmentedControl
+          ariaLabel={t.nav.theme}
+          options={themes}
+          value={currentTheme}
+          onValueChange={setTheme}
+        />
       </PreferenceSection>
 
       {/* 3. OKLCH 强调色：两态分段（中性 | 色相）+ 细条预览颜色带 */}
@@ -373,33 +351,12 @@ export function PreferencesPanel({
           />
         }
       >
-        <div
-          role="radiogroup"
-          aria-label={t.nav.reducedMotion}
-          className="grid h-9 grid-cols-3 gap-1 rounded-lg bg-muted/60 p-1"
-        >
-          {motionOptions.map(({ id, label, icon: Icon }) => {
-            const active = reducedMotion === id
-            return (
-              <button
-                key={id}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                onClick={() => handleReducedMotionChange(id)}
-                className={cn(
-                  'inline-flex h-7 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
-                  active
-                    ? 'bg-background font-medium text-foreground shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                <Icon className="size-3.5 shrink-0" aria-hidden="true" />
-                <span className="truncate">{label}</span>
-              </button>
-            )
-          })}
-        </div>
+        <SegmentedControl
+          ariaLabel={t.nav.reducedMotion}
+          options={motionOptions}
+          value={reducedMotion}
+          onValueChange={handleReducedMotionChange}
+        />
       </PreferenceSection>
     </div>
   )
