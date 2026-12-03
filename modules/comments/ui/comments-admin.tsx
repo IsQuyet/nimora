@@ -19,6 +19,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
+import { notifyFeedback, type FeedbackNotice } from '@/lib/toast-feedback'
 import { setUserControlStatusAction } from '@/modules/auth/server/actions/users'
 import type { AdminCommentItem, CommentStatus } from '../model'
 import {
@@ -38,7 +39,14 @@ export function CommentsAdmin({ initialItems }: { initialItems: AdminCommentItem
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null)
   const [pendingBlockItem, setPendingBlockItem] = useState<AdminCommentItem | null>(null)
-  const [feedback, setFeedback] = useState<{ status: 'success' | 'error'; message: string } | null>(null)
+  const [feedback, setFeedbackState] = useState<FeedbackNotice | null>(null)
+
+  function setFeedback(next: FeedbackNotice | null) {
+    setFeedbackState(next)
+    if (next) {
+      notifyFeedback(next, { id: 'nimora-comments-admin' })
+    }
+  }
 
   const counts = useMemo(() => {
     const summary: Record<FilterTab, number> = {

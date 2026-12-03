@@ -21,6 +21,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
+import { notifyFeedback, type FeedbackNotice } from '@/lib/toast-feedback'
 import { mediaImageFormats, type MediaAsset } from '@/modules/media/model'
 import { uploadMediaFile } from '@/modules/media/upload-client'
 import type { GalleryItem, GalleryStatus } from '../model'
@@ -49,11 +50,16 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
   const [saving, setSaving] = useState(false)
   const [busyItemId, setBusyItemId] = useState<string | null>(null)
   const [pendingDelete, setPendingDelete] = useState<GalleryItem | null>(null)
-  const [feedback, setFeedback] = useState<{
-    status: 'success' | 'error'
-    message: string
-    signInRequired?: boolean
-  } | null>(null)
+  const [feedback, setFeedback] = useState<FeedbackNotice | null>(null)
+
+  function reportFeedback(notice: FeedbackNotice) {
+    setFeedback(notice)
+    notifyFeedback(notice, {
+      id: 'nimora-gallery-admin',
+      signInLabel: t.authUi.signInTitle,
+      onSignIn: () => router.push(routes.admin.login),
+    })
+  }
 
   const mediaOptions = useMemo(() => {
     const assetIds = new Set(assets.map(item => item.id))
@@ -110,10 +116,10 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
         const defaultTitle = uploaded.originalName.replace(/\.[^.]*$/, '').trim()
         if (defaultTitle) setTitle(defaultTitle)
       }
-      setFeedback({ status: 'success', message: t.mediaAdmin.galleryUploadedFeedback(uploaded.originalName) })
+      reportFeedback({ status: 'success', message: t.mediaAdmin.galleryUploadedFeedback(uploaded.originalName) })
       router.refresh()
     } catch (error) {
-      setFeedback({
+      reportFeedback({
         status: 'error',
         message: error instanceof Error ? error.message : t.mediaAdmin.galleryUploadError,
       })
@@ -125,7 +131,7 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
   async function handleSave(status: GalleryStatus) {
     if (saving || uploading) return
     if (!mediaId) {
-      setFeedback({ status: 'error', message: t.mediaAdmin.gallerySelectFirst })
+      reportFeedback({ status: 'error', message: t.mediaAdmin.gallerySelectFirst })
       return
     }
     setSaving(true)
@@ -142,20 +148,20 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
       })
       if (result.status === 'success') {
         resetForm()
-        setFeedback({
+        reportFeedback({
           status: 'success',
           message: status === 'published' ? t.mediaAdmin.galleryPublished : t.mediaAdmin.galleryDraftSaved,
         })
         router.refresh()
       } else {
-        setFeedback({
+        reportFeedback({
           status: 'error',
           message: result.message,
           signInRequired: 'signInRequired' in result ? result.signInRequired : undefined,
         })
       }
     } catch {
-      setFeedback({ status: 'error', message: t.mediaAdmin.gallerySaveError })
+      reportFeedback({ status: 'error', message: t.mediaAdmin.gallerySaveError })
     } finally {
       setSaving(false)
     }
@@ -169,20 +175,20 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
     try {
       const result = await setGalleryStatusAction(item.id, nextStatus)
       if (result.status === 'success') {
-        setFeedback({
+        reportFeedback({
           status: 'success',
           message: nextStatus === 'published' ? t.mediaAdmin.galleryPublished : t.mediaAdmin.galleryMovedToDraft,
         })
         router.refresh()
       } else {
-        setFeedback({
+        reportFeedback({
           status: 'error',
           message: result.message,
           signInRequired: 'signInRequired' in result ? result.signInRequired : undefined,
         })
       }
     } catch {
-      setFeedback({ status: 'error', message: t.mediaAdmin.galleryStatusError })
+      reportFeedback({ status: 'error', message: t.mediaAdmin.galleryStatusError })
     } finally {
       setBusyItemId(null)
     }
@@ -198,17 +204,17 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
       const result = await deleteGalleryItemAction(target.id)
       if (result.status === 'success') {
         if (editingId === target.id) resetForm()
-        setFeedback({ status: 'success', message: t.mediaAdmin.galleryRemoved })
+        reportFeedback({ status: 'success', message: t.mediaAdmin.galleryRemoved })
         router.refresh()
       } else {
-        setFeedback({
+        reportFeedback({
           status: 'error',
           message: result.message,
           signInRequired: 'signInRequired' in result ? result.signInRequired : undefined,
         })
       }
     } catch {
-      setFeedback({ status: 'error', message: t.mediaAdmin.galleryDeleteError })
+      reportFeedback({ status: 'error', message: t.mediaAdmin.galleryDeleteError })
     } finally {
       setBusyItemId(null)
     }

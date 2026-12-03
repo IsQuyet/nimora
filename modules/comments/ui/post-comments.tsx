@@ -30,6 +30,7 @@ import { MagneticButton } from '@/components/motion/magnetic-button'
 import { Textarea } from '@/components/ui/textarea'
 import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
+import { notifyFeedback, type FeedbackNotice } from '@/lib/toast-feedback'
 import { authClient } from '@/modules/auth/client'
 import { isAdminViewer, isBlockedViewer, type ViewerSessionShape } from '@/modules/auth/model'
 import { AuthButton } from '@/modules/auth/ui/auth-button'
@@ -312,7 +313,14 @@ function usePostCommentsController(
   const [editBody, setEditBody] = useState('')
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const [feedback, setFeedback] = useState<{ status: 'success' | 'error'; message: string } | null>(null)
+  const [feedback, setFeedbackState] = useState<FeedbackNotice | null>(null)
+
+  function setFeedback(next: FeedbackNotice | null) {
+    setFeedbackState(next)
+    if (next) {
+      notifyFeedback(next, { id: 'nimora-post-comments' })
+    }
+  }
   const hasHydratedViewerRef = useRef(false)
   const replyTextareaRef = useRef<HTMLTextAreaElement>(null)
 

@@ -12,6 +12,7 @@ import { Label } from '@/components/ui/label'
 import type { BalancedGridMaxCols } from '@/lib/balanced-grid'
 import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
+import { notifyFeedback, type FeedbackNotice } from '@/lib/toast-feedback'
 import {
   HOME_DESKTOP_COLUMN_OPTIONS,
   expectedKindForSection,
@@ -51,11 +52,16 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
   const [sections, setSections] = useState<AdminHomeSectionState[]>(initial.sections)
   const [selectedAddIds, setSelectedAddIds] = useState<Partial<Record<'writing' | 'gallery', string>>>({})
   const [saving, setSaving] = useState(false)
-  const [feedback, setFeedback] = useState<{
-    status: 'success' | 'error'
-    message: string
-    signInRequired?: boolean
-  } | null>(null)
+  const [feedback, setFeedback] = useState<FeedbackNotice | null>(null)
+
+  function reportFeedback(notice: FeedbackNotice) {
+    setFeedback(notice)
+    notifyFeedback(notice, {
+      id: 'nimora-home-settings',
+      signInLabel: t.authUi.signInTitle,
+      onSignIn: () => router.push(routes.admin.login),
+    })
+  }
 
   const writingSection = sections.find(section => section.sectionKey === 'writing')!
   const fullWidthSections = sections.filter(section => section.sectionKey !== 'writing')
@@ -124,17 +130,17 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
       }))
       const result = await saveHomeConfigAction({ sections: normalized })
       if (result.status === 'success') {
-        setFeedback({ status: 'success', message: t.homeAdmin.savedFeedback })
+        reportFeedback({ status: 'success', message: t.homeAdmin.savedFeedback })
         router.refresh()
       } else {
-        setFeedback({
+        reportFeedback({
           status: 'error',
           message: result.message,
           signInRequired: 'signInRequired' in result ? result.signInRequired : undefined,
         })
       }
     } catch {
-      setFeedback({ status: 'error', message: t.homeAdmin.saveErrorFeedback })
+      reportFeedback({ status: 'error', message: t.homeAdmin.saveErrorFeedback })
     } finally {
       setSaving(false)
     }

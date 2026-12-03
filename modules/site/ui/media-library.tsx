@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button'
 import { TextMorph } from '@/components/motion/text-morph'
 import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
+import { notifyFeedback } from '@/lib/toast-feedback'
 import { formatMarkdownImage } from '@/modules/media/model'
 import type { DeleteMediaFeedback, SiteMediaItem } from '../media'
 import { deleteMediaAssetAction } from '../server/actions/media'
@@ -90,12 +91,28 @@ export function MediaLibrary({ items }: { items: SiteMediaItem[] }) {
         router.refresh()
       } else {
         setFeedback({ id: target.asset.id, result })
+        notifyFeedback(
+          {
+            status: 'error',
+            message: result.message,
+            signInRequired: 'signInRequired' in result ? result.signInRequired : undefined,
+          },
+          {
+            id: 'nimora-media-library',
+            signInLabel: t.authUi.signInTitle,
+            onSignIn: () => router.push(routes.admin.login),
+          },
+        )
       }
     } catch {
       setFeedback({
         id: target.asset.id,
         result: { status: 'error', message: t.mediaAdmin.deleteErrorFallback },
       })
+      notifyFeedback(
+        { status: 'error', message: t.mediaAdmin.deleteErrorFallback },
+        { id: 'nimora-media-library' },
+      )
     } finally {
       setDeletingId(null)
     }

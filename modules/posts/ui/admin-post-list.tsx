@@ -19,6 +19,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { formatDate, useI18n, type Locale } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
+import { notifyFeedback } from '@/lib/toast-feedback'
 import type { PostSummary } from '../model'
 import { deletePostAction, unpublishPostAction } from '../server/actions/lifecycle'
 
@@ -41,6 +42,11 @@ export function AdminPostList({
   const [pendingAction, setPendingAction] = useState<PendingLifecycleAction | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+
+  function reportError(message: string) {
+    setErrorMessage(message)
+    notifyFeedback({ status: 'error', message }, { id: 'nimora-admin-post-list' })
+  }
 
   const items = useMemo(
     () =>
@@ -65,7 +71,7 @@ export function AdminPostList({
       if (current.kind === 'unpublish') {
         const result = await unpublishPostAction(current.id)
         if (result.status !== 'success') {
-          setErrorMessage(result.message)
+          reportError(result.message)
           return
         }
         setUnpublishedIds(prev => new Set(prev).add(current.id))
@@ -76,14 +82,14 @@ export function AdminPostList({
 
       const result = await deletePostAction(current.id)
       if (result.status !== 'success') {
-        setErrorMessage(result.message)
+        reportError(result.message)
         return
       }
       setDeletedIds(prev => new Set(prev).add(current.id))
       setPendingAction(null)
       router.refresh()
     } catch {
-      setErrorMessage(t.common.operationFailed)
+      reportError(t.common.operationFailed)
     } finally {
       setBusyId(null)
     }

@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { useI18n } from '@/lib/i18n'
+import { notifyFeedback, type FeedbackNotice } from '@/lib/toast-feedback'
 import type { CommentWebhookSettingsView } from '../model'
 import { saveCommentWebhookSettingsAction, testCommentWebhookAction } from '../server/actions/webhook'
 
@@ -21,7 +22,14 @@ export function CommentWebhookSettings({
   const [enabled, setEnabled] = useState(initial.enabled)
   const [webhookUrl, setWebhookUrl] = useState('')
   const [busy, setBusy] = useState<'save' | 'test' | 'clear' | null>(null)
-  const [feedback, setFeedback] = useState<{ status: 'success' | 'error'; message: string } | null>(null)
+  const [feedback, setFeedbackState] = useState<FeedbackNotice | null>(null)
+
+  function setFeedback(next: FeedbackNotice | null) {
+    setFeedbackState(next)
+    if (next) {
+      notifyFeedback(next, { id: 'nimora-comment-webhook' })
+    }
+  }
 
   async function handleSave() {
     setBusy('save')

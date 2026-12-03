@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { routes } from '@/lib/routes'
 import { useI18n } from '@/lib/i18n'
+import { notifyFeedback, type FeedbackNotice } from '@/lib/toast-feedback'
 import type { MediaStorageMode, MediaStorageSettingsView } from '../model'
 import {
   saveMediaStorageSettingsAction,
@@ -33,11 +34,16 @@ export function StorageSettingsForm({ initial }: { initial: MediaStorageSettings
   const [forcePathStyle, setForcePathStyle] = useState(initial.forcePathStyle)
   const [saving, setSaving] = useState(false)
   const [testing, setTesting] = useState(false)
-  const [feedback, setFeedback] = useState<{
-    status: 'success' | 'error'
-    message: string
-    signInRequired?: boolean
-  } | null>(null)
+  const [feedback, setFeedback] = useState<FeedbackNotice | null>(null)
+
+  function reportFeedback(notice: FeedbackNotice) {
+    setFeedback(notice)
+    notifyFeedback(notice, {
+      id: 'nimora-storage-settings',
+      signInLabel: t.authUi.signInTitle,
+      onSignIn: () => router.push(routes.admin.login),
+    })
+  }
 
   const inputPayload = {
     mode,
@@ -55,13 +61,13 @@ export function StorageSettingsForm({ initial }: { initial: MediaStorageSettings
     setFeedback(null)
     try {
       const result = await testMediaStorageConnectionAction(inputPayload)
-      setFeedback({
+      reportFeedback({
         status: result.ok ? 'success' : 'error',
         message: result.message,
         signInRequired: result.signInRequired,
       })
     } catch {
-      setFeedback({
+      reportFeedback({
         status: 'error',
         message: t.common.operationFailed,
       })
@@ -76,7 +82,7 @@ export function StorageSettingsForm({ initial }: { initial: MediaStorageSettings
     try {
       const result = await saveMediaStorageSettingsAction(inputPayload)
       if (result.status === 'error') {
-        setFeedback({
+        reportFeedback({
           status: 'error',
           message: result.message,
           signInRequired: result.signInRequired,
@@ -85,7 +91,7 @@ export function StorageSettingsForm({ initial }: { initial: MediaStorageSettings
       }
       setSettings(result.settings)
       setSecretAccessKey('')
-      setFeedback({
+      reportFeedback({
         status: 'success',
         message:
           result.settings.mode === 's3'
@@ -94,7 +100,7 @@ export function StorageSettingsForm({ initial }: { initial: MediaStorageSettings
       })
       router.refresh()
     } catch {
-      setFeedback({
+      reportFeedback({
         status: 'error',
         message: t.common.operationFailed,
       })
