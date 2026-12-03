@@ -93,7 +93,7 @@ export function HeadingList({
               className={cn(
                 'block select-none rounded-r-md py-1.5 pr-2 leading-snug transition-colors outline-offset-2 outline-ring hover:bg-accent/50 hover:text-foreground focus-visible:outline-2',
                 heading.depth === 3 ? 'pl-6' : 'pl-3',
-                active ? 'font-medium text-foreground' : 'text-muted-foreground',
+                active ? 'font-medium text-accent-foreground' : 'text-muted-foreground',
               )}
             >
               {heading.text}

@@ -24,6 +24,18 @@
   scroll-margin-top: var(--anchor-top);
 }
 
+/* 正文链接保持清晰可读，下划线与悬停态柔和呼应全站强调色（纯中性模式下与原黑白灰一致）。 */
+.prose :where(a):not(:where(.markdown-heading-anchor, [data-footnote-ref], [data-footnote-backref], .not-prose, .not-prose *)) {
+  text-decoration-color: color-mix(in oklab, var(--primary) 42%, transparent);
+  text-underline-offset: 0.2em;
+  transition: color 150ms ease, text-decoration-color 150ms ease;
+}
+
+.prose :where(a):not(:where(.markdown-heading-anchor, [data-footnote-ref], [data-footnote-backref], .not-prose, .not-prose *)):hover {
+  color: var(--primary);
+  text-decoration-color: var(--primary);
+}
+
 /* 去掉 @tailwindcss/typography 默认给行内代码加上的反引号，改用柔和底色与圆角区分正文。 */
 .prose :where(code):not(:where(pre *, .not-prose, .not-prose *))::before,
 .prose :where(code):not(:where(pre *, .not-prose, .not-prose *))::after {
@@ -161,7 +173,7 @@
 
 .prose :where(a[data-footnote-ref]:hover, sup[data-footnote-ref] > button:hover):not(:where(.not-prose, .not-prose *)) {
   background: var(--accent);
-  color: var(--foreground);
+  color: var(--accent-foreground);
 }
 
 .prose :where(a[data-footnote-ref]):not(:where(.not-prose, .not-prose *))::before {
@@ -443,7 +455,7 @@
 
 .ProseMirror td.selectedCell,
 .ProseMirror th.selectedCell {
-  background: color-mix(in oklab, var(--foreground) 8%, transparent);
+  background: color-mix(in oklab, var(--primary) 12%, transparent);
 }
 
 /* 原子节点（图片、公式、分隔线等）选中时提供清晰语义描边，便于直观确认并一键删除。 */

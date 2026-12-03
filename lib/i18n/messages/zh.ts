@@ -344,7 +344,7 @@ export const zhMessages: Messages = {
     defaultLocaleHint: '当访客尚未手动切换语言时生效（自动模式将优先匹配浏览器语言）。',
     editorDiffGutterLabel: '编辑器差异边栏标记',
     editorDiffGutterHint: '在可视化编辑与源码编辑模式下，在有改动的段落或行左侧显示新增（绿）、修改（黄）、删除（红）变更指示条（默认开启）。',
-    defaultAccentLabel: '全站默认品牌强调色',
+    defaultAccentLabel: '站点默认强调色',
     defaultAccentHint: '决定新访客进入站点时的默认 OKLCH 强调色；任何访客仍可在顶栏外观面板中本地微调自己的偏好。',
     defaultAccentPreviewBtn: '主操作按钮',
     defaultAccentPreviewActive: '当前目录项',

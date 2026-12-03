@@ -347,7 +347,7 @@ export const enMessages = {
     defaultLocaleHint: 'Used when visitors have not explicitly chosen a language.',
     editorDiffGutterLabel: 'Editor diff gutter markers',
     editorDiffGutterHint: 'Show green, amber, and red change indicators beside edited blocks and source lines while editing (enabled by default).',
-    defaultAccentLabel: 'Default brand accent color',
+    defaultAccentLabel: 'Default accent color',
     defaultAccentHint: 'Sets the default OKLCH accent hue for new visitors (visitors can still customize their own preference locally from the header).',
     defaultAccentPreviewBtn: 'Primary action',
     defaultAccentPreviewActive: 'Active section',

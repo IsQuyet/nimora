@@ -42,7 +42,7 @@ export function PinnedNavigation() {
             key={destination.href}
             href={destination.href}
             aria-current={isCurrent(destination, pathname) ? 'page' : undefined}
-            className="inline-flex select-none items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm text-muted-foreground transition-colors outline-offset-2 outline-ring hover:bg-accent/60 hover:text-foreground focus-visible:outline-2 aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-foreground"
+            className="inline-flex select-none items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm text-muted-foreground transition-colors outline-offset-2 outline-ring hover:bg-accent/60 hover:text-foreground focus-visible:outline-2 aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-accent-foreground"
           >
             {Icon && <Icon className="size-4 shrink-0" aria-hidden="true" />}
             <span>{labels[destination.href] ?? destination.label}</span>
