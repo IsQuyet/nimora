@@ -123,7 +123,7 @@ function MagneticSocialLink({
         <SocialBrandIcon url={link} label={label} className="size-4 shrink-0" />
         <span>{children}</span>
         <ArrowUpRightIcon
-          className="size-3.5 opacity-70 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100"
+          className="size-3.5 opacity-70 transition-opacity duration-200 group-hover:opacity-100"
           aria-hidden="true"
         />
       </a>
@@ -297,7 +297,7 @@ export function HomeContent({ data }: HomeContentProps) {
                             >
                               <span>{project.name}</span>
                               <ArrowUpRightIcon
-                                className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-foreground"
+                                className="size-4 shrink-0 text-muted-foreground transition-colors duration-200 group-hover:text-foreground"
                                 aria-hidden="true"
                               />
                             </a>
@@ -305,7 +305,7 @@ export function HomeContent({ data }: HomeContentProps) {
                             <>
                               <span>{project.name}</span>
                               <ArrowUpRightIcon
-                                className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-foreground"
+                                className="size-4 shrink-0 text-muted-foreground transition-colors duration-200 group-hover:text-foreground"
                                 aria-hidden="true"
                               />
                             </>
@@ -380,7 +380,7 @@ export function HomeContent({ data }: HomeContentProps) {
                         <h3 className="inline-flex items-center gap-1 font-medium text-foreground">
                           <span>{job.title}</span>
                           <ArrowUpRightIcon
-                            className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-foreground"
+                            className="size-4 shrink-0 text-muted-foreground transition-colors duration-200 group-hover:text-foreground"
                             aria-hidden="true"
                           />
                         </h3>

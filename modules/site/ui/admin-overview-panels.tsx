@@ -84,7 +84,7 @@ export function AdminOverviewPanels({
                   <span>{card.label}</span>
                 </span>
                 <ArrowUpRightIcon
-                  className="size-4 shrink-0 opacity-60 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100"
+                  className="size-4 shrink-0 opacity-60 transition-opacity duration-200 group-hover:opacity-100"
                   aria-hidden="true"
                 />
               </div>
