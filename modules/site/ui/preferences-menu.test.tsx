@@ -69,20 +69,23 @@ describe('PreferencesMenu 与移动端抽屉偏好设置', () => {
     fireEvent.click(screen.getByRole('button', { name: '恢复默认: 主题' }))
     expect(setTheme).toHaveBeenCalledWith('system')
 
-    // 3. OKLCH 强调色：细条颜色带调色 → 切至中性（颜色带禁用只读、模型保留色相）→ 切回色相无损还原 → 恢复站点默认
+    // 2. OKLCH 色相强调：细条颜色带调色 → 关闭开关切中性（颜色带禁用只读、模型保留色相）→ 重新开启无损还原 → 恢复站点默认
     const slider = screen.getByRole('slider', { name: '强调色色相角度' }) as HTMLInputElement
+    const accentSwitch = screen.getByRole('switch', { name: '色相强调' })
+    expect(accentSwitch.getAttribute('aria-checked')).toBe('true')
     expect(slider.disabled).toBe(false)
     fireEvent.change(slider, { target: { value: '145' } })
     expect(document.documentElement.style.getPropertyValue('--accent-hue')).toBe('145')
     expect(window.localStorage.getItem(ACCENT_STORAGE_KEY)).toBe(JSON.stringify({ mode: 'hue', hue: 145 }))
 
-    const accentModeGroup = screen.getByRole('radiogroup', { name: '强调色模式' })
-    fireEvent.click(within(accentModeGroup).getByRole('radio', { name: '中性' }))
+    fireEvent.click(accentSwitch)
+    expect(accentSwitch.getAttribute('aria-checked')).toBe('false')
     expect(document.documentElement.dataset.accent).toBeUndefined()
     expect(slider.disabled).toBe(true)
     expect(window.localStorage.getItem(ACCENT_STORAGE_KEY)).toBe(JSON.stringify({ mode: 'neutral', hue: 145 }))
 
-    fireEvent.click(within(accentModeGroup).getByRole('radio', { name: '色相' }))
+    fireEvent.click(accentSwitch)
+    expect(accentSwitch.getAttribute('aria-checked')).toBe('true')
     expect(document.documentElement.dataset.accent).toBe('hue')
     expect(document.documentElement.style.getPropertyValue('--accent-hue')).toBe('145')
     expect(slider.disabled).toBe(false)
@@ -116,9 +119,9 @@ describe('PreferencesMenu 与移动端抽屉偏好设置', () => {
     const prefSection = screen.getByRole('region', { name: 'Preferences' })
     expect(prefSection.className).toContain('border')
     expect(within(prefSection).getByRole('combobox', { name: 'Language' })).toBeDefined()
-    expect(within(prefSection).getByRole('radiogroup', { name: 'Theme' })).toBeDefined()
-    expect(within(prefSection).getByRole('radiogroup', { name: 'Accent mode' })).toBeDefined()
+    expect(within(prefSection).getByRole('switch', { name: 'Hue accent' })).toBeDefined()
     expect(within(prefSection).getByRole('slider', { name: 'Accent hue angle' })).toBeDefined()
+    expect(within(prefSection).getByRole('radiogroup', { name: 'Theme' })).toBeDefined()
     expect(within(prefSection).getByRole('radiogroup', { name: 'Reduced motion' })).toBeDefined()
   })
 })

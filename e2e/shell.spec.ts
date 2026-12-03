@@ -61,10 +61,13 @@ test('桌面端唯一 ⚙️ 偏好浮层与移动端抽屉底部直出偏好区
   await expect(page.locator('html')).toHaveClass(/dark/)
   await expect(page.getByRole('button', { name: '恢复默认: 主题', exact: true })).toBeVisible()
 
-  // 默认纯中性态下预览颜色带只读不可拖，须先切到「色相」模式再调色
+  // 默认纯中性态下预览颜色带只读不可拖，须先打开「色相强调」开关再调色
   const hueSlider = page.getByRole('slider', { name: '强调色色相角度' })
+  const accentSwitch = page.getByRole('switch', { name: '色相强调', exact: true })
+  await expect(accentSwitch).toHaveAttribute('aria-checked', 'false')
   await expect(hueSlider).toBeDisabled()
-  await page.getByRole('radiogroup', { name: '强调色模式' }).getByRole('radio', { name: '色相', exact: true }).click()
+  await accentSwitch.click()
+  await expect(accentSwitch).toHaveAttribute('aria-checked', 'true')
   await expect(hueSlider).toBeEnabled()
   await hueSlider.fill('205')
   await expect(page.locator('html')).toHaveAttribute('data-accent', 'hue')
@@ -98,15 +101,18 @@ test('桌面端唯一 ⚙️ 偏好浮层与移动端抽屉底部直出偏好区
   await expect(prefSection.getByRole('slider', { name: '强调色色相角度' })).toBeVisible()
   await expect(prefSection.getByRole('radiogroup', { name: '减弱动效' })).toBeVisible()
 
-  // 验证强调色中性 ↔ 色相无损来回切换（切中性后颜色带禁点且切回仍保留 205°），最后停在中性与关闭减弱动效并持久化
-  const mobileAccentMode = prefSection.getByRole('radiogroup', { name: '强调色模式' })
-  await mobileAccentMode.getByRole('radio', { name: '中性', exact: true }).click()
+  // 验证强调色开关关 ↔ 开无损来回切换（关闭后颜色带禁点且重新开启仍保留 205°），最后停在中性与关闭减弱动效并持久化
+  const mobileAccentSwitch = prefSection.getByRole('switch', { name: '色相强调', exact: true })
+  await expect(mobileAccentSwitch).toHaveAttribute('aria-checked', 'true')
+  await mobileAccentSwitch.click()
+  await expect(mobileAccentSwitch).toHaveAttribute('aria-checked', 'false')
   await expect(page.locator('html')).not.toHaveAttribute('data-accent', 'hue')
   await expect(prefSection.getByRole('slider', { name: '强调色色相角度' })).toBeDisabled()
-  await mobileAccentMode.getByRole('radio', { name: '色相', exact: true }).click()
+  await mobileAccentSwitch.click()
+  await expect(mobileAccentSwitch).toHaveAttribute('aria-checked', 'true')
   await expect(page.locator('html')).toHaveAttribute('data-accent', 'hue')
   expect(await page.evaluate(() => document.documentElement.style.getPropertyValue('--accent-hue'))).toBe('205')
-  await mobileAccentMode.getByRole('radio', { name: '中性', exact: true }).click()
+  await mobileAccentSwitch.click()
   await expect(page.locator('html')).not.toHaveAttribute('data-accent', 'hue')
   await prefSection.getByRole('radiogroup', { name: '减弱动效' }).getByRole('radio', { name: '关闭', exact: true }).click()
   await expect(page.locator('html')).toHaveAttribute('data-reduced-motion', 'normal')

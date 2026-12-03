@@ -24,6 +24,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { Switch } from '@/components/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { LOCALE_META, SUPPORTED_LOCALES, useI18n, type LocalePreference } from '@/lib/i18n'
 import { setLocalePreferenceAction } from '@/lib/i18n/actions'
@@ -42,12 +43,13 @@ import {
   DEFAULT_PROJECT_ACCENT,
   applyAccentToDocument,
   isSameAccentTheme,
+  normalizeAccentHue,
   normalizeAccentTheme,
   readLocalAccentOverride,
   saveLocalAccentOverride,
   type AccentTheme,
 } from '@/lib/theme-accent'
-import { AccentPaletteControls } from './accent-palette-controls'
+import { AccentHueBand } from './accent-palette-controls'
 
 function sameStoredAccent(a: AccentTheme | null, b: AccentTheme | null): boolean {
   if (a === b) return true
@@ -145,7 +147,7 @@ function ResetButton({
       aria-label={label}
       title={label}
       onClick={onClick}
-      className="-my-1 -mr-1.5"
+      className="-my-1 -ml-1"
     >
       <RotateCcwIcon className="size-3.5" aria-hidden="true" />
     </Button>
@@ -157,12 +159,14 @@ function PreferenceSection({
   label,
   htmlFor,
   resetAction,
+  trailingAction,
   children,
 }: {
   icon: LucideIcon
   label: string
   htmlFor?: string
   resetAction?: ReactNode
+  trailingAction?: ReactNode
   children: ReactNode
 }) {
   return (
@@ -171,14 +175,18 @@ function PreferenceSection({
         <div className="flex min-w-0 items-center gap-2">
           <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           {htmlFor ? (
-            <label htmlFor={htmlFor} className="truncate text-[13px] font-medium text-foreground">
+            <label
+              htmlFor={htmlFor}
+              className="cursor-pointer truncate text-[13px] font-medium text-foreground"
+            >
               {label}
             </label>
           ) : (
             <span className="truncate text-[13px] font-medium text-foreground">{label}</span>
           )}
+          {resetAction}
         </div>
-        {resetAction}
+        {trailingAction}
       </div>
       {children}
     </div>
@@ -186,11 +194,11 @@ function PreferenceSection({
 }
 
 /**
- * 访客通用本地偏好面板（4 项统一采用「上标题 + 按需右侧重置钮 + 下通栏 h-9 bg-muted/60 控件」）：
+ * 访客通用本地偏好面板（4 项统一采用「上标题 + 标题后按需重置钮 + 下通栏 h-9 bg-muted/60 控件」）：
  * 1. 可扩展语言下拉选择器（通栏同材质 Select，展示各语言原生名 Autonym）
- * 2. 明暗主题三态切换（系统 / 浅色 / 深色，统一图标 + 文字）
- * 3. OKLCH 强调色（同风格中性/色相两态分段 + 细条预览颜色带）
- * 4. 减弱动效三态切换（系统 / 开启 / 关闭，统一图标 + 文字）
+ * 2. OKLCH 色相强调（标题行右侧标准 Switch 开关 + 下方满宽预览/调色色带）
+ * 3. 明暗主题三态切换（系统 / 浅色 / 深色，统一图标 + 文字）
+ * 4. 减弱动效三态切换（系统 / 开启 / 关闭，统一图标 + 文字，与主题三列垂直对齐）
  */
 export function PreferencesPanel({
   defaultAccent = DEFAULT_PROJECT_ACCENT,
@@ -202,6 +210,7 @@ export function PreferencesPanel({
   const { theme, setTheme } = useTheme()
   const [localePending, startLocaleTransition] = useTransition()
   const localeSelectId = useId()
+  const accentSwitchId = useId()
   const { siteDefault, hasOverride, effectiveAccent, setAccent, resetAccent } =
     useAccentPreference(defaultAccent)
   const [reducedMotion, setReducedMotion] = useState<ReducedMotionPreference>(DEFAULT_REDUCED_MOTION)
@@ -266,6 +275,18 @@ export function PreferencesPanel({
   ]
 
   const fallbackHue = siteDefault.hue ?? DEFAULT_BRAND_HUE
+  const isAccentHue = effectiveAccent.mode === 'hue'
+  const currentAccentHue = normalizeAccentHue(effectiveAccent.hue ?? fallbackHue)
+
+  function handleAccentSwitchChange(checked: boolean) {
+    if (checked) {
+      if (isAccentHue) return
+      setAccent({ mode: 'hue', hue: currentAccentHue })
+    } else {
+      if (!isAccentHue) return
+      setAccent({ mode: 'neutral', hue: currentAccentHue })
+    }
+  }
 
   return (
     <div className="space-y-3.5">
@@ -307,7 +328,35 @@ export function PreferencesPanel({
         </Select>
       </PreferenceSection>
 
-      {/* 2. 独立明暗主题三态切换（系统居左，统一图标 + 文字） */}
+      {/* 2. OKLCH 色相强调：标题行右侧标准 Switch（关 = 纯中性，开 = 色相强调）+ 下方满宽预览/调色色带 */}
+      <PreferenceSection
+        icon={DropletIcon}
+        label={t.nav.accentColor}
+        htmlFor={accentSwitchId}
+        resetAction={
+          <ResetButton
+            visible={hasOverride}
+            label={t.nav.accentResetSiteDefault}
+            onClick={resetAccent}
+          />
+        }
+        trailingAction={
+          <Switch
+            id={accentSwitchId}
+            checked={isAccentHue}
+            onCheckedChange={handleAccentSwitchChange}
+            aria-label={t.nav.accentColor}
+          />
+        }
+      >
+        <AccentHueBand
+          value={effectiveAccent}
+          fallbackHue={fallbackHue}
+          onChange={setAccent}
+        />
+      </PreferenceSection>
+
+      {/* 3. 独立明暗主题三态切换（与减弱动效相邻，三列对齐） */}
       <PreferenceSection
         icon={PaletteIcon}
         label={t.nav.theme}
@@ -336,29 +385,6 @@ export function PreferencesPanel({
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-      </PreferenceSection>
-
-      {/* 3. OKLCH 强调色：两态分段（中性 | 色相）+ 细条预览颜色带 */}
-      <PreferenceSection
-        icon={DropletIcon}
-        label={t.nav.accentColor}
-        resetAction={
-          <ResetButton
-            visible={hasOverride}
-            label={t.nav.accentResetSiteDefault}
-            onClick={resetAccent}
-          />
-        }
-      >
-        <AccentPaletteControls
-          compact
-          hideHeader
-          value={effectiveAccent}
-          fallbackHue={fallbackHue}
-          onChange={setAccent}
-          hasOverride={hasOverride}
-          onReset={resetAccent}
-        />
       </PreferenceSection>
 
       {/* 4. 减弱动效本地偏好（系统居左，统一图标 + 文字） */}

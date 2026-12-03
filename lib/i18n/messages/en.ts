@@ -43,7 +43,7 @@ export const enMessages = {
     themeSystem: 'System',
     preferences: 'Preferences',
     resetToDefault: 'Reset to default',
-    accentColor: 'Accent color',
+    accentColor: 'Hue accent',
     accentNeutral: 'Neutral',
     accentModeLabel: 'Accent mode',
     accentModeNeutral: 'Neutral',
