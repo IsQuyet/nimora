@@ -21,9 +21,9 @@ function createBrandIcon(path: string, displayName: string, viewBox = '0 0 24 24
   return BrandIcon
 }
 
-/** Nimora 品牌图形标志（门廊负空间透视圆徽，64×64 坐标系，随 currentColor 自适应明暗主题与语义色）。 */
+/** Nimora 品牌图形标志（门廊负空间透视圆徽，64×64 坐标系 r=29 光学居中，随 currentColor 自适应明暗主题与语义色）。 */
 export const NimoraBrandIcon = createBrandIcon(
-  'M32 5A27 27 0 0 1 50 52.1246L38 41V21Q38 18 35 19L20 24Q18 25 18 27L18 55.0868A27 27 0 0 1 32 5Z',
+  'M32 5.1A29 29 0 0 1 51.3333 55.7154L38.4444 43.7667V22.2852Q38.4444 19.063 35.2222 20.137L19.1111 25.5074Q16.963 26.5815 16.963 28.7296L16.963 58.8969A29 29 0 0 1 32 5.1Z',
   'NimoraBrandIcon',
   '0 0 64 64',
 )
