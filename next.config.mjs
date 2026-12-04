@@ -11,6 +11,7 @@ const nextConfig = {
   serverExternalPackages: ['@electric-sql/pglite'],
   ...(allowedDevOrigins?.length ? { allowedDevOrigins } : {}),
   experimental: {
+    turbopackGc: true,
     serverActions: {
       bodySizeLimit: 6 * 1024 * 1024,
     },
