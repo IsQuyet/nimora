@@ -1,10 +1,8 @@
 'use client'
 
 import { useRef, useState, type ChangeEvent, type CSSProperties } from 'react'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ArrowDownIcon, ArrowUpIcon, CopyIcon, DownloadIcon, Loader2Icon, PlusIcon, SaveIcon, Trash2Icon, UploadIcon } from 'lucide-react'
-import { GitHubBrandIcon } from '@/components/icons/brand-icons'
 import { MagneticButton } from '@/components/motion/magnetic-button'
 import {
   Select,
@@ -33,7 +31,6 @@ import { Textarea } from '@/components/ui/textarea'
 import { useActionFeedback } from '@/hooks/useActionFeedback'
 import { useBeforeUnload } from '@/hooks/useBeforeUnload'
 import { LOCALE_META, SITE_LOCALE_PREFERENCES, SUPPORTED_LOCALES, useI18n, type LocalePreference } from '@/lib/i18n'
-import { routes } from '@/lib/routes'
 import { applyAccentToDocument, normalizeAccentTheme, readLocalAccentOverride } from '@/lib/theme-accent'
 import {
   nextCopyEntryId,
@@ -77,7 +74,7 @@ export function SiteAdmin({
   const [saving, setSaving] = useState(false)
   const [importing, setImporting] = useState(false)
   const [pendingImportSource, setPendingImportSource] = useState<string | null>(null)
-  const { feedback, notify: reportFeedback, clear: clearFeedback, toastOnly } = useActionFeedback()
+  const { notify: reportFeedback } = useActionFeedback()
   const isDirty = JSON.stringify(config) !== savedSnapshot
 
   useBeforeUnload(isDirty)
@@ -91,7 +88,6 @@ export function SiteAdmin({
 
   function updateConfig(updater: (current: SiteConfig) => SiteConfig) {
     setConfig(updater)
-    clearFeedback()
   }
 
   function addSocialLink() {
@@ -121,7 +117,7 @@ export function SiteAdmin({
         },
       }
     })
-    toastOnly({ status: 'success', message: t.siteSettings.duplicatedSocialLinkFeedback })
+    reportFeedback({ status: 'success', message: t.siteSettings.duplicatedSocialLinkFeedback })
   }
 
   function addProject() {
@@ -153,7 +149,7 @@ export function SiteAdmin({
       next.splice(index + 1, 0, { ...target, id })
       return { ...current, projects: next }
     })
-    toastOnly({ status: 'success', message: t.siteSettings.duplicatedProjectFeedback(previewId) })
+    reportFeedback({ status: 'success', message: t.siteSettings.duplicatedProjectFeedback(previewId) })
   }
 
   function addExperience() {
@@ -186,13 +182,12 @@ export function SiteAdmin({
       next.splice(index + 1, 0, { ...target, id })
       return { ...current, workExperience: next }
     })
-    toastOnly({ status: 'success', message: t.siteSettings.duplicatedExperienceFeedback(previewId) })
+    reportFeedback({ status: 'success', message: t.siteSettings.duplicatedExperienceFeedback(previewId) })
   }
 
   async function handleSave() {
     if (saving || importing) return
     setSaving(true)
-    clearFeedback()
     try {
       const result = await saveSiteConfigAction(config)
       if (result.status === 'success') {
@@ -242,7 +237,6 @@ export function SiteAdmin({
     try {
       const source = await file.text()
       setPendingImportSource(source)
-      clearFeedback()
     } catch {
       reportFeedback({ status: 'error', message: t.siteSettings.importErrorFeedback })
     }
@@ -253,7 +247,6 @@ export function SiteAdmin({
     const source = pendingImportSource
     setPendingImportSource(null)
     setImporting(true)
-    clearFeedback()
     try {
       const result = await importSiteConfigAction(source)
       if (result.status === 'success') {
@@ -336,23 +329,6 @@ export function SiteAdmin({
           {saving ? t.siteSettings.savingBtn : t.siteSettings.saveSettingsBtn}
         </MagneticButton>
       </div>
-
-      {feedback && (
-        <div
-          role={feedback.status === 'error' ? 'alert' : 'status'}
-          className="flex flex-wrap items-center justify-between gap-4 rounded-xl border bg-muted/50 px-4 py-3 text-sm"
-        >
-          <span>{feedback.message}</span>
-          {feedback.signInRequired && (
-            <Button asChild size="sm" variant="outline">
-              <Link href={routes.admin.login}>
-                <GitHubBrandIcon aria-hidden="true" />
-                {t.authUi.signInTitle}
-              </Link>
-            </Button>
-          )}
-        </div>
-      )}
 
       <section className="space-y-4 rounded-2xl border p-5">
         <h2 className="font-medium">{t.siteSettings.metadataHeading}</h2>

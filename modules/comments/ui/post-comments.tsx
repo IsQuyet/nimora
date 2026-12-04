@@ -313,14 +313,10 @@ function usePostCommentsController(
   const [editBody, setEditBody] = useState('')
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const { feedback, notify, clear } = useActionFeedback()
+  const { notify } = useActionFeedback()
 
   function setFeedback(next: FeedbackNotice | null) {
-    if (next) {
-      notify(next)
-    } else {
-      clear()
-    }
+    if (next) notify(next)
   }
   const hasHydratedViewerRef = useRef(false)
   const replyTextareaRef = useRef<HTMLTextAreaElement>(null)
@@ -515,7 +511,6 @@ function usePostCommentsController(
     pendingDeleteId,
     setPendingDeleteId,
     busy,
-    feedback,
     replyTextareaRef,
     handleSubmitTopLevel,
     handleSubmitReply,
@@ -648,7 +643,6 @@ function PostCommentsThreadBody({
     pendingDeleteId,
     setPendingDeleteId,
     busy,
-    feedback,
     replyTextareaRef,
     handleSubmitTopLevel,
     handleSubmitReply,
@@ -674,15 +668,6 @@ function PostCommentsThreadBody({
             )}
           </div>
         </div>
-      )}
-
-      {feedback && (
-        <Alert
-          role={feedback.status === 'error' ? 'alert' : 'status'}
-          variant={feedback.status === 'error' ? 'destructive' : 'default'}
-        >
-          <AlertDescription>{feedback.message}</AlertDescription>
-        </Alert>
       )}
 
       {!isSignedIn ? (

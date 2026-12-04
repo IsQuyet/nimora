@@ -1,11 +1,9 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
   AlertTriangleIcon,
-  CheckCircle2Icon,
   DownloadIcon,
   ExternalLinkIcon,
   KeyRoundIcon,
@@ -21,7 +19,7 @@ import {
   Trash2Icon,
   XIcon,
 } from 'lucide-react'
-import { AiModelBrandIcon, GitHubBrandIcon } from '@/components/icons/brand-icons'
+import { AiModelBrandIcon } from '@/components/icons/brand-icons'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -48,7 +46,6 @@ import { Textarea } from '@/components/ui/textarea'
 import { useActionFeedback, type FeedbackNotice } from '@/hooks/useActionFeedback'
 import { useBeforeUnload } from '@/hooks/useBeforeUnload'
 import { useI18n } from '@/lib/i18n'
-import { routes } from '@/lib/routes'
 import { notifyAgentSettingsUpdated } from '@/lib/writing-context-bridge'
 import type { ManagedUserSummary } from '@/modules/auth/model'
 import { setUserControlStatusAction } from '@/modules/auth/server/actions/users'
@@ -275,14 +272,10 @@ export function AgentSettingsAdmin({
   const [blockIpInput, setBlockIpInput] = useState('')
   const [blockIpReason, setBlockIpReason] = useState('')
   const [writingMemoryDraft, setWritingMemoryDraft] = useState<string>(initial.writingMemory ?? '')
-  const { feedback, notify, clear } = useActionFeedback()
+  const { notify } = useActionFeedback()
 
   function setFeedback(next: FeedbackState | null) {
-    if (next) {
-      notify(next)
-    } else {
-      clear()
-    }
+    if (next) notify(next)
   }
 
   useBeforeUnload(
@@ -843,27 +836,6 @@ export function AgentSettingsAdmin({
       {!data.encryptionReady && (
         <Alert variant="destructive">
           <AlertDescription>{t.agentSettings.encryptionMissing}</AlertDescription>
-        </Alert>
-      )}
-
-      {feedback && (
-        <Alert
-          role={feedback.status === 'error' ? 'alert' : 'status'}
-          variant={feedback.status === 'error' ? 'destructive' : 'default'}
-          className="flex flex-wrap items-center justify-between gap-4"
-        >
-          <span className="inline-flex items-center gap-2">
-            {feedback.status === 'success' && <CheckCircle2Icon className="size-4 shrink-0" />}
-            {feedback.message}
-          </span>
-          {feedback.signInRequired && (
-            <Button asChild size="sm" variant="outline">
-              <Link href={routes.admin.login}>
-                <GitHubBrandIcon aria-hidden="true" />
-                {t.common.signInWithGithub}
-              </Link>
-            </Button>
-          )}
         </Alert>
       )}
 

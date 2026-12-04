@@ -4,7 +4,6 @@ import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { CheckIcon, ClockIcon, EyeOffIcon, ListFilterIcon, RotateCcwIcon, ShieldBanIcon, ShieldCheckIcon, Trash2Icon } from 'lucide-react'
-import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import {
   AlertDialog,
@@ -39,14 +38,10 @@ export function CommentsAdmin({ initialItems }: { initialItems: AdminCommentItem
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null)
   const [pendingBlockItem, setPendingBlockItem] = useState<AdminCommentItem | null>(null)
-  const { feedback, notify, clear } = useActionFeedback()
+  const { notify } = useActionFeedback()
 
   function setFeedback(next: FeedbackNotice | null) {
-    if (next) {
-      notify(next)
-    } else {
-      clear()
-    }
+    if (next) notify(next)
   }
 
   const counts = useMemo(() => {
@@ -156,15 +151,6 @@ export function CommentsAdmin({ initialItems }: { initialItems: AdminCommentItem
 
   return (
     <div className="space-y-6">
-      {feedback && (
-        <Alert
-          role={feedback.status === 'error' ? 'alert' : 'status'}
-          variant={feedback.status === 'error' ? 'destructive' : 'default'}
-        >
-          <AlertDescription>{feedback.message}</AlertDescription>
-        </Alert>
-      )}
-
       <div className="flex flex-wrap gap-2" role="group" aria-label={t.commentsAdmin.title}>
         {tabs.map(tab => {
           const active = filter === tab.key

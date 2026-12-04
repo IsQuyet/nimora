@@ -1,10 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { CheckCircle2Icon, CloudIcon, HardDriveIcon, Loader2Icon, PlugZapIcon, SaveIcon } from 'lucide-react'
-import { GitHubBrandIcon } from '@/components/icons/brand-icons'
+import { CloudIcon, HardDriveIcon, Loader2Icon, PlugZapIcon, SaveIcon } from 'lucide-react'
 import { MagneticButton } from '@/components/motion/magnetic-button'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -13,7 +11,6 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useActionFeedback } from '@/hooks/useActionFeedback'
 import { useBeforeUnload } from '@/hooks/useBeforeUnload'
-import { routes } from '@/lib/routes'
 import { useI18n } from '@/lib/i18n'
 import type { MediaStorageMode, MediaStorageSettingsView } from '../model'
 import {
@@ -35,7 +32,7 @@ export function StorageSettingsForm({ initial }: { initial: MediaStorageSettings
   const [forcePathStyle, setForcePathStyle] = useState(initial.forcePathStyle)
   const [saving, setSaving] = useState(false)
   const [testing, setTesting] = useState(false)
-  const { feedback, notify: reportFeedback, clear: clearFeedback } = useActionFeedback()
+  const { notify: reportFeedback } = useActionFeedback()
   const isDirty =
     mode !== settings.mode ||
     bucket.trim() !== settings.bucket ||
@@ -61,7 +58,6 @@ export function StorageSettingsForm({ initial }: { initial: MediaStorageSettings
 
   async function handleTest() {
     setTesting(true)
-    clearFeedback()
     try {
       const result = await testMediaStorageConnectionAction(inputPayload)
       reportFeedback({
@@ -81,7 +77,6 @@ export function StorageSettingsForm({ initial }: { initial: MediaStorageSettings
 
   async function handleSave() {
     setSaving(true)
-    clearFeedback()
     try {
       const result = await saveMediaStorageSettingsAction(inputPayload)
       if (result.status === 'error') {
@@ -136,27 +131,6 @@ export function StorageSettingsForm({ initial }: { initial: MediaStorageSettings
       {!settings.encryptionReady && (
         <Alert variant="destructive">
           <AlertDescription>{t.mediaAdmin.storageEncryptionMissing}</AlertDescription>
-        </Alert>
-      )}
-
-      {feedback && (
-        <Alert
-          role={feedback.status === 'error' ? 'alert' : 'status'}
-          variant={feedback.status === 'error' ? 'destructive' : 'default'}
-          className="flex flex-wrap items-center justify-between gap-4"
-        >
-          <span className="inline-flex items-center gap-2">
-            {feedback.status === 'success' && <CheckCircle2Icon className="size-4 shrink-0" />}
-            {feedback.message}
-          </span>
-          {feedback.signInRequired && (
-            <Button asChild size="sm" variant="outline">
-              <Link href={routes.admin.login}>
-                <GitHubBrandIcon aria-hidden="true" />
-                {t.authUi.signInTitle}
-              </Link>
-            </Button>
-          )}
         </Alert>
       )}
 

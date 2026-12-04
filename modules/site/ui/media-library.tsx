@@ -66,7 +66,7 @@ export function MediaLibrary({ items }: { items: SiteMediaItem[] }) {
   const [filterMode, setFilterMode] = useState<'all' | 'unreferenced'>('all')
   const [pendingDelete, setPendingDelete] = useState<SiteMediaItem | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
-  const { toastOnly } = useActionFeedback()
+  const { notify } = useActionFeedback()
   const [feedback, setFeedback] = useState<{
     id: string
     result: Exclude<DeleteMediaFeedback, { status: 'success' }>
@@ -89,11 +89,11 @@ export function MediaLibrary({ items }: { items: SiteMediaItem[] }) {
     try {
       const result = await deleteMediaAssetAction(target.asset.id)
       if (result.status === 'success') {
-        toastOnly({ status: 'success', message: t.mediaAdmin.mediaRemoved })
+        notify({ status: 'success', message: t.mediaAdmin.mediaRemoved })
         router.refresh()
       } else {
         setFeedback({ id: target.asset.id, result })
-        toastOnly({
+        notify({
           status: 'error',
           message: result.message,
           signInRequired: 'signInRequired' in result ? result.signInRequired : undefined,
@@ -104,7 +104,7 @@ export function MediaLibrary({ items }: { items: SiteMediaItem[] }) {
         id: target.asset.id,
         result: { status: 'error', message: t.mediaAdmin.deleteErrorFallback },
       })
-      toastOnly({ status: 'error', message: t.mediaAdmin.deleteErrorFallback })
+      notify({ status: 'error', message: t.mediaAdmin.deleteErrorFallback })
     } finally {
       setDeletingId(null)
     }

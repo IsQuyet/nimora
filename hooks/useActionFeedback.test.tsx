@@ -14,27 +14,18 @@ describe('useActionFeedback', () => {
     vi.restoreAllMocks()
   })
 
-  it('notify 同时更新内联 feedback 状态并触发 Sonner Toast，clear 清空内联状态', () => {
+  it('notify 直接推送 Sonner Toast，保持原生叠卡行为', () => {
     const successSpy = vi.spyOn(toast, 'success').mockImplementation(() => 't-1')
     const { result } = renderHook(() => useActionFeedback(), { wrapper })
-
-    expect(result.current.feedback).toBeNull()
 
     act(() => {
       result.current.notify({ status: 'success', message: 'Saved.' })
     })
 
-    expect(result.current.feedback).toEqual({ status: 'success', message: 'Saved.' })
     expect(successSpy).toHaveBeenCalledWith('Saved.', undefined)
-
-    act(() => {
-      result.current.clear()
-    })
-
-    expect(result.current.feedback).toBeNull()
   })
 
-  it('signInRequired 错误附带跳转登录页操作', () => {
+  it('signInRequired 错误在 Toast 上附带跳转登录页操作', () => {
     const errorSpy = vi.spyOn(toast, 'error').mockImplementation(() => 't-2')
     const onSignIn = vi.fn()
     const { result } = renderHook(() => useActionFeedback({ onSignIn }), { wrapper })

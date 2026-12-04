@@ -61,7 +61,7 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
   const [savedSnapshot, setSavedSnapshot] = useState(() => JSON.stringify(initial.sections))
   const [selectedAddIds, setSelectedAddIds] = useState<Partial<Record<'writing' | 'gallery', string>>>({})
   const [saving, setSaving] = useState(false)
-  const { feedback, notify: reportFeedback, clear: clearFeedback } = useActionFeedback()
+  const { notify: reportFeedback } = useActionFeedback()
   const isDirty = JSON.stringify(sections) !== savedSnapshot
 
   useBeforeUnload(isDirty)
@@ -73,7 +73,6 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
     setSections(previous => previous.map(section => (
       section.sectionKey === sectionKey ? updater(section) : section
     )))
-    clearFeedback()
   }
 
   function moveFullWidthSection(index: number, direction: -1 | 1) {
@@ -81,7 +80,6 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
     if (target < 0 || target >= fullWidthSections.length) return
     const reordered = moveEntry(fullWidthSections, index, direction)
     setSections([writingSection, ...reordered])
-    clearFeedback()
   }
 
   function addDynamicItem(sectionKey: 'writing' | 'gallery') {
@@ -115,7 +113,6 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
   async function handleSave() {
     if (saving) return
     setSaving(true)
-    clearFeedback()
     try {
       const normalized = [writingSection, ...fullWidthSections].map((section, index) => ({
         sectionKey: section.sectionKey,
@@ -442,35 +439,17 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
         {fullWidthSections.map((section, index) => renderSectionCard(section, index))}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-4 border-t pt-6">
-        <div className="space-y-1 text-sm">
-          {feedback && (
-            <div
-              role={feedback.status === 'error' ? 'alert' : 'status'}
-              className={feedback.status === 'error' ? 'text-destructive' : 'text-foreground'}
-            >
-              <p>{feedback.message}</p>
-              {feedback.signInRequired && (
-                <a href={routes.admin.login} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
-                  {t.posts.signInNewTab}
-                </a>
-              )}
-            </div>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <MagneticButton asChild variant="outline">
-            <Link href={routes.home}>
-              <ExternalLinkIcon />
-              {t.homeAdmin.viewHomepage}
-            </Link>
-          </MagneticButton>
-          <MagneticButton type="button" disabled={saving} onClick={() => { void handleSave() }}>
-            {saving ? <Loader2Icon className="animate-spin" /> : <SaveIcon />}
-            {saving ? t.homeAdmin.savingBtn : t.homeAdmin.saveHomepageBtn}
-          </MagneticButton>
-        </div>
+      <div className="flex flex-wrap items-center justify-end gap-3 border-t pt-6">
+        <MagneticButton asChild variant="outline">
+          <Link href={routes.home}>
+            <ExternalLinkIcon />
+            {t.homeAdmin.viewHomepage}
+          </Link>
+        </MagneticButton>
+        <MagneticButton type="button" disabled={saving} onClick={() => { void handleSave() }}>
+          {saving ? <Loader2Icon className="animate-spin" /> : <SaveIcon />}
+          {saving ? t.homeAdmin.savingBtn : t.homeAdmin.saveHomepageBtn}
+        </MagneticButton>
       </div>
     </div>
   )

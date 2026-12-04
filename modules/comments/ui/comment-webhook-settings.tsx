@@ -33,14 +33,10 @@ export function CommentWebhookSettings({
   const [webhookUrl, setWebhookUrl] = useState('')
   const [busy, setBusy] = useState<'save' | 'test' | 'clear' | null>(null)
   const [confirmClearOpen, setConfirmClearOpen] = useState(false)
-  const { feedback, notify, clear } = useActionFeedback()
+  const { notify } = useActionFeedback()
 
   function setFeedback(next: FeedbackNotice | null) {
-    if (next) {
-      notify(next)
-    } else {
-      clear()
-    }
+    if (next) notify(next)
   }
 
   useBeforeUnload(enabled !== settings.enabled || webhookUrl.trim().length > 0)
@@ -197,15 +193,6 @@ export function CommentWebhookSettings({
             {t.commentWebhook.saveBtn}
           </Button>
         </div>
-
-        {feedback && (
-          <p
-            role={feedback.status === 'error' ? 'alert' : 'status'}
-            className={feedback.status === 'error' ? 'text-sm text-destructive' : 'text-sm text-muted-foreground'}
-          >
-            {feedback.message}
-          </p>
-        )}
       </div>
 
       <AlertDialog open={confirmClearOpen} onOpenChange={setConfirmClearOpen}>

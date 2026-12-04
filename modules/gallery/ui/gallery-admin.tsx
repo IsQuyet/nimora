@@ -58,7 +58,7 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
   const [saving, setSaving] = useState(false)
   const [busyItemId, setBusyItemId] = useState<string | null>(null)
   const [pendingDelete, setPendingDelete] = useState<GalleryItem | null>(null)
-  const { feedback, notify: reportFeedback, clear: clearFeedback } = useActionFeedback()
+  const { notify: reportFeedback } = useActionFeedback()
   const isDirty =
     editingId !== null ||
     title.trim().length > 0 ||
@@ -94,7 +94,6 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
     setCaption(item.caption)
     setLocation(item.location)
     setTakenAt(item.takenAt ?? '')
-    clearFeedback()
   }
 
   async function handleFileSelect(event: ChangeEvent<HTMLInputElement>) {
@@ -103,7 +102,6 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
     if (!file || uploading) return
 
     setUploading(true)
-    clearFeedback()
     try {
       const uploaded = await uploadMediaFile({ id: crypto.randomUUID(), file })
       const asset: MediaAsset = {
@@ -142,7 +140,6 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
       return
     }
     setSaving(true)
-    clearFeedback()
     try {
       const result = await saveGalleryItemAction({
         ...(editingId ? { id: editingId } : {}),
@@ -178,7 +175,6 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
     if (busyItemId) return
     const nextStatus: GalleryStatus = item.status === 'published' ? 'draft' : 'published'
     setBusyItemId(item.id)
-    clearFeedback()
     try {
       const result = await setGalleryStatusAction(item.id, nextStatus)
       if (result.status === 'success') {
@@ -206,7 +202,6 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
     const target = pendingDelete
     setPendingDelete(null)
     setBusyItemId(target.id)
-    clearFeedback()
     try {
       const result = await deleteGalleryItemAction(target.id)
       if (result.status === 'success') {
@@ -367,20 +362,6 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
             </div>
           </div>
         </div>
-
-        {feedback && (
-          <div
-            role={feedback.status === 'error' ? 'alert' : 'status'}
-            className={`mt-4 space-y-1 text-sm ${feedback.status === 'error' ? 'text-destructive' : 'text-foreground'}`}
-          >
-            <p>{feedback.message}</p>
-            {feedback.signInRequired && (
-              <a href={routes.admin.login} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
-                {t.posts.signInNewTab}
-              </a>
-            )}
-          </div>
-        )}
       </section>
 
       <section aria-labelledby="gallery-list-heading" className="space-y-4">

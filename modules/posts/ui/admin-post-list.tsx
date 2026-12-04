@@ -5,7 +5,6 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ArchiveRestoreIcon, DownloadIcon, ExternalLinkIcon, HistoryIcon, Trash2Icon } from 'lucide-react'
 import { AnimatedBackground } from '@/components/motion/animated-background'
-import { Alert, AlertDescription } from '@/components/ui/alert'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -41,8 +40,7 @@ export function AdminPostList({
   const [unpublishedIds, setUnpublishedIds] = useState<ReadonlySet<string>>(() => new Set())
   const [pendingAction, setPendingAction] = useState<PendingLifecycleAction | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
-  const { feedback, notify, clear, toastOnly } = useActionFeedback()
-  const errorMessage = feedback?.status === 'error' ? feedback.message : null
+  const { notify } = useActionFeedback()
 
   function reportError(message: string) {
     notify({ status: 'error', message })
@@ -66,7 +64,6 @@ export function AdminPostList({
     if (!pendingAction || busyId) return
     const current = pendingAction
     setBusyId(current.id)
-    clear()
     try {
       if (current.kind === 'unpublish') {
         const result = await unpublishPostAction(current.id)
@@ -76,7 +73,7 @@ export function AdminPostList({
         }
         setUnpublishedIds(prev => new Set(prev).add(current.id))
         setPendingAction(null)
-        toastOnly({ status: 'success', message: t.posts.unpublishSuccess })
+        notify({ status: 'success', message: t.posts.unpublishSuccess })
         router.refresh()
         return
       }
@@ -88,7 +85,7 @@ export function AdminPostList({
       }
       setDeletedIds(prev => new Set(prev).add(current.id))
       setPendingAction(null)
-      toastOnly({ status: 'success', message: t.posts.deleteSuccess })
+      notify({ status: 'success', message: t.posts.deleteSuccess })
       router.refresh()
     } catch {
       reportError(t.common.operationFailed)
@@ -99,11 +96,6 @@ export function AdminPostList({
 
   return (
     <div className="space-y-4">
-      {errorMessage && (
-        <Alert variant="destructive">
-          <AlertDescription>{errorMessage}</AlertDescription>
-        </Alert>
-      )}
       <ul aria-label={t.admin.posts} className="divide-y divide-border border-y">
         <AnimatedBackground
           enableHover

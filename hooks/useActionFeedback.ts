@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import { notifyFeedback, type FeedbackNotice } from '@/lib/toast-feedback'
@@ -15,17 +15,15 @@ function navigateToLogin() {
 
 /**
  * 与服务端 `runAdminAction` 对称的客户端反馈唯一出口：
- * 一次调用同时更新内联状态栏（可访问性/持久化上下文）并推送 Sonner Toast，
- * 遇到 `signInRequired` 时自动附带登录跳转操作，不传递固定 id 以保留原生叠卡展开。
+ * 操作结果统一由 Sonner Toast 承接（保留原生叠卡展开），不再在页面角落堆叠冗余内联提示条；
+ * 遇到 `signInRequired` 时自动在 Toast 上附带登录跳转操作按钮。
  */
 export function useActionFeedback(options?: { onSignIn?: () => void }) {
   const { t } = useI18n()
-  const [feedback, setFeedback] = useState<FeedbackNotice | null>(null)
   const onSignIn = options?.onSignIn ?? navigateToLogin
 
   const notify = useCallback(
     (notice: FeedbackNotice) => {
-      setFeedback(notice)
       notifyFeedback(notice, {
         signInLabel: t.authUi.signInTitle,
         onSignIn,
@@ -34,26 +32,7 @@ export function useActionFeedback(options?: { onSignIn?: () => void }) {
     [onSignIn, t.authUi.signInTitle],
   )
 
-  const clear = useCallback(() => {
-    setFeedback(null)
-  }, [])
-
-  const toastOnly = useCallback(
-    (notice: FeedbackNotice) => {
-      notifyFeedback(notice, {
-        signInLabel: t.authUi.signInTitle,
-        onSignIn,
-      })
-    },
-    [onSignIn, t.authUi.signInTitle],
-  )
-
-  return {
-    feedback,
-    notify,
-    clear,
-    toastOnly,
-  }
+  return { notify }
 }
 
 export type ActionStateShape = {
