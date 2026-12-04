@@ -60,4 +60,17 @@ describe('MobileDock', () => {
     const wrapper = container.querySelector('[data-mobile-dock]')!
     expect(wrapper.getAttribute('aria-hidden')).toBe('true')
   })
+
+  it('supports desktop+mobile visibility="all" mode without md:hidden', () => {
+    const { container } = render(
+      <MobileDock label="Unified actions" visibility="all" subtle>
+        <MobileDockButton icon={<span>E</span>} label="Edit inline" displayLabel="Edit" responsiveLabel />
+      </MobileDock>,
+    )
+
+    const wrapper = container.querySelector('[data-mobile-dock]')!
+    expect(wrapper.className).not.toContain('md:hidden')
+    const btn = screen.getByRole('button', { name: 'Edit inline' })
+    expect(btn.textContent).toContain('Edit')
+  })
 })

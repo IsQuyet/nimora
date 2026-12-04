@@ -208,10 +208,10 @@ test('阅读态与就地编辑态全篇逐块布局零跳动审计', async ({ pa
         }
       })
 
-    // 编辑态 → 阅读态（点击当前视口顶部吸顶栏中的退出按钮，不触发 Playwright 回滚到页顶 header）
-    const stickyRegion = page.locator('[role="region"]').filter({ has: page.getByRole('button') }).first()
+    // 编辑态 → 阅读态（点击全端底部悬浮胶囊中的退出按钮）
+    const dock = page.locator('[data-mobile-dock]')
     await startTransitionProbe()
-    await stickyRegion.getByRole('button', { name: 'Exit editing', exact: true }).click()
+    await dock.getByRole('button', { name: 'Exit editing', exact: true }).click()
     await expect(page.locator('main.prose')).toBeVisible({ timeout: 10_000 })
     await page.waitForTimeout(200)
     const exitProbe = await stopTransitionProbe()
@@ -220,9 +220,9 @@ test('阅读态与就地编辑态全篇逐块布局零跳动审计', async ({ pa
     expect(exitProbe.maxScrollDrift, `${label} exit editing max scroll drift`).toBeLessThanOrEqual(2)
     expect(Math.abs(exitProbe.finalScrollY - expectedY), `${label} exit editing final scrollY`).toBeLessThanOrEqual(2)
 
-    // 阅读态 → 就地编辑态（点击吸顶栏中的就地编辑按钮）
+    // 阅读态 → 就地编辑态（点击全端底部悬浮胶囊中的就地编辑按钮）
     await startTransitionProbe()
-    await stickyRegion.getByRole('button', { name: 'Edit inline', exact: true }).click()
+    await dock.getByRole('button', { name: 'Edit inline', exact: true }).click()
     await expect(page.locator('.ProseMirror')).toBeVisible({ timeout: 10_000 })
     await page.waitForTimeout(200)
     const enterProbe = await stopTransitionProbe()

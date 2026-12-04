@@ -29,12 +29,7 @@ import {
   savePostMermaidSvgsAction,
 } from '../server/actions/writing'
 import type { InlinePostLoaderProps } from './inline-post-loader'
-import {
-  CopyLinkDockButton,
-  InlineEditDockButton,
-  InlineEditHeaderButton,
-  PostActions,
-} from './post-actions'
+import { CopyLinkDockButton, InlineEditDockButton } from './post-actions'
 import { StickyPostHeader } from './sticky-post-header'
 
 type BlogPostInlineShellProps = {
@@ -45,10 +40,7 @@ type BlogPostInlineShellProps = {
   hasMissingMermaidCache?: boolean
   headings: MarkdownHeading[]
   articleSlot: ReactNode
-  commentsSlot: ReactNode
-  /** 桌面端右侧辅栏中的额外操作入口（如评论抽屉触发器）。 */
-  commentActionSlot?: ReactNode
-  /** 移动端底部 Dock 中的评论入口按钮。 */
+  /** 全端底部悬浮胶囊中的评论抽屉入口按钮。 */
   commentDockSlot?: ReactNode
 }
 
@@ -64,7 +56,6 @@ type InlinePhaseState =
       mermaidSvgs: MermaidSvgMap
       Loader: InlineLoaderComponent
       bodyMinHeight: number
-      bottomSpacerHeight: number
       scrollY: number
     }
 
@@ -74,9 +65,9 @@ const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffec
 /**
  * 文章公开阅读与管理员就地编辑无缝切换外壳：
  * - 非管理员访客永远停留在纯阅读分支，不下载任何编辑器分包或额外载荷；
- * - 切入编辑态采用双缓冲预挂载：在阅读态保持可见的同时完成 Tiptap 初始化、Mermaid 静态缓存挂载与 Shiki 分词预热，
- *   待首帧就绪后在同一 React 提交内原子切换，并在 `useLayoutEffect` 中绘制前同步锁住滚动位，消除白屏闪空与滚动跳变；
- * - 移动端底部 Dock 提供「目录 | 评论 | 分享」统一阅读胶囊。
+ * - 主栏（标题 + 正文）、吸顶章节栏与右侧目录栏在阅读态与就地编辑态 100% 保持同构静态，零按钮侵入；
+ * - 全部页面级操作统一收口至全端底部居中悬浮胶囊（桌面与移动同一心智），切换模式仅在悬浮层原地变形；
+ * - 切入编辑态采用双缓冲预挂载 + Mermaid/Shiki 预热 + `useLayoutEffect` 同步锁滚动位，消除白屏闪空与滚动跳变。
  */
 export function BlogPostInlineShell({
   postId,
@@ -86,8 +77,6 @@ export function BlogPostInlineShell({
   hasMissingMermaidCache = false,
   headings,
   articleSlot,
-  commentsSlot,
-  commentActionSlot,
   commentDockSlot,
 }: BlogPostInlineShellProps) {
   const { locale, t } = useI18n()
@@ -95,7 +84,6 @@ export function BlogPostInlineShell({
   const isAdmin = isAdminViewer(session.data as ViewerSessionShape | null | undefined)
   const headerRef = useRef<HTMLElement>(null)
   const articleWrapperRef = useRef<HTMLDivElement>(null)
-  const commentsWrapperRef = useRef<HTMLDivElement>(null)
   const backfilledMermaidKeyRef = useRef<string | null>(null)
   const pendingScrollRestoreRef = useRef<number | null>(null)
   const [inlineState, setInlineState] = useState<InlinePhaseState>({ phase: 'reading' })
@@ -136,7 +124,6 @@ export function BlogPostInlineShell({
   async function enterInlineEdit() {
     if (inlineState.phase === 'loading' || inlineState.phase === 'editing') return
     const measuredHeight = Math.round(articleWrapperRef.current?.getBoundingClientRect().height ?? 0)
-    const measuredCommentsHeight = Math.round(commentsWrapperRef.current?.getBoundingClientRect().height ?? 0)
     setLoadError(null)
     setInlineState({ phase: 'loading' })
     try {
@@ -169,7 +156,6 @@ export function BlogPostInlineShell({
         mermaidSvgs,
         Loader: loadedModule.InlinePostLoader,
         bodyMinHeight: measuredHeight,
-        bottomSpacerHeight: measuredCommentsHeight,
         scrollY: latestScrollY,
       })
     } catch {
@@ -193,14 +179,9 @@ export function BlogPostInlineShell({
     setInlineState({ phase: 'reading' })
   }, [])
 
-  const editButton = (
-    <InlineEditHeaderButton
-      loading={inlineState.phase === 'loading' || (inlineState.phase === 'editing' && !inlineState.ready)}
-      onClick={() => void enterInlineEdit()}
-    />
-  )
-
   const LoadedInlinePostLoader = inlineState.phase === 'editing' ? inlineState.Loader : null
+  const isEnteringEdit =
+    inlineState.phase === 'loading' || (inlineState.phase === 'editing' && !inlineState.ready)
 
   return (
     <div className="relative [overflow-anchor:none]">
@@ -209,27 +190,22 @@ export function BlogPostInlineShell({
           <Panes
             split="reading"
             side={
-              <>
-                {headings.length > 0 && (
-                  <div className="hidden md:block md:min-h-0 md:overflow-y-auto md:pb-6">
-                    <TableOfContents headings={headings} variant="sidebar" />
-                  </div>
-                )}
-                <div className={headings.length > 0 ? 'shrink-0 md:border-t md:pt-6' : 'shrink-0'}>
-                  <PostActions postId={postId} extraActions={commentActionSlot} />
+              headings.length > 0 ? (
+                <div className="hidden md:block md:min-h-0 md:overflow-y-auto md:pb-6">
+                  <TableOfContents headings={headings} variant="sidebar" />
                 </div>
-              </>
+              ) : null
             }
           >
-            <header ref={headerRef} className="mb-8 max-w-160 space-y-3 border-b border-border/60 pb-6">
-              <Button asChild variant="quiet" size="text" className="flex w-fit gap-0.5">
-                <Link href={routes.blog}>
-                  <ChevronLeftIcon className="-ml-1" aria-hidden="true" />
-                  {t.nav.writing}
-                </Link>
-              </Button>
-              <div className="flex min-h-8 flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
-                <div className="flex flex-wrap items-center gap-2">
+            <div className="max-w-160 pb-20">
+              <header ref={headerRef} className="mb-8 space-y-3 border-b border-border/60 pb-6">
+                <Button asChild variant="quiet" size="text" className="flex w-fit gap-0.5">
+                  <Link href={routes.blog}>
+                    <ChevronLeftIcon className="-ml-1" aria-hidden="true" />
+                    {t.nav.writing}
+                  </Link>
+                </Button>
+                <div className="flex min-h-8 flex-wrap items-center gap-2 text-sm text-muted-foreground">
                   <time dateTime={publishedAt}>
                     {formatDate(publishedAt, locale, 'long')}
                   </time>
@@ -244,54 +220,50 @@ export function BlogPostInlineShell({
                     </>
                   )}
                 </div>
-                <div className="shrink-0">{editButton}</div>
-              </div>
 
-              <h1 className="text-2xl font-medium leading-snug">
-                {publishedContent.title}
-              </h1>
+                <h1 className="text-2xl font-medium leading-snug">
+                  {publishedContent.title}
+                </h1>
 
-              {publishedContent.tags.length > 0 && (
-                <ul className="flex flex-wrap gap-1.5">
-                  {publishedContent.tags.map(tag => (
-                    <li key={tag}>
-                      <Badge asChild variant="secondary" className="font-normal text-muted-foreground hover:bg-accent hover:text-accent-foreground">
-                        <Link href={routes.searchWith(tag, 'posts')}>
-                          #{tag}
-                        </Link>
-                      </Badge>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {publishedContent.description && (
-                <p className="text-muted-foreground">{publishedContent.description}</p>
-              )}
-              {publishedContent.coverImage && (
-                <div className="mt-2 overflow-hidden rounded-xl border border-border bg-muted">
-                  <img
-                    src={publishedContent.coverImage}
-                    alt={publishedContent.title}
-                    className="max-h-96 w-full object-cover"
-                  />
+                {publishedContent.tags.length > 0 && (
+                  <ul className="flex flex-wrap gap-1.5">
+                    {publishedContent.tags.map(tag => (
+                      <li key={tag}>
+                        <Badge asChild variant="secondary" className="font-normal text-muted-foreground hover:bg-accent hover:text-accent-foreground">
+                          <Link href={routes.searchWith(tag, 'posts')}>
+                            #{tag}
+                          </Link>
+                        </Badge>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {publishedContent.description && (
+                  <p className="text-muted-foreground">{publishedContent.description}</p>
+                )}
+                {publishedContent.coverImage && (
+                  <div className="mt-2 overflow-hidden rounded-xl border border-border bg-muted">
+                    <img
+                      src={publishedContent.coverImage}
+                      alt={publishedContent.title}
+                      className="max-h-96 w-full object-cover"
+                    />
+                  </div>
+                )}
+                {loadError && (
+                  <p role="alert" className="text-sm text-destructive">
+                    {loadError}
+                  </p>
+                )}
+              </header>
+
+              {headings.length > 0 && (
+                <div className="mb-6 md:hidden">
+                  <TableOfContents headings={headings} variant="inline" />
                 </div>
               )}
-              {loadError && (
-                <p role="alert" className="text-sm text-destructive">
-                  {loadError}
-                </p>
-              )}
-            </header>
 
-            {headings.length > 0 && (
-              <div className="mb-6 max-w-160 md:hidden">
-                <TableOfContents headings={headings} variant="inline" />
-              </div>
-            )}
-
-            <div ref={articleWrapperRef}>{articleSlot}</div>
-            <div ref={commentsWrapperRef} className="flow-root">
-              {commentsSlot}
+              <div ref={articleWrapperRef}>{articleSlot}</div>
             </div>
           </Panes>
 
@@ -299,15 +271,19 @@ export function BlogPostInlineShell({
             title={publishedContent.title}
             headings={headings}
             sentinelRef={headerRef}
-            actions={editButton}
           />
 
-          <MobileDock label={t.blog.pageDockLabel}>
+          <MobileDock
+            label={t.blog.pageDockLabel}
+            visibility="all"
+            hideOnScrollDown="mobile"
+            subtle
+          >
             {commentDockSlot}
             {commentDockSlot && <MobileDockDivider />}
             <CopyLinkDockButton />
             <InlineEditDockButton
-              loading={inlineState.phase === 'loading' || (inlineState.phase === 'editing' && !inlineState.ready)}
+              loading={isEnteringEdit}
               onClick={() => void enterInlineEdit()}
             />
           </MobileDock>
@@ -332,11 +308,6 @@ export function BlogPostInlineShell({
             showDiffGutter={showDiffGutter}
             initialBodyMinHeight={inlineState.bodyMinHeight}
             initialScrollY={inlineState.scrollY}
-            footerSlot={
-              inlineState.bottomSpacerHeight > 0 ? (
-                <div aria-hidden="true" style={{ height: `${inlineState.bottomSpacerHeight}px` }} />
-              ) : undefined
-            }
             onEditorReady={handleEditorReady}
             onExitInline={handleExitInline}
           />

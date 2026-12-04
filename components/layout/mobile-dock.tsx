@@ -1,6 +1,7 @@
 'use client'
 
 import {
+  forwardRef,
   type ButtonHTMLAttributes,
   type ReactNode,
   useEffect,
@@ -14,14 +15,18 @@ type MobileDockProps = {
   /** Dock 无障碍导航标签。 */
   label: string
   children: ReactNode
+  /** 展示断点：`mobile` 仅窄屏显示（默认），`all` 为桌面端与移动端全端统一悬浮胶囊。 */
+  visibility?: 'mobile' | 'all'
   /** 显式隐藏（如某个业务抽屉已展开或当前无需 Dock）。 */
   hidden?: boolean
-  /** 向下滚动阅读时自动收起，向上滚动或回到顶部时重新出现。 */
-  hideOnScrollDown?: boolean
+  /** 向下滚动阅读时自动收起，向上滚动、回到顶部或滚至文末时重新出现；`'mobile'` 表示仅在窄屏生效。 */
+  hideOnScrollDown?: boolean | 'mobile'
   /** 页面内表单控件聚焦（软键盘可能弹出）时隐藏，避免遮挡输入。 */
   hideOnInputFocus?: boolean
   /** 任意 Dialog / Sheet 打开时自动退避。 */
   hideWhenDialogOpen?: boolean
+  /** 桌面端静置时柔和降透明度，悬停或聚焦即恢复清晰（适合阅读态防抢戏）。 */
+  subtle?: boolean
   className?: string
 }
 
@@ -57,16 +62,18 @@ function subscribeDialogState(onChange: () => void): () => void {
 }
 
 /**
- * 移动端（`< md`）底部居中悬浮玻璃胶囊 Dock 容器。
- * 仅作布局原语，由具体页面按需挂载页面级高频操作（目录、评论、编辑、版本等）。
+ * 底部居中悬浮玻璃胶囊 Dock 容器（支持仅移动端或全端统一悬浮模式）。
+ * 仅作布局原语，由具体页面按需挂载页面级高频操作（评论、分享、编辑、插入、历史、上传等）。
  */
 export function MobileDock({
   label,
   children,
+  visibility = 'mobile',
   hidden = false,
   hideOnScrollDown = true,
   hideOnInputFocus = true,
   hideWhenDialogOpen = true,
+  subtle = false,
   className,
 }: MobileDockProps) {
   const [scrollHidden, setScrollHidden] = useState(false)
@@ -82,10 +89,21 @@ export function MobileDock({
   useEffect(() => {
     if (!hideOnScrollDown) return
 
+    const isMobileViewport = () =>
+      typeof window.matchMedia === 'function'
+        ? window.matchMedia('(max-width: 52.499rem)').matches
+        : window.innerWidth < 840
+
     lastYRef.current = window.scrollY
     const handleScroll = () => {
+      if (hideOnScrollDown === 'mobile' && !isMobileViewport()) {
+        setScrollHidden(false)
+        lastYRef.current = window.scrollY
+        return
+      }
       const y = window.scrollY
-      if (y < 48) {
+      const nearBottom = window.innerHeight + y >= document.documentElement.scrollHeight - 72
+      if (y < 48 || nearBottom) {
         setScrollHidden(false)
         lastYRef.current = y
         return
@@ -124,7 +142,7 @@ export function MobileDock({
 
   const suppressed =
     hidden ||
-    (hideOnScrollDown && scrollHidden) ||
+    (Boolean(hideOnScrollDown) && scrollHidden) ||
     (hideOnInputFocus && focusHidden) ||
     (hideWhenDialogOpen && dialogOpen)
 
@@ -133,14 +151,16 @@ export function MobileDock({
       data-mobile-dock=""
       aria-hidden={suppressed || undefined}
       className={cn(
-        'pointer-events-none fixed inset-x-0 bottom-4 z-30 flex justify-center px-3 transition-all duration-200 md:hidden',
+        'pointer-events-none fixed inset-x-0 bottom-4 z-30 flex justify-center px-3 transition-all duration-200',
+        visibility === 'mobile' ? 'md:hidden' : 'md:bottom-5',
         suppressed ? 'translate-y-4 opacity-0' : 'translate-y-0 opacity-100',
       )}
     >
       <nav
         aria-label={label}
         className={cn(
-          'inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full border border-border bg-popover/90 p-1 shadow-lg backdrop-blur-md [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+          'inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full border border-border bg-popover/90 p-1 shadow-lg backdrop-blur-md transition-opacity duration-200 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+          subtle && 'md:opacity-80 md:hover:opacity-100 md:focus-within:opacity-100',
           suppressed ? 'pointer-events-none' : 'pointer-events-auto',
           className,
         )}
@@ -154,29 +174,44 @@ export function MobileDock({
 type MobileDockButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> & {
   icon: ReactNode
   label: string
+  /** 可选的简短展示文字，省略时直接显示 `label`；无障碍 `aria-label` 始终取 `label`。 */
+  displayLabel?: string
   badge?: number | string
   tone?: 'default' | 'primary' | 'active'
   /** 仅显示图标与角标（用 `aria-label` 暴露文本）。 */
   iconOnly?: boolean
+  /** 窄屏（`< sm`）仅展示图标，宽屏（`>= sm`）同时展示文字标签。 */
+  responsiveLabel?: boolean
 }
 
-export function MobileDockButton({
-  icon,
-  label,
-  badge,
-  tone = 'default',
-  iconOnly = false,
-  type = 'button',
-  className,
-  ...props
-}: MobileDockButtonProps) {
+export const MobileDockButton = forwardRef<HTMLButtonElement, MobileDockButtonProps>(function MobileDockButton(
+  {
+    icon,
+    label,
+    displayLabel,
+    badge,
+    tone = 'default',
+    iconOnly = false,
+    responsiveLabel = false,
+    type = 'button',
+    className,
+    ...props
+  },
+  ref,
+) {
+  const visibleText = displayLabel ?? label
   return (
     <button
+      ref={ref}
       type={type}
       aria-label={label}
       className={cn(
-        'inline-flex min-h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors select-none outline-offset-2 outline-ring focus-visible:outline-2 disabled:pointer-events-none disabled:opacity-50',
-        iconOnly ? 'min-w-10 px-2.5' : 'px-3',
+        'inline-flex min-h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors select-none outline-offset-2 outline-ring focus-visible:outline-2 disabled:pointer-events-none disabled:opacity-50 md:min-h-9',
+        iconOnly
+          ? 'min-w-10 px-2.5 md:min-w-9 md:px-2'
+          : responsiveLabel
+            ? 'min-w-10 px-2.5 sm:px-3 md:min-w-9'
+            : 'px-3',
         tone === 'primary' &&
           'bg-primary text-primary-foreground hover:bg-primary/90',
         tone === 'active' && 'bg-accent text-accent-foreground',
@@ -189,7 +224,11 @@ export function MobileDockButton({
       <span aria-hidden="true" className="inline-flex shrink-0 items-center [&>svg]:size-4">
         {icon}
       </span>
-      {!iconOnly && <span>{label}</span>}
+      {!iconOnly && (
+        <span className={responsiveLabel ? 'hidden sm:inline' : undefined}>
+          {visibleText}
+        </span>
+      )}
       {badge !== undefined && badge !== '' && (
         <span
           className={cn(
@@ -204,8 +243,8 @@ export function MobileDockButton({
       )}
     </button>
   )
-}
+})
 
-export function MobileDockDivider() {
-  return <span aria-hidden="true" className="mx-0.5 h-4 w-px shrink-0 bg-border" />
+export function MobileDockDivider({ className }: { className?: string }) {
+  return <span aria-hidden="true" className={cn('mx-0.5 h-4 w-px shrink-0 bg-border', className)} />
 }

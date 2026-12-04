@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { CheckIcon, LinkIcon, PenLineIcon, PencilIcon } from 'lucide-react'
-import { MobileDockButton } from '@/components/layout/mobile-dock'
+import { MobileDockButton, MobileDockDivider } from '@/components/layout/mobile-dock'
 import { Button } from '@/components/ui/button'
 import { TextMorph } from '@/components/motion/text-morph'
 import { useI18n } from '@/lib/i18n'
@@ -97,7 +97,7 @@ export function InlineEditHeaderButton({
 }
 
 /**
- * 移动端底部 Dock 中的管理员就地编辑快捷键：普通访客不渲染。
+ * 底部悬浮胶囊中的管理员就地编辑入口（全端统一）：普通访客完全不渲染，不留多余分隔线。
  */
 export function InlineEditDockButton({
   loading,
@@ -112,13 +112,18 @@ export function InlineEditDockButton({
   if (!isAdmin) return null
 
   return (
-    <MobileDockButton
-      icon={<PenLineIcon />}
-      label={loading ? t.editor.loadingInlineEditor : t.editor.editInline}
-      iconOnly
-      disabled={loading}
-      onClick={onClick}
-    />
+    <>
+      <MobileDockDivider />
+      <MobileDockButton
+        icon={<PenLineIcon />}
+        label={loading ? t.editor.loadingInlineEditor : t.editor.editInline}
+        displayLabel={loading ? t.editor.loadingInlineEditor : t.editor.editInlineShort}
+        responsiveLabel
+        disabled={loading}
+        aria-busy={loading}
+        onClick={onClick}
+      />
+    </>
   )
 }
 

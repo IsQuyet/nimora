@@ -39,7 +39,7 @@ test('普通 GitHub 用户评论（默认仅本人与作者可见）到管理员
   await expect(page.getByRole('button', { name: 'Admin menu', exact: true })).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'Edit this post', exact: true })).toHaveCount(0)
 
-  await page.getByRole('button', { name: 'View & comment', exact: true }).click()
+  await page.getByRole('button', { name: 'Comments', exact: true }).click()
   const commentsSection = page.getByRole('region', { name: 'Comments' })
   await commentsSection.getByPlaceholder('Write a comment in plain text…').fill('这是一条仅作者和本人可见的评论 **raw**')
   await commentsSection.getByRole('button', { name: 'Post comment', exact: true }).click()
@@ -56,7 +56,7 @@ test('普通 GitHub 用户评论（默认仅本人与作者可见）到管理员
   await expect(guestPage.getByRole('navigation', { name: 'Settings sections' })).toHaveCount(0)
 
   await guestPage.goto(`${runtime.origin}${postPath}`)
-  await guestPage.getByRole('button', { name: 'View & comment', exact: true }).click()
+  await guestPage.getByRole('button', { name: 'Comments', exact: true }).click()
   const guestComments = guestPage.getByRole('region', { name: 'Comments' })
   await expect(guestComments.getByText('这是一条仅作者和本人可见的评论 **raw**')).toHaveCount(0)
   await expect(guestComments.getByText('No curated comments yet.')).toBeVisible()
@@ -68,12 +68,12 @@ test('普通 GitHub 用户评论（默认仅本人与作者可见）到管理员
   await signIn(adminPage, runtime.origin)
 
   await adminPage.goto(`${runtime.origin}/admin/comments`)
-  await expect(adminPage.getByText('这是一条仅作者和本人可见的评论 **raw**')).toBeVisible()
+  await expect(adminPage.getByRole('main').getByText('这是一条仅作者和本人可见的评论 **raw**')).toBeVisible()
   await adminPage.getByRole('button', { name: 'Publish', exact: true }).click()
   await expect(adminPage.getByText('Comment curated and published.')).toBeVisible()
 
   await adminPage.goto(`${runtime.origin}${postPath}`)
-  await adminPage.getByRole('button', { name: 'View & comment', exact: true }).click()
+  await adminPage.getByRole('button', { name: 'Comments', exact: true }).click()
   const adminComments = adminPage.getByRole('region', { name: 'Comments' })
   await adminComments.getByRole('button', { name: 'Reply', exact: true }).first().click()
   await adminComments.getByPlaceholder(/Reply to @/).fill('Admin level-2 reply')
@@ -89,7 +89,7 @@ test('普通 GitHub 用户评论（默认仅本人与作者可见）到管理员
 
   // 匿名访客刷新文章页并打开评论抽屉后现在可见已精选评论与作者两级扁平回复
   await guestPage.reload()
-  await guestPage.getByRole('button', { name: 'View & comment', exact: true }).click()
+  await guestPage.getByRole('button', { name: 'Comments', exact: true }).click()
   await expect(guestPage.getByText('这是一条仅作者和本人可见的评论 **raw**')).toBeVisible()
   await expect(guestPage.getByText('Admin level-2 reply')).toBeVisible()
   await expect(guestPage.getByText('Nested follow-up flattened')).toBeVisible()
@@ -98,7 +98,8 @@ test('普通 GitHub 用户评论（默认仅本人与作者可见）到管理员
 
   // 4. 管理员在 Settings -> Agent 配置公开模型并开启免登录公开 AI 断路器，匿名与已登录访客均可免门禁打开 AI 抽屉
   await adminPage.goto(`${runtime.origin}/admin/settings/agent`)
-  await adminPage.locator('#official-key-openai').fill('sk-e2e-public-placeholder')
+  await expect(adminPage.getByRole('heading', { level: 1 })).toBeVisible()
+  await adminPage.getByRole('main').locator('#official-key-openai').fill('sk-e2e-public-placeholder')
   await adminPage.getByRole('button', { name: 'Save', exact: true }).first().click()
   await expect(adminPage.getByText('Saved OpenAI.')).toBeVisible()
 
@@ -127,7 +128,7 @@ test('普通 GitHub 用户评论（默认仅本人与作者可见）到管理员
   await anonContext.close()
 
   await page.reload()
-  await page.getByRole('button', { name: 'View & comment', exact: true }).click()
+  await page.getByRole('button', { name: 'Comments', exact: true }).click()
   await expect(commentsSection.getByText('Nested follow-up flattened')).toBeVisible()
   await page.keyboard.press('Escape')
 
@@ -143,10 +144,10 @@ test('普通 GitHub 用户评论（默认仅本人与作者可见）到管理员
   await page.getByRole('combobox', { name: 'Language', exact: true }).click()
   await page.getByRole('option', { name: '简体中文', exact: true }).click()
   await page.keyboard.press('Escape')
-  await page.getByRole('button', { name: '查看与发表评论', exact: true }).click()
+  await page.getByRole('button', { name: '评论', exact: true }).click()
   await expect(page.getByRole('heading', { name: '评论' })).toBeVisible()
   await expect(page.getByRole('button', { name: '发表评论', exact: true })).toBeVisible()
   await page.reload()
-  await page.getByRole('button', { name: '查看与发表评论', exact: true }).click()
+  await page.getByRole('button', { name: '评论', exact: true }).click()
   await expect(page.getByRole('heading', { name: '评论' })).toBeVisible()
 })

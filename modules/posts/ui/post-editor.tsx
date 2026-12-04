@@ -15,6 +15,7 @@ import {
   ExternalLinkIcon,
   HistoryIcon,
   Loader2Icon,
+  MoreHorizontalIcon,
   PencilIcon,
   PlusIcon,
   RefreshCwIcon,
@@ -40,6 +41,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { MagneticButton } from '@/components/motion/magnetic-button'
 import { MobileDock, MobileDockButton, MobileDockDivider } from '@/components/layout/mobile-dock'
 import { Panes } from '@/components/layout/panes'
@@ -90,7 +98,6 @@ export type PostEditorProps = {
 
 const transport: WritingTransport = { read: readDraftAction, write: writeDraftAction, inspect: inspectDraftOperationAction }
 const LINK_BUTTON = { variant: 'link', size: 'text' } as const
-const QUIET_BUTTON = { variant: 'quiet', size: 'text' } as const
 
 // 目录提取需解析标题结构，连续输入期间防抖延后重算以保持键入流畅。
 const HEADINGS_SETTLE_MS = 200
@@ -355,6 +362,23 @@ export function PostEditor({
     pendingMermaidSyncRef.current = syncTask
   }, [lastConfirmed, router, snapshot.postId])
   const confirmedCurrent = lastConfirmed && samePostContent(content, lastConfirmed.content)
+  const confirmedLabel = confirmedCurrent
+    ? lastConfirmed.via === 'receipt'
+      ? lastConfirmed.intent === 'publish'
+        ? t.posts.confirmedReceiptPublish
+        : t.posts.confirmedReceiptSave
+      : lastConfirmed.intent === 'publish'
+        ? t.posts.confirmedPublished
+        : t.posts.confirmedSaved
+    : null
+  const localStatusLabel =
+    snapshot.localStatus === 'saved'
+      ? t.posts.localSaved
+      : snapshot.localStatus === 'saving'
+        ? t.posts.localSaving
+        : snapshot.localStatus === 'failed'
+          ? t.posts.localFailed
+          : t.posts.localIdle
   const errorMessage = feedback && (feedback.status === 'error' || feedback.status === 'invalid') ? feedback.message : null
   const serverLabel = {
     idle: t.posts.statusIdle,
@@ -475,64 +499,60 @@ export function PostEditor({
         <Panes
           split="reading"
           side={
-            <>
-              {headings.length > 0 && (
+            isInline ? (
+              headings.length > 0 ? (
                 <div className="hidden md:block md:min-h-0 md:overflow-y-auto md:pb-6">
                   <TableOfContents headings={headings} variant="sidebar" />
                 </div>
-              )}
-              <div className={headings.length > 0 ? 'shrink-0 space-y-5 md:border-t md:pt-6' : 'shrink-0 space-y-5'}>
-                {sidebarToolbar}
-                <div className="flex flex-wrap items-center gap-2">
-                  <MagneticButton
-                    type="button"
-                    variant="default"
-                    disabled={blocked}
-                    aria-busy={snapshot.manualBusy}
-                    onClick={() => setUploadDialogOpen(true)}
-                  >
-                    {snapshot.manualBusy ? <Loader2Icon className="animate-spin" /> : <CloudUploadIcon />}
-                    {snapshot.manualBusy ? t.editor.uploadingBtn : t.editor.uploadBtn}
-                  </MagneticButton>
-                </div>
-                <div className="space-y-3">
-                  <div aria-label={t.posts.savingStatusLabel} aria-live="polite" className="space-y-1 text-sm text-muted-foreground">
-                    <p>{snapshot.localStatus === 'saved' ? t.posts.localSaved : snapshot.localStatus === 'saving' ? t.posts.localSaving : snapshot.localStatus === 'failed' ? t.posts.localFailed : t.posts.localIdle}</p>
-                    <p>{serverLabel}</p>
-                    {confirmedCurrent && <p role="status">{lastConfirmed.via === 'receipt'
-                      ? lastConfirmed.intent === 'publish' ? t.posts.confirmedReceiptPublish : t.posts.confirmedReceiptSave
-                      : lastConfirmed.intent === 'publish' ? t.posts.confirmedPublished : t.posts.confirmedSaved}</p>}
-                  </div>
-                  {(errorMessage || snapshot.localError) && <p role="alert" className="text-sm text-destructive">{errorMessage}{errorMessage && snapshot.localError ? ' ' : ''}{snapshot.localError}</p>}
-                  {snapshot.signInRequired && <a href={routes.admin.login} target="_blank" rel="noopener noreferrer" className="block w-fit text-sm underline underline-offset-4">{t.posts.signInNewTab}</a>}
-                  {snapshot.serverStatus === 'error' && !pending && (
-                    <Button type="button" {...LINK_BUTTON} className="flex" onClick={() => { void session.checkServer() }}>
-                      <RefreshCwIcon />
-                      {t.posts.checkServerDraft}
-                    </Button>
-                  )}
-                  {snapshot.localStatus === 'failed' && (
-                    <Button type="button" {...LINK_BUTTON} className="flex" onClick={() => { void session.retryLocal() }}>
-                      <RotateCcwIcon />
-                      {t.posts.retryLocalRecovery}
-                    </Button>
-                  )}
-                </div>
-                {isInline && (
-                  <div className="flex flex-wrap gap-x-6 gap-y-3 border-t pt-5 md:flex-col md:items-start">
-                    <Button asChild {...QUIET_BUTTON}>
-                      <Link href={routes.admin.post(snapshot.postId)}>
-                        <ExternalLinkIcon />
-                        {t.editor.openAdminWorkspace}
-                      </Link>
-                    </Button>
+              ) : null
+            ) : (
+              <>
+                {headings.length > 0 && (
+                  <div className="hidden md:block md:min-h-0 md:overflow-y-auto md:pb-6">
+                    <TableOfContents headings={headings} variant="sidebar" />
                   </div>
                 )}
-              </div>
-            </>
+                <div className={headings.length > 0 ? 'shrink-0 space-y-5 md:border-t md:pt-6' : 'shrink-0 space-y-5'}>
+                  {sidebarToolbar}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <MagneticButton
+                      type="button"
+                      variant="default"
+                      disabled={blocked}
+                      aria-busy={snapshot.manualBusy}
+                      onClick={() => setUploadDialogOpen(true)}
+                    >
+                      {snapshot.manualBusy ? <Loader2Icon className="animate-spin" /> : <CloudUploadIcon />}
+                      {snapshot.manualBusy ? t.editor.uploadingBtn : t.editor.uploadBtn}
+                    </MagneticButton>
+                  </div>
+                  <div className="space-y-3">
+                    <div aria-label={t.posts.savingStatusLabel} aria-live="polite" className="space-y-1 text-sm text-muted-foreground">
+                      <p>{localStatusLabel}</p>
+                      <p>{serverLabel}</p>
+                      {confirmedLabel && <p role="status">{confirmedLabel}</p>}
+                    </div>
+                    {(errorMessage || snapshot.localError) && <p role="alert" className="text-sm text-destructive">{errorMessage}{errorMessage && snapshot.localError ? ' ' : ''}{snapshot.localError}</p>}
+                    {snapshot.signInRequired && <a href={routes.admin.login} target="_blank" rel="noopener noreferrer" className="block w-fit text-sm underline underline-offset-4">{t.posts.signInNewTab}</a>}
+                    {snapshot.serverStatus === 'error' && !pending && (
+                      <Button type="button" {...LINK_BUTTON} className="flex" onClick={() => { void session.checkServer() }}>
+                        <RefreshCwIcon />
+                        {t.posts.checkServerDraft}
+                      </Button>
+                    )}
+                    {snapshot.localStatus === 'failed' && (
+                      <Button type="button" {...LINK_BUTTON} className="flex" onClick={() => { void session.retryLocal() }}>
+                        <RotateCcwIcon />
+                        {t.posts.retryLocalRecovery}
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </>
+            )
           }
         >
-          <div className={cn('max-w-160', !isInline && 'space-y-6')}>
+          <div className={cn('max-w-160', isInline ? 'pb-20' : 'space-y-6')}>
             {!isInline && (
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <Button asChild variant="quiet" size="text" className="flex w-fit gap-0.5">
@@ -640,7 +660,7 @@ export function PostEditor({
                     </Badge>
                   )}
                 </div>
-                {headerActionControls}
+                {!isInline && headerActionControls}
               </div>
 
               <h1 className="flow-root text-2xl leading-snug font-medium">
@@ -748,7 +768,7 @@ export function PostEditor({
         title={content.title}
         headings={headings}
         sentinelRef={headerRef}
-        actions={headerActionControls}
+        actions={isInline ? undefined : headerActionControls}
       />
 
       <PostMetadataDialog
@@ -765,37 +785,163 @@ export function PostEditor({
         prepareInsertion={() => markdownEditorRef.current?.prepareImageInsertion() ?? null}
       />
 
-      <MobileDock
-        label={t.posts.editorDockLabel}
-        hideOnInputFocus={false}
-        hideOnScrollDown={false}
-      >
-        <MobileDockButton
-          icon={<PlusIcon />}
-          label={t.posts.quickInsertBtn}
-          onClick={event => markdownEditorRef.current?.toggleInsertMenu(event.currentTarget)}
-        />
-        <MobileDockButton
-          icon={copiedMarkdown ? <CheckIcon /> : <CopyIcon />}
-          label={copiedMarkdown ? t.editor.copiedMarkdown : t.editor.copyMarkdown}
-          onClick={() => void handleCopyMarkdown()}
-        />
-        <MobileDockButton
-          icon={<HistoryIcon />}
-          label={t.posts.openRevisionsDrawer}
-          badge={historyBadgeCount > 0 ? historyBadgeCount : undefined}
-          onClick={() => setVersionsDrawerOpen(true)}
-        />
-        <MobileDockDivider />
-        <MobileDockButton
-          type="button"
-          tone="primary"
-          disabled={blocked}
-          icon={snapshot.manualBusy ? <Loader2Icon className="animate-spin" /> : <CloudUploadIcon />}
-          label={t.posts.quickUploadBtn}
-          onClick={() => setUploadDialogOpen(true)}
-        />
-      </MobileDock>
+      {isInline ? (
+        <MobileDock
+          label={t.posts.editorDockLabel}
+          visibility="all"
+          hideOnInputFocus={false}
+          hideOnScrollDown={false}
+        >
+          <div
+            role="toolbar"
+            aria-label={t.editor.toolbarLabel}
+            className="inline-flex items-center gap-0.5"
+          >
+            <MobileDockButton
+              icon={<PlusIcon />}
+              label={t.posts.quickInsertBtn}
+              responsiveLabel
+              onClick={event => markdownEditorRef.current?.toggleInsertMenu(event.currentTarget)}
+            />
+            <MobileDockButton
+              icon={<SlidersHorizontalIcon />}
+              label={t.posts.metadataToggle}
+              responsiveLabel
+              aria-pressed={metadataDialogOpen}
+              onClick={() => setMetadataDialogOpen(true)}
+            />
+            <MobileDockButton
+              icon={<HistoryIcon />}
+              label={t.posts.versionsDrawerBtn}
+              displayLabel={t.posts.openRevisionsDrawer}
+              responsiveLabel
+              aria-pressed={versionsDrawerOpen}
+              badge={historyBadgeCount > 0 ? historyBadgeCount : undefined}
+              onClick={() => setVersionsDrawerOpen(true)}
+            />
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <MobileDockButton
+                  icon={<MoreHorizontalIcon />}
+                  label={t.editor.moreActions}
+                  iconOnly
+                />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent side="top" align="center" sideOffset={10} className="w-52">
+                <DropdownMenuItem onSelect={() => void handleCopyMarkdown()}>
+                  {copiedMarkdown ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
+                  <span>{copiedMarkdown ? t.editor.copiedMarkdown : t.editor.copyMarkdown}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link href={routes.admin.post(snapshot.postId)}>
+                    <ExternalLinkIcon aria-hidden="true" />
+                    <span>{t.editor.openAdminWorkspace}</span>
+                  </Link>
+                </DropdownMenuItem>
+                {(snapshot.signInRequired ||
+                  (snapshot.serverStatus === 'error' && !pending) ||
+                  snapshot.localStatus === 'failed') && <DropdownMenuSeparator />}
+                {snapshot.serverStatus === 'error' && !pending && (
+                  <DropdownMenuItem onSelect={() => { void session.checkServer() }}>
+                    <RefreshCwIcon aria-hidden="true" />
+                    <span>{t.posts.checkServerDraft}</span>
+                  </DropdownMenuItem>
+                )}
+                {snapshot.localStatus === 'failed' && (
+                  <DropdownMenuItem onSelect={() => { void session.retryLocal() }}>
+                    <RotateCcwIcon aria-hidden="true" />
+                    <span>{t.posts.retryLocalRecovery}</span>
+                  </DropdownMenuItem>
+                )}
+                {snapshot.signInRequired && (
+                  <DropdownMenuItem asChild>
+                    <a href={routes.admin.login} target="_blank" rel="noopener noreferrer">
+                      <ExternalLinkIcon aria-hidden="true" />
+                      <span>{t.posts.signInNewTab}</span>
+                    </a>
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+          <MobileDockDivider className="hidden md:block" />
+          <button
+            type="button"
+            aria-label={t.posts.savingStatusLabel}
+            title={`${localStatusLabel} · ${serverLabel}`}
+            onClick={() => setVersionsDrawerOpen(true)}
+            className="hidden min-h-9 max-w-44 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-xs text-muted-foreground transition-colors outline-offset-2 outline-ring hover:bg-accent hover:text-foreground focus-visible:outline-2 md:inline-flex"
+          >
+            <span
+              aria-hidden="true"
+              className={cn(
+                'size-1.5 shrink-0 rounded-full',
+                errorMessage || snapshot.localError || snapshot.serverStatus === 'conflict' || snapshot.serverStatus === 'missing'
+                  ? 'bg-destructive'
+                  : snapshot.manualBusy || snapshot.localStatus === 'saving' || snapshot.serverStatus === 'saving'
+                    ? 'animate-pulse bg-primary'
+                    : confirmedLabel || snapshot.serverStatus === 'saved'
+                      ? 'bg-primary'
+                      : 'bg-muted-foreground/70',
+              )}
+            />
+            <span role={confirmedLabel ? 'status' : undefined} className="truncate">
+              {confirmedLabel ?? (errorMessage || snapshot.localError ? (errorMessage ?? snapshot.localError) : serverLabel)}
+            </span>
+          </button>
+          <MobileDockDivider />
+          <MobileDockButton
+            type="button"
+            tone="primary"
+            disabled={blocked}
+            aria-busy={snapshot.manualBusy}
+            icon={snapshot.manualBusy ? <Loader2Icon className="animate-spin" /> : <CloudUploadIcon />}
+            label={snapshot.manualBusy ? t.editor.uploadingBtn : t.editor.uploadBtn}
+            onClick={() => setUploadDialogOpen(true)}
+          />
+          {onExitInline && (
+            <MobileDockButton
+              icon={<ArrowLeftIcon />}
+              label={t.editor.exitInline}
+              displayLabel={t.editor.exitInlineShort}
+              responsiveLabel
+              onClick={() => void handleRequestExitInline()}
+            />
+          )}
+        </MobileDock>
+      ) : (
+        <MobileDock
+          label={t.posts.editorDockLabel}
+          hideOnInputFocus={false}
+          hideOnScrollDown={false}
+        >
+          <MobileDockButton
+            icon={<PlusIcon />}
+            label={t.posts.quickInsertBtn}
+            onClick={event => markdownEditorRef.current?.toggleInsertMenu(event.currentTarget)}
+          />
+          <MobileDockButton
+            icon={copiedMarkdown ? <CheckIcon /> : <CopyIcon />}
+            label={copiedMarkdown ? t.editor.copiedMarkdown : t.editor.copyMarkdown}
+            onClick={() => void handleCopyMarkdown()}
+          />
+          <MobileDockButton
+            icon={<HistoryIcon />}
+            label={t.posts.openRevisionsDrawer}
+            badge={historyBadgeCount > 0 ? historyBadgeCount : undefined}
+            onClick={() => setVersionsDrawerOpen(true)}
+          />
+          <MobileDockDivider />
+          <MobileDockButton
+            type="button"
+            tone="primary"
+            disabled={blocked}
+            icon={snapshot.manualBusy ? <Loader2Icon className="animate-spin" /> : <CloudUploadIcon />}
+            label={t.posts.quickUploadBtn}
+            onClick={() => setUploadDialogOpen(true)}
+          />
+        </MobileDock>
+      )}
 
       <Dialog open={uploadDialogOpen} onOpenChange={setUploadDialogOpen}>
         <DialogContent className="sm:max-w-sm">

@@ -7,8 +7,6 @@ import {
   PostCommentsDockTrigger,
   PostCommentsDrawer,
   PostCommentsProvider,
-  PostCommentsSidebarTrigger,
-  PostCommentsSummaryBar,
 } from '@/modules/comments/ui/post-comments'
 import { MarkdownContent } from '@/modules/markdown/server/content'
 import { extractMarkdownHeadings } from '@/modules/markdown/headings'
@@ -78,9 +76,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
                 <MarkdownContent source={post.body} mermaidSvgs={mermaidSvgs} />
               </MarkdownProse>
             }
-            commentActionSlot={<PostCommentsSidebarTrigger />}
             commentDockSlot={<PostCommentsDockTrigger />}
-            commentsSlot={<PostCommentsSummaryBar />}
           />
           <PostCommentsDrawer />
         </PostCommentsProvider>
