@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { HomeIcon } from 'lucide-react'
+import { NimoraBrandIcon } from '@/components/icons/brand-icons'
 import { Focus } from '@/components/layout/canvas'
 import { PageHeader } from '@/components/layout/page-header'
 import { MagneticButton } from '@/components/motion/magnetic-button'
@@ -62,6 +63,9 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
     return (
       <Focus>
         <main>
+          <div className="mb-4">
+            <NimoraBrandIcon className="size-8 text-foreground" />
+          </div>
           <PageHeader
             title={t.admin.memberTitle}
             description={
@@ -87,6 +91,9 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   return (
     <Focus>
       <main>
+        <div className="mb-4">
+          <NimoraBrandIcon className="size-8 text-foreground" />
+        </div>
         <PageHeader
           title={t.authUi.signInTitle}
           description={<p>{t.authUi.signInDesc}</p>}
