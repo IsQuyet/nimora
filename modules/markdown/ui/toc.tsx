@@ -1,6 +1,6 @@
 'use client'
 
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ChevronDownIcon } from 'lucide-react'
 import {
   Sheet,
@@ -107,6 +107,8 @@ export function HeadingList({
 
 export const HEADINGS_LAYOUT_EVENT = 'nimora:headings-layout'
 
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect
+
 /** 监听页面滚动并返回当前视口激活的标题 id，可供侧边目录与单行吸顶条共用。 */
 export function useActiveHeadingId(
   headings: MarkdownHeading[],
@@ -117,7 +119,7 @@ export function useActiveHeadingId(
     fallbackToFirst ? (headings[0]?.id ?? null) : null,
   )
 
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (headings.length === 0) return
 
     let frame = 0
@@ -135,14 +137,14 @@ export function useActiveHeadingId(
     window.addEventListener('scroll', schedule, { passive: true })
     window.addEventListener('resize', schedule, { passive: true })
     window.addEventListener('hashchange', schedule)
-    window.addEventListener(HEADINGS_LAYOUT_EVENT, schedule)
+    window.addEventListener(HEADINGS_LAYOUT_EVENT, sync)
 
     return () => {
       if (frame !== 0) window.cancelAnimationFrame(frame)
       window.removeEventListener('scroll', schedule)
       window.removeEventListener('resize', schedule)
       window.removeEventListener('hashchange', schedule)
-      window.removeEventListener(HEADINGS_LAYOUT_EVENT, schedule)
+      window.removeEventListener(HEADINGS_LAYOUT_EVENT, sync)
     }
   }, [fallbackToFirst, headings])
 

@@ -703,10 +703,15 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
 
   useEffect(() => {
     editorRef.current = editor
-    if (editor && !editor.isDestroyed && reportedReadyEditorRef.current !== editor) {
+    if (!editor || editor.isDestroyed || reportedReadyEditorRef.current === editor) return
+    // 等待一帧让 @tiptap/react EditorContent 完成全部 ReactNodeView 门户挂载后再通知就绪，
+    // 避免双缓冲切换在代码块/提示块顶栏尚未入树时提前揭幕造成瞬时高度回缩。
+    const frame = window.requestAnimationFrame(() => {
+      if (isUnmountedRef.current || editor.isDestroyed || reportedReadyEditorRef.current === editor) return
       reportedReadyEditorRef.current = editor
       onReadyRef.current?.()
-    }
+    })
+    return () => window.cancelAnimationFrame(frame)
   }, [editor])
 
   const resolveManualInsertPosition = useCallback((anchorEl?: HTMLElement | null) => {

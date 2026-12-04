@@ -21,7 +21,7 @@ import { authClient } from '@/modules/auth/client'
 import { isAdminViewer, type ViewerSessionShape } from '@/modules/auth/model'
 import type { MarkdownHeading } from '@/modules/markdown/headings'
 import type { MermaidSvgMap } from '@/modules/markdown/mermaid-static'
-import { TableOfContents } from '@/modules/markdown/ui/toc'
+import { HEADINGS_LAYOUT_EVENT, TableOfContents } from '@/modules/markdown/ui/toc'
 import type { DraftPost, PostContent } from '../model'
 import {
   readDraftAction,
@@ -64,10 +64,12 @@ type InlinePhaseState =
       mermaidSvgs: MermaidSvgMap
       Loader: InlineLoaderComponent
       bodyMinHeight: number
+      bottomSpacerHeight: number
       scrollY: number
     }
 
 const SHIKI_WARMUP_TIMEOUT_MS = 350
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect
 
 /**
  * 文章公开阅读与管理员就地编辑无缝切换外壳：
@@ -93,6 +95,7 @@ export function BlogPostInlineShell({
   const isAdmin = isAdminViewer(session.data as ViewerSessionShape | null | undefined)
   const headerRef = useRef<HTMLElement>(null)
   const articleWrapperRef = useRef<HTMLDivElement>(null)
+  const commentsWrapperRef = useRef<HTMLDivElement>(null)
   const backfilledMermaidKeyRef = useRef<string | null>(null)
   const pendingScrollRestoreRef = useRef<number | null>(null)
   const [inlineState, setInlineState] = useState<InlinePhaseState>({ phase: 'reading' })
@@ -100,14 +103,15 @@ export function BlogPostInlineShell({
 
   const isEditingVisible = inlineState.phase === 'editing' && inlineState.ready
 
-  // 在浏览器绘制之前同步恢复滚动坐标，避免阅读态与就地编辑态互切时出现 rAF 滞后一帧的滚动回弹。
-  useLayoutEffect(() => {
+  // 在浏览器绘制之前同步恢复滚动坐标并广播章节布局事件，避免阅读态与就地编辑态互切时出现滚动回弹或吸顶栏滞后。
+  useIsomorphicLayoutEffect(() => {
     const targetScrollY = pendingScrollRestoreRef.current
     if (targetScrollY === null) return
     pendingScrollRestoreRef.current = null
     if (window.scrollY !== targetScrollY) {
       window.scrollTo({ top: targetScrollY })
     }
+    window.dispatchEvent(new Event(HEADINGS_LAYOUT_EVENT))
   }, [isEditingVisible, inlineState.phase])
 
   // 当缺缓存的 Mermaid 文章被管理员以普通阅读态浏览时，静默按需预渲染亮/暗双版 SVG 并通过受 withAdmin 鉴权的 Action 幂等回填；
@@ -132,6 +136,7 @@ export function BlogPostInlineShell({
   async function enterInlineEdit() {
     if (inlineState.phase === 'loading' || inlineState.phase === 'editing') return
     const measuredHeight = Math.round(articleWrapperRef.current?.getBoundingClientRect().height ?? 0)
+    const measuredCommentsHeight = Math.round(commentsWrapperRef.current?.getBoundingClientRect().height ?? 0)
     setLoadError(null)
     setInlineState({ phase: 'loading' })
     try {
@@ -164,6 +169,7 @@ export function BlogPostInlineShell({
         mermaidSvgs,
         Loader: loadedModule.InlinePostLoader,
         bodyMinHeight: measuredHeight,
+        bottomSpacerHeight: measuredCommentsHeight,
         scrollY: latestScrollY,
       })
     } catch {
@@ -197,15 +203,9 @@ export function BlogPostInlineShell({
   const LoadedInlinePostLoader = inlineState.phase === 'editing' ? inlineState.Loader : null
 
   return (
-    <div className="relative">
+    <div className="relative [overflow-anchor:none]">
       {!isEditingVisible && (
         <>
-          <StickyPostHeader
-            title={publishedContent.title}
-            headings={headings}
-            sentinelRef={headerRef}
-            actions={editButton}
-          />
           <Panes
             split="reading"
             side={
@@ -290,8 +290,17 @@ export function BlogPostInlineShell({
             )}
 
             <div ref={articleWrapperRef}>{articleSlot}</div>
-            {commentsSlot}
+            <div ref={commentsWrapperRef} className="flow-root">
+              {commentsSlot}
+            </div>
           </Panes>
+
+          <StickyPostHeader
+            title={publishedContent.title}
+            headings={headings}
+            sentinelRef={headerRef}
+            actions={editButton}
+          />
 
           <MobileDock label={t.blog.pageDockLabel}>
             {commentDockSlot}
@@ -323,6 +332,11 @@ export function BlogPostInlineShell({
             showDiffGutter={showDiffGutter}
             initialBodyMinHeight={inlineState.bodyMinHeight}
             initialScrollY={inlineState.scrollY}
+            footerSlot={
+              inlineState.bottomSpacerHeight > 0 ? (
+                <div aria-hidden="true" style={{ height: `${inlineState.bottomSpacerHeight}px` }} />
+              ) : undefined
+            }
             onEditorReady={handleEditorReady}
             onExitInline={handleExitInline}
           />

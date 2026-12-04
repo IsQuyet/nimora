@@ -1,11 +1,13 @@
 'use client'
 
-import { useEffect, useState, type ReactNode, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useState, type ReactNode, type RefObject } from 'react'
 import { ChevronDownIcon } from 'lucide-react'
 import { useI18n } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import type { MarkdownHeading } from '@/modules/markdown/headings'
-import { HeadingList, useActiveHeadingId } from '@/modules/markdown/ui/toc'
+import { HEADINGS_LAYOUT_EVENT, HeadingList, useActiveHeadingId } from '@/modules/markdown/ui/toc'
+
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect
 
 type StickyPostHeaderProps = {
   title: string
@@ -31,9 +33,27 @@ export function StickyPostHeader({
   const [tocOpen, setTocOpen] = useState(false)
   const [activeId, setActiveId] = useActiveHeadingId(headings, { fallbackToFirst: false })
 
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const target = sentinelRef.current
-    if (!target || typeof IntersectionObserver === 'undefined') return
+    if (!target) return
+
+    const syncFromRect = () => {
+      const rect = target.getBoundingClientRect()
+      if (rect.height === 0 && rect.width === 0) return
+      const nextVisible = rect.bottom < 80
+      setVisible(nextVisible)
+      if (!nextVisible) setTocOpen(false)
+    }
+
+    // 绘制前同步求值一次，避免阅读态与就地编辑态互切时等异步 IntersectionObserver 导致吸顶栏闪烁消失。
+    syncFromRect()
+    window.addEventListener(HEADINGS_LAYOUT_EVENT, syncFromRect)
+
+    if (typeof IntersectionObserver === 'undefined') {
+      return () => {
+        window.removeEventListener(HEADINGS_LAYOUT_EVENT, syncFromRect)
+      }
+    }
 
     const observer = new IntersectionObserver(
       entries => {
@@ -47,6 +67,36 @@ export function StickyPostHeader({
       { rootMargin: '-56px 0px 0px 0px', threshold: 0 },
     )
 
+    observer.observe(target)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener(HEADINGS_LAYOUT_EVENT, syncFromRect)
+    }
+  }, [sentinelRef])
+
+  // 兜底：若调用方把 StickyPostHeader 放在 sentinelRef 节点之前导致 layout 阶段 ref 尚未挂上，在 commit 后补挂监听。
+  useEffect(() => {
+    const target = sentinelRef.current
+    if (!target || typeof IntersectionObserver === 'undefined') return
+
+    const syncFromRect = () => {
+      const rect = target.getBoundingClientRect()
+      if (rect.height === 0 && rect.width === 0) return
+      const nextVisible = rect.bottom < 80
+      setVisible(nextVisible)
+      if (!nextVisible) setTocOpen(false)
+    }
+    syncFromRect()
+    const observer = new IntersectionObserver(
+      entries => {
+        const entry = entries[0]
+        if (!entry) return
+        const nextVisible = !entry.isIntersecting && entry.boundingClientRect.bottom < 80
+        setVisible(nextVisible)
+        if (!nextVisible) setTocOpen(false)
+      },
+      { rootMargin: '-56px 0px 0px 0px', threshold: 0 },
+    )
     observer.observe(target)
     return () => observer.disconnect()
   }, [sentinelRef])

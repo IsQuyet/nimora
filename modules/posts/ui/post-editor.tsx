@@ -129,7 +129,9 @@ export function PostEditor({
   const [versionsDrawerOpen, setVersionsDrawerOpen] = useState(false)
   const [copiedMarkdown, setCopiedMarkdown] = useState(false)
   const [editorReady, setEditorReady] = useState(false)
+  const [holdBodyMinHeight, setHoldBodyMinHeight] = useState(() => initialBodyMinHeight > 0)
   const [mermaidSvgs, setMermaidSvgs] = useState<MermaidSvgMap | undefined>(initialMermaidSvgs)
+  const bodyContainerRef = useRef<HTMLDivElement>(null)
 
   const { session, snapshot } = useWritingSession({
     postId,
@@ -140,6 +142,40 @@ export function PostEditor({
     persistDebounceMs: 250,
   })
   const { content, remote, candidates, feedback, lastConfirmed, pending } = snapshot
+  const initialBodyRef = useRef(content.body)
+
+  // 就地编辑切入初期保留阅读态实测最小高度，防止冷启动未缓存 Mermaid/图片异步撑开前页底滚动位被浏览器夹断；
+  // 一旦用户修改正文、容器自然达到目标高度或超过保护窗即自动释放。
+  useEffect(() => {
+    if (!holdBodyMinHeight || initialBodyMinHeight <= 0) return
+    if (content.body !== initialBodyRef.current) {
+      setHoldBodyMinHeight(false)
+      return
+    }
+    if (!editorReady) return
+
+    const checkHeight = () => {
+      const prose = bodyContainerRef.current?.querySelector('.ProseMirror')
+      if (prose && prose.getBoundingClientRect().height >= initialBodyMinHeight - 4) {
+        setHoldBodyMinHeight(false)
+      }
+    }
+    checkHeight()
+    const timer = window.setTimeout(() => setHoldBodyMinHeight(false), 1200)
+    if (typeof ResizeObserver === 'undefined') {
+      return () => window.clearTimeout(timer)
+    }
+    const prose = bodyContainerRef.current?.querySelector('.ProseMirror')
+    if (!prose) {
+      return () => window.clearTimeout(timer)
+    }
+    const observer = new ResizeObserver(checkHeight)
+    observer.observe(prose)
+    return () => {
+      observer.disconnect()
+      window.clearTimeout(timer)
+    }
+  }, [content.body, editorReady, holdBodyMinHeight, initialBodyMinHeight])
   const settledBody = useSettled(content.body, HEADINGS_SETTLE_MS)
   const headings = useMemo<MarkdownHeading[]>(() => {
     if (!settledBody || settledBody.length > 250_000 || !/^#{2,3}[ \t]/m.test(settledBody)) {
@@ -435,12 +471,6 @@ export function PostEditor({
 
   return (
     <>
-      <StickyPostHeader
-        title={content.title}
-        headings={headings}
-        sentinelRef={headerRef}
-        actions={headerActionControls}
-      />
       <form id={`${prefix}-form`} aria-label={t.posts.draftFormLabel} method="post" onSubmit={handleSubmit}>
         <Panes
           split="reading"
@@ -676,7 +706,8 @@ export function PostEditor({
             </header>
 
             <div
-              style={!editorReady && initialBodyMinHeight > 0 ? { minHeight: `${initialBodyMinHeight}px` } : undefined}
+              ref={bodyContainerRef}
+              style={holdBodyMinHeight && initialBodyMinHeight > 0 ? { minHeight: `${initialBodyMinHeight}px` } : undefined}
             >
               <Label id={`${prefix}-body-label`} htmlFor={`${prefix}-body`} className="sr-only">
                 {t.editor.bodyLabel}
@@ -712,6 +743,13 @@ export function PostEditor({
           </div>
         </Panes>
       </form>
+
+      <StickyPostHeader
+        title={content.title}
+        headings={headings}
+        sentinelRef={headerRef}
+        actions={headerActionControls}
+      />
 
       <PostMetadataDialog
         open={metadataDialogOpen}
