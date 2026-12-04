@@ -149,4 +149,69 @@ test('阅读态与就地编辑态全篇逐块布局零跳动审计', async ({ pa
     expect(eb, `edit codeWrap[${i}]`).toBeDefined()
     expect(Math.abs(eb!.height - rb!.height), `codeWrap[${i}] height`).toBeLessThanOrEqual(1)
   }
+
+  // 4. 文章中段滚屏状态下往返切换（退出编辑 → 回到阅读 → 再次进入编辑）：逐帧校验无白屏闪空且滚动位零回弹
+  const targetScrollY = 900
+  await page.evaluate(y => window.scrollTo({ top: y }), targetScrollY)
+  await page.waitForTimeout(150)
+
+  const startTransitionProbe = () =>
+    page.evaluate(expectedY => {
+      const state = {
+        active: true,
+        frames: 0,
+        blankFrames: 0,
+        maxScrollDrift: 0,
+      }
+      ;(window as unknown as { __nimoraTransitionProbe?: typeof state }).__nimoraTransitionProbe = state
+      const tick = () => {
+        if (!state.active) return
+        state.frames += 1
+        const drift = Math.abs(window.scrollY - expectedY)
+        if (drift > state.maxScrollDrift) state.maxScrollDrift = drift
+        const visibleProse = Array.from(document.querySelectorAll('main.prose, .ProseMirror')).find(el => {
+          const style = window.getComputedStyle(el)
+          return style.visibility !== 'hidden' && style.display !== 'none'
+        })
+        const textLen = visibleProse?.textContent?.trim().length ?? 0
+        if (textLen < 40) state.blankFrames += 1
+        requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+    }, targetScrollY)
+
+  const stopTransitionProbe = () =>
+    page.evaluate(() => {
+      const w = window as unknown as {
+        __nimoraTransitionProbe?: { active: boolean; frames: number; blankFrames: number; maxScrollDrift: number }
+      }
+      const probe = w.__nimoraTransitionProbe
+      if (probe) probe.active = false
+      return {
+        frames: probe?.frames ?? 0,
+        blankFrames: probe?.blankFrames ?? -1,
+        maxScrollDrift: probe?.maxScrollDrift ?? -1,
+        finalScrollY: window.scrollY,
+      }
+    })
+
+  // 4a. 编辑态 → 阅读态
+  await startTransitionProbe()
+  await page.getByRole('button', { name: 'Exit editing', exact: true }).first().click()
+  await expect(page.locator('main.prose')).toBeVisible({ timeout: 10_000 })
+  await page.waitForTimeout(200)
+  const exitProbe = await stopTransitionProbe()
+  expect(exitProbe.blankFrames, 'exit editing blank frames').toBe(0)
+  expect(exitProbe.maxScrollDrift, 'exit editing max scroll drift').toBeLessThanOrEqual(2)
+  expect(Math.abs(exitProbe.finalScrollY - targetScrollY), 'exit editing final scrollY').toBeLessThanOrEqual(2)
+
+  // 4b. 阅读态 → 就地编辑态
+  await startTransitionProbe()
+  await page.getByRole('button', { name: 'Edit inline', exact: true }).first().click()
+  await expect(page.locator('.ProseMirror')).toBeVisible({ timeout: 10_000 })
+  await page.waitForTimeout(200)
+  const enterProbe = await stopTransitionProbe()
+  expect(enterProbe.blankFrames, 'enter inline edit blank frames').toBe(0)
+  expect(enterProbe.maxScrollDrift, 'enter inline edit max scroll drift').toBeLessThanOrEqual(2)
+  expect(Math.abs(enterProbe.finalScrollY - targetScrollY), 'enter inline edit final scrollY').toBeLessThanOrEqual(2)
 })

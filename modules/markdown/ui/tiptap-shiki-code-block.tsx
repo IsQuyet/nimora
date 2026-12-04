@@ -1,7 +1,8 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import { createContext, useContext, useState, type ReactNode } from 'react'
 import dynamic from 'next/dynamic'
+import { useTheme } from 'next-themes'
 import CodeBlock from '@tiptap/extension-code-block'
 import { Plugin, PluginKey, type EditorState } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
@@ -13,6 +14,20 @@ import {
   tokenizeMarkdownCode,
   type CodeHighlightToken,
 } from '../highlighter'
+import { hashMermaidSource, toMermaidSvgDataUri, type MermaidSvgMap } from '../mermaid-static'
+
+const MermaidSvgCacheContext = createContext<MermaidSvgMap | undefined>(undefined)
+
+/** 向编辑器内的 Mermaid 代码块透传已预渲染的静态 SVG 缓存，切入就地编辑首帧即刻展示图表，零异步重绘跳高。 */
+export function MermaidSvgCacheProvider({
+  value,
+  children,
+}: {
+  value?: MermaidSvgMap
+  children: ReactNode
+}) {
+  return <MermaidSvgCacheContext.Provider value={value}>{children}</MermaidSvgCacheContext.Provider>
+}
 
 const LazyMermaidDiagram = dynamic(
   () => import('./mermaid-diagram').then(module => module.MermaidDiagram),
@@ -117,15 +132,103 @@ function buildDecorationsFromCache(
   return { decorations: DecorationSet.create(state.doc, decorations), uncached }
 }
 
+function extractFencedCodeBlocks(markdown: string): Array<{ language: string; code: string }> {
+  const blocks: Array<{ language: string; code: string }> = []
+  const lines = markdown.split(/\r?\n/)
+  let activeFenceChar: '`' | '~' | null = null
+  let activeFenceLen = 0
+  let activeLang = ''
+  let buffer: string[] = []
+
+  for (const line of lines) {
+    if (!activeFenceChar) {
+      const open = /^[ \t]{0,3}(`{3,}|~{3,})([^\r\n]*)$/.exec(line)
+      if (!open) continue
+      activeFenceChar = open[1][0] as '`' | '~'
+      activeFenceLen = open[1].length
+      activeLang = splitCodeFenceInfo(open[2]).language ?? ''
+      buffer = []
+      continue
+    }
+
+    const closePattern =
+      activeFenceChar === '`'
+        ? new RegExp(`^[ \\t]{0,3}\`{${activeFenceLen},}[ \\t]*$`)
+        : new RegExp(`^[ \\t]{0,3}~{${activeFenceLen},}[ \\t]*$`)
+    if (closePattern.test(line)) {
+      const code = buffer.join('\n')
+      if (code && activeLang) {
+        blocks.push({ language: activeLang, code })
+      }
+      activeFenceChar = null
+      activeFenceLen = 0
+      activeLang = ''
+      buffer = []
+      continue
+    }
+    buffer.push(line)
+  }
+
+  return blocks
+}
+
+/** 在就地编辑挂载前预热文章围栏代码块的 Shiki 分词缓存，避免首帧纯色代码再闪变着色。 */
+export async function warmShikiCodeBlocks(markdown: string): Promise<void> {
+  const blocks = extractFencedCodeBlocks(markdown)
+  if (blocks.length === 0) return
+
+  const tasks: Array<Promise<void>> = []
+  const seen = new Set<string>()
+  for (const block of blocks) {
+    const key = cacheKeyFor(block.code, block.language)
+    if (!key || tokenCache.has(key) || seen.has(key)) continue
+    seen.add(key)
+
+    const inflight = pendingRequests.get(key)
+    if (inflight) {
+      tasks.push(inflight)
+      continue
+    }
+    const task = tokenizeMarkdownCode(block.code, block.language)
+      .then(tokens => {
+        setCachedTokens(key, tokens)
+      })
+      .catch(() => {
+        setCachedTokens(key, null)
+      })
+      .finally(() => {
+        pendingRequests.delete(key)
+      })
+    pendingRequests.set(key, task)
+    tasks.push(task)
+  }
+
+  if (tasks.length > 0) {
+    await Promise.all(tasks)
+  }
+}
+
 function ShikiCodeBlockNodeView({ node, updateAttributes, deleteNode, editor }: NodeViewProps) {
+  const { resolvedTheme } = useTheme()
+  const mermaidSvgs = useContext(MermaidSvgCacheContext)
   const rawLanguage = String(node.attrs.language ?? '')
   const rawMeta = String(node.attrs.meta ?? '')
+  const normalizedLang = rawLanguage.trim().toLowerCase()
   const previewer = getCodeBlockPreviewer(rawLanguage)
   const trimmedCode = node.textContent.trim()
   const [preferPreview, setPreferPreview] = useState(() => Boolean(previewer && trimmedCode.length > 0))
   const [copied, setCopied] = useState(false)
 
   const isPreviewing = Boolean(previewer && preferPreview && trimmedCode.length > 0)
+  const cachedMermaidPair =
+    isPreviewing && normalizedLang === 'mermaid' && mermaidSvgs
+      ? mermaidSvgs[hashMermaidSource(trimmedCode)]
+      : undefined
+  const cachedMermaidSvg = cachedMermaidPair
+    ? resolvedTheme === 'dark'
+      ? cachedMermaidPair.dark
+      : cachedMermaidPair.light
+    : null
 
   async function handleCopy() {
     const code = node.textContent
@@ -227,11 +330,24 @@ function ShikiCodeBlockNodeView({ node, updateAttributes, deleteNode, editor }: 
           }}
           className="cursor-pointer overflow-hidden"
         >
-          {previewer(
-            trimmedCode,
-            <pre className="overflow-x-auto bg-code px-4 py-3 font-mono text-sm leading-6 text-code-foreground">
-              <code>{trimmedCode}</code>
-            </pre>,
+          {cachedMermaidSvg ? (
+            <figure
+              aria-label="Mermaid diagram"
+              className="overflow-x-auto rounded-b-lg border-x border-b border-border bg-background p-4 text-foreground"
+            >
+              <img
+                src={toMermaidSvgDataUri(cachedMermaidSvg)}
+                alt="Mermaid diagram"
+                className="mx-auto h-auto max-w-full"
+              />
+            </figure>
+          ) : (
+            previewer(
+              trimmedCode,
+              <pre className="overflow-x-auto bg-code px-4 py-3 font-mono text-sm leading-6 text-code-foreground">
+                <code>{trimmedCode}</code>
+              </pre>,
+            )
           )}
         </div>
       )}

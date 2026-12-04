@@ -46,6 +46,7 @@ import {
   getCurrentLiveWritingContext,
   requestAgentInlineAsk,
 } from '@/lib/writing-context-bridge'
+import type { MermaidSvgMap } from '../mermaid-static'
 import { MARKDOWN_PROSE_CLASS } from './prose'
 import { HEADINGS_LAYOUT_EVENT } from './toc'
 import { diffGutterPluginKey, TiptapDiffGutter } from './tiptap-diff-gutter'
@@ -69,7 +70,7 @@ import {
   deleteColumnSmart,
   deleteRowSmart,
 } from './table-commands'
-import { TiptapShikiCodeBlock } from './tiptap-shiki-code-block'
+import { MermaidSvgCacheProvider, TiptapShikiCodeBlock } from './tiptap-shiki-code-block'
 import {
   buildTiptapSlashCommands,
   getTiptapSlashMatch,
@@ -141,6 +142,8 @@ type MarkdownEditorProps = {
   chromeless?: boolean
   diffBaseline?: string | null
   showDiffGutter?: boolean
+  mermaidSvgs?: MermaidSvgMap
+  immediatelyRender?: boolean
   onRequestImage?: () => void
   onImageFiles?: (files: File[]) => void
   onReady?: () => void
@@ -315,6 +318,8 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     chromeless = false,
     diffBaseline = null,
     showDiffGutter = true,
+    mermaidSvgs,
+    immediatelyRender = false,
     onRequestImage,
     onImageFiles,
     onReady,
@@ -330,6 +335,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
   const onImageFilesRef = useRef(onImageFiles)
   const onRequestImageRef = useRef(onRequestImage)
   const onReadyRef = useRef(onReady)
+  const reportedReadyEditorRef = useRef<ReturnType<typeof useEditor>>(null)
   const lastEmittedMarkdownRef = useRef(value)
   const anchorCounterRef = useRef(0)
   const isUnmountedRef = useRef(false)
@@ -542,7 +548,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
   }, [filteredSlashCommands])
 
   const editor = useEditor({
-    immediatelyRender: false,
+    immediatelyRender,
     content: value,
     contentType: 'markdown',
     extensions: [
@@ -688,9 +694,6 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         return false
       },
     },
-    onCreate: () => {
-      onReadyRef.current?.()
-    },
     onUpdate: ({ editor: activeEditor }) => {
       const nextMarkdown = cleanSerializedMarkdown(activeEditor.getMarkdown())
       lastEmittedMarkdownRef.current = nextMarkdown
@@ -700,6 +703,10 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
 
   useEffect(() => {
     editorRef.current = editor
+    if (editor && !editor.isDestroyed && reportedReadyEditorRef.current !== editor) {
+      reportedReadyEditorRef.current = editor
+      onReadyRef.current?.()
+    }
   }, [editor])
 
   const resolveManualInsertPosition = useCallback((anchorEl?: HTMLElement | null) => {
@@ -1486,7 +1493,9 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
           }
         }}
       >
-        <EditorContent editor={editor} />
+        <MermaidSvgCacheProvider value={mermaidSvgs}>
+          <EditorContent editor={editor} />
+        </MermaidSvgCacheProvider>
       </div>
 
       {mathTarget && (

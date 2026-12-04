@@ -56,7 +56,7 @@ import {
   type AgentDraftSavedPayload,
 } from '@/lib/writing-context-bridge'
 import { extractMarkdownHeadings, type MarkdownHeading } from '@/modules/markdown/headings'
-import { extractMermaidBlocks } from '@/modules/markdown/mermaid-static'
+import { extractMermaidBlocks, type MermaidSvgMap } from '@/modules/markdown/mermaid-static'
 import { MarkdownEditor, type MarkdownEditorHandle } from '@/modules/markdown/ui/editor'
 import { prerenderMermaidBlocks } from '@/modules/markdown/ui/mermaid-prerender'
 import { TableOfContents } from '@/modules/markdown/ui/toc'
@@ -79,10 +79,12 @@ export type PostEditorProps = {
   surface?: 'admin' | 'inline'
   publishedAt?: string
   publishedContent?: PostContent | null
+  initialMermaidSvgs?: MermaidSvgMap
   showDiffGutter?: boolean
   initialBodyMinHeight?: number
   initialScrollY?: number
   footerSlot?: ReactNode
+  onEditorReady?: () => void
   onExitInline?: () => void
 }
 
@@ -102,10 +104,12 @@ export function PostEditor({
   surface = 'admin',
   publishedAt,
   publishedContent = null,
+  initialMermaidSvgs,
   showDiffGutter = true,
   initialBodyMinHeight = 0,
   initialScrollY,
   footerSlot,
+  onEditorReady,
   onExitInline,
 }: PostEditorProps) {
   const isInline = surface === 'inline'
@@ -125,6 +129,7 @@ export function PostEditor({
   const [versionsDrawerOpen, setVersionsDrawerOpen] = useState(false)
   const [copiedMarkdown, setCopiedMarkdown] = useState(false)
   const [editorReady, setEditorReady] = useState(false)
+  const [mermaidSvgs, setMermaidSvgs] = useState<MermaidSvgMap | undefined>(initialMermaidSvgs)
 
   const { session, snapshot } = useWritingSession({
     postId,
@@ -296,6 +301,7 @@ export function PostEditor({
     const syncTask = prerenderMermaidBlocks(targetBody)
       .then(async svgs => {
         if (Object.keys(svgs).length === 0) return
+        setMermaidSvgs(prev => ({ ...prev, ...svgs }))
         const result = await savePostMermaidSvgsAction({ postId: targetPostId, svgs })
         if (result.status === 'success') {
           router.refresh()
@@ -682,12 +688,15 @@ export function PostEditor({
                 labelId={`${prefix}-body-label`}
                 variant="inline"
                 chromeless
+                immediatelyRender={isInline}
+                mermaidSvgs={mermaidSvgs}
                 diffBaseline={publishedContent?.body ?? remote?.body ?? ''}
                 showDiffGutter={showDiffGutter}
                 onRequestImage={() => setImageDialogOpen(true)}
                 onReady={() => {
                   setEditorReady(true)
-                  if (initialScrollY !== undefined && initialScrollY > 0) {
+                  onEditorReady?.()
+                  if (!onEditorReady && initialScrollY !== undefined && initialScrollY > 0) {
                     requestAnimationFrame(() => {
                       window.scrollTo({ top: initialScrollY })
                     })

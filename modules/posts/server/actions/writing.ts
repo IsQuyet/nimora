@@ -6,7 +6,8 @@ import { revalidatePostMutation, revalidatePostReadingPage } from '@/lib/server/
 import { withAdmin } from '@/modules/auth/server/admin'
 import { postIdSchema } from '../../model'
 import { withAdminWritingStore } from '../admin'
-import { savePostMermaidSvgs } from '../store'
+import { getPostMermaidSvgs, savePostMermaidSvgs } from '../store'
+import type { MermaidSvgMap } from '@/modules/markdown/mermaid-static'
 import { operationIdentitySchema, writingCommandSchema, type ReceiptFeedback, type WritingFeedback, type WritingTransport } from '../../writing'
 import { runAdminAction } from './run'
 
@@ -82,6 +83,23 @@ export async function savePostMermaidSvgsAction(
     )
     revalidatePostReadingPage(parsed.data.postId)
     return { status: 'success' as const, saved }
+  })
+  if (!result.authorized) {
+    return { status: 'error', message: 'Sign in as admin first.', signInRequired: true }
+  }
+  return result.value
+}
+
+export async function readPostMermaidSvgsAction(
+  postId: unknown,
+): Promise<{ status: 'success'; svgs: MermaidSvgMap } | { status: 'error'; message: string; signInRequired?: boolean }> {
+  const result = await withAdmin(async () => {
+    const parsed = postIdSchema.safeParse(postId)
+    if (!parsed.success) {
+      return { status: 'error' as const, message: 'Invalid post ID.' }
+    }
+    const svgs = await withDatabase(database => getPostMermaidSvgs(database, parsed.data))
+    return { status: 'success' as const, svgs }
   })
   if (!result.authorized) {
     return { status: 'error', message: 'Sign in as admin first.', signInRequired: true }
