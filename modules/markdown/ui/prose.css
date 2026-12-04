@@ -327,10 +327,12 @@
   outline: none;
 }
 
+.prose > :first-child,
 .ProseMirror > :first-child {
   margin-top: 0;
 }
 
+.prose > :last-child,
 .ProseMirror > :last-child {
   margin-bottom: 0;
 }

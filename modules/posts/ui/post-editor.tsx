@@ -576,7 +576,7 @@ export function PostEditor({
               </section>
             )}
 
-            <header ref={headerRef} className="mb-8 space-y-3">
+            <header ref={headerRef} className="mb-8 space-y-3 border-b border-border/60 pb-6">
               {isInline && (
                 <Button asChild variant="quiet" size="text" className="flex w-fit gap-0.5">
                   <Link href={routes.blog}>
@@ -607,18 +607,18 @@ export function PostEditor({
                 {headerActionControls}
               </div>
 
-              <h1 className="text-2xl leading-snug font-medium">
+              <h1 className="flow-root text-2xl leading-snug font-medium">
                 <button
                   type="button"
                   onClick={() => setMetadataDialogOpen(true)}
                   className={cn(
-                    'group -mx-2 inline-flex max-w-full cursor-pointer items-baseline gap-2 rounded-lg px-2 py-0.5 text-left transition-colors outline-offset-2 outline-ring hover:bg-accent/60 focus-visible:outline-2',
+                    'group relative -mx-2 -my-0.5 block w-fit max-w-[calc(100%+1rem)] cursor-pointer rounded-lg px-2 py-0.5 text-left transition-colors outline-offset-2 outline-ring hover:bg-accent/60 focus-visible:outline-2',
                     !content.title && 'text-muted-foreground',
                   )}
                 >
                   <span>{content.title || t.editor.titlePlaceholder}</span>
                   <PencilIcon
-                    className="size-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-70"
+                    className="pointer-events-none absolute top-1/2 -right-5 hidden size-3.5 -translate-y-1/2 opacity-0 transition-opacity group-hover:opacity-70 sm:block"
                     aria-hidden="true"
                   />
                 </button>
@@ -642,11 +642,11 @@ export function PostEditor({
               )}
 
               {content.description && (
-                <p>
+                <p className="flow-root">
                   <button
                     type="button"
                     onClick={() => setMetadataDialogOpen(true)}
-                    className="-mx-2 cursor-pointer rounded-lg px-2 py-1 text-left text-muted-foreground transition-colors outline-offset-2 outline-ring hover:bg-accent/60 hover:text-foreground focus-visible:outline-2"
+                    className="-mx-2 -my-1 block w-[calc(100%+1rem)] cursor-pointer rounded-lg px-2 py-1 text-left text-muted-foreground transition-colors outline-offset-2 outline-ring hover:bg-accent/60 hover:text-foreground focus-visible:outline-2"
                   >
                     {content.description}
                   </button>
@@ -670,7 +670,6 @@ export function PostEditor({
             </header>
 
             <div
-              className="space-y-3"
               style={!editorReady && initialBodyMinHeight > 0 ? { minHeight: `${initialBodyMinHeight}px` } : undefined}
             >
               <Label id={`${prefix}-body-label`} htmlFor={`${prefix}-body`} className="sr-only">

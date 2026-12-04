@@ -176,7 +176,7 @@ export function BlogPostInlineShell({
           </>
         }
       >
-        <header ref={headerRef} className="mb-8 max-w-160 space-y-3">
+        <header ref={headerRef} className="mb-8 max-w-160 space-y-3 border-b border-border/60 pb-6">
           <Button asChild variant="quiet" size="text" className="flex w-fit gap-0.5">
             <Link href={routes.blog}>
               <ChevronLeftIcon className="-ml-1" aria-hidden="true" />
