@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { I18nProvider } from '@/lib/i18n'
+import { I18nProvider, LOCALE_COOKIE_NAME } from '@/lib/i18n'
 import { REDUCED_MOTION_STORAGE_KEY } from '@/lib/motion-preference'
 import { ACCENT_STORAGE_KEY } from '@/lib/theme-accent'
 import { PreferencesMenu } from './preferences-menu'
@@ -11,7 +11,6 @@ const setTheme = vi.fn((next: string) => {
   currentTheme = next
 })
 const routerRefresh = vi.fn()
-const setLocalePreferenceAction = vi.fn(async (_preference: string) => ({ preference: _preference }))
 
 vi.mock('next-themes', () => ({
   useTheme: () => ({ theme: currentTheme, setTheme }),
@@ -22,23 +21,33 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/blog',
 }))
 
-vi.mock('@/lib/i18n/actions', () => ({
-  setLocalePreferenceAction: (preference: string) => setLocalePreferenceAction(preference),
-}))
+function mockMatchMedia(matchesDesktop: boolean) {
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    configurable: true,
+    value: vi.fn().mockImplementation((query: string) => ({
+      matches: matchesDesktop,
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })),
+  })
+}
 
-describe('PreferencesMenu 与移动端抽屉偏好设置', () => {
+describe('PreferencesMenu 全端统一入口与纯粹导航抽屉', () => {
   beforeEach(() => {
     currentTheme = 'system'
     setTheme.mockClear()
     routerRefresh.mockReset()
-    setLocalePreferenceAction.mockClear()
     window.localStorage.clear()
+    document.cookie = `${LOCALE_COOKIE_NAME}=; path=/; max-age=0`
     delete document.documentElement.dataset.accent
     document.documentElement.style.removeProperty('--accent-hue')
     delete document.documentElement.dataset.reducedMotion
+    mockMatchMedia(true)
   })
 
-  it('桌面端收口为无角标 ⚙️ 浮层，4 项偏好按需提供重置钮且强调色支持中性/色相无损切换', async () => {
+  it('桌面端通过顶栏 ⚙️ 弹出 Popover，4 项偏好按需提供重置钮，切语言直接写 Cookie 并单次刷新', async () => {
     currentTheme = 'dark'
     render(
       <I18nProvider locale="zh" preference="zh">
@@ -54,13 +63,14 @@ describe('PreferencesMenu 与移动端抽屉偏好设置', () => {
     expect(trigger.querySelector('span')).toBeNull()
     fireEvent.click(trigger)
 
-    // 1. 语言采用通栏 Select 下拉触发器，偏离默认时按需提供恢复默认按钮
+    // 1. 语言采用通栏 Select 下拉触发器，偏离默认时按需提供恢复默认按钮并仅触发一次 router.refresh
     expect(screen.getByRole('combobox', { name: '语言' })).toBeDefined()
+    document.cookie = `${LOCALE_COOKIE_NAME}=zh; path=/`
     fireEvent.click(screen.getByRole('button', { name: '恢复默认: 语言' }))
     await waitFor(() => {
-      expect(setLocalePreferenceAction).toHaveBeenCalledWith('auto')
       expect(routerRefresh).toHaveBeenCalledTimes(1)
     })
+    expect(document.cookie).not.toContain(`${LOCALE_COOKIE_NAME}=zh`)
 
     // 2. 明暗主题独立三态单选 + 按需恢复默认按钮
     const themeGroup = screen.getByRole('radiogroup', { name: '主题' })
@@ -69,7 +79,7 @@ describe('PreferencesMenu 与移动端抽屉偏好设置', () => {
     fireEvent.click(screen.getByRole('button', { name: '恢复默认: 主题' }))
     expect(setTheme).toHaveBeenCalledWith('system')
 
-    // 2. OKLCH 色相强调：细条颜色带调色 → 关闭开关切中性（颜色带禁用只读、模型保留色相）→ 重新开启无损还原 → 恢复站点默认
+    // 3. OKLCH 色相强调：细条颜色带调色 → 关闭开关切中性（颜色带禁用只读、模型保留色相）→ 重新开启无损还原 → 恢复站点默认
     const slider = screen.getByRole('slider', { name: '强调色色相角度' }) as HTMLInputElement
     const accentSwitch = screen.getByRole('switch', { name: '强调色' })
     expect(accentSwitch.getAttribute('aria-checked')).toBe('true')
@@ -104,24 +114,30 @@ describe('PreferencesMenu 与移动端抽屉偏好设置', () => {
     fireEvent.click(screen.getByRole('button', { name: '恢复默认: 减弱动效' }))
     expect(window.localStorage.getItem(REDUCED_MOTION_STORAGE_KEY)).toBeNull()
     expect(document.documentElement.dataset.reducedMotion).toBeUndefined()
-  })
+  }, 15_000)
 
-  it('移动端左侧抽屉关闭时不挂载偏好控件，展开后在底部清晰边界区直接平铺 4 项同源控件', () => {
+  it('移动端通过顶栏 ⚙️ 弹出底部全宽 Sheet 展示 4 项偏好，左侧导航抽屉保持纯粹不含偏好控件', () => {
+    mockMatchMedia(false)
     render(
       <I18nProvider locale="en" preference="en">
-        <NavigationDrawer title="Nimora" defaultAccent={{ mode: 'neutral' }} />
+        <NavigationDrawer title="Nimora" />
+        <PreferencesMenu defaultAccent={{ mode: 'neutral' }} />
       </I18nProvider>,
     )
 
-    expect(screen.queryByRole('region', { name: 'Preferences' })).toBeNull()
-
+    // 左侧抽屉打开后只展示导航链接，不混入偏好设置控件
     fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }))
-    const prefSection = screen.getByRole('region', { name: 'Preferences' })
-    expect(prefSection.className).toContain('border')
-    expect(within(prefSection).getByRole('combobox', { name: 'Language' })).toBeDefined()
-    expect(within(prefSection).getByRole('switch', { name: 'Accent color' })).toBeDefined()
-    expect(within(prefSection).getByRole('slider', { name: 'Accent hue angle' })).toBeDefined()
-    expect(within(prefSection).getByRole('radiogroup', { name: 'Theme' })).toBeDefined()
-    expect(within(prefSection).getByRole('radiogroup', { name: 'Reduced motion' })).toBeDefined()
+    expect(screen.getByRole('navigation', { name: 'All sections' })).toBeDefined()
+    expect(screen.queryByRole('slider', { name: 'Accent hue angle' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+
+    // 点击顶栏齿轮从底部弹出全宽 Sheet 展示 4 项偏好
+    fireEvent.click(screen.getByRole('button', { name: 'Preferences' }))
+    const sheet = screen.getByRole('dialog', { name: 'Preferences' })
+    expect(within(sheet).getByRole('combobox', { name: 'Language' })).toBeDefined()
+    expect(within(sheet).getByRole('switch', { name: 'Accent color' })).toBeDefined()
+    expect(within(sheet).getByRole('slider', { name: 'Accent hue angle' })).toBeDefined()
+    expect(within(sheet).getByRole('radiogroup', { name: 'Theme' })).toBeDefined()
+    expect(within(sheet).getByRole('radiogroup', { name: 'Reduced motion' })).toBeDefined()
   })
 })

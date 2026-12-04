@@ -1,4 +1,5 @@
 export const LOCALE_COOKIE_NAME = 'nimora_locale'
+const LOCALE_COOKIE_MAX_AGE_SECONDS = 365 * 24 * 60 * 60
 export const SUPPORTED_LOCALES = ['en', 'zh'] as const
 export const SITE_LOCALE_PREFERENCES = ['auto', ...SUPPORTED_LOCALES] as const
 
@@ -53,6 +54,17 @@ export function normalizeLocale(value: unknown): Locale | null {
 export function normalizeLocalePreference(value: unknown): LocalePreference {
   if (value === 'auto' || isSupportedLocale(value)) return value
   return 'auto'
+}
+
+/** 在浏览器端直接写入或清除语言偏好 Cookie，配合单次 `router.refresh()` 避免 Server Action 二次往返。 */
+export function writeLocalePreferenceCookie(preference: LocalePreference) {
+  if (typeof document === 'undefined') return
+  const normalized = normalizeLocalePreference(preference)
+  if (normalized === 'auto') {
+    document.cookie = `${LOCALE_COOKIE_NAME}=; path=/; max-age=0; samesite=lax`
+    return
+  }
+  document.cookie = `${LOCALE_COOKIE_NAME}=${normalized}; path=/; max-age=${LOCALE_COOKIE_MAX_AGE_SECONDS}; samesite=lax`
 }
 
 export function resolveLocaleFromAcceptLanguage(header: string | null | undefined): Locale {

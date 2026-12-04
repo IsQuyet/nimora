@@ -3,15 +3,13 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { BookOpenIcon, ImagesIcon, MenuIcon, SettingsIcon, type LucideIcon } from 'lucide-react'
+import { BookOpenIcon, ImagesIcon, MenuIcon, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
-import type { AccentTheme } from '@/lib/theme-accent'
 import { cn } from '@/lib/utils'
 import { DESTINATIONS, isCurrent } from '../navigation'
-import { PreferencesPanel } from './preferences-panel'
 
 // 页头从 md 起放得下精选栏目。更窄时全部栏目都在侧边导航里。
 const everythingPinned = DESTINATIONS.every(destination => destination.pinned)
@@ -55,20 +53,14 @@ export function PinnedNavigation() {
   )
 }
 
-/** 侧边导航：收着页头没有显示的栏目，移动端底部直出带清晰边界的 ⚙️ 偏好设置区。 */
-export function NavigationDrawer({
-  title,
-  defaultAccent,
-}: {
-  title: string
-  defaultAccent?: AccentTheme
-}) {
+/** 侧边导航：纯粹收纳页头在窄屏隐藏的站内栏目，偏好设置已统一收口至顶栏 ⚙️ 入口。 */
+export function NavigationDrawer({ title }: { title: string }) {
   const pathname = usePathname()
   const { t } = useI18n()
   const labels = useDestinationLabels()
   const [open, setOpen] = useState(false)
 
-  // 视口放宽至桌面端（>= md）且抽屉按钮已隐藏时自动关闭抽屉，避免移动端偏好区残留。
+  // 视口放宽至桌面端（>= md / 52.5rem）且抽屉按钮已隐藏时自动关闭抽屉。
   useEffect(() => {
     if (!open || !everythingPinned || typeof window.matchMedia !== 'function') return
     const desktopQuery = window.matchMedia('(min-width: 52.5rem)')
@@ -91,7 +83,7 @@ export function NavigationDrawer({
           <MenuIcon />
         </Button>
       </SheetTrigger>
-      <SheetContent className="w-80 max-w-[88vw] overflow-y-auto">
+      <SheetContent className="w-72 max-w-[85vw] overflow-y-auto">
         <SheetTitle>{title}</SheetTitle>
         <SheetDescription className="sr-only">{t.nav.siteSections}</SheetDescription>
         <nav aria-label={t.nav.allSections} className="flex flex-col gap-1">
@@ -114,19 +106,6 @@ export function NavigationDrawer({
             )
           })}
         </nav>
-
-        {open && (
-          <section
-            aria-label={t.nav.preferences}
-            className="mt-auto -mx-4 -mb-4 space-y-3.5 border-t border-border/60 px-4 pt-4 pb-6 md:hidden"
-          >
-            <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-              <SettingsIcon className="size-3.5" aria-hidden="true" />
-              <span>{t.nav.preferences}</span>
-            </div>
-            <PreferencesPanel defaultAccent={defaultAccent} />
-          </section>
-        )}
       </SheetContent>
     </Sheet>
   )

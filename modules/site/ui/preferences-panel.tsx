@@ -7,6 +7,7 @@ import {
   CheckIcon,
   DropletIcon,
   GlobeIcon,
+  Loader2Icon,
   MonitorIcon,
   MoonIcon,
   PaletteIcon,
@@ -26,8 +27,13 @@ import {
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { LOCALE_META, SUPPORTED_LOCALES, useI18n, type LocalePreference } from '@/lib/i18n'
-import { setLocalePreferenceAction } from '@/lib/i18n/actions'
+import {
+  LOCALE_META,
+  SUPPORTED_LOCALES,
+  useI18n,
+  writeLocalePreferenceCookie,
+  type LocalePreference,
+} from '@/lib/i18n'
 import {
   DEFAULT_REDUCED_MOTION,
   REDUCED_MOTION_CHANGE_EVENT,
@@ -226,8 +232,9 @@ export function PreferencesPanel({
 
   function handleLocaleChange(nextValue: string) {
     const nextPreference = nextValue as LocalePreference
-    startLocaleTransition(async () => {
-      await setLocalePreferenceAction(nextPreference)
+    if (nextPreference === localePreference) return
+    writeLocalePreferenceCookie(nextPreference)
+    startLocaleTransition(() => {
       router.refresh()
     })
   }
@@ -288,6 +295,11 @@ export function PreferencesPanel({
             label={`${t.nav.resetToDefault}: ${t.nav.language}`}
             onClick={() => handleLocaleChange('auto')}
           />
+        }
+        trailingAction={
+          localePending ? (
+            <Loader2Icon className="size-3.5 animate-spin text-muted-foreground" aria-hidden="true" />
+          ) : undefined
         }
       >
         <Select
