@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import Link from 'next/link'
+import { NimoraBrandIcon } from '@/components/icons/brand-icons'
 import { AdminEntry } from '@/modules/auth/ui/admin-entry'
 import { SearchTrigger } from '@/modules/search/ui/search-command'
 import { routes } from '@/lib/routes'
@@ -21,8 +22,12 @@ export function Header({
     <header className="sticky top-0 z-40 h-(--header-height) border-b bg-background/80 backdrop-blur-xl">
       <div className="canvas flex h-full items-center gap-2">
         <NavigationDrawer title={title} />
-        <Link href={routes.home} className="mr-2 min-w-0 truncate font-medium sm:mr-4">
-          {title}
+        <Link
+          href={routes.home}
+          className="mr-2 inline-flex min-w-0 items-center gap-2 font-medium sm:mr-4"
+        >
+          <NimoraBrandIcon className="size-5 shrink-0 text-foreground" />
+          <span className="truncate">{title}</span>
         </Link>
         <PinnedNavigation />
         <div className="ml-auto flex shrink-0 items-center gap-1">

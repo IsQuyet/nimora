@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { BookOpenIcon, ImagesIcon, MenuIcon, type LucideIcon } from 'lucide-react'
+import { NimoraBrandIcon } from '@/components/icons/brand-icons'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { useI18n } from '@/lib/i18n'
@@ -84,7 +85,10 @@ export function NavigationDrawer({ title }: { title: string }) {
         </Button>
       </SheetTrigger>
       <SheetContent className="w-72 max-w-[85vw] overflow-y-auto">
-        <SheetTitle>{title}</SheetTitle>
+        <SheetTitle className="flex items-center gap-2">
+          <NimoraBrandIcon className="size-4.5 shrink-0 text-foreground" />
+          <span className="truncate">{title}</span>
+        </SheetTitle>
         <SheetDescription className="sr-only">{t.nav.siteSections}</SheetDescription>
         <nav aria-label={t.nav.allSections} className="flex flex-col gap-1">
           {DESTINATIONS.map(destination => {

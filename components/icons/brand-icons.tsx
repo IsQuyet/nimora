@@ -3,11 +3,11 @@ import { GlobeIcon, MailIcon, SparklesIcon } from 'lucide-react'
 
 export type BrandIconProps = SVGProps<SVGSVGElement>
 
-function createBrandIcon(path: string, displayName: string) {
+function createBrandIcon(path: string, displayName: string, viewBox = '0 0 24 24') {
   function BrandIcon({ className, ...props }: BrandIconProps) {
     return (
       <svg
-        viewBox="0 0 24 24"
+        viewBox={viewBox}
         fill="currentColor"
         aria-hidden="true"
         className={className}
@@ -20,6 +20,13 @@ function createBrandIcon(path: string, displayName: string) {
   BrandIcon.displayName = displayName
   return BrandIcon
 }
+
+/** Nimora 品牌图形标志（门廊负空间透视圆徽，64×64 坐标系，随 currentColor 自适应明暗主题与语义色）。 */
+export const NimoraBrandIcon = createBrandIcon(
+  'M32 5A27 27 0 0 1 50 52.1246L38 41V21Q38 18 35 19L20 24Q18 25 18 27L18 55.0868A27 27 0 0 1 32 5Z',
+  'NimoraBrandIcon',
+  '0 0 64 64',
+)
 
 // 品牌路径取自 Simple Icons (v16.39.0, CC0 1.0)
 export const GitHubBrandIcon = createBrandIcon(
