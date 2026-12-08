@@ -11,8 +11,6 @@
   "scripts": {
     "predev": "npm run setup",
     "dev": "next dev",
-    "predev:lan": "npm run setup",
-    "dev:lan": "next dev -H 0.0.0.0",
     "build": "next build",
     "prestart": "npm run setup -- --production",
     "start": "next start",
