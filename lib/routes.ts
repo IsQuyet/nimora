@@ -38,6 +38,7 @@ export const routes = {
   sitemap: '/sitemap.xml' as const,
   searchApi: route('/api/search'),
   commentsApi: route('/api/comments'),
+  devLoginApi: route('/api/auth/dev-login'),
   agentApi: route('/api/agent'),
   agentQuotaApi: route('/api/agent/quota'),
   agentConversationsApi: route('/api/agent/conversations'),

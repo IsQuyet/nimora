@@ -1193,6 +1193,22 @@ export const enMessages = {
     envClientSecretSource: 'Client secret generated in Step 1',
     envAdminIdSource: 'Numeric user ID looked up in Step 2',
     envAuthSecretSource: 'Random 32-byte key generated in Step 3',
+    devLoginBadge: 'DEV ONLY',
+    devLoginTitle: 'Local terminal sign-in',
+    devLoginDesc:
+      'A single-use 8-character code has been printed to your dev server terminal. Enter it here to mint a real Better Auth session on localhost or a LAN device.',
+    devLoginCodeLabel: 'Terminal code',
+    devLoginCodePlaceholder: 'XXXX-XXXX',
+    devLoginAdminBtn: 'Sign in as local admin',
+    devLoginMemberBtn: 'Sign in as local member',
+    devLoginSubmitting: 'Signing in…',
+    devLoginRefreshBtn: 'Print new code',
+    devLoginRefreshed: 'A new code has been printed to your dev server terminal.',
+    devLoginErrInvalid: 'Incorrect code. Check the dev server terminal and try again.',
+    devLoginErrExpired: 'Code expired. Click "Print new code" to generate a fresh one.',
+    devLoginErrLocked: 'Too many failed attempts. Print a new code in the terminal.',
+    devLoginErrFailed: 'Could not complete local sign-in. Check the dev server logs.',
+    devLoginOAuthGuideSummary: 'Need production GitHub OAuth setup?',
   },
   errors: {
     notFoundCode: '404',
@@ -2085,6 +2101,21 @@ export type Messages = {
     envClientSecretSource: string
     envAdminIdSource: string
     envAuthSecretSource: string
+    devLoginBadge: string
+    devLoginTitle: string
+    devLoginDesc: string
+    devLoginCodeLabel: string
+    devLoginCodePlaceholder: string
+    devLoginAdminBtn: string
+    devLoginMemberBtn: string
+    devLoginSubmitting: string
+    devLoginRefreshBtn: string
+    devLoginRefreshed: string
+    devLoginErrInvalid: string
+    devLoginErrExpired: string
+    devLoginErrLocked: string
+    devLoginErrFailed: string
+    devLoginOAuthGuideSummary: string
   }
   errors: {
     notFoundCode: string

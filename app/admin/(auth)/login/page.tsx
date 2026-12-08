@@ -8,9 +8,11 @@ import { PageHeader } from '@/components/layout/page-header'
 import { MagneticButton } from '@/components/motion/magnetic-button'
 import { getMessages, type Messages } from '@/lib/i18n'
 import { getRequestLocale } from '@/lib/i18n/server'
-import { getAuthOptions, getAuthSession } from '@/modules/auth/server/auth'
+import { getAuthSession, isGitHubOAuthConfigured } from '@/modules/auth/server/auth'
+import { ensureDevLoginChallenge, isDevTerminalAuthEnabled } from '@/modules/auth/server/dev-auth'
 import { AdminOAuthSetupGuide } from '@/modules/auth/ui/admin-setup-tools'
 import { AuthButton } from '@/modules/auth/ui/auth-button'
+import { DevTerminalLogin } from '@/modules/auth/ui/dev-terminal-login'
 import { DatabaseNotConfiguredNotice } from '@/modules/site/ui/database-notice'
 import { isDatabaseConfigured } from '@/lib/server/platform'
 import { getSiteUrl } from '@/lib/server/site-config'
@@ -55,8 +57,12 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   if (viewer?.isAdmin) redirect(routes.admin.home)
 
   const t = getMessages(locale)
-  const configured = getAuthOptions() !== null
-  const siteOrigin = configured ? '' : resolveOriginSafely()
+  const githubConfigured = isGitHubOAuthConfigured()
+  const devAuthEnabled = isDevTerminalAuthEnabled()
+  if (devAuthEnabled) {
+    ensureDevLoginChallenge()
+  }
+  const siteOrigin = githubConfigured ? '' : resolveOriginSafely()
   const { error } = await searchParams
 
   if (viewer && !viewer.isAdmin) {
@@ -99,8 +105,18 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           description={<p>{t.authUi.signInDesc}</p>}
         />
         <div className="space-y-6">
-          {configured ? (
+          {devAuthEnabled && <DevTerminalLogin />}
+          {githubConfigured ? (
             <AuthButton action="sign-in" label={t.common.signInWithGithub} />
+          ) : devAuthEnabled ? (
+            <details className="rounded-xl border border-border/70 bg-muted/20 px-4 py-3">
+              <summary className="cursor-pointer text-sm font-medium text-muted-foreground hover:text-foreground">
+                {t.authUi.devLoginOAuthGuideSummary}
+              </summary>
+              <div className="mt-4">
+                <AdminOAuthSetupGuide fallbackOrigin={siteOrigin} />
+              </div>
+            </details>
           ) : (
             <AdminOAuthSetupGuide fallbackOrigin={siteOrigin} />
           )}

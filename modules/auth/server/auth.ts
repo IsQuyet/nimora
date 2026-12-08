@@ -11,6 +11,7 @@ import { getSiteUrl } from '@/lib/server/site-config'
 import { isDatabaseConfigured } from '@/lib/server/platform'
 import { getSharedDatabase, withDatabase, type AppDatabase } from '@/lib/server/database'
 import { routes } from '@/lib/routes'
+import { isDevTerminalAuthEnabled, resolveAdminGithubId } from './dev-auth'
 import * as authSchema from './schema'
 import { getAuthSecret } from './secret'
 
@@ -41,22 +42,60 @@ async function resolveUserFlags(database: AppDatabase, userId: string, adminId: 
   }
 }
 
-function buildBetterAuthOptions(): BetterAuthOptions | null {
-  if (!isDatabaseConfigured()) return null
+function resolveSameHostOrigin(request: Request | undefined, fallbackOrigin: string): string[] {
+  const origins = [fallbackOrigin]
+  if (!request) return origins
+  const host = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim()
+    || request.headers.get('host')?.trim()
+  if (!host) return origins
+  const protoHeader = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase()
+  let proto = protoHeader === 'https' || protoHeader === 'http' ? protoHeader : null
+  if (!proto) {
+    try {
+      proto = new URL(request.url).protocol.replace(':', '')
+    } catch {
+      proto = 'http'
+    }
+  }
+  const sameHostOrigin = `${proto}://${host}`
+  if (!origins.includes(sameHostOrigin)) {
+    origins.push(sameHostOrigin)
+  }
+  return origins
+}
+
+export function isGitHubOAuthConfigured(): boolean {
+  if (!isDatabaseConfigured()) return false
   const clientId = process.env.GITHUB_CLIENT_ID?.trim()
   const clientSecret = process.env.GITHUB_CLIENT_SECRET?.trim()
   const adminId = process.env.ADMIN_GITHUB_ID?.trim()
-  if (!clientId || !clientSecret || !adminId) return null
+  if (!clientId || !clientSecret || !adminId) return false
+  return Boolean(getAuthSecret())
+}
+
+function buildBetterAuthOptions(): BetterAuthOptions | null {
+  if (!isDatabaseConfigured()) return null
+  const devEnabled = isDevTerminalAuthEnabled()
+  const clientId = process.env.GITHUB_CLIENT_ID?.trim()
+  const clientSecret = process.env.GITHUB_CLIENT_SECRET?.trim()
+  const adminId = resolveAdminGithubId()
+  const hasGitHub = Boolean(clientId && clientSecret)
+  if (!devEnabled && (!hasGitHub || !adminId)) return null
 
   const secret = getAuthSecret()
   if (!secret) return null
 
+  const baseOrigin = getSiteUrl().origin
+
   return {
-    baseURL: getSiteUrl().origin,
+    baseURL: baseOrigin,
     secret,
     advanced: { disableOriginCheck: false },
+    ...(devEnabled
+      ? { trustedOrigins: (request?: Request) => resolveSameHostOrigin(request, baseOrigin) }
+      : {}),
     session: { expiresIn: SESSION_MAX_AGE, disableSessionRefresh: true },
-    socialProviders: { github: { clientId, clientSecret } },
+    ...(hasGitHub ? { socialProviders: { github: { clientId: clientId!, clientSecret: clientSecret! } } } : {}),
     user: {
       validateUserInfo({ source }) {
         // 仅允许通过 GitHub OAuth 登录；普通 GitHub 账号可作为普通成员建号，后台权限仍严格由 ADMIN_GITHUB_ID 判定。
@@ -80,7 +119,7 @@ function createAuthInstance(database: AppDatabase, options: BetterAuthOptions) {
     database: drizzleAdapter(database, { provider: 'pg', schema: authSchema, transaction: true }),
     plugins: [
       customSession(async ({ user, session }) => {
-        const adminId = process.env.ADMIN_GITHUB_ID?.trim()
+        const adminId = resolveAdminGithubId()
         if (!adminId) return { user, session, isAdmin: false, blocked: false, flagsResolved: true }
         try {
           const flags = await withDatabase(db => resolveUserFlags(db, user.id, adminId))
@@ -125,7 +164,7 @@ export const getAuthSession = cache(async () => {
   const baseSession = await authInstance.api.getSession({ headers: requestHeaders })
   if (!baseSession) return null
 
-  const adminId = process.env.ADMIN_GITHUB_ID?.trim()
+  const adminId = resolveAdminGithubId()
   if (!adminId) return null
 
   const withFlags = baseSession as typeof baseSession & {
