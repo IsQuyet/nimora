@@ -68,7 +68,7 @@
 
 4. **配置 GitHub OAuth（启用后台时）**
 
-   访问 `http://localhost:3000/admin/login`，按页面内的 4 步向导创建 GitHub OAuth App、查询数字账号 ID 并填入 `.env.local`，重启 `npm run dev` 后即可登录 `/admin`。
+   访问 `http://localhost:3000/login`，按页面内的 4 步向导创建 GitHub OAuth App、查询数字账号 ID 并填入 `.env.local`，重启 `npm run dev` 后即可登录 `/admin`。
 
 5. **后台设置**
 
@@ -160,5 +160,5 @@ docker compose up -d --build
 仓库自带 [vercel.json](./vercel.json)，构建阶段会自动执行 `npx tsx scripts/setup.ts --production && npm run build`：
 
 1. **部署与挂库**：点击 [README](./README.md) 中的 **Deploy with Vercel** 按钮，按引导挂载 **Neon PostgreSQL**（自动注入 `DATABASE_URL`）并完成首次部署；上线后即可访问公开站点。
-2. **开启 `/admin` 后台**：打开新站点的 **`https://<你的站点域名>/admin/login`**，按页面内的 4 步向导取得 `GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET`、`ADMIN_GITHUB_ID` 与 `AUTH_SECRET`，添加到 Vercel 项目的 **Settings → Environment Variables**（`AUTH_SECRET` 需固定不变，避免已加密的数据库凭据无法解密），随后在 **Deployments** 触发一次 **Redeploy**。
+2. **开启 `/admin` 后台**：打开新站点的 **`https://<你的站点域名>/login`**，按页面内的 4 步向导取得 `GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET`、`ADMIN_GITHUB_ID` 与 `AUTH_SECRET`，添加到 Vercel 项目的 **Settings → Environment Variables**（`AUTH_SECRET` 需固定不变，避免已加密的数据库凭据无法解密），随后在 **Deployments** 触发一次 **Redeploy**。
 3. **后台设置**：登录后进入 `/admin/settings` 配置站点信息（含可选新评论加密 Webhook）、S3 / R2 图床（R2 的 Region 填 `auto`，Endpoint 填 `https://<Account_ID>.r2.cloudflarestorage.com`；启用 R2 后浏览器自动去 EXIF 转 WebP 并通过 SigV4 预签名直传对象存储，支持最大 10 MB 单图，若未配桶 CORS 则自动回退服务端通道）与 AI 供应商。

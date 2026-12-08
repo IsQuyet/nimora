@@ -202,7 +202,7 @@ export async function getAdminAgentSettingsPageData(): Promise<
     const users = await createUserControlStore(database).listUsers()
     return { ...settings, users }
   })
-  if (!result.authorized) redirect(routes.admin.login)
+  if (!result.authorized) redirect(routes.login)
   return result.value
 }
 

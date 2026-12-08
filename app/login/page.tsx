@@ -1,4 +1,4 @@
-import type { Metadata } from 'next'
+import type { Metadata, Route } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { HomeIcon } from 'lucide-react'
@@ -31,8 +31,21 @@ function resolveOriginSafely() {
   }
 }
 
+/** 仅允许同站相对路径，防止开放重定向（Open Redirect）。 */
+function resolveSafeNextPath(raw: string | undefined): string | undefined {
+  if (!raw) return undefined
+  const trimmed = raw.trim()
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.startsWith('/\\')) {
+    return undefined
+  }
+  if (trimmed === routes.login || trimmed.startsWith(`${routes.login}?`)) {
+    return undefined
+  }
+  return trimmed
+}
+
 type LoginPageProps = {
-  searchParams: Promise<{ error?: string }>
+  searchParams: Promise<{ error?: string; next?: string }>
 }
 
 function getSignInErrorMessage(error: string, t: Messages) {
@@ -53,17 +66,23 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
     )
   }
 
-  const [viewer, locale] = await Promise.all([getAuthSession(), getRequestLocale()])
-  if (viewer?.isAdmin) redirect(routes.admin.home)
+  const [viewer, locale, params] = await Promise.all([
+    getAuthSession(),
+    getRequestLocale(),
+    searchParams,
+  ])
+  const safeNext = resolveSafeNextPath(params.next)
+  const { error } = params
+
+  if (viewer?.isAdmin) {
+    redirect((safeNext ?? routes.admin.home) as Route)
+  }
+
+  if (viewer && !viewer.isAdmin && safeNext && !safeNext.startsWith(routes.admin.home)) {
+    redirect(safeNext as Route)
+  }
 
   const t = getMessages(locale)
-  const githubConfigured = isGitHubOAuthConfigured()
-  const devAuthEnabled = isDevTerminalAuthEnabled()
-  if (devAuthEnabled) {
-    ensureDevLoginChallenge()
-  }
-  const siteOrigin = githubConfigured ? '' : resolveOriginSafely()
-  const { error } = await searchParams
 
   if (viewer && !viewer.isAdmin) {
     return (
@@ -80,19 +99,33 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
               </p>
             }
           />
-          <div className="flex flex-wrap items-center gap-3">
-            <AuthButton action="sign-out" label={t.common.signOut} />
-            <MagneticButton asChild variant="outline">
-              <Link href={routes.home}>
-                <HomeIcon aria-hidden="true" />
-                <span>{t.admin.backToHome}</span>
-              </Link>
-            </MagneticButton>
+          <div className="space-y-4">
+            {error && (
+              <p role="alert" className="text-sm text-muted-foreground">
+                {getSignInErrorMessage(error, t)}
+              </p>
+            )}
+            <div className="flex flex-wrap items-center gap-3">
+              <AuthButton action="sign-out" label={t.common.signOut} />
+              <MagneticButton asChild variant="outline">
+                <Link href={routes.home}>
+                  <HomeIcon aria-hidden="true" />
+                  <span>{t.admin.backToHome}</span>
+                </Link>
+              </MagneticButton>
+            </div>
           </div>
         </main>
       </Focus>
     )
   }
+
+  const githubConfigured = isGitHubOAuthConfigured()
+  const devAuthEnabled = isDevTerminalAuthEnabled()
+  if (devAuthEnabled) {
+    ensureDevLoginChallenge()
+  }
+  const siteOrigin = githubConfigured ? '' : resolveOriginSafely()
 
   return (
     <Focus>
@@ -105,9 +138,14 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           description={<p>{t.authUi.signInDesc}</p>}
         />
         <div className="space-y-6">
-          {devAuthEnabled && <DevTerminalLogin />}
+          {devAuthEnabled && <DevTerminalLogin redirectTo={safeNext} />}
           {githubConfigured ? (
-            <AuthButton action="sign-in" label={t.common.signInWithGithub} />
+            <AuthButton
+              action="sign-in"
+              callbackURL={safeNext ?? routes.admin.home}
+              errorCallbackURL={routes.login}
+              label={t.common.signInWithGithub}
+            />
           ) : devAuthEnabled ? (
             <details className="rounded-xl border border-border/70 bg-muted/20 px-4 py-3">
               <summary className="cursor-pointer text-sm font-medium text-muted-foreground hover:text-foreground">

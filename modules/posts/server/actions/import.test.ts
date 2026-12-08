@@ -189,7 +189,7 @@ describe('Markdown 文件上传入口', () => {
   it('Next控制流信号原样放行，不误报导入失败', async () => {
     const navigation = await vi.importActual<typeof import('next/navigation')>('next/navigation')
     let signal: unknown
-    try { navigation.redirect('/admin/login') } catch (error) { signal = error }
+    try { navigation.redirect('/login') } catch (error) { signal = error }
     mocks.withAdminPostStore.mockRejectedValue(signal)
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
     await expect(importMarkdownAction({ status: 'idle' }, upload())).rejects.toBe(signal)

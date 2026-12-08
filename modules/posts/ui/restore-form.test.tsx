@@ -46,7 +46,7 @@ describe('恢复修订表单', () => {
     render(<RestoreForm action={action} disabled={false} />)
     fireEvent.click(screen.getByRole('button', { name: 'Restore draft' }))
     const link = await screen.findByRole('link', { name: 'Sign in in a new tab' })
-    expect(link.getAttribute('href')).toBe('/admin/login')
+    expect(link.getAttribute('href')).toBe('/login')
     expect(link.getAttribute('target')).toBe('_blank')
     expect(link.getAttribute('rel')).toBe('noopener noreferrer')
     expect(screen.getByRole('form', { name: 'Restore revision' })).toBeDefined()

@@ -22,6 +22,6 @@ export function withAdminHomeStore<T>(operation: (store: HomeStore) => Promise<T
 
 export async function getAdminHomepageData() {
   const result = await withAdminHomeStore(store => store.getAdminHomepage())
-  if (!result.authorized) redirect(routes.admin.login)
+  if (!result.authorized) redirect(routes.login)
   return result.value
 }

@@ -67,7 +67,7 @@ export function withAdminSiteStore<T>(operation: (store: SiteStore) => Promise<T
 
 export async function getAdminSiteData(): Promise<AdminSiteData> {
   const result = await withAdminSiteStore(store => store.getConfig())
-  if (!result.authorized) redirect(routes.admin.login)
+  if (!result.authorized) redirect(routes.login)
   return {
     config: result.value,
     environment: await getSiteEnvironmentStatus(),

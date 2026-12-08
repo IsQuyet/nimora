@@ -112,7 +112,7 @@ beforeEach(() => {
   mocks.getAuthSession.mockReset().mockResolvedValue(null)
   mocks.getAdminSession.mockReset().mockResolvedValue(null)
   mocks.requireAdminSession.mockReset().mockImplementation(() => {
-    throw new Error('NEXT_REDIRECT:/admin/login')
+    throw new Error('NEXT_REDIRECT:/login')
   })
 })
 
@@ -121,7 +121,7 @@ afterEach(() => {
 })
 
 describe('物理 Default-Deny 与全仓后台越权自动化压测矩阵', () => {
-  it('app/admin 下除 (auth)/login 外，所有页面均物理落入 (protected) Route Group', () => {
+  it('app/admin 下所有页面均物理落入 (protected) Route Group，无任何例外', () => {
     const adminPages = walkFiles(join(ROOT, 'app', 'admin'))
       .filter(file => /[/\\]page\.tsx$/.test(file))
       .map(toPosixRelative)
@@ -129,9 +129,8 @@ describe('物理 Default-Deny 与全仓后台越权自动化压测矩阵', () =>
     expect(adminPages.length).toBeGreaterThanOrEqual(8)
 
     for (const page of adminPages) {
-      const isLogin = page === 'app/admin/(auth)/login/page.tsx'
       const isProtected = page.startsWith('app/admin/(protected)/')
-      expect(isLogin || isProtected, `发现未受 (protected) 布局保护的后台页面：${page}`).toBe(true)
+      expect(isProtected, `发现未受 (protected) 布局保护的后台页面：${page}`).toBe(true)
     }
   })
 

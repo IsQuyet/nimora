@@ -46,7 +46,7 @@ export function AdminEntry() {
   if (!viewer) {
     return (
       <Button asChild variant="ghost" size="icon">
-        <Link href={routes.admin.home} aria-label={t.nav.admin}>
+        <Link href={routes.login} aria-label={t.nav.admin}>
           <UserRoundIcon />
         </Link>
       </Button>
@@ -62,7 +62,7 @@ export function AdminEntry() {
       toast.error(t.admin.signOutFailed)
       return
     }
-    if (pathname.startsWith(routes.admin.home)) router.replace(routes.admin.login)
+    if (pathname.startsWith(routes.admin.home)) router.replace(routes.login)
     await session.refetch()
     router.refresh()
   }

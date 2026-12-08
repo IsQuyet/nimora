@@ -73,7 +73,7 @@ export function ImportForm({ newPostId, action }: ImportFormProps) {
           <p role="alert" className="text-sm text-destructive">{state.message}</p>
           {state.signInRequired && (
             <a
-              href={routes.admin.login}
+              href={routes.login}
               target="_blank"
               rel="noopener noreferrer"
               className="text-sm underline underline-offset-4"

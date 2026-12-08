@@ -187,7 +187,7 @@ test('历史分页有界读取，只展示选中正文并保护访问', async ({
   try {
     const visitor = await anonymous.newPage()
     await visitor.goto(`${runtime.origin}/admin/posts/${draft.id}/history`)
-    await expect(visitor).toHaveURL(`${runtime.origin}/admin/login`)
+    await expect(visitor).toHaveURL(`${runtime.origin}/login`)
     expect((await anonymous.request.get(`${runtime.origin}/admin/posts/${draft.id}/export`)).status()).toBe(401)
   } finally {
     await anonymous.close()

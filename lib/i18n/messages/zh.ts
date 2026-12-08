@@ -1117,8 +1117,8 @@ export const zhMessages: Messages = {
     helperAuthSecret: '生成 AUTH_SECRET 密钥',
   },
   authUi: {
-    signInTitle: '管理员登录',
-    signInDesc: '请使用站长配置好的 GitHub 管理员账号登录。',
+    signInTitle: '登录',
+    signInDesc: '使用已配置的第三方账号登录，参与评论互动或进入站点管理后台。',
     errNotAllowed: '该 GitHub 账号无权管理本站点。',
     errServerUnavailable: '登录服务当前不可用，请检查服务端日志。',
     errDefault: '未能完成 GitHub 登录，请重试。',

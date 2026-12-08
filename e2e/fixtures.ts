@@ -57,7 +57,7 @@ export async function uploadPost(page: Page, intent: 'save' | 'publish') {
 export async function signIn(page: Page, origin: string) {
   const response = await page.request.post(`${origin}/api/auth/sign-in/social`, {
     headers: { origin },
-    data: { provider: 'github', callbackURL: '/admin', errorCallbackURL: '/admin/login' },
+    data: { provider: 'github', callbackURL: '/admin', errorCallbackURL: '/login' },
   })
   expect(response.ok()).toBe(true)
   const authorization = z.object({ url: z.url() }).parse(await response.json())
@@ -182,7 +182,7 @@ export const test = base.extend<{ login: () => Promise<void>; checkBrowser: void
         if (launchError) throw launchError
         if (server.exitCode !== null || server.signalCode !== null) throw new Error(`测试服务提前退出。\n${logs}`)
         try {
-          const response = await fetch(`${origin}/admin/login`, { signal: AbortSignal.timeout(1000) })
+          const response = await fetch(`${origin}/login`, { signal: AbortSignal.timeout(1000) })
           if (response.ok) { ready = true; break }
         } catch { /* 服务尚未监听。 */ }
         await sleep(100)

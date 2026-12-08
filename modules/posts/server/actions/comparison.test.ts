@@ -82,7 +82,7 @@ describe('发布版本只读比较入口', () => {
   })
 
   it('Next 控制流原样传播', async () => {
-    store.getPublishedPost.mockImplementation(() => redirect('/admin/login'))
+    store.getPublishedPost.mockImplementation(() => redirect('/login'))
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
 
     await expect(readPublishedPostAction(published.id)).rejects.toMatchObject({

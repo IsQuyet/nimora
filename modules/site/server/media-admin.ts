@@ -105,6 +105,6 @@ export async function getAdminMediaPageData() {
       return { galleryItems, assets, mediaItems, storageSettings }
     }),
   )
-  if (!result.authorized) redirect(routes.admin.login)
+  if (!result.authorized) redirect(routes.login)
   return result.value
 }

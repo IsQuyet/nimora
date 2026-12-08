@@ -255,7 +255,7 @@ export function MediaLibrary({ items }: { items: SiteMediaItem[] }) {
                 <div role="alert" className="space-y-1 text-xs text-destructive">
                   <p>{itemFeedback.message}</p>
                   {itemFeedback.signInRequired && (
-                    <a href={routes.admin.login} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
+                    <a href={routes.login} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
                       {t.posts.signInNewTab}
                     </a>
                   )}

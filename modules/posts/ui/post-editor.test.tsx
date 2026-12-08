@@ -251,7 +251,7 @@ describe('明确保存与本机恢复编辑器', () => {
   it('真实 Next 控制流由 React 边界处理，不吞成普通失败', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     let signal: unknown
-    try { redirect('/admin/login') } catch (error) { signal = error }
+    try { redirect('/login') } catch (error) { signal = error }
     write.mockRejectedValueOnce(signal)
     const caught = vi.fn()
     render(<EditorBoundary onError={caught}><PostEditor postId={id} initial={initial} transport={connection} /></EditorBoundary>)
@@ -426,7 +426,7 @@ describe('明确保存与本机恢复编辑器', () => {
   })
 
   it('站内离开使用AlertDialog，取消保留输入、确认恢复目标导航，刷新仍受原生保护', async () => {
-    render(<div onClick={event => event.preventDefault()}><a href="/admin">Admin home</a><a href="/admin/login" target="_blank" rel="noopener noreferrer">New tab login</a><PostEditor postId={id} initial={initial} transport={connection} /></div>)
+    render(<div onClick={event => event.preventDefault()}><a href="/admin">Admin home</a><a href="/login" target="_blank" rel="noopener noreferrer">New tab login</a><PostEditor postId={id} initial={initial} transport={connection} /></div>)
     await ready()
     fireEvent.change(body(), { target: { value: 'Unsaved text' } })
     const nativeConfirm = vi.spyOn(window, 'confirm').mockReturnValue(false)

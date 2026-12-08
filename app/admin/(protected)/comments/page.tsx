@@ -22,7 +22,7 @@ export default async function AdminCommentsPage() {
     ),
     getRequestLocale(),
   ])
-  if (!result.authorized) redirect(routes.admin.login)
+  if (!result.authorized) redirect(routes.login)
   const messages = getMessages(locale)
   const t = messages.commentsAdmin
 

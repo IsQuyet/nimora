@@ -51,7 +51,7 @@
 
 ### Phase 2：第三方集成配置入库、架构收口与 P0 安全闭环
 - [x] **服务端统一密钥加密与轮换闭环**：基于 `AUTH_SECRET`（`getAuthSecret()`）派生 AES-256-GCM `v2 + AAD` 加密能力，第三方 Secret（R2/S3 `secretAccessKey`、AI `apiKey`、新评论 Webhook URL）统一加密落库；配套 `AUTH_SECRET_PREVIOUS` 回退解密、后台一键重加密与 `npm run db:reencrypt` CLI 闭环。
-- [x] **物理默认拒绝（Default-Deny）与全仓越权压测矩阵**：将受保护管理页全部收拢至 `app/admin/(protected)/`（布局无条件 `requireAdminSession()`），仅 `(auth)/login` 位于边界外；新增 Next.js 16 `proxy.ts` 守卫 `/api/admin/*` 与文章导出路由，并新增自动枚举全仓管理端 API 与 Server Action 的 `test/admin-auth-matrix.test.ts`。
+- [x] **物理默认拒绝（Default-Deny）与全仓越权压测矩阵**：将受保护管理页全部收拢至 `app/admin/(protected)/`（布局无条件 `requireAdminSession()`），登录页独立于顶级 `/login` 路由；新增 Next.js 16 `proxy.ts` 守卫 `/api/admin/*` 与文章导出路由，并新增自动枚举全仓管理端 API 与 Server Action 的 `test/admin-auth-matrix.test.ts`。
 - [x] **`/admin` 后台信息架构重整（仪表盘 + 独立文章入口 + 合并媒体画廊 + 统一设置中心，4 个一级入口）**：
   - **`Overview`（`/admin`）**：后台仪表盘总览——聚合文章/草稿/媒体与画廊统计、数据库/R2 存储/AI 供应商就绪状态与近期运行摘要。
   - **`Posts`（`/admin/posts`，统一 `/admin/posts/*` 与 `/admin/import`）**：独立文章管理列表、草稿、带锚点保留裁剪的修订历史与导入导出。
@@ -77,5 +77,5 @@
 ### Phase 3：线上真实环境闭环验收
 - [x] 已绑定 Vercel 与 `IsQuyet/nimora`（生产分支 `main`），并完成多轮生产部署（均 Ready）。
 - [x] 在空白 Neon 库（`nimora-db`）完成首次建表与 Bootstrap Seed 自动触发验证（写入示例文章 2 篇，未配存储时画廊跳过）。
-- [ ] 仅配置最小启动环境变量（`DATABASE_URL`、GitHub OAuth、`AUTH_SECRET`、`ADMIN_GITHUB_ID`——已完成并验证 `/admin/login` 切换），随后在 `/admin/settings` 图形界面完成 R2 存储与 AI 供应商配置及连通测试。
+- [ ] 仅配置最小启动环境变量（`DATABASE_URL`、GitHub OAuth、`AUTH_SECRET`、`ADMIN_GITHUB_ID`——已完成并验证 `/login` 切换），随后在 `/admin/settings` 图形界面完成 R2 存储与 AI 供应商配置及连通测试。
 - [ ] 在真实域名与真机环境下验收登录、媒体上传、侧边抽屉 Agent 对话及中文输入法（IME）编辑器交互。

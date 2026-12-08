@@ -1142,7 +1142,7 @@ export const enMessages = {
   },
   authUi: {
     signInTitle: 'Sign in',
-    signInDesc: 'Sign in with the GitHub account configured to manage this site.',
+    signInDesc: 'Sign in with a configured account to join discussions or manage this site.',
     errNotAllowed: 'This GitHub account is not allowed to manage this site.',
     errServerUnavailable: 'Sign-in is unavailable. Please check the server logs.',
     errDefault: 'GitHub sign-in could not be completed. Please try signing in again.',

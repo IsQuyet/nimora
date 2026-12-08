@@ -108,7 +108,7 @@ function buildBetterAuthOptions(): BetterAuthOptions | null {
       accountLinking: { enabled: false },
       encryptOAuthTokens: true,
     },
-    onAPIError: { errorURL: routes.admin.login },
+    onAPIError: { errorURL: routes.login },
     disabledPaths: ['/get-access-token', '/refresh-token', '/sign-out'],
   }
 }
@@ -197,7 +197,7 @@ export const getAdminSession = cache(async () => {
 
 export async function requireAdminSession() {
   const viewer = await getAuthSession()
-  if (!viewer) redirect(routes.admin.login)
-  if (!viewer.isAdmin) redirect(`${routes.admin.login}?error=account_not_allowed`)
+  if (!viewer) redirect(routes.login)
+  if (!viewer.isAdmin) redirect(`${routes.login}?error=account_not_allowed`)
   return { session: viewer.session, user: viewer.user }
 }

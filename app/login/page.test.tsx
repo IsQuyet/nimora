@@ -2,19 +2,39 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import LoginPage from './page'
 
-const mocks = vi.hoisted(() => ({ getAuthSession: vi.fn(), getAuthOptions: vi.fn() }))
-vi.mock('@/modules/auth/server/auth', () => mocks)
+const mocks = vi.hoisted(() => ({
+  getAuthSession: vi.fn(),
+  isGitHubOAuthConfigured: vi.fn(),
+  isDevTerminalAuthEnabled: vi.fn(),
+  ensureDevLoginChallenge: vi.fn(),
+  redirect: vi.fn((url: string) => {
+    throw new Error(`NEXT_REDIRECT:${url}`)
+  }),
+}))
+
+vi.mock('@/modules/auth/server/auth', () => ({
+  getAuthSession: mocks.getAuthSession,
+  isGitHubOAuthConfigured: mocks.isGitHubOAuthConfigured,
+}))
+vi.mock('@/modules/auth/server/dev-auth', () => ({
+  isDevTerminalAuthEnabled: mocks.isDevTerminalAuthEnabled,
+  ensureDevLoginChallenge: mocks.ensureDevLoginChallenge,
+}))
 vi.mock('next/navigation', async importOriginal => ({
   ...await importOriginal<typeof import('next/navigation')>(),
+  redirect: mocks.redirect,
   useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }),
 }))
 
 beforeEach(() => {
   mocks.getAuthSession.mockReset().mockResolvedValue(null)
-  mocks.getAuthOptions.mockReset().mockReturnValue({})
+  mocks.isGitHubOAuthConfigured.mockReset().mockReturnValue(true)
+  mocks.isDevTerminalAuthEnabled.mockReset().mockReturnValue(false)
+  mocks.ensureDevLoginChallenge.mockReset().mockReturnValue(null)
+  mocks.redirect.mockClear()
 })
 
-describe('管理员登录提示', () => {
+describe('全站登录页 /login', () => {
   it.each([
     ['access_denied', 'GitHub sign-in could not be completed. Please try signing in again.'],
     ['account_not_allowed', 'This GitHub account is not allowed to manage this site.'],
@@ -37,7 +57,7 @@ describe('管理员登录提示', () => {
   })
 
   it('未配置 OAuth 环境变量时展示完整 OAuth 指引与辅助工具', async () => {
-    mocks.getAuthOptions.mockReturnValue(null)
+    mocks.isGitHubOAuthConfigured.mockReturnValue(false)
     render(await LoginPage({ searchParams: Promise.resolve({}) }))
 
     expect(screen.getByText('Set up GitHub admin sign-in')).toBeDefined()
@@ -69,5 +89,21 @@ describe('管理员登录提示', () => {
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeDefined()
     expect(screen.getByRole('link', { name: 'Back to homepage' }).getAttribute('href')).toBe('/')
     expect(screen.queryByRole('button', { name: 'Sign in with GitHub' })).toBeNull()
+  })
+
+  it('已登录管理员按安全 next 参数回跳，并拒绝跨站开放重定向', async () => {
+    mocks.getAuthSession.mockResolvedValue({
+      session: { id: 's1' },
+      user: { id: 'u1', name: 'Admin' },
+      isAdmin: true,
+      blocked: false,
+    })
+
+    await expect(LoginPage({ searchParams: Promise.resolve({ next: '/admin/posts' }) })).rejects.toThrow(
+      'NEXT_REDIRECT:/admin/posts',
+    )
+    await expect(LoginPage({ searchParams: Promise.resolve({ next: '//evil.example/phish' }) })).rejects.toThrow(
+      'NEXT_REDIRECT:/admin',
+    )
   })
 })

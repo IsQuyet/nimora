@@ -23,7 +23,7 @@ Nimora 是一个极简个人网站与独立出版平台，演进自 [ibelick/nim
 
 ### 1. 一键部署（Vercel + Neon PostgreSQL）
 
-点击下方按钮即可自动挂载 Neon PostgreSQL、初始化示例内容并上线公开站点；部署后再访问新站点的 `/admin/login`，页面内自带完整的 GitHub OAuth 4 步向导与变量生成工具，按提示补齐 4 个登录环境变量并触发一次重新部署即可开启后台。
+点击下方按钮即可自动挂载 Neon PostgreSQL、初始化示例内容并上线公开站点；部署后再访问新站点的 `/login`，页面内自带完整的 GitHub OAuth 4 步向导与变量生成工具，按提示补齐 4 个登录环境变量并触发一次重新部署即可开启后台。
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FIsQuyet%2Fnimora&project-name=nimora&repository-name=nimora&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22neon%22%2C%22productSlug%22%3A%22neon%22%7D%5D)
 

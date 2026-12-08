@@ -9,7 +9,7 @@ test('未登录访客不显示顶栏 Agent 入口且访问设置页跳转登录'
   await expect(page.getByRole('button', { name: 'Agent assistant', exact: true })).toBeHidden()
 
   await page.goto('/admin/settings/agent')
-  await expect(page).toHaveURL(/\/admin\/login$/)
+  await expect(page).toHaveURL(/\/login$/)
 })
 
 test('管理员可通过 Settings → Agent 配置页面与顶栏抽屉联动并自动识别当前文章上下文', async ({ page, login, runtime }) => {

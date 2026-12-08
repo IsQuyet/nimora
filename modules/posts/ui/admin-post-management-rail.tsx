@@ -268,7 +268,7 @@ export function AdminPostManagementRail({
           )}
           {signInRequired && (
             <a
-              href={routes.admin.login}
+              href={routes.login}
               target="_blank"
               rel="noopener noreferrer"
               className="block w-fit text-xs underline underline-offset-4"

@@ -9,7 +9,7 @@ export type { FeedbackNotice }
 
 function navigateToLogin() {
   if (typeof window !== 'undefined') {
-    window.location.assign(routes.admin.login)
+    window.location.assign(routes.login)
   }
 }
 

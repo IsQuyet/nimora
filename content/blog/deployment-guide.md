@@ -26,7 +26,7 @@ format: nimora-post/v1
 
 ### 2. 开启管理后台
 
-后台默认是关闭的，需要补上 4 个环境变量。打开 `https://<你的域名>/admin/login`，页面里有 4 步向导，按它操作即可：
+后台默认是关闭的，需要补上 4 个环境变量。打开 `https://<你的域名>/login`，页面里有 4 步向导，按它操作即可：
 
 1. 在 GitHub 创建一个 OAuth App。页面会给出可直接复制的 Homepage URL 和回调地址（Authorization callback URL，形如 `https://<你的域名>/api/auth/callback/github`）。创建后得到 `GITHUB_CLIENT_ID`，并生成 `GITHUB_CLIENT_SECRET`。
 2. 输入你的 GitHub 用户名，查出对应的数字账号 ID，作为 `ADMIN_GITHUB_ID`。只有这个账号可以登录后台。

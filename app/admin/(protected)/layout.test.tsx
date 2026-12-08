@@ -22,10 +22,10 @@ beforeEach(() => {
 
 describe('ProtectedAdminLayout 物理默认拒绝后台边界', () => {
   it('未登录或非管理员时在布局层直接拦截（重定向），绝不渲染后台子页或写作会话容器', async () => {
-    mocks.requireAdminSession.mockRejectedValue(new Error('NEXT_REDIRECT:/admin/login'))
+    mocks.requireAdminSession.mockRejectedValue(new Error('NEXT_REDIRECT:/login'))
 
     await expect(ProtectedAdminLayout({ children: <p>Secret overview</p> })).rejects.toThrow(
-      'NEXT_REDIRECT:/admin/login',
+      'NEXT_REDIRECT:/login',
     )
     expect(mocks.requireAdminSession).toHaveBeenCalledTimes(1)
   })

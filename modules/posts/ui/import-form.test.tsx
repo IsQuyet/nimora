@@ -108,7 +108,7 @@ describe('Markdown 上传表单会话', () => {
     const input = selectFile()
     submit()
     const link = await screen.findByRole('link', { name: 'Sign in in a new tab' })
-    expect(link.getAttribute('href')).toBe('/admin/login')
+    expect(link.getAttribute('href')).toBe('/login')
     expect(link.getAttribute('target')).toBe('_blank')
     expect(input.files?.[0]).toBe(file)
     submit()

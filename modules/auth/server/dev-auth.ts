@@ -84,7 +84,7 @@ function printChallengeToTerminal(challenge: DevChallenge): void {
       '│                                                      │',
       `│                  ${formatted}                           │`,
       '│                                                      │',
-      '│  Enter this code at /admin/login (localhost or LAN)  │',
+      '│  Enter this code at /login (localhost or LAN)        │',
       '└──────────────────────────────────────────────────────┘',
       '',
     ].join('\n'),

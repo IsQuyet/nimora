@@ -21,7 +21,7 @@ type AuthButtonProps = {
 export function AuthButton({
   action,
   callbackURL = routes.admin.home,
-  errorCallbackURL = routes.admin.login,
+  errorCallbackURL = routes.login,
   label,
 }: AuthButtonProps) {
   const router = useRouter()
@@ -54,7 +54,7 @@ export function AuthButton({
           toast.error(t.admin.signOutCompleteFailed)
           return
         }
-        router.replace(routes.admin.login)
+        router.replace(routes.login)
         router.refresh()
       }
     } catch {

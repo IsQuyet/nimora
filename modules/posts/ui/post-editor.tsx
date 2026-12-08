@@ -875,7 +875,7 @@ export function PostEditor({
                 )}
                 {snapshot.signInRequired && (
                   <DropdownMenuItem asChild>
-                    <a href={routes.admin.login} target="_blank" rel="noopener noreferrer">
+                    <a href={routes.login} target="_blank" rel="noopener noreferrer">
                       <ExternalLinkIcon aria-hidden="true" />
                       <span>{t.posts.signInNewTab}</span>
                     </a>

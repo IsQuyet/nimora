@@ -129,7 +129,7 @@ test('访客从页头进入登录页，管理员从页头菜单进入管理、�
   await page.goto('/')
   await expect(page.getByRole('button', { name: 'Admin menu' })).toBeHidden()
   await page.getByRole('link', { name: 'Admin', exact: true }).click()
-  await expect(page).toHaveURL(/\/admin\/login$/)
+  await expect(page).toHaveURL(/\/login$/)
 
   await login()
   await page.goto('/')
@@ -144,10 +144,10 @@ test('访客从页头进入登录页，管理员从页头菜单进入管理、�
 
   await page.getByRole('button', { name: 'Admin menu' }).click()
   await page.getByRole('menuitem', { name: 'Sign out' }).click()
-  await expect(page).toHaveURL(/\/admin\/login$/)
+  await expect(page).toHaveURL(/\/login$/)
   await expect(page.getByRole('link', { name: 'Admin', exact: true })).toBeVisible()
   await page.goto('/admin')
-  await expect(page).toHaveURL(/\/admin\/login$/)
+  await expect(page).toHaveURL(/\/login$/)
 })
 
 test('文章页在宽屏显示停靠目录并随跳转高亮，在窄屏通过吸顶标题栏下拉展开', async ({ page, runtime }) => {
@@ -184,7 +184,7 @@ test('文章页在宽屏显示停靠目录并随跳转高亮，在窄屏通过�
 
 test('一屏短页面等待页脚文字切换动画时，不溢出视口产生短暂纵向滚动条', async ({ page }) => {
   await page.setViewportSize(desktop)
-  await page.goto('/admin/login')
+  await page.goto('/login')
   const initialOverflow = await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight)
   expect(initialOverflow).toBe(false)
 
@@ -212,7 +212,7 @@ test('短页面与长页面切换时保持同一视口内容宽度，不因滚�
   })
 
   await page.setViewportSize(desktop)
-  await page.goto('/admin/login')
+  await page.goto('/login')
   const shortMetrics = await page.evaluate(() => {
     const box = document.querySelector('header .canvas')!.getBoundingClientRect()
     return {

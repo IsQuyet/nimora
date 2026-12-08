@@ -136,7 +136,7 @@ describe('明确草稿 Server Actions', () => {
   })
 
   it.each(['write', 'read', 'inspect'] as const)('%s 的框架控制流原样传播', async operation => {
-    const signal = () => redirect('/admin/login')
+    const signal = () => redirect('/login')
     store.write.mockImplementation(signal)
     store.getDraft.mockImplementation(signal)
     store.inspect.mockImplementation(signal)

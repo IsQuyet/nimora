@@ -40,7 +40,7 @@ export function RestoreForm({ action, disabled }: RestoreFormProps) {
             <>
               {' '}
               <a
-                href={routes.admin.login}
+                href={routes.login}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="underline underline-offset-4"

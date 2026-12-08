@@ -28,10 +28,10 @@ beforeEach(() => {
 })
 
 describe('页头头像管理入口 AdminEntry', () => {
-  it('未登录时渲染通向 /admin 的按钮', () => {
+  it('未登录时渲染通向 /login 的按钮', () => {
     mocks.useSession.mockReturnValue({ data: null, refetch: vi.fn() })
     render(<AdminEntry />)
-    expect(screen.getByRole('link', { name: 'Admin' }).getAttribute('href')).toBe('/admin')
+    expect(screen.getByRole('link', { name: 'Admin' }).getAttribute('href')).toBe('/login')
   })
 
   it('登录后展开头像菜单包含总览、文章、媒体与设置中心入口', () => {

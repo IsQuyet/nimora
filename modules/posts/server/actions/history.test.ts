@@ -88,7 +88,7 @@ describe('修订恢复入口', () => {
   it('Next控制流原样传播，不记录为普通数据库故障', async () => {
     const navigation = await vi.importActual<typeof import('next/navigation')>('next/navigation')
     let signal: unknown
-    try { navigation.redirect('/admin/login') } catch (error) { signal = error }
+    try { navigation.redirect('/login') } catch (error) { signal = error }
     mocks.withAdminPostStore.mockRejectedValue(signal)
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
     await expect(restoreRevisionAction(id, input, { status: 'idle' })).rejects.toBe(signal)

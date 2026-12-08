@@ -1,5 +1,6 @@
 'use client'
 
+import type { Route } from 'next'
 import { useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { Loader2Icon, RefreshCwIcon, ShieldCheckIcon, TerminalIcon, UserIcon } from 'lucide-react'
@@ -19,11 +20,15 @@ type DevLoginResponse = {
   role?: DevRole
 }
 
+type DevTerminalLoginProps = {
+  redirectTo?: string
+}
+
 /**
  * 仅本地开发态渲染的「终端一次性口令」登录面板：
  * 口令只打印在运行 `next dev` 的服务端终端中，输入后换取真实的 Better Auth Session Cookie。
  */
-export function DevTerminalLogin() {
+export function DevTerminalLogin({ redirectTo }: DevTerminalLoginProps = {}) {
   const router = useRouter()
   const { t } = useI18n()
   const { notify } = useActionFeedback()
@@ -49,8 +54,11 @@ export function DevTerminalLogin() {
       const payload = (await response.json().catch(() => ({}))) as DevLoginResponse
 
       if (response.ok && payload.status === 'ok') {
-        const destination = role === 'admin' ? routes.admin.home : routes.home
-        router.replace(destination)
+        const destination =
+          role === 'admin'
+            ? (redirectTo ?? routes.admin.home)
+            : (redirectTo && !redirectTo.startsWith(routes.admin.home) ? redirectTo : routes.home)
+        router.replace(destination as Route)
         router.refresh()
         return
       }

@@ -101,7 +101,7 @@ async function beginSignIn(options: Record<string, unknown> = {}) {
     body: {
       provider: 'github',
       callbackURL: '/admin',
-      errorCallbackURL: '/admin/login',
+      errorCallbackURL: '/login',
       ...options,
     },
   })
@@ -212,7 +212,7 @@ describe('管理员认证与数据库会话', () => {
     const response = await request('/sign-in/social', {
       method: 'POST',
       host: 'https://unrelated.test',
-      body: { provider: 'github', callbackURL: '/admin', errorCallbackURL: '/admin/login' },
+      body: { provider: 'github', callbackURL: '/admin', errorCallbackURL: '/login' },
     })
     expect(response.status).toBe(200)
     const authorization = new URL((await response.json()).url)
@@ -295,7 +295,7 @@ describe('管理员认证与数据库会话', () => {
     `)
     const response = await finishSignIn(await beginSignIn())
     expect(response.status).toBe(302)
-    expect(new URL(response.headers.get('location')!, environment.SITE_URL).pathname).toBe('/admin/login')
+    expect(new URL(response.headers.get('location')!, environment.SITE_URL).pathname).toBe('/login')
     expect(await queryRows(database, sql`SELECT * FROM "user"`)).toEqual([])
     expect(await queryRows(database, sql`SELECT * FROM account`)).toEqual([])
     expect(await queryRows(database, sql`SELECT * FROM session`)).toEqual([])
@@ -328,7 +328,7 @@ describe('管理员认证与数据库会话', () => {
     const response = await request(`/callback/github?error=access_denied&state=${encodeURIComponent(state)}`)
 
     const target = new URL(response.headers.get('location')!, environment.SITE_URL)
-    expect(target.pathname).toBe('/admin/login')
+    expect(target.pathname).toBe('/login')
     expect(target.searchParams.get('error')).toBe('access_denied')
     expect(githubRequests).toHaveLength(0)
     expect(await queryRows(database, sql`SELECT * FROM "user"`)).toEqual([])
@@ -340,7 +340,7 @@ describe('管理员认证与数据库会话', () => {
     const response = await finishSignIn(authorization)
 
     expect(response.status).toBe(302)
-    expect(new URL(response.headers.get('location')!, environment.SITE_URL).pathname).toBe('/admin/login')
+    expect(new URL(response.headers.get('location')!, environment.SITE_URL).pathname).toBe('/login')
     expect(githubRequests).toHaveLength(0)
     expect(await app.getAdminSession()).toBeNull()
   })

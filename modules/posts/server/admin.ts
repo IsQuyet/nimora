@@ -18,13 +18,13 @@ export function withAdminWritingStore<T>(operation: (store: WritingStore) => Pro
 
 export async function getAdminPosts() {
   const result = await withAdminPostStore(store => store.listPosts())
-  if (!result.authorized) redirect(routes.admin.login)
+  if (!result.authorized) redirect(routes.login)
   return result.value
 }
 
 export async function getAdminDraft(id: string) {
   const result = await withAdminPostStore(store => store.getDraft(id))
-  if (!result.authorized) redirect(routes.admin.login)
+  if (!result.authorized) redirect(routes.login)
   return result.value
 }
 
@@ -40,7 +40,7 @@ export async function getAdminDraftWithPublished(id: string) {
       return { draft, published, mermaidSvgs }
     }),
   )
-  if (!result.authorized) redirect(routes.admin.login)
+  if (!result.authorized) redirect(routes.login)
   return result.value
 }
 
@@ -49,6 +49,6 @@ export async function getAdminRevisionHistory(id: string, query: unknown = {}) {
     const parsed = revisionHistoryQuerySchema.safeParse(query)
     return parsed.success ? store.getRevisionHistory(id, parsed.data) : null
   })
-  if (!result.authorized) redirect(routes.admin.login)
+  if (!result.authorized) redirect(routes.login)
   return result.value
 }

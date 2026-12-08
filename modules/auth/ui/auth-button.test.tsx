@@ -37,7 +37,7 @@ describe('管理员登录与退出操作', () => {
       expect(mocks.signIn).toHaveBeenCalledExactlyOnceWith({
         provider: 'github',
         callbackURL: '/admin',
-        errorCallbackURL: '/admin/login',
+        errorCallbackURL: '/login',
       })
       expect(mocks.getSession).not.toHaveBeenCalled()
       expect(mocks.revokeSession).not.toHaveBeenCalled()
@@ -51,7 +51,7 @@ describe('管理员登录与退出操作', () => {
     await act(async () => pending.resolve({ error: null }))
     expect(button.disabled).toBe(false)
     if (action === 'sign-out') {
-      expect(mocks.replace).toHaveBeenCalledExactlyOnceWith('/admin/login')
+      expect(mocks.replace).toHaveBeenCalledExactlyOnceWith('/login')
       expect(mocks.refresh).toHaveBeenCalledOnce()
     }
   })
@@ -89,7 +89,7 @@ describe('管理员登录与退出操作', () => {
     await act(async () => fireEvent.click(screen.getByRole('button')))
 
     expect(mocks.revokeSession).not.toHaveBeenCalled()
-    expect(mocks.replace).toHaveBeenCalledExactlyOnceWith('/admin/login')
+    expect(mocks.replace).toHaveBeenCalledExactlyOnceWith('/login')
     expect(mocks.refresh).toHaveBeenCalledOnce()
     expect(screen.queryByRole('alert')).toBeNull()
   })

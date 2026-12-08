@@ -10,6 +10,6 @@ export async function getAdminMediaStorageSettings(): Promise<MediaStorageSettin
   const result = await withAdmin(() =>
     withDatabase(database => getMediaStorageSettingsView(database)),
   )
-  if (!result.authorized) redirect(routes.admin.login)
+  if (!result.authorized) redirect(routes.login)
   return result.value
 }
