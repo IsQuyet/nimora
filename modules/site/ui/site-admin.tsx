@@ -3,7 +3,6 @@
 import { useRef, useState, type ChangeEvent, type CSSProperties } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowDownIcon, ArrowUpIcon, CopyIcon, DownloadIcon, Loader2Icon, PlusIcon, SaveIcon, Trash2Icon, UploadIcon } from 'lucide-react'
-import { MagneticButton } from '@/components/motion/magnetic-button'
 import {
   Select,
   SelectContent,
@@ -301,10 +300,10 @@ export function SiteAdmin({
 
       <div className="flex flex-wrap items-center justify-between gap-4 border-y py-4">
         <div className="flex flex-wrap items-center gap-2">
-          <MagneticButton type="button" variant="outline" onClick={handleExportJson} disabled={saving || importing}>
+          <Button type="button" variant="outline" onClick={handleExportJson} disabled={saving || importing}>
             <DownloadIcon />
             {t.siteSettings.exportJson}
-          </MagneticButton>
+          </Button>
           <input
             ref={fileInputRef}
             type="file"
@@ -313,7 +312,7 @@ export function SiteAdmin({
             className="sr-only"
             aria-label={t.siteSettings.importJson}
           />
-          <MagneticButton
+          <Button
             type="button"
             variant="outline"
             onClick={() => fileInputRef.current?.click()}
@@ -321,13 +320,13 @@ export function SiteAdmin({
           >
             <UploadIcon />
             {importing ? t.siteSettings.importingJson : t.siteSettings.importJson}
-          </MagneticButton>
+          </Button>
         </div>
 
-        <MagneticButton type="button" onClick={handleSave} disabled={saving || importing}>
+        <Button type="button" onClick={handleSave} disabled={saving || importing}>
           {saving ? <Loader2Icon className="animate-spin" /> : <SaveIcon />}
           {saving ? t.siteSettings.savingBtn : t.siteSettings.saveSettingsBtn}
-        </MagneticButton>
+        </Button>
       </div>
 
       <section className="space-y-4 rounded-2xl border p-5">
@@ -979,10 +978,10 @@ export function SiteAdmin({
         <p className="text-sm text-muted-foreground">
           {isDirty ? t.siteSettings.unsavedChangesHint : ''}
         </p>
-        <MagneticButton type="button" onClick={handleSave} disabled={saving || importing}>
+        <Button type="button" onClick={handleSave} disabled={saving || importing}>
           {saving ? <Loader2Icon className="animate-spin" /> : <SaveIcon />}
           {saving ? t.siteSettings.savingBtn : t.siteSettings.saveSettingsBtn}
-        </MagneticButton>
+        </Button>
       </div>
 
       <AlertDialog

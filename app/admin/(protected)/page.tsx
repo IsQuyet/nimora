@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { BookOpenIcon, FilePlusIcon, MessageSquareIcon, Settings2Icon } from 'lucide-react'
 import { Canvas } from '@/components/layout/canvas'
 import { PageHeader } from '@/components/layout/page-header'
-import { MagneticButton } from '@/components/motion/magnetic-button'
+import { Button } from '@/components/ui/button'
 import { getMessages } from '@/lib/i18n'
 import { getRequestLocale } from '@/lib/i18n/server'
 import { routes } from '@/lib/routes'
@@ -66,13 +66,13 @@ export default async function AdminOverviewPage() {
           description={<p>{t.admin.overviewDesc}</p>}
           actions={
             <>
-              <MagneticButton asChild variant="default">
+              <Button asChild variant="default">
                 <Link href={routes.admin.newPost}>
                   <FilePlusIcon aria-hidden="true" />
                   <span>{t.admin.newDraft}</span>
                 </Link>
-              </MagneticButton>
-              <MagneticButton asChild variant="outline">
+              </Button>
+              <Button asChild variant="outline">
                 <Link href={routes.admin.comments}>
                   <MessageSquareIcon aria-hidden="true" />
                   <span>
@@ -80,19 +80,19 @@ export default async function AdminOverviewPage() {
                     {pendingCommentCount > 0 ? ` (${pendingCommentCount})` : ''}
                   </span>
                 </Link>
-              </MagneticButton>
-              <MagneticButton asChild variant="outline">
+              </Button>
+              <Button asChild variant="outline">
                 <Link href={routes.admin.settingsSite}>
                   <Settings2Icon aria-hidden="true" />
                   <span>{t.admin.settings}</span>
                 </Link>
-              </MagneticButton>
-              <MagneticButton asChild variant="outline">
+              </Button>
+              <Button asChild variant="outline">
                 <Link href={routes.admin.guide}>
                   <BookOpenIcon aria-hidden="true" />
                   <span>{t.admin.guide}</span>
                 </Link>
-              </MagneticButton>
+              </Button>
             </>
           }
         />

@@ -3,7 +3,6 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { CloudIcon, HardDriveIcon, Loader2Icon, PlugZapIcon, SaveIcon } from 'lucide-react'
-import { MagneticButton } from '@/components/motion/magnetic-button'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -248,7 +247,7 @@ export function StorageSettingsForm({ initial }: { initial: MediaStorageSettings
         )}
 
         <div className="flex flex-wrap items-center justify-end gap-3 border-t pt-4">
-          <MagneticButton
+          <Button
             type="button"
             variant="outline"
             disabled={testing || saving}
@@ -256,15 +255,15 @@ export function StorageSettingsForm({ initial }: { initial: MediaStorageSettings
           >
             {testing ? <Loader2Icon className="size-4 animate-spin" /> : <PlugZapIcon className="size-4" />}
             {testing ? t.mediaAdmin.storageTesting : t.mediaAdmin.storageTestBtn}
-          </MagneticButton>
-          <MagneticButton
+          </Button>
+          <Button
             type="button"
             disabled={saving || testing || (mode === 's3' && !settings.encryptionReady)}
             onClick={() => void handleSave()}
           >
             {saving ? <Loader2Icon className="animate-spin" /> : <SaveIcon />}
             {saving ? t.mediaAdmin.saving : t.mediaAdmin.storageSaveBtn}
-          </MagneticButton>
+          </Button>
         </div>
       </section>
     </div>

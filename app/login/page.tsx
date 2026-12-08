@@ -5,7 +5,7 @@ import { HomeIcon } from 'lucide-react'
 import { NimoraBrandIcon } from '@/components/icons/brand-icons'
 import { Focus } from '@/components/layout/canvas'
 import { PageHeader } from '@/components/layout/page-header'
-import { MagneticButton } from '@/components/motion/magnetic-button'
+import { Button } from '@/components/ui/button'
 import { getMessages, type Messages } from '@/lib/i18n'
 import { getRequestLocale } from '@/lib/i18n/server'
 import { getAuthSession, isGitHubOAuthConfigured } from '@/modules/auth/server/auth'
@@ -107,12 +107,12 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
             )}
             <div className="flex flex-wrap items-center gap-3">
               <AuthButton action="sign-out" label={t.common.signOut} />
-              <MagneticButton asChild variant="outline">
+              <Button asChild variant="outline">
                 <Link href={routes.home}>
                   <HomeIcon aria-hidden="true" />
                   <span>{t.admin.backToHome}</span>
                 </Link>
-              </MagneticButton>
+              </Button>
             </div>
           </div>
         </main>

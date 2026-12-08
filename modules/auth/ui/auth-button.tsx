@@ -7,7 +7,7 @@ import { toast } from 'sonner'
 import { GitHubBrandIcon } from '@/components/icons/brand-icons'
 import { authClient } from '../client'
 import { signOut } from './sign-out'
-import { MagneticButton } from '@/components/motion/magnetic-button'
+import { Button } from '@/components/ui/button'
 import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 
@@ -67,7 +67,7 @@ export function AuthButton({
 
   return (
     <div className="flex flex-col items-start gap-3">
-      <MagneticButton
+      <Button
         type="button"
         variant={isSignIn ? 'default' : 'outline'}
         onClick={handleClick}
@@ -86,7 +86,7 @@ export function AuthButton({
             ? (isSignIn ? t.admin.signingIn : t.admin.signingOut)
             : (label ?? (isSignIn ? t.admin.continueWithGithub : t.common.signOut))}
         </span>
-      </MagneticButton>
+      </Button>
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {isSignIn ? t.admin.signInFailed : t.admin.signOutCompleteFailed}

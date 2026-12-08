@@ -21,7 +21,7 @@
 
 | 组件 | 定制程度 | 本地站点调整摘要 |
 | --- | --- | --- |
-| [`button.tsx`](./ui/button.tsx) | 深度定制 | 改为站点胶囊圆角 `rounded-full`、`select-none`；新增 `quiet`（`rounded-md`）变体与 `icon-sm`、`text`（扩展热区）尺寸；`outline` / `ghost` 对齐 v4 深色通透底面（`dark:bg-input/30`、`dark:hover:bg-accent/*`）并原生支持 `aria-[pressed=true]` 与 `data-[state=on]`；`icon` / `lg` 图标尺寸对齐 `18px`，其余对齐 `16px` |
+| [`button.tsx`](./ui/button.tsx) | 深度定制 | 改为站点胶囊圆角 `rounded-full`、`select-none`；新增 `quiet`（`rounded-md`）变体与 `icon-sm`、`text`（扩展热区）尺寸；`outline` / `ghost` 对齐 v4 深色通透底面（`dark:bg-input/30`、`dark:hover:bg-accent/*`）并原生支持 `aria-[pressed=true]` 与 `data-[state=on]`；`icon` / `lg` 图标尺寸对齐 `18px`，其余对齐 `16px`；通过 `@/components/motion/magnetic`（`asChild` 零额外包裹层）自动为实体外形常规按钮（`default` / `outline` / `secondary` / `destructive` 且非 `icon` / `icon-sm` / `text` / `disabled`）启用轻度磁吸，支持 `magnetic` 显式覆盖 |
 | [`toggle.tsx`](./ui/toggle.tsx)、[`toggle-group.tsx`](./ui/toggle-group.tsx) | 局部定制 | 新增 `segmented` 变体（浅灰底槽 + 选中卡浅色 `bg-background`、深色对齐官方 v4 `Tabs` 的 `dark:border-input dark:bg-input/30` 浮起材质 + 全项统一可点击悬停 `hover:bg-accent`），统一承接偏好设置与版本对比分段切换 |
 | [`alert.tsx`](./ui/alert.tsx) | 局部定制 | 统一圆角 `rounded-xl`；`default` 使用 `bg-muted/40`，`destructive` 使用 `border-destructive/40 bg-destructive/5 text-destructive` |
 | [`card.tsx`](./ui/card.tsx) | 局部定制 | 默认卡片改为站点静谧无重阴影风格（`rounded-2xl border bg-card p-5 gap-5`） |
@@ -48,7 +48,7 @@
 
 | 目录 | 包含组件 | 职责与要点 |
 | --- | --- | --- |
-| `components/motion/` | `animated-background`、`magnetic`、`magnetic-button`、`morphing-dialog`、`motion-provider`、`scroll-progress`、`spotlight`、`text-effect`、`text-loop`、`text-morph` | 全站动效与减弱动效实时同步（`AppMotionProvider` + `useReducedMotionPreference`）；`magnetic` 已做细指针保护与设备像素取整防文字重栅格化抖动；`animated-background` 支持键盘 `focus` 联动与 `fullWidth` |
-| `components/layout/` | `canvas`、`mobile-dock`、`overlay-scrollbar`、`page-header`、`panes`、`settings-nav` | 全站 1200px 12 列画布、页头骨架、双栏分屏、设置侧栏、移动端底栏与覆盖式滚动条 |
+| `components/motion/` | `animated-background`、`magnetic`、`morphing-dialog`、`motion-provider`、`scroll-progress`、`spotlight`、`text-effect`、`text-loop`、`text-morph` | 全站动效与减弱动效实时同步（`AppMotionProvider` + `useReducedMotionPreference`）；`magnetic` 支持 `asChild` 直接挂载目标节点、宽按钮自适应感应半径、最大位移限幅、细指针保护与设备像素取整防文字重栅格化抖动；`animated-background` 支持键盘 `focus` 联动与 `fullWidth` |
+| `components/layout/` | `canvas`、`floating-dock`、`overlay-scrollbar`、`page-header`、`panes`、`settings-nav` | 全站 1200px 12 列画布、页头骨架、双栏分屏、设置侧栏、统一悬浮胶囊与覆盖式滚动条 |
 | `components/icons/` | [`brand-icons.tsx`](./icons/brand-icons.tsx) | 基于 Simple Icons CC0 路径封装的品牌、AI 厂商与社交平台 SVG 图标及声明式匹配组件 |
 | `components/primitives/` | （当前为空） | 仅保留给未来确需跨模块自写且无外部 CLI 对应的基础控件 |

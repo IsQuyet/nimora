@@ -1,7 +1,10 @@
+'use client'
+
 import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 import { Slot } from "radix-ui"
+import { Magnetic, type MagneticProps } from "@/components/motion/magnetic"
 
 const buttonVariants = cva(
   "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full text-sm whitespace-nowrap select-none transition-colors duration-200 outline-offset-2 outline-ring focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-60 aria-busy:cursor-wait [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
@@ -35,24 +38,63 @@ const buttonVariants = cva(
   }
 )
 
+const MAGNETIC_VARIANTS = new Set<NonNullable<VariantProps<typeof buttonVariants>["variant"]>>([
+  "default",
+  "outline",
+  "secondary",
+  "destructive",
+])
+
+const NON_MAGNETIC_SIZES = new Set<NonNullable<VariantProps<typeof buttonVariants>["size"]>>([
+  "icon",
+  "icon-sm",
+  "text",
+])
+
+const DEFAULT_BUTTON_SPRING = { bounce: 0 } as const
+
 function Button({
   className,
   variant,
   size,
   asChild = false,
+  magnetic,
+  magneticProps,
   ...props
 }: React.ComponentProps<"button"> &
   VariantProps<typeof buttonVariants> & {
     asChild?: boolean
+    /** 覆盖默认磁吸策略；未指定时仅对实体外形常规按钮（default / outline / secondary / destructive 且非 icon / text / disabled）自动启用。 */
+    magnetic?: boolean
+    magneticProps?: Omit<MagneticProps, "children" | "asChild" | "disabled">
   }) {
   const Comp = asChild ? Slot.Root : "button"
+  const resolvedVariant = variant ?? "default"
+  const resolvedSize = size ?? "default"
+  const defaultMagnetic =
+    MAGNETIC_VARIANTS.has(resolvedVariant) && !NON_MAGNETIC_SIZES.has(resolvedSize)
+  const useMagnetic = magnetic ?? defaultMagnetic
 
-  return (
+  const button = (
     <Comp
       data-slot="button"
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
     />
+  )
+
+  if (!useMagnetic) return button
+
+  return (
+    <Magnetic
+      asChild
+      intensity={0.28}
+      springOptions={DEFAULT_BUTTON_SPRING}
+      disabled={Boolean(props.disabled)}
+      {...magneticProps}
+    >
+      {button}
+    </Magnetic>
   )
 }
 

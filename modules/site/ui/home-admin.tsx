@@ -4,7 +4,6 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ArrowDownIcon, ArrowUpIcon, ExternalLinkIcon, Loader2Icon, PlusIcon, SaveIcon, Trash2Icon } from 'lucide-react'
-import { MagneticButton } from '@/components/motion/magnetic-button'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -440,16 +439,16 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
       </div>
 
       <div className="flex flex-wrap items-center justify-end gap-3 border-t pt-6">
-        <MagneticButton asChild variant="outline">
+        <Button asChild variant="outline">
           <Link href={routes.home}>
             <ExternalLinkIcon />
             {t.homeAdmin.viewHomepage}
           </Link>
-        </MagneticButton>
-        <MagneticButton type="button" disabled={saving} onClick={() => { void handleSave() }}>
+        </Button>
+        <Button type="button" disabled={saving} onClick={() => { void handleSave() }}>
           {saving ? <Loader2Icon className="animate-spin" /> : <SaveIcon />}
           {saving ? t.homeAdmin.savingBtn : t.homeAdmin.saveHomepageBtn}
-        </MagneticButton>
+        </Button>
       </div>
     </div>
   )

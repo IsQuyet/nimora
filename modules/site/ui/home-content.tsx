@@ -3,7 +3,7 @@ import { motion } from 'motion/react'
 import { ArrowRightIcon, ArrowUpRightIcon, MailIcon, XIcon } from 'lucide-react'
 import { SocialBrandIcon } from '@/components/icons/brand-icons'
 import { Spotlight } from '@/components/motion/spotlight'
-import { MagneticButton } from '@/components/motion/magnetic-button'
+import { Button } from '@/components/ui/button'
 import {
   MorphingDialog,
   MorphingDialogTrigger,
@@ -119,7 +119,7 @@ function MagneticSocialLink({
   label?: string
 }) {
   return (
-    <MagneticButton asChild variant="default" size="default">
+    <Button asChild variant="default" size="default">
       <a
         href={link}
         target="_blank"
@@ -133,7 +133,7 @@ function MagneticSocialLink({
           aria-hidden="true"
         />
       </a>
-    </MagneticButton>
+    </Button>
   )
 }
 
@@ -196,12 +196,12 @@ export function HomeContent({ data }: HomeContentProps) {
               </MagneticSocialLink>
             ))}
             {profile.email && (
-              <MagneticButton asChild variant="outline" size="default">
+              <Button asChild variant="outline" size="default">
                 <a href={`mailto:${profile.email}`}>
                   <MailIcon aria-hidden="true" />
                   <span>{profile.email}</span>
                 </a>
-              </MagneticButton>
+              </Button>
             )}
           </div>
         )}
@@ -211,12 +211,12 @@ export function HomeContent({ data }: HomeContentProps) {
         <Section reducedMotion={shouldReduceMotion} className="col-span-full md:col-span-5">
           <SectionHeading
             action={
-              <MagneticButton asChild variant="quiet" size="sm">
+              <Button asChild variant="quiet" size="sm">
                 <Link href={routes.blog}>
                   <span>{t.blog.allPosts}</span>
                   <ArrowRightIcon aria-hidden="true" />
                 </Link>
-              </MagneticButton>
+              </Button>
             }
           >
             {writing.section.title}
@@ -261,12 +261,12 @@ export function HomeContent({ data }: HomeContentProps) {
             <Section key="gallery" reducedMotion={shouldReduceMotion} className="col-span-full">
               <SectionHeading
                 action={
-                  <MagneticButton asChild variant="quiet" size="sm">
+                  <Button asChild variant="quiet" size="sm">
                     <Link href={routes.gallery}>
                       <span>{t.gallery.allPhotos}</span>
                       <ArrowRightIcon aria-hidden="true" />
                     </Link>
-                  </MagneticButton>
+                  </Button>
                 }
               >
                 {entry.section.title}

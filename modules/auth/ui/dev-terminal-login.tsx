@@ -4,7 +4,6 @@ import type { Route } from 'next'
 import { useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { Loader2Icon, RefreshCwIcon, ShieldCheckIcon, TerminalIcon, UserIcon } from 'lucide-react'
-import { MagneticButton } from '@/components/motion/magnetic-button'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -164,7 +163,7 @@ export function DevTerminalLogin({ redirectTo }: DevTerminalLoginProps = {}) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <MagneticButton
+          <Button
             type="submit"
             disabled={busy || !code.trim()}
             aria-busy={pendingRole === 'admin'}
@@ -175,7 +174,7 @@ export function DevTerminalLogin({ redirectTo }: DevTerminalLoginProps = {}) {
               <ShieldCheckIcon aria-hidden="true" />
             )}
             <span>{pendingRole === 'admin' ? t.authUi.devLoginSubmitting : t.authUi.devLoginAdminBtn}</span>
-          </MagneticButton>
+          </Button>
           <Button
             type="button"
             variant="outline"

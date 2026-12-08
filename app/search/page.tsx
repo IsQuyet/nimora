@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { FileTextIcon, ImageIcon, LayoutGridIcon, SearchIcon } from 'lucide-react'
 import { Canvas } from '@/components/layout/canvas'
 import { PageHeader } from '@/components/layout/page-header'
-import { MagneticButton } from '@/components/motion/magnetic-button'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { getMessages } from '@/lib/i18n'
 import { getRequestLocale } from '@/lib/i18n/server'
@@ -89,10 +89,10 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
             placeholder={t.searchPage.placeholder}
             className="min-w-56 flex-1"
           />
-          <MagneticButton type="submit">
+          <Button type="submit">
             <SearchIcon aria-hidden="true" />
             <span>{t.searchPage.submit}</span>
-          </MagneticButton>
+          </Button>
         </form>
 
         <nav aria-label={t.searchPage.filterLabel} className="flex flex-wrap items-center gap-2 border-b pb-3 text-sm">

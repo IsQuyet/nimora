@@ -4,7 +4,6 @@ import { useMemo, useState, type ChangeEvent } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ExternalLinkIcon, EyeOffIcon, Loader2Icon, PencilIcon, SaveIcon, SendIcon, Trash2Icon, UploadIcon, XIcon } from 'lucide-react'
-import { MagneticButton } from '@/components/motion/magnetic-button'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -342,7 +341,7 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
             </div>
 
             <div className="flex flex-wrap items-center gap-3 pt-2">
-              <MagneticButton
+              <Button
                 type="button"
                 variant="outline"
                 disabled={saving || uploading}
@@ -350,15 +349,15 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
               >
                 {saving ? <Loader2Icon className="animate-spin" /> : <SaveIcon />}
                 {saving ? t.mediaAdmin.saving : t.mediaAdmin.saveDraftBtn}
-              </MagneticButton>
-              <MagneticButton
+              </Button>
+              <Button
                 type="button"
                 disabled={saving || uploading}
                 onClick={() => { void handleSave('published') }}
               >
                 {saving ? <Loader2Icon className="animate-spin" /> : <SendIcon />}
                 {saving ? t.mediaAdmin.saving : t.mediaAdmin.publishPhotoBtn}
-              </MagneticButton>
+              </Button>
             </div>
           </div>
         </div>

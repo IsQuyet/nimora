@@ -26,7 +26,6 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
-import { MagneticButton } from '@/components/motion/magnetic-button'
 import { Textarea } from '@/components/ui/textarea'
 import { useActionFeedback, type FeedbackNotice } from '@/hooks/useActionFeedback'
 import { useI18n } from '@/lib/i18n'
@@ -707,7 +706,7 @@ function PostCommentsThreadBody({
               <span>
                 {body.trim().length}/{COMMENT_MAX_LENGTH}
               </span>
-              <MagneticButton
+              <Button
                 type="button"
                 size="sm"
                 disabled={busy || !body.trim()}
@@ -715,7 +714,7 @@ function PostCommentsThreadBody({
               >
                 <SendIcon />
                 {t.comments.postButton}
-              </MagneticButton>
+              </Button>
             </div>
           </div>
         </div>

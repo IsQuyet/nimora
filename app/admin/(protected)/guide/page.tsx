@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { Settings2Icon } from 'lucide-react'
 import { Canvas } from '@/components/layout/canvas'
 import { PageHeader } from '@/components/layout/page-header'
-import { MagneticButton } from '@/components/motion/magnetic-button'
+import { Button } from '@/components/ui/button'
 import { getMessages } from '@/lib/i18n'
 import { getRequestLocale } from '@/lib/i18n/server'
 import { routes } from '@/lib/routes'
@@ -37,12 +37,12 @@ export default async function AdminGuidePage() {
           back={{ href: routes.admin.home, label: t.admin.backToOverview }}
           description={<p>{t.guide.pageDesc}</p>}
           actions={
-            <MagneticButton asChild variant="outline">
+            <Button asChild variant="outline">
               <Link href={routes.admin.settingsSite}>
                 <Settings2Icon aria-hidden="true" />
                 <span>{t.guide.settingsBtn}</span>
               </Link>
-            </MagneticButton>
+            </Button>
           }
         />
         <AdminGuide siteOrigin={siteOrigin} />

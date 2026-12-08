@@ -4,7 +4,7 @@ import type { Route } from 'next'
 import Link from 'next/link'
 import { ArrowRightIcon, ArrowUpRightIcon, BotIcon, FilesIcon, HardDriveIcon, ImageIcon } from 'lucide-react'
 import { AnimatedBackground } from '@/components/motion/animated-background'
-import { MagneticButton } from '@/components/motion/magnetic-button'
+import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { formatDate, useI18n, type Locale } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
@@ -104,12 +104,12 @@ export function AdminOverviewPanels({
         <Card className="gap-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-medium">{t.recentPostsTitle}</h2>
-            <MagneticButton asChild variant="quiet" size="sm">
+            <Button asChild variant="quiet" size="sm">
               <Link href={routes.admin.posts}>
                 <span>{t.managePostsLink}</span>
                 <ArrowRightIcon aria-hidden="true" />
               </Link>
-            </MagneticButton>
+            </Button>
           </div>
           {recentPosts.length > 0 ? (
             <ul className="divide-y">
@@ -148,12 +148,12 @@ export function AdminOverviewPanels({
         <Card className="gap-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-medium">{t.recentRunsTitle}</h2>
-            <MagneticButton asChild variant="quiet" size="sm">
+            <Button asChild variant="quiet" size="sm">
               <Link href={routes.admin.settingsAgent}>
                 <span>{t.agentSettingsLink}</span>
                 <ArrowRightIcon aria-hidden="true" />
               </Link>
-            </MagneticButton>
+            </Button>
           </div>
           {recentRuns.length > 0 ? (
             <ul className="divide-y">

@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation'
 import { ArrowLeftIcon } from 'lucide-react'
 import { Canvas } from '@/components/layout/canvas'
 import { PageHeader } from '@/components/layout/page-header'
-import { MagneticButton } from '@/components/motion/magnetic-button'
+import { Button } from '@/components/ui/button'
 import { getMessages } from '@/lib/i18n'
 import { getRequestLocale } from '@/lib/i18n/server'
 import { routes } from '@/lib/routes'
@@ -33,12 +33,12 @@ export default async function AdminCommentsPage() {
           title={t.title}
           description={<p>{t.description}</p>}
           actions={
-            <MagneticButton asChild variant="outline">
+            <Button asChild variant="outline">
               <Link href={routes.admin.home}>
                 <ArrowLeftIcon aria-hidden="true" />
                 <span>{messages.admin.backToOverview}</span>
               </Link>
-            </MagneticButton>
+            </Button>
           }
         />
         <CommentsAdmin initialItems={result.value} />
