@@ -14,15 +14,7 @@ async function openNewDraft(page: Page) {
 
 async function fillRawMarkdownBody(page: Page, body: string) {
   const editor = page.getByRole('textbox', { name: 'Body', exact: true })
-  await editor.click()
-  await editor.press('ControlOrMeta+A')
-  await page.keyboard.press('Backspace')
-  await page.keyboard.press('Backspace')
-  await editor.evaluate((el, markdown) => {
-    const dt = new DataTransfer()
-    dt.setData('text/plain', markdown)
-    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }))
-  }, body)
+  await editor.fill(body)
 }
 
 async function createDraft(page: Page, title: string, body = '# First snapshot') {
@@ -124,7 +116,7 @@ test('发布当前可见内容，私有修改和历史恢复不改变公开版�
   await expect(historyComparison).toContainText('PUBLIC_MARKER')
   await expect(historyComparison).toContainText('ORIGINAL_MARKER')
   await expect(historyComparison).not.toContainText('PRIVATE_MARKER')
-  await historyComparison.getByRole('button', { name: 'Rendered', exact: true }).click()
+  await historyComparison.getByRole('radio', { name: 'Rendered', exact: true }).click()
   await expect(historyComparison.getByRole('article', { name: 'Published version' })).toContainText('PUBLIC_MARKER')
   await expect(page.getByRole('article', { name: 'Selected revision' })).toContainText('ORIGINAL_MARKER')
   await expect(page.getByRole('article', { name: 'Selected revision' })).not.toContainText('PRIVATE_MARKER')
@@ -132,7 +124,7 @@ test('发布当前可见内容，私有修改和历史恢复不改变公开版�
   await page.screenshot({ path: testInfo.outputPath('history-mobile.png'), fullPage: true })
   await page.getByRole('button', { name: 'Restore draft', exact: true }).click()
   await expect(page).toHaveURL(`${runtime.origin}/admin/posts/${id}`)
-  await expect(page.getByLabel('Body', { exact: true })).toContainText('ORIGINAL_MARKER')
+  await expect(page.getByLabel('Body', { exact: true })).toHaveValue(/ORIGINAL_MARKER/)
   const restored = await snapshot(runtime, id)
   expect(restored.revisions).toHaveLength(4)
   expect(restored.revisions.at(-1)?.restoredFromRevisionId).toBe(original.id)
@@ -409,7 +401,7 @@ test('提交丢响应以原回执重试，保存发布断网与远端变化均�
   ])
   const reviewStatus = review.getByLabel('Saving status')
   await expect(reviewStatus).toContainText('No unsaved changes.')
-  await expect(review.getByLabel('Body', { exact: true })).toContainText('Remote import after response loss')
+  await expect(review.getByLabel('Body', { exact: true })).toHaveValue(/Remote import after response loss/)
   await expectLocalBody(page, changed[0].id, localBody)
   expect(await withStore(runtime, async store => (await store.listPosts()).filter(post => post.title === 'Changed response creation'))).toHaveLength(1)
   expect(await snapshot(runtime, changed[0].id)).toEqual(imported)

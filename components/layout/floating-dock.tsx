@@ -27,6 +27,12 @@ type FloatingDockProps = {
   hideWhenDialogOpen?: boolean
   /** 桌面端静置时柔和降透明度，悬停或聚焦即恢复清晰（适合阅读态防抢戏）。 */
   subtle?: boolean
+  /**
+   * 可选状态条插槽：
+   * - 桌面端（`>= md`）无缝内嵌在同一悬浮胶囊行内；
+   * - 移动端（`< md`）需要展示时自动悬浮于主胶囊正上方，不挤压主操作栏也不复制 DOM 节点。
+   */
+  status?: ReactNode
   className?: string
 }
 
@@ -75,6 +81,7 @@ export function FloatingDock({
   hideOnInputFocus = true,
   hideWhenDialogOpen = true,
   subtle = false,
+  status,
   className,
 }: FloatingDockProps) {
   const [scrollHidden, setScrollHidden] = useState(false)
@@ -160,13 +167,25 @@ export function FloatingDock({
       <nav
         aria-label={label}
         className={cn(
-          'inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full border border-border bg-popover/90 p-1 shadow-lg backdrop-blur-md transition-opacity duration-200 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+          'pointer-events-none inline-flex max-w-full flex-col items-center gap-2 transition-opacity duration-200 md:flex-row md:gap-0.5 md:rounded-full md:border md:border-border md:bg-popover/90 md:p-1 md:shadow-lg md:backdrop-blur-md',
           subtle && 'md:opacity-80 md:hover:opacity-100 md:focus-within:opacity-100',
-          suppressed ? 'pointer-events-none' : 'pointer-events-auto',
+          suppressed ? 'md:pointer-events-none' : 'md:pointer-events-auto',
           className,
         )}
       >
-        {children}
+        <div
+          className={cn(
+            'inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full border border-border bg-popover/90 p-1 shadow-lg backdrop-blur-md [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:contents',
+            suppressed ? 'pointer-events-none' : 'pointer-events-auto',
+          )}
+        >
+          {children}
+        </div>
+        {status && (
+          <div className={cn('order-first md:order-none md:contents', suppressed ? 'pointer-events-none' : 'pointer-events-auto')}>
+            {status}
+          </div>
+        )}
       </nav>
     </div>
   )

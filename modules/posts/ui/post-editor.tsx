@@ -10,12 +10,18 @@ import {
   CheckIcon,
   ChevronLeftIcon,
   CloudUploadIcon,
+  Code2Icon,
   CopyIcon,
   CopyPlusIcon,
+  DownloadIcon,
   ExternalLinkIcon,
+  EyeIcon,
+  FileCode2Icon,
   HistoryIcon,
+  ImageIcon,
   Loader2Icon,
   MoreHorizontalIcon,
+  PenLineIcon,
   PencilIcon,
   PlusIcon,
   RefreshCwIcon,
@@ -48,11 +54,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { MagneticButton } from '@/components/motion/magnetic-button'
 import {
   FloatingDock,
   FloatingDockButton,
   FloatingDockDivider,
+  FloatingDockSegment,
   FloatingDockStatus,
 } from '@/components/layout/floating-dock'
 import { Panes } from '@/components/layout/panes'
@@ -72,12 +78,16 @@ import { extractMarkdownHeadings, type MarkdownHeading } from '@/modules/markdow
 import { extractMermaidBlocks, type MermaidSvgMap } from '@/modules/markdown/mermaid-static'
 import { MarkdownEditor, type MarkdownEditorHandle } from '@/modules/markdown/ui/editor'
 import { prerenderMermaidBlocks } from '@/modules/markdown/ui/mermaid-prerender'
+import { MarkdownPreviewLoader } from '@/modules/markdown/ui/preview-loader'
+import { MarkdownProse } from '@/modules/markdown/ui/prose'
 import { TableOfContents } from '@/modules/markdown/ui/toc'
 import { formatMarkdownImage, mediaImageFormats } from '@/modules/media/model'
 import { uploadMediaFile } from '@/modules/media/upload-client'
 import { isValidCoverImage, samePostContent, type DraftPost, type PostContent } from '../model'
 import { inspectDraftOperationAction, readDraftAction, savePostMermaidSvgsAction, writeDraftAction } from '../server/actions/writing'
 import type { WritingTransport } from '../writing'
+import { AdminPostManagementRail, buildFrontmatterPreview } from './admin-post-management-rail'
+import { AdminPostSourceEditor, type SourceEditorHandle } from './admin-post-source-editor'
 import { PostImageDialog } from './post-image-dialog'
 import { PostMetadataDialog } from './post-metadata-dialog'
 import { PostVersionsDrawer } from './post-versions-drawer'
@@ -102,12 +112,13 @@ export type PostEditorProps = {
 }
 
 const transport: WritingTransport = { read: readDraftAction, write: writeDraftAction, inspect: inspectDraftOperationAction }
-const LINK_BUTTON = { variant: 'link', size: 'text' } as const
 
 // 目录提取需解析标题结构，连续输入期间防抖延后重算以保持键入流畅。
 const HEADINGS_SETTLE_MS = 200
 
 const ALLOWED_IMAGE_MIME = new Set<string>(mediaImageFormats.map(item => item.mediaType))
+
+type AdminWorkbenchView = 'source' | 'preview' | 'visual'
 
 export function PostEditor({
   postId,
@@ -130,9 +141,11 @@ export function PostEditor({
   const router = useRouter()
   const headerRef = useRef<HTMLElement>(null)
   const markdownEditorRef = useRef<MarkdownEditorHandle>(null)
+  const sourceEditorRef = useRef<SourceEditorHandle>(null)
   const lastRefreshedRevisionRef = useRef<number | null>(initial?.revisionId ?? null)
   const pendingMermaidSyncRef = useRef<Promise<void> | null>(null)
 
+  const [adminView, setAdminView] = useState<AdminWorkbenchView>('source')
   const [pendingDeleteCopySessionId, setPendingDeleteCopySessionId] = useState<string | null>(null)
   const [exitConfirmOpen, setExitConfirmOpen] = useState(false)
   const [metadataDialogOpen, setMetadataDialogOpen] = useState(false)
@@ -140,6 +153,7 @@ export function PostEditor({
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false)
   const [versionsDrawerOpen, setVersionsDrawerOpen] = useState(false)
   const [copiedMarkdown, setCopiedMarkdown] = useState(false)
+  const [copiedFullMarkdown, setCopiedFullMarkdown] = useState(false)
   const [editorReady, setEditorReady] = useState(false)
   const [holdBodyMinHeight, setHoldBodyMinHeight] = useState(() => initialBodyMinHeight > 0)
   const [mermaidSvgs, setMermaidSvgs] = useState<MermaidSvgMap | undefined>(initialMermaidSvgs)
@@ -267,13 +281,20 @@ export function PostEditor({
   )
   const historyBadgeCount = candidates.length + (hasUnpublishedServerDraft ? 1 : 0)
 
+  function prepareImageInsertion() {
+    if (!isInline && adminView === 'source') {
+      return sourceEditorRef.current?.prepareImageInsertion() ?? null
+    }
+    return markdownEditorRef.current?.prepareImageInsertion() ?? null
+  }
+
   async function handleImageFiles(files: File[]) {
     const imageFile = files.find(file => ALLOWED_IMAGE_MIME.has(file.type))
     if (!imageFile) {
       toast.error(t.editor.unsupportedImageType, { id: 'nimora-editor-image-upload' })
       return
     }
-    const insertion = markdownEditorRef.current?.prepareImageInsertion() ?? null
+    const insertion = prepareImageInsertion()
     if (!insertion) return
 
     const toastId = toast.loading(t.editor.uploadingImage, { id: 'nimora-editor-image-upload' })
@@ -402,38 +423,19 @@ export function PostEditor({
 
   const displayedDate = content.customPublishedAt ?? publishedAt ?? null
   const showCover = Boolean(content.coverImage && isValidCoverImage(content.coverImage))
+  const isAdminSource = !isInline && adminView === 'source'
+  const isAdminPreview = !isInline && adminView === 'preview'
+  const showVisualEditor = isInline || adminView === 'visual'
+  const hasServerDraft = !snapshot.isNew && remote !== null
 
-  const headerActionControls = (
-    <div className="flex shrink-0 items-center gap-1.5">
-      <MagneticButton
-        type="button"
-        size="sm"
-        variant="outline"
-        aria-pressed={metadataDialogOpen}
-        aria-label={t.posts.metadataToggle}
-        title={t.posts.metadataToggle}
-        onClick={() => setMetadataDialogOpen(true)}
-        className="px-2.5"
-      >
-        <SlidersHorizontalIcon />
-        <span>{t.posts.metadataToggle}</span>
-      </MagneticButton>
-      {isInline && onExitInline && (
-        <MagneticButton
-          type="button"
-          size="sm"
-          variant="outline"
-          aria-label={t.editor.exitInline}
-          title={t.editor.exitInline}
-          onClick={() => void handleRequestExitInline()}
-          className="px-2.5"
-        >
-          <ArrowLeftIcon />
-          <span>{t.editor.exitInlineShort}</span>
-        </MagneticButton>
-      )}
-    </div>
-  )
+  const dockStatusTone =
+    errorMessage || snapshot.localError || snapshot.serverStatus === 'conflict' || snapshot.serverStatus === 'missing'
+      ? ('error' as const)
+      : snapshot.manualBusy || snapshot.localStatus === 'saving' || snapshot.serverStatus === 'saving'
+        ? ('busy' as const)
+        : confirmedLabel || snapshot.serverStatus === 'saved'
+          ? ('active' as const)
+          : ('neutral' as const)
 
   async function handleCopyMarkdown() {
     if (!navigator.clipboard?.writeText) return
@@ -447,55 +449,36 @@ export function PostEditor({
     }
   }
 
-  const sidebarToolbar = (
-    <div
-      role="toolbar"
-      aria-label={t.editor.toolbarLabel}
-      className="flex flex-wrap items-center gap-1.5 border-b border-border/70 pb-4"
-    >
-      <Button
-        type="button"
-        size="icon-sm"
-        variant="ghost"
-        title={t.editor.insertBlock}
-        aria-label={t.editor.insertBlock}
-        onClick={event => markdownEditorRef.current?.toggleInsertMenu(event.currentTarget)}
-      >
-        <PlusIcon />
-      </Button>
-      <Button
-        type="button"
-        size="sm"
-        variant="ghost"
-        aria-label={copiedMarkdown ? t.editor.copiedMarkdown : t.editor.copyMarkdown}
-        title={t.editor.copyMarkdown}
-        onClick={() => void handleCopyMarkdown()}
-        className="px-2.5"
-      >
-        {copiedMarkdown ? <CheckIcon /> : <CopyIcon />}
-        <span className="hidden sm:inline">
-          {copiedMarkdown ? t.editor.copiedMarkdown : t.editor.copyMarkdown}
-        </span>
-      </Button>
-      <Button
-        type="button"
-        size="sm"
-        variant="ghost"
-        aria-pressed={versionsDrawerOpen}
-        aria-label={t.posts.versionsDrawerBtn}
-        title={t.posts.versionsDrawerBtn}
+  async function handleCopyFullMarkdown() {
+    if (!navigator.clipboard?.writeText) return
+    try {
+      const full = `${buildFrontmatterPreview(snapshot.postId, content)}\n\n${content.body}`
+      await navigator.clipboard.writeText(full)
+      setCopiedFullMarkdown(true)
+      toast.success(t.editor.copiedFullMarkdown, { id: 'nimora-editor-copy-full-markdown' })
+      window.setTimeout(() => setCopiedFullMarkdown(false), 1800)
+    } catch {
+      // 忽略无剪贴板权限时的异常
+    }
+  }
+
+  const dockStatusSlot = (
+    <>
+      <FloatingDockDivider className="hidden md:block" />
+      <FloatingDockStatus
+        label={t.posts.savingStatusLabel}
+        text={confirmedLabel ?? (errorMessage || snapshot.localError ? (errorMessage ?? snapshot.localError ?? serverLabel) : serverLabel)}
+        title={`${localStatusLabel} · ${serverLabel}`}
+        liveRole={confirmedLabel ? 'status' : undefined}
+        tone={dockStatusTone}
         onClick={() => setVersionsDrawerOpen(true)}
-        className="px-2.5"
-      >
-        <HistoryIcon />
-        <span className="sr-only">{t.posts.versionsDrawerBtn}</span>
-        {historyBadgeCount > 0 && (
-          <span className="rounded-full bg-muted px-1.5 py-0.5 text-xs font-medium text-foreground">
-            {historyBadgeCount}
-          </span>
+        className={cn(
+          confirmedLabel || errorMessage || snapshot.localError
+            ? 'inline-flex max-md:rounded-full max-md:border max-md:border-border max-md:bg-popover/95 max-md:px-3 max-md:py-1.5 max-md:shadow-md max-md:backdrop-blur-md'
+            : 'hidden md:inline-flex',
         )}
-      </Button>
-    </div>
+      />
+    </>
   )
 
   return (
@@ -504,76 +487,55 @@ export function PostEditor({
         <Panes
           split="reading"
           side={
-            isInline ? (
-              headings.length > 0 ? (
-                <div className="hidden md:block md:min-h-0 md:overflow-y-auto md:pb-6">
-                  <TableOfContents headings={headings} variant="sidebar" />
-                </div>
-              ) : null
-            ) : (
-              <>
-                {headings.length > 0 && (
-                  <div className="hidden md:block md:min-h-0 md:overflow-y-auto md:pb-6">
-                    <TableOfContents headings={headings} variant="sidebar" />
-                  </div>
-                )}
-                <div className={headings.length > 0 ? 'shrink-0 space-y-5 md:border-t md:pt-6' : 'shrink-0 space-y-5'}>
-                  {sidebarToolbar}
-                  <div className="flex flex-wrap items-center gap-2">
-                    <MagneticButton
-                      type="button"
-                      variant="default"
-                      disabled={blocked}
-                      aria-busy={snapshot.manualBusy}
-                      onClick={() => setUploadDialogOpen(true)}
-                    >
-                      {snapshot.manualBusy ? <Loader2Icon className="animate-spin" /> : <CloudUploadIcon />}
-                      {snapshot.manualBusy ? t.editor.uploadingBtn : t.editor.uploadBtn}
-                    </MagneticButton>
-                  </div>
-                  <div className="space-y-3">
-                    <div aria-label={t.posts.savingStatusLabel} aria-live="polite" className="space-y-1 text-sm text-muted-foreground">
-                      <p>{localStatusLabel}</p>
-                      <p>{serverLabel}</p>
-                      {confirmedLabel && <p role="status">{confirmedLabel}</p>}
-                    </div>
-                    {(errorMessage || snapshot.localError) && <p role="alert" className="text-sm text-destructive">{errorMessage}{errorMessage && snapshot.localError ? ' ' : ''}{snapshot.localError}</p>}
-                    {snapshot.signInRequired && <a href={routes.admin.login} target="_blank" rel="noopener noreferrer" className="block w-fit text-sm underline underline-offset-4">{t.posts.signInNewTab}</a>}
-                    {snapshot.serverStatus === 'error' && !pending && (
-                      <Button type="button" {...LINK_BUTTON} className="flex" onClick={() => { void session.checkServer() }}>
-                        <RefreshCwIcon />
-                        {t.posts.checkServerDraft}
-                      </Button>
-                    )}
-                    {snapshot.localStatus === 'failed' && (
-                      <Button type="button" {...LINK_BUTTON} className="flex" onClick={() => { void session.retryLocal() }}>
-                        <RotateCcwIcon />
-                        {t.posts.retryLocalRecovery}
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              </>
-            )
+            isAdminSource ? (
+              <AdminPostManagementRail
+                postId={snapshot.postId}
+                content={content}
+                revisionId={remote?.revisionId ?? null}
+                hasServerDraft={hasServerDraft}
+                publishedContent={publishedContent}
+                mermaidSvgs={mermaidSvgs}
+                onMermaidSvgsUpdated={svgs => setMermaidSvgs(prev => ({ ...prev, ...svgs }))}
+                localStatusLabel={localStatusLabel}
+                serverLabel={serverLabel}
+                confirmedLabel={confirmedLabel}
+                errorMessage={errorMessage}
+                localError={snapshot.localError}
+                signInRequired={snapshot.signInRequired}
+                canCheckServer={snapshot.serverStatus === 'error' && !pending}
+                canRetryLocal={snapshot.localStatus === 'failed'}
+                onCheckServer={() => { void session.checkServer() }}
+                onRetryLocal={() => { void session.retryLocal() }}
+              />
+            ) : headings.length > 0 ? (
+              <div className="hidden md:block md:min-h-0 md:overflow-y-auto md:pb-6">
+                <TableOfContents headings={headings} variant="sidebar" />
+              </div>
+            ) : null
           }
         >
-          <div className={cn('max-w-160', isInline ? 'pb-20' : 'space-y-6')}>
+          <div className={cn('max-w-160 pb-20', !isInline && !isAdminPreview && 'space-y-6')}>
             {!isInline && (
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <Button asChild variant="quiet" size="text" className="flex w-fit gap-0.5">
                   <Link href={routes.admin.posts}>
                     <ChevronLeftIcon className="-ml-1" />
                     {t.posts.backToPosts}
                   </Link>
                 </Button>
-                {publishedContent && (
-                  <Button asChild variant="quiet" size="text" className="flex w-fit gap-1">
-                    <Link href={routes.post(snapshot.postId)}>
-                      {t.posts.viewPublished}
-                      <ExternalLinkIcon className="size-3.5" aria-hidden="true" />
-                    </Link>
-                  </Button>
-                )}
+                <div className="flex items-center gap-3">
+                  {isAdminPreview && (
+                    <span className="text-xs text-muted-foreground">{t.editor.previewBannerHint}</span>
+                  )}
+                  {publishedContent && (
+                    <Button asChild variant="quiet" size="text" className="flex w-fit gap-1">
+                      <Link href={routes.post(snapshot.postId)}>
+                        {t.posts.viewPublished}
+                        <ExternalLinkIcon className="size-3.5" aria-hidden="true" />
+                      </Link>
+                    </Button>
+                  )}
+                </div>
               </div>
             )}
 
@@ -655,113 +617,166 @@ export function PostEditor({
                   )}
                   {displayedDate && content.category && <span aria-hidden="true">·</span>}
                   {content.category && (
-                    <Badge asChild variant="outline" className="cursor-pointer font-normal hover:bg-accent hover:text-accent-foreground">
-                      <button
-                        type="button"
-                        onClick={() => setMetadataDialogOpen(true)}
-                      >
+                    isAdminPreview ? (
+                      <Badge variant="outline" className="font-normal">
                         {content.category}
-                      </button>
-                    </Badge>
+                      </Badge>
+                    ) : (
+                      <Badge asChild variant="outline" className="cursor-pointer font-normal hover:bg-accent hover:text-accent-foreground">
+                        <button
+                          type="button"
+                          onClick={() => setMetadataDialogOpen(true)}
+                        >
+                          {content.category}
+                        </button>
+                      </Badge>
+                    )
                   )}
                 </div>
-                {!isInline && headerActionControls}
               </div>
 
-              <h1 className="flow-root text-2xl leading-snug font-medium">
-                <button
-                  type="button"
-                  onClick={() => setMetadataDialogOpen(true)}
-                  className={cn(
-                    'group relative -mx-2 -my-0.5 block w-fit max-w-[calc(100%+1rem)] cursor-pointer rounded-lg px-2 py-0.5 text-left transition-colors outline-offset-2 outline-ring hover:bg-accent/60 focus-visible:outline-2',
-                    !content.title && 'text-muted-foreground',
-                  )}
-                >
-                  <span>{content.title || t.editor.titlePlaceholder}</span>
-                  <PencilIcon
-                    className="pointer-events-none absolute top-1/2 -right-5 hidden size-3.5 -translate-y-1/2 opacity-0 transition-opacity group-hover:opacity-70 sm:block"
-                    aria-hidden="true"
-                  />
-                </button>
-              </h1>
+              {isAdminPreview ? (
+                <h1 className="text-2xl leading-snug font-medium">
+                  {content.title || t.posts.untitled}
+                </h1>
+              ) : (
+                <h1 className="flow-root text-2xl leading-snug font-medium">
+                  <button
+                    type="button"
+                    onClick={() => setMetadataDialogOpen(true)}
+                    className={cn(
+                      'group relative -mx-2 -my-0.5 block w-fit max-w-[calc(100%+1rem)] cursor-pointer rounded-lg px-2 py-0.5 text-left transition-colors outline-offset-2 outline-ring hover:bg-accent/60 focus-visible:outline-2',
+                      !content.title && 'text-muted-foreground',
+                    )}
+                  >
+                    <span>{content.title || t.editor.titlePlaceholder}</span>
+                    <PencilIcon
+                      className="pointer-events-none absolute top-1/2 -right-5 hidden size-3.5 -translate-y-1/2 opacity-0 transition-opacity group-hover:opacity-70 sm:block"
+                      aria-hidden="true"
+                    />
+                  </button>
+                </h1>
+              )}
 
               {content.tags.length > 0 && (
                 <ul className="flex flex-wrap gap-1.5">
                   {content.tags.map(tag => (
                     <li key={tag}>
-                      <Badge asChild variant="secondary" className="cursor-pointer font-normal text-muted-foreground hover:bg-accent hover:text-accent-foreground">
-                        <button
-                          type="button"
-                          onClick={() => setMetadataDialogOpen(true)}
-                        >
+                      {isAdminPreview ? (
+                        <Badge variant="secondary" className="font-normal text-muted-foreground">
                           #{tag}
-                        </button>
-                      </Badge>
+                        </Badge>
+                      ) : (
+                        <Badge asChild variant="secondary" className="cursor-pointer font-normal text-muted-foreground hover:bg-accent hover:text-accent-foreground">
+                          <button
+                            type="button"
+                            onClick={() => setMetadataDialogOpen(true)}
+                          >
+                            #{tag}
+                          </button>
+                        </Badge>
+                      )}
                     </li>
                   ))}
                 </ul>
               )}
 
               {content.description && (
-                <p className="flow-root">
-                  <button
-                    type="button"
-                    onClick={() => setMetadataDialogOpen(true)}
-                    className="-mx-2 -my-1 block w-[calc(100%+1rem)] cursor-pointer rounded-lg px-2 py-1 text-left text-muted-foreground transition-colors outline-offset-2 outline-ring hover:bg-accent/60 hover:text-foreground focus-visible:outline-2"
-                  >
-                    {content.description}
-                  </button>
-                </p>
+                isAdminPreview ? (
+                  <p className="text-muted-foreground">{content.description}</p>
+                ) : (
+                  <p className="flow-root">
+                    <button
+                      type="button"
+                      onClick={() => setMetadataDialogOpen(true)}
+                      className="-mx-2 -my-1 block w-[calc(100%+1rem)] cursor-pointer rounded-lg px-2 py-1 text-left text-muted-foreground transition-colors outline-offset-2 outline-ring hover:bg-accent/60 hover:text-foreground focus-visible:outline-2"
+                    >
+                      {content.description}
+                    </button>
+                  </p>
+                )
               )}
 
               {showCover && (
-                <button
-                  type="button"
-                  onClick={() => setMetadataDialogOpen(true)}
-                  aria-label={t.posts.coverImageLabel}
-                  className="mt-2 block w-full cursor-pointer overflow-hidden rounded-xl border border-border bg-muted text-left transition-all outline-offset-2 outline-ring hover:border-foreground/25 hover:opacity-95 focus-visible:outline-2"
-                >
-                  <img
-                    src={content.coverImage}
-                    alt={content.title}
-                    className="max-h-96 w-full object-cover"
-                  />
-                </button>
+                isAdminPreview ? (
+                  <div className="mt-2 overflow-hidden rounded-xl border border-border bg-muted">
+                    <img
+                      src={content.coverImage}
+                      alt={content.title}
+                      className="max-h-96 w-full object-cover"
+                    />
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setMetadataDialogOpen(true)}
+                    aria-label={t.posts.coverImageLabel}
+                    className="mt-2 block w-full cursor-pointer overflow-hidden rounded-xl border border-border bg-muted text-left transition-all outline-offset-2 outline-ring hover:border-foreground/25 hover:opacity-95 focus-visible:outline-2"
+                  >
+                    <img
+                      src={content.coverImage}
+                      alt={content.title}
+                      className="max-h-96 w-full object-cover"
+                    />
+                  </button>
+                )
               )}
             </header>
 
+            {isAdminPreview && headings.length > 0 && (
+              <div className="mb-6 md:hidden">
+                <TableOfContents headings={headings} variant="inline" />
+              </div>
+            )}
+
             <div
               ref={bodyContainerRef}
-              style={holdBodyMinHeight && initialBodyMinHeight > 0 ? { minHeight: `${initialBodyMinHeight}px` } : undefined}
+              style={isInline && holdBodyMinHeight && initialBodyMinHeight > 0 ? { minHeight: `${initialBodyMinHeight}px` } : undefined}
             >
               <Label id={`${prefix}-body-label`} htmlFor={`${prefix}-body`} className="sr-only">
                 {t.editor.bodyLabel}
               </Label>
-              <MarkdownEditor
-                key={`editor:${snapshot.postId}`}
-                ref={markdownEditorRef}
-                id={`${prefix}-body`}
-                labelId={`${prefix}-body-label`}
-                variant="inline"
-                chromeless
-                immediatelyRender={isInline}
-                mermaidSvgs={mermaidSvgs}
-                diffBaseline={publishedContent?.body ?? remote?.body ?? ''}
-                showDiffGutter={showDiffGutter}
-                onRequestImage={() => setImageDialogOpen(true)}
-                onReady={() => {
-                  setEditorReady(true)
-                  onEditorReady?.()
-                  if (!onEditorReady && initialScrollY !== undefined && initialScrollY > 0) {
-                    requestAnimationFrame(() => {
-                      window.scrollTo({ top: initialScrollY })
-                    })
-                  }
-                }}
-                value={content.body}
-                onChange={value => edit('body', value)}
-                onImageFiles={files => void handleImageFiles(files)}
-              />
+              {isAdminPreview ? (
+                <MarkdownProse as="div" className="max-w-160">
+                  <MarkdownPreviewLoader source={content.body} mermaidSvgs={mermaidSvgs} />
+                </MarkdownProse>
+              ) : showVisualEditor ? (
+                <MarkdownEditor
+                  key={`editor:${snapshot.postId}`}
+                  ref={markdownEditorRef}
+                  id={`${prefix}-body`}
+                  labelId={`${prefix}-body-label`}
+                  variant="inline"
+                  chromeless
+                  immediatelyRender={isInline}
+                  mermaidSvgs={mermaidSvgs}
+                  diffBaseline={publishedContent?.body ?? remote?.body ?? ''}
+                  showDiffGutter={showDiffGutter}
+                  onRequestImage={() => setImageDialogOpen(true)}
+                  onReady={() => {
+                    setEditorReady(true)
+                    onEditorReady?.()
+                    if (!onEditorReady && initialScrollY !== undefined && initialScrollY > 0) {
+                      requestAnimationFrame(() => {
+                        window.scrollTo({ top: initialScrollY })
+                      })
+                    }
+                  }}
+                  value={content.body}
+                  onChange={value => edit('body', value)}
+                  onImageFiles={files => void handleImageFiles(files)}
+                />
+              ) : (
+                <AdminPostSourceEditor
+                  ref={sourceEditorRef}
+                  id={`${prefix}-body`}
+                  labelId={`${prefix}-body-label`}
+                  value={content.body}
+                  placeholder={t.editor.sourcePlaceholder}
+                  onChange={value => edit('body', value)}
+                  onImageFiles={files => void handleImageFiles(files)}
+                />
+              )}
             </div>
 
             {footerSlot}
@@ -773,7 +788,6 @@ export function PostEditor({
         title={content.title}
         headings={headings}
         sentinelRef={headerRef}
-        actions={isInline ? undefined : headerActionControls}
       />
 
       <PostMetadataDialog
@@ -787,7 +801,7 @@ export function PostEditor({
       <PostImageDialog
         open={imageDialogOpen}
         onOpenChange={setImageDialogOpen}
-        prepareInsertion={() => markdownEditorRef.current?.prepareImageInsertion() ?? null}
+        prepareInsertion={prepareImageInsertion}
       />
 
       {isInline ? (
@@ -796,6 +810,7 @@ export function PostEditor({
           visibility="all"
           hideOnInputFocus={false}
           hideOnScrollDown={false}
+          status={dockStatusSlot}
         >
           <div
             role="toolbar"
@@ -869,24 +884,6 @@ export function PostEditor({
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-          <FloatingDockDivider className="hidden md:block" />
-          <FloatingDockStatus
-            label={t.posts.savingStatusLabel}
-            text={confirmedLabel ?? (errorMessage || snapshot.localError ? (errorMessage ?? snapshot.localError ?? serverLabel) : serverLabel)}
-            title={`${localStatusLabel} · ${serverLabel}`}
-            liveRole={confirmedLabel ? 'status' : undefined}
-            tone={
-              errorMessage || snapshot.localError || snapshot.serverStatus === 'conflict' || snapshot.serverStatus === 'missing'
-                ? 'error'
-                : snapshot.manualBusy || snapshot.localStatus === 'saving' || snapshot.serverStatus === 'saving'
-                  ? 'busy'
-                  : confirmedLabel || snapshot.serverStatus === 'saved'
-                    ? 'active'
-                    : 'neutral'
-            }
-            onClick={() => setVersionsDrawerOpen(true)}
-            className="hidden md:inline-flex"
-          />
           <FloatingDockDivider />
           <FloatingDockButton
             type="button"
@@ -910,33 +907,104 @@ export function PostEditor({
       ) : (
         <FloatingDock
           label={t.posts.editorDockLabel}
-          visibility="mobile"
+          visibility="all"
           hideOnInputFocus={false}
           hideOnScrollDown={false}
+          status={!isAdminSource ? dockStatusSlot : undefined}
         >
-          <FloatingDockButton
-            icon={<PlusIcon />}
-            label={t.posts.quickInsertBtn}
-            onClick={event => markdownEditorRef.current?.toggleInsertMenu(event.currentTarget)}
+          <FloatingDockSegment
+            label={t.editor.workbenchModeLabel}
+            value={adminView}
+            onValueChange={setAdminView}
+            options={[
+              { value: 'source', label: t.editor.modeSource, icon: <Code2Icon />, responsiveLabel: true },
+              { value: 'preview', label: t.editor.modePreview, icon: <EyeIcon />, responsiveLabel: true },
+              { value: 'visual', label: t.editor.modeVisual, icon: <PenLineIcon />, responsiveLabel: true },
+            ]}
           />
-          <FloatingDockButton
-            icon={copiedMarkdown ? <CheckIcon /> : <CopyIcon />}
-            label={copiedMarkdown ? t.editor.copiedMarkdown : t.editor.copyMarkdown}
-            onClick={() => void handleCopyMarkdown()}
-          />
-          <FloatingDockButton
-            icon={<HistoryIcon />}
-            label={t.posts.openRevisionsDrawer}
-            badge={historyBadgeCount > 0 ? historyBadgeCount : undefined}
-            onClick={() => setVersionsDrawerOpen(true)}
-          />
+          <FloatingDockDivider />
+          <div
+            role="toolbar"
+            aria-label={t.editor.toolbarLabel}
+            className="inline-flex items-center gap-0.5"
+          >
+            {adminView === 'visual' && (
+              <FloatingDockButton
+                icon={<PlusIcon />}
+                label={t.posts.quickInsertBtn}
+                responsiveLabel
+                onClick={event => markdownEditorRef.current?.toggleInsertMenu(event.currentTarget)}
+              />
+            )}
+            {adminView === 'source' && (
+              <FloatingDockButton
+                icon={<ImageIcon />}
+                label={t.editor.insertImageBtn}
+                responsiveLabel
+                onClick={() => setImageDialogOpen(true)}
+              />
+            )}
+            <FloatingDockButton
+              icon={<SlidersHorizontalIcon />}
+              label={t.posts.metadataToggle}
+              responsiveLabel
+              aria-pressed={metadataDialogOpen}
+              onClick={() => setMetadataDialogOpen(true)}
+            />
+            <FloatingDockButton
+              icon={<HistoryIcon />}
+              label={t.posts.versionsDrawerBtn}
+              displayLabel={t.posts.openRevisionsDrawer}
+              responsiveLabel
+              aria-pressed={versionsDrawerOpen}
+              badge={historyBadgeCount > 0 ? historyBadgeCount : undefined}
+              onClick={() => setVersionsDrawerOpen(true)}
+            />
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <FloatingDockButton
+                  icon={<MoreHorizontalIcon />}
+                  label={t.editor.moreActions}
+                  iconOnly
+                />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent side="top" align="center" sideOffset={10} className="w-56">
+                <DropdownMenuItem onSelect={() => void handleCopyMarkdown()}>
+                  {copiedMarkdown ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
+                  <span>{copiedMarkdown ? t.editor.copiedMarkdown : t.editor.copyMarkdown}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => void handleCopyFullMarkdown()}>
+                  {copiedFullMarkdown ? <CheckIcon aria-hidden="true" /> : <FileCode2Icon aria-hidden="true" />}
+                  <span>{copiedFullMarkdown ? t.editor.copiedFullMarkdown : t.editor.copyFullMarkdown}</span>
+                </DropdownMenuItem>
+                {hasServerDraft && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem asChild>
+                      <Link href={routes.admin.postHistory(snapshot.postId)}>
+                        <HistoryIcon aria-hidden="true" />
+                        <span>{t.editor.openFullHistory}</span>
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <a href={routes.admin.postExport(snapshot.postId)}>
+                        <DownloadIcon aria-hidden="true" />
+                        <span>{t.editor.exportDraftFile}</span>
+                      </a>
+                    </DropdownMenuItem>
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
           <FloatingDockDivider />
           <FloatingDockButton
             type="button"
             tone="primary"
             disabled={blocked}
+            aria-busy={snapshot.manualBusy}
             icon={snapshot.manualBusy ? <Loader2Icon className="animate-spin" /> : <CloudUploadIcon />}
-            label={t.posts.quickUploadBtn}
+            label={snapshot.manualBusy ? t.editor.uploadingBtn : t.editor.uploadBtn}
             onClick={() => setUploadDialogOpen(true)}
           />
         </FloatingDock>

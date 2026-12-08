@@ -452,23 +452,32 @@ describe('明确保存与本机恢复编辑器', () => {
     expect(write).not.toHaveBeenCalled()
   })
 
-  it('编辑工具栏收敛为插入块、复制 Markdown 与历史入口，不再展示 Source 切换或重复图片按钮，且透传 Gutter 基线', async () => {
+  it('后台工作台默认纯源码与底层管理面板，并通过底部统一悬浮胶囊无缝切换 1:1 预览与按需可视化编辑', async () => {
     render(<PostEditor postId={id} initial={initial} publishedContent={published} transport={connection} />)
     await ready()
 
-    const toolbar = screen.getByRole('toolbar', { name: 'Markdown formatting' })
-    expect(within(toolbar).getByRole('button', { name: 'Insert' })).toBeDefined()
-    expect(within(toolbar).getByRole('button', { name: 'Copy Markdown' })).toBeDefined()
-    expect(within(toolbar).getByRole('button', { name: /^History/ })).toBeDefined()
-    // 彻底取消 Source 视图，也不再展示重复图片或已下线的内嵌对比按钮
-    expect(within(toolbar).queryByRole('button', { name: 'Visual' })).toBeNull()
-    expect(within(toolbar).queryByRole('button', { name: 'Source' })).toBeNull()
-    expect(within(toolbar).queryByRole('button', { name: 'Image' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Compare with published' })).toBeNull()
-    expect(screen.queryByRole('link', { name: 'Revision history' })).toBeNull()
+    // 默认落点：源码视图 + 右侧底层资产与生命周期管理面板 + 底部悬浮胶囊三态分段切换
+    const modeGroup = screen.getByRole('group', { name: 'Workbench view' })
+    expect(within(modeGroup).getByRole('button', { name: 'Source' }).getAttribute('aria-pressed')).toBe('true')
+    expect(within(modeGroup).getByRole('button', { name: 'Preview' }).getAttribute('aria-pressed')).toBe('false')
+    expect(within(modeGroup).getByRole('button', { name: 'Visual' }).getAttribute('aria-pressed')).toBe('false')
+    expect(screen.getByRole('complementary', { name: 'Post management' })).toBeDefined()
+    expect(screen.getByText(id)).toBeDefined()
 
+    const toolbar = screen.getByRole('toolbar', { name: 'Markdown formatting' })
+    expect(within(toolbar).getByRole('button', { name: 'Image' })).toBeDefined()
+    expect(within(toolbar).getByRole('button', { name: 'Metadata' })).toBeDefined()
+    expect(within(toolbar).getByRole('button', { name: /^History/ })).toBeDefined()
+
+    // 切换至可视化视图：按需挂载 Tiptap 编辑器并透传 Diff Gutter 基线，同时工具栏切为插入块
+    fireEvent.click(within(modeGroup).getByRole('button', { name: 'Visual' }))
+    expect(within(toolbar).getByRole('button', { name: 'Insert' })).toBeDefined()
     expect(body().dataset.diffBaseline).toBe(published.body)
     expect(body().dataset.showDiffGutter).toBe('true')
+
+    // 切换至 1:1 拟真预览视图：展示公开页一致的预览提示与正文，全程不触发服务端写操作
+    fireEvent.click(within(modeGroup).getByRole('button', { name: 'Preview' }))
+    expect(screen.getByText('Live preview matching the published article layout')).toBeDefined()
     expect(write).not.toHaveBeenCalled()
     expect(server).toEqual(initial)
   })

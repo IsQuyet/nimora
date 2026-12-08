@@ -13,7 +13,7 @@ const draft = {
 }
 
 beforeEach(() => {
-  mocks.getAdminDraftWithPublished.mockReset().mockResolvedValue({ draft, published: null })
+  mocks.getAdminDraftWithPublished.mockReset().mockResolvedValue({ draft, published: null, mermaidSvgs: {} })
   mocks.getSiteShell.mockReset().mockResolvedValue({ site: { name: 'Nimora', description: '' }, profileName: 'Nimora' })
   mocks.editor.mockReset().mockReturnValue(null)
 })
@@ -22,7 +22,7 @@ describe('明确保存的草稿编辑页面', () => {
   it('读取当前草稿，把身份和修订基线交给编辑器', async () => {
     render(await EditDraftPage({ params: Promise.resolve({ id }) }))
     expect(mocks.getAdminDraftWithPublished).toHaveBeenCalledExactlyOnceWith(id)
-    expect(mocks.editor.mock.calls[0][0]).toEqual({ postId: id, initial: draft, publishedContent: null, showDiffGutter: true })
+    expect(mocks.editor.mock.calls[0][0]).toEqual({ postId: id, initial: draft, publishedContent: null, initialMermaidSvgs: {}, showDiffGutter: true })
   })
 
   it('未通过权限检查时不生成编辑器', async () => {

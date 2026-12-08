@@ -74,6 +74,13 @@ const clickCases = [
   },
 ]
 
+async function switchToVisual(page: Page) {
+  await page.getByRole('group', { name: 'Workbench view', exact: true }).getByRole('button', { name: 'Visual', exact: true }).click()
+  const body = page.getByRole('textbox', { name: 'Body', exact: true })
+  await expect(body).toHaveClass(/\bprose\b/)
+  return body
+}
+
 for (const input of [
   { name: '鼠标', touch: false, viewport: { width: 1280, height: 900 } },
   { name: '触摸', touch: true, viewport: { width: 390, height: 844 } },
@@ -94,8 +101,7 @@ for (const input of [
         await page.goto(`/admin/posts/${draft.id}`)
         await expect(page.getByText('No unsaved changes.', { exact: true })).toBeVisible()
         const baseline = await snapshot(runtime, draft.id)
-        const body = page.getByRole('textbox', { name: 'Body', exact: true })
-        await expect(body).toHaveClass(/\bprose\b/)
+        await switchToVisual(page)
 
         await pointAtText(page, scenario.needle, scenario.offset)
         await expect.poll(() => caretState(page)).toMatchObject({ focused: true, collapsed: true, inside: true })
@@ -122,12 +128,19 @@ for (const input of [
       await page.goto(`/admin/posts/${draft.id}`)
       await expect(page.getByText('No unsaved changes.', { exact: true })).toBeVisible()
 
-      const visual = page.getByRole('textbox', { name: 'Body', exact: true })
+      // 默认纯源码视图展示原始 UTF-8 Markdown，切换 Preview 可 1:1 预览公式、Alert 与注脚
+      await expect(page.getByRole('textbox', { name: 'Body', exact: true })).toHaveValue(richMarkdown)
+      const modeGroup = page.getByRole('group', { name: 'Workbench view', exact: true })
+      await modeGroup.getByRole('button', { name: 'Preview', exact: true }).click()
+      await expect(page.locator('.prose .katex').first()).toBeVisible()
+      await expect(page.locator('.prose .markdown-alert-note')).toContainText('Alert message')
+      await expect(page.locator('.prose')).toContainText('Footnote body.')
+
+      const visual = await switchToVisual(page)
       await expect(visual).toContainText('Price $5 to $10')
       await expect(visual.locator('[data-type="inline-math"] .katex')).toBeVisible()
       await expect(visual.locator('.markdown-alert-note')).toContainText('Alert message')
       await expect(visual.locator('[data-footnote-definition]')).toContainText('Footnote body.')
-      await expect(page.getByRole('button', { name: 'Source', exact: true })).toHaveCount(0)
 
       // 使用 /task 块命令菜单插入任务清单后保存，确认纯净 Markdown 往返落库
       await visual.click()
@@ -164,7 +177,7 @@ test('中文输入法（CDP Input.imeSetComposition）组合态不吞字、不�
   await page.goto(`/admin/posts/${draft.id}`)
   await expect(page.getByText('No unsaved changes.', { exact: true })).toBeVisible()
 
-  const visual = page.getByRole('textbox', { name: 'Body', exact: true })
+  const visual = await switchToVisual(page)
   await visual.click()
   await visual.press('ControlOrMeta+End')
 

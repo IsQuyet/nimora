@@ -2,6 +2,7 @@
 
 import { Component, type ReactNode } from 'react'
 import dynamic from 'next/dynamic'
+import type { MermaidSvgMap } from '../mermaid-static'
 
 const Preview = dynamic(() => import('./preview').then(module => module.MarkdownPreview), {
   ssr: false,
@@ -23,6 +24,16 @@ class PreviewBoundary extends Component<{ children: ReactNode }, { failed: boole
   }
 }
 
-export function MarkdownPreviewLoader({ source }: { source: string }) {
-  return <PreviewBoundary><Preview source={source} /></PreviewBoundary>
+export function MarkdownPreviewLoader({
+  source,
+  mermaidSvgs,
+}: {
+  source: string
+  mermaidSvgs?: MermaidSvgMap
+}) {
+  return (
+    <PreviewBoundary>
+      <Preview source={source} mermaidSvgs={mermaidSvgs} />
+    </PreviewBoundary>
+  )
 }

@@ -36,9 +36,28 @@ async function localCopy(page: Page, postId: string) {
   }, postId)
 }
 
+async function switchToVisual(page: Page) {
+  await page.getByRole('group', { name: 'Workbench view', exact: true }).getByRole('button', { name: 'Visual', exact: true }).click()
+  const body = page.getByRole('textbox', { name: 'Body', exact: true })
+  await expect(body).toHaveClass(/\bprose\b/)
+  return body
+}
+
 async function openImageAndSelectFile(page: Page, name: string) {
   await page.getByRole('button', { name: 'Insert', exact: true }).click()
   await page.getByRole('option', { name: /Image/ }).click()
+  const dialog = page.getByRole('dialog', { name: 'Insert image' })
+  await expect(dialog).toBeVisible()
+  await dialog.getByLabel('Choose image', { exact: true }).setInputFiles({
+    name,
+    mimeType: 'image/png',
+    buffer: pngBytes,
+  })
+  return dialog
+}
+
+async function openSourceImageAndSelectFile(page: Page, name: string) {
+  await page.getByRole('button', { name: 'Image', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Insert image' })
   await expect(dialog).toBeVisible()
   await dialog.getByLabel('Choose image', { exact: true }).setInputFiles({
@@ -55,7 +74,7 @@ test('上传图片在光标处插入原生 Markdown，仅发布时关联公开�
   await page.goto(`/admin/posts/${draft.id}`)
   await expect(page.getByText('No unsaved changes.', { exact: true })).toBeVisible()
   const baseline = await snapshot(runtime, draft.id)
-  const body = page.getByRole('textbox', { name: 'Body', exact: true })
+  const body = await switchToVisual(page)
   await body.press('ControlOrMeta+End')
 
   const uploadResponse = page.waitForResponse(response => response.url().endsWith('/api/admin/media') && response.request().method() === 'POST')
@@ -67,11 +86,8 @@ test('上传图片在光标处插入原生 Markdown，仅发布时关联公开�
   if (result.status !== 'success') throw new Error('The upload must succeed.')
   const mediaId = result.media.id
   const mediaUrl = result.media.url
-  await expect(page.getByText('Recovery copy saved on this browser.', { exact: true })).toBeVisible()
   await expect(body.locator(`img[src="${mediaUrl}"]`)).toBeVisible()
-
-  const copy = await localCopy(page, draft.id)
-  expect(copy).toMatchObject({ content: { body: `Before after ![tiny](${mediaUrl})` } })
+  await expect.poll(() => localCopy(page, draft.id)).toMatchObject({ content: { body: `Before after ![tiny](${mediaUrl})` } })
   expect(await snapshot(runtime, draft.id)).toEqual(baseline)
 
   const anonymous = await browser.newContext()
@@ -119,7 +135,7 @@ test('上传期间继续输入并移动光标，响应仍插入跟随原文移�
   await page.goto(`/admin/posts/${draft.id}`)
   await expect(page.getByText('No unsaved changes.', { exact: true })).toBeVisible()
   const baseline = await snapshot(runtime, draft.id)
-  const body = page.getByRole('textbox', { name: 'Body', exact: true })
+  const body = await switchToVisual(page)
   await body.press('ControlOrMeta+End')
   const stored = Promise.withResolvers<void>()
   const release = Promise.withResolvers<void>()
@@ -154,7 +170,7 @@ test('服务器已接收但响应中断时，只有明确重试才核对同一�
   await page.goto(`/admin/posts/${draft.id}`)
   await expect(page.getByText('No unsaved changes.', { exact: true })).toBeVisible()
   const baseline = await snapshot(runtime, draft.id)
-  const body = page.getByRole('textbox', { name: 'Body', exact: true })
+  const body = await switchToVisual(page)
   await body.press('ControlOrMeta+End')
   const uploadedIds: string[] = []
   await page.route('**/api/admin/media', async route => {
@@ -194,12 +210,12 @@ test('上传成功但正文未保存时，图片保持私有且正文仍为本�
   await page.getByLabel('Title', { exact: true }).fill('Private image draft')
   await page.getByRole('button', { name: 'Done', exact: true }).click()
   const uploadedResponse = page.waitForResponse(response => response.url().endsWith('/api/admin/media') && response.request().method() === 'POST')
-  await openImageAndSelectFile(page, 'tiny.png')
+  await openSourceImageAndSelectFile(page, 'tiny.png')
   const upload = mediaUploadResponseSchema.parse(await (await uploadedResponse).json())
   if (upload.status !== 'success') throw new Error('The upload must succeed.')
   expect(upload.media.url).toBe(`/media/${upload.media.id}`)
   await expect(page.getByText('Recovery copy saved on this browser.', { exact: true })).toBeVisible()
-  await expect(page.getByRole('textbox', { name: 'Body', exact: true }).locator(`img[src="${upload.media.url}"]`)).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Body', exact: true })).toHaveValue(new RegExp(`!\\[tiny\\]\\(${upload.media.url.replace('/', '\\/')}\\)`))
   expect(await snapshot(runtime, postId)).toEqual({ posts: [], revisions: [], drafts: [], publications: [], published: [], receipts: [] })
   const anonymous = await browser.newContext()
   try {
@@ -218,7 +234,7 @@ test('后台媒体库展示引用关系，并仅允许删除未被引用的图�
   await page.getByLabel('Title', { exact: true }).fill('Media library post')
   await page.getByRole('button', { name: 'Done', exact: true }).click()
   const usedResponse = page.waitForResponse(response => response.url().endsWith('/api/admin/media') && response.request().method() === 'POST')
-  await openImageAndSelectFile(page, 'used.png')
+  await openSourceImageAndSelectFile(page, 'used.png')
   const used = mediaUploadResponseSchema.parse(await (await usedResponse).json())
   if (used.status !== 'success') throw new Error('Expected first upload to succeed.')
   await expect(page.getByRole('dialog', { name: 'Insert image' })).toBeHidden()
@@ -229,7 +245,7 @@ test('后台媒体库展示引用关系，并仅允许删除未被引用的图�
   await page.goto('/admin/posts/new')
   await expect(page.getByText('Ready to write.', { exact: true })).toBeVisible()
   const orphanResponse = page.waitForResponse(response => response.url().endsWith('/api/admin/media') && response.request().method() === 'POST')
-  await openImageAndSelectFile(page, 'orphan.png')
+  await openSourceImageAndSelectFile(page, 'orphan.png')
   const orphan = mediaUploadResponseSchema.parse(await (await orphanResponse).json())
   if (orphan.status !== 'success') throw new Error('Expected second upload to succeed.')
   await expect(page.getByRole('dialog', { name: 'Insert image' })).toBeHidden()

@@ -1,18 +1,21 @@
 'use client'
 
-import { memo } from 'react'
+import { memo, useMemo } from 'react'
 import { MarkdownHooks } from 'react-markdown'
-import { markdownRenderOptions } from '../render-options'
+import type { MermaidSvgMap } from '../mermaid-static'
+import { createMarkdownRenderOptions } from '../render-options'
 
 type MarkdownPreviewProps = {
   source: string
+  mermaidSvgs?: MermaidSvgMap
 }
 
-// 正文不变时跳过整棵预览树的重建，外层因其他状态重新渲染不会波及这里。
-export const MarkdownPreview = memo(function MarkdownPreview({ source }: MarkdownPreviewProps) {
+// 正文与 Mermaid 静态缓存不变时跳过整棵预览树重建，与服务端公开页共享同一套渲染流水线。
+export const MarkdownPreview = memo(function MarkdownPreview({ source, mermaidSvgs }: MarkdownPreviewProps) {
+  const options = useMemo(() => createMarkdownRenderOptions(mermaidSvgs), [mermaidSvgs])
   return (
     <MarkdownHooks
-      {...markdownRenderOptions}
+      {...options}
       fallback={<p role="status">Rendering preview…</p>}
     >
       {source}

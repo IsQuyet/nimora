@@ -29,6 +29,7 @@ export default async function EditDraftPage({ params }: EditDraftPageProps) {
           postId={bundle.draft.id}
           initial={bundle.draft}
           publishedContent={bundle.published}
+          initialMermaidSvgs={bundle.mermaidSvgs}
           showDiffGutter={site.editorDiffGutter !== false}
         />
       </main>
