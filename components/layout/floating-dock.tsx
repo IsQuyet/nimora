@@ -313,8 +313,8 @@ export function FloatingDockSegment<T extends string>({
             className={cn(
               'inline-flex min-h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full px-2.5 text-xs font-medium whitespace-nowrap transition-colors select-none outline-offset-2 outline-ring focus-visible:outline-2 md:min-h-8',
               active
-                ? 'bg-background text-foreground shadow-xs dark:bg-secondary dark:shadow-sm'
-                : 'text-muted-foreground hover:bg-foreground/5 hover:text-foreground',
+                ? 'bg-background text-foreground shadow-xs hover:bg-accent hover:text-accent-foreground dark:bg-secondary dark:shadow-sm dark:hover:bg-accent'
+                : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
             )}
           >
             {option.icon && (
