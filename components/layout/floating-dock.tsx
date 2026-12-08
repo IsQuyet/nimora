@@ -296,7 +296,10 @@ export function FloatingDockSegment<T extends string>({
     <div
       role="group"
       aria-label={label}
-      className={cn('inline-flex shrink-0 items-center gap-0.5 rounded-full bg-muted/70 p-0.5', className)}
+      className={cn(
+        'inline-flex shrink-0 items-center gap-0.5 rounded-full bg-muted/80 p-0.5 dark:border dark:border-border/60 dark:bg-background/80',
+        className,
+      )}
     >
       {options.map(option => {
         const active = option.value === value
@@ -310,8 +313,8 @@ export function FloatingDockSegment<T extends string>({
             className={cn(
               'inline-flex min-h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full px-2.5 text-xs font-medium whitespace-nowrap transition-colors select-none outline-offset-2 outline-ring focus-visible:outline-2 md:min-h-8',
               active
-                ? 'bg-background text-foreground shadow-xs'
-                : 'text-muted-foreground hover:text-foreground',
+                ? 'bg-background text-foreground shadow-xs dark:bg-secondary dark:shadow-sm'
+                : 'text-muted-foreground hover:bg-foreground/5 hover:text-foreground',
             )}
           >
             {option.icon && (
