@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { CheckIcon, LinkIcon, PenLineIcon, PencilIcon } from 'lucide-react'
-import { MobileDockButton, MobileDockDivider } from '@/components/layout/mobile-dock'
+import { FloatingDockButton, FloatingDockDivider } from '@/components/layout/floating-dock'
 import { Button } from '@/components/ui/button'
 import { TextMorph } from '@/components/motion/text-morph'
 import { useI18n } from '@/lib/i18n'
@@ -57,7 +57,7 @@ export function CopyLinkDockButton() {
   const { copied, copy } = useCopyCurrentUrl()
 
   return (
-    <MobileDockButton
+    <FloatingDockButton
       icon={copied ? <CheckIcon /> : <LinkIcon />}
       label={copied ? t.blog.shareCopiedShort : t.blog.shareShort}
       tone={copied ? 'active' : 'default'}
@@ -113,8 +113,8 @@ export function InlineEditDockButton({
 
   return (
     <>
-      <MobileDockDivider />
-      <MobileDockButton
+      <FloatingDockDivider />
+      <FloatingDockButton
         icon={<PenLineIcon />}
         label={loading ? t.editor.loadingInlineEditor : t.editor.editInline}
         displayLabel={loading ? t.editor.loadingInlineEditor : t.editor.editInlineShort}

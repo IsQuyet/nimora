@@ -11,7 +11,7 @@ import {
 } from 'react'
 import Link from 'next/link'
 import { ChevronLeftIcon } from 'lucide-react'
-import { MobileDock, MobileDockDivider } from '@/components/layout/mobile-dock'
+import { FloatingDock, FloatingDockDivider } from '@/components/layout/floating-dock'
 import { Panes } from '@/components/layout/panes'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -273,20 +273,20 @@ export function BlogPostInlineShell({
             sentinelRef={headerRef}
           />
 
-          <MobileDock
+          <FloatingDock
             label={t.blog.pageDockLabel}
             visibility="all"
             hideOnScrollDown="mobile"
             subtle
           >
             {commentDockSlot}
-            {commentDockSlot && <MobileDockDivider />}
+            {commentDockSlot && <FloatingDockDivider />}
             <CopyLinkDockButton />
             <InlineEditDockButton
               loading={isEnteringEdit}
               onClick={() => void enterInlineEdit()}
             />
-          </MobileDock>
+          </FloatingDock>
         </>
       )}
 

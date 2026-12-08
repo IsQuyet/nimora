@@ -209,7 +209,7 @@ test('阅读态与就地编辑态全篇逐块布局零跳动审计', async ({ pa
       })
 
     // 编辑态 → 阅读态（点击全端底部悬浮胶囊中的退出按钮）
-    const dock = page.locator('[data-mobile-dock]')
+    const dock = page.locator('[data-floating-dock]')
     await startTransitionProbe()
     await dock.getByRole('button', { name: 'Exit editing', exact: true }).click()
     await expect(page.locator('main.prose')).toBeVisible({ timeout: 10_000 })

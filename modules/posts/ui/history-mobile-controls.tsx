@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { ArrowDownIcon, ArrowUpIcon, ChevronLeftIcon, ChevronRightIcon, HistoryIcon } from 'lucide-react'
-import { MobileDock, MobileDockButton, MobileDockDivider } from '@/components/layout/mobile-dock'
+import { FloatingDock, FloatingDockButton, FloatingDockDivider } from '@/components/layout/floating-dock'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { formatDate, useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
@@ -166,10 +166,10 @@ export function HistoryMobileControls({
         </SheetContent>
       </Sheet>
 
-      <MobileDock label={t.posts.historyDockLabel}>
+      <FloatingDock label={t.posts.historyDockLabel} visibility="mobile" hideOnScrollDown>
         {workbenchNav && totalHunks > 0 && (
           <>
-            <MobileDockButton
+            <FloatingDockButton
               icon={<ArrowUpIcon />}
               label={t.posts.diffPrev}
               disabled={activeHunk <= 0 && activeHunk !== -1}
@@ -180,22 +180,22 @@ export function HistoryMobileControls({
             <span className="px-1 font-mono text-xs tabular-nums text-muted-foreground">
               {activeHunk >= 0 ? `${activeHunk + 1}/${totalHunks}` : `0/${totalHunks}`}
             </span>
-            <MobileDockButton
+            <FloatingDockButton
               icon={<ArrowDownIcon />}
               label={t.posts.diffNext}
               disabled={activeHunk >= totalHunks - 1}
               onClick={() => workbenchNav.requestJump(activeHunk === -1 ? 0 : activeHunk + 1)}
             />
-            <MobileDockDivider />
+            <FloatingDockDivider />
           </>
         )}
-        <MobileDockButton
+        <FloatingDockButton
           icon={<HistoryIcon />}
           label={t.posts.openRevisionsDrawer}
           badge={revisionCount}
           onClick={() => setOpen(true)}
         />
-      </MobileDock>
+      </FloatingDock>
     </>
   )
 }

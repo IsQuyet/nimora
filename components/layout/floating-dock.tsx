@@ -11,12 +11,12 @@ import {
 } from 'react'
 import { cn } from '@/lib/utils'
 
-type MobileDockProps = {
+type FloatingDockProps = {
   /** Dock 无障碍导航标签。 */
   label: string
   children: ReactNode
-  /** 展示断点：`mobile` 仅窄屏显示（默认），`all` 为桌面端与移动端全端统一悬浮胶囊。 */
-  visibility?: 'mobile' | 'all'
+  /** 展示断点：`all` 为全端统一悬浮胶囊（默认），`mobile` 仅窄屏（`< md`）显示。 */
+  visibility?: 'all' | 'mobile'
   /** 显式隐藏（如某个业务抽屉已展开或当前无需 Dock）。 */
   hidden?: boolean
   /** 向下滚动阅读时自动收起，向上滚动、回到顶部或滚至文末时重新出现；`'mobile'` 表示仅在窄屏生效。 */
@@ -32,7 +32,7 @@ type MobileDockProps = {
 
 function isEditableElement(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
-  if (target.closest('[data-mobile-dock]')) return false
+  if (target.closest('[data-floating-dock]')) return false
   const tag = target.tagName
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true
   return target.isContentEditable
@@ -62,20 +62,21 @@ function subscribeDialogState(onChange: () => void): () => void {
 }
 
 /**
- * 底部居中悬浮玻璃胶囊 Dock 容器（支持仅移动端或全端统一悬浮模式）。
- * 仅作布局原语，由具体页面按需挂载页面级高频操作（评论、分享、编辑、插入、历史、上传等）。
+ * 全站统一底部居中悬浮玻璃胶囊原语（以公开阅读态胶囊为统一视觉与行为母版）：
+ * - 支持全端统一展示（`visibility="all"`）或仅窄屏展示（`visibility="mobile"`）；
+ * - 统一内置弹窗/抽屉自动退避、软键盘输入退避、移动端下滑收起与滚至文末自动浮现。
  */
-export function MobileDock({
+export function FloatingDock({
   label,
   children,
-  visibility = 'mobile',
+  visibility = 'all',
   hidden = false,
-  hideOnScrollDown = true,
+  hideOnScrollDown = 'mobile',
   hideOnInputFocus = true,
   hideWhenDialogOpen = true,
   subtle = false,
   className,
-}: MobileDockProps) {
+}: FloatingDockProps) {
   const [scrollHidden, setScrollHidden] = useState(false)
   const [focusHidden, setFocusHidden] = useState(false)
   const lastYRef = useRef(0)
@@ -148,7 +149,7 @@ export function MobileDock({
 
   return (
     <div
-      data-mobile-dock=""
+      data-floating-dock=""
       aria-hidden={suppressed || undefined}
       className={cn(
         'pointer-events-none fixed inset-x-0 bottom-4 z-30 flex justify-center px-3 transition-all duration-200',
@@ -171,7 +172,7 @@ export function MobileDock({
   )
 }
 
-type MobileDockButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> & {
+type FloatingDockButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> & {
   icon: ReactNode
   label: string
   /** 可选的简短展示文字，省略时直接显示 `label`；无障碍 `aria-label` 始终取 `label`。 */
@@ -184,7 +185,7 @@ type MobileDockButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'chil
   responsiveLabel?: boolean
 }
 
-export const MobileDockButton = forwardRef<HTMLButtonElement, MobileDockButtonProps>(function MobileDockButton(
+export const FloatingDockButton = forwardRef<HTMLButtonElement, FloatingDockButtonProps>(function FloatingDockButton(
   {
     icon,
     label,
@@ -245,6 +246,132 @@ export const MobileDockButton = forwardRef<HTMLButtonElement, MobileDockButtonPr
   )
 })
 
-export function MobileDockDivider({ className }: { className?: string }) {
+export function FloatingDockDivider({ className }: { className?: string }) {
   return <span aria-hidden="true" className={cn('mx-0.5 h-4 w-px shrink-0 bg-border', className)} />
+}
+
+export type FloatingDockSegmentOption<T extends string> = {
+  value: T
+  label: string
+  icon?: ReactNode
+  responsiveLabel?: boolean
+}
+
+type FloatingDockSegmentProps<T extends string> = {
+  label: string
+  value: T
+  onValueChange: (value: T) => void
+  options: ReadonlyArray<FloatingDockSegmentOption<T>>
+  className?: string
+}
+
+/** 悬浮胶囊内嵌分段切换原语（如 源码 / 预览 / 可视化），沿用胶囊圆角与触控热区体系。 */
+export function FloatingDockSegment<T extends string>({
+  label,
+  value,
+  onValueChange,
+  options,
+  className,
+}: FloatingDockSegmentProps<T>) {
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className={cn('inline-flex shrink-0 items-center gap-0.5 rounded-full bg-muted/70 p-0.5', className)}
+    >
+      {options.map(option => {
+        const active = option.value === value
+        return (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={active}
+            aria-label={option.label}
+            onClick={() => onValueChange(option.value)}
+            className={cn(
+              'inline-flex min-h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full px-2.5 text-xs font-medium whitespace-nowrap transition-colors select-none outline-offset-2 outline-ring focus-visible:outline-2 md:min-h-8',
+              active
+                ? 'bg-background text-foreground shadow-xs'
+                : 'text-muted-foreground hover:text-foreground',
+            )}
+          >
+            {option.icon && (
+              <span aria-hidden="true" className="inline-flex shrink-0 items-center [&>svg]:size-3.5">
+                {option.icon}
+              </span>
+            )}
+            <span className={option.responsiveLabel ? 'hidden sm:inline' : undefined}>
+              {option.label}
+            </span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+type FloatingDockStatusProps = {
+  label: string
+  text: string
+  title?: string
+  tone?: 'neutral' | 'active' | 'busy' | 'error'
+  liveRole?: 'status'
+  onClick?: () => void
+  className?: string
+}
+
+/** 悬浮胶囊内的紧凑语义状态指示原语（单点 + 截断短文案，悬停看完整详情，可点击打开详情抽屉）。 */
+export function FloatingDockStatus({
+  label,
+  text,
+  title,
+  tone = 'neutral',
+  liveRole,
+  onClick,
+  className,
+}: FloatingDockStatusProps) {
+  const dotClass = cn(
+    'size-1.5 shrink-0 rounded-full',
+    tone === 'error' && 'bg-destructive',
+    tone === 'busy' && 'animate-pulse bg-primary',
+    tone === 'active' && 'bg-primary',
+    tone === 'neutral' && 'bg-muted-foreground/70',
+  )
+
+  const content = (
+    <>
+      <span aria-hidden="true" className={dotClass} />
+      <span role={liveRole} className="truncate">
+        {text}
+      </span>
+    </>
+  )
+
+  const sharedClass = cn(
+    'inline-flex min-h-9 max-w-44 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs text-muted-foreground',
+    className,
+  )
+
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        aria-label={label}
+        title={title ?? text}
+        onClick={onClick}
+        className={cn(
+          sharedClass,
+          'cursor-pointer transition-colors outline-offset-2 outline-ring hover:bg-accent hover:text-foreground focus-visible:outline-2',
+        )}
+      >
+        {content}
+      </button>
+    )
+  }
+
+  return (
+    <span aria-label={label} title={title ?? text} className={sharedClass}>
+      {content}
+    </span>
+  )
 }

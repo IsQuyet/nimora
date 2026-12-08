@@ -11,7 +11,7 @@ import {
 } from 'react'
 import { usePathname } from 'next/navigation'
 import { CheckIcon, EyeOffIcon, MessageSquareIcon, PencilIcon, ReplyIcon, SendIcon, Trash2Icon, XIcon } from 'lucide-react'
-import { MobileDockButton } from '@/components/layout/mobile-dock'
+import { FloatingDockButton } from '@/components/layout/floating-dock'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import {
@@ -581,7 +581,7 @@ export function PostCommentsDockTrigger() {
   const { totalCount, setDrawerOpen } = usePostCommentsContext()
 
   return (
-    <MobileDockButton
+    <FloatingDockButton
       icon={<MessageSquareIcon />}
       label={t.comments.heading}
       badge={totalCount > 0 ? totalCount : undefined}

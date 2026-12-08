@@ -49,7 +49,12 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { MagneticButton } from '@/components/motion/magnetic-button'
-import { MobileDock, MobileDockButton, MobileDockDivider } from '@/components/layout/mobile-dock'
+import {
+  FloatingDock,
+  FloatingDockButton,
+  FloatingDockDivider,
+  FloatingDockStatus,
+} from '@/components/layout/floating-dock'
 import { Panes } from '@/components/layout/panes'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -786,7 +791,7 @@ export function PostEditor({
       />
 
       {isInline ? (
-        <MobileDock
+        <FloatingDock
           label={t.posts.editorDockLabel}
           visibility="all"
           hideOnInputFocus={false}
@@ -797,20 +802,20 @@ export function PostEditor({
             aria-label={t.editor.toolbarLabel}
             className="inline-flex items-center gap-0.5"
           >
-            <MobileDockButton
+            <FloatingDockButton
               icon={<PlusIcon />}
               label={t.posts.quickInsertBtn}
               responsiveLabel
               onClick={event => markdownEditorRef.current?.toggleInsertMenu(event.currentTarget)}
             />
-            <MobileDockButton
+            <FloatingDockButton
               icon={<SlidersHorizontalIcon />}
               label={t.posts.metadataToggle}
               responsiveLabel
               aria-pressed={metadataDialogOpen}
               onClick={() => setMetadataDialogOpen(true)}
             />
-            <MobileDockButton
+            <FloatingDockButton
               icon={<HistoryIcon />}
               label={t.posts.versionsDrawerBtn}
               displayLabel={t.posts.openRevisionsDrawer}
@@ -821,7 +826,7 @@ export function PostEditor({
             />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <MobileDockButton
+                <FloatingDockButton
                   icon={<MoreHorizontalIcon />}
                   label={t.editor.moreActions}
                   iconOnly
@@ -864,33 +869,26 @@ export function PostEditor({
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-          <MobileDockDivider className="hidden md:block" />
-          <button
-            type="button"
-            aria-label={t.posts.savingStatusLabel}
+          <FloatingDockDivider className="hidden md:block" />
+          <FloatingDockStatus
+            label={t.posts.savingStatusLabel}
+            text={confirmedLabel ?? (errorMessage || snapshot.localError ? (errorMessage ?? snapshot.localError ?? serverLabel) : serverLabel)}
             title={`${localStatusLabel} · ${serverLabel}`}
+            liveRole={confirmedLabel ? 'status' : undefined}
+            tone={
+              errorMessage || snapshot.localError || snapshot.serverStatus === 'conflict' || snapshot.serverStatus === 'missing'
+                ? 'error'
+                : snapshot.manualBusy || snapshot.localStatus === 'saving' || snapshot.serverStatus === 'saving'
+                  ? 'busy'
+                  : confirmedLabel || snapshot.serverStatus === 'saved'
+                    ? 'active'
+                    : 'neutral'
+            }
             onClick={() => setVersionsDrawerOpen(true)}
-            className="hidden min-h-9 max-w-44 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-xs text-muted-foreground transition-colors outline-offset-2 outline-ring hover:bg-accent hover:text-foreground focus-visible:outline-2 md:inline-flex"
-          >
-            <span
-              aria-hidden="true"
-              className={cn(
-                'size-1.5 shrink-0 rounded-full',
-                errorMessage || snapshot.localError || snapshot.serverStatus === 'conflict' || snapshot.serverStatus === 'missing'
-                  ? 'bg-destructive'
-                  : snapshot.manualBusy || snapshot.localStatus === 'saving' || snapshot.serverStatus === 'saving'
-                    ? 'animate-pulse bg-primary'
-                    : confirmedLabel || snapshot.serverStatus === 'saved'
-                      ? 'bg-primary'
-                      : 'bg-muted-foreground/70',
-              )}
-            />
-            <span role={confirmedLabel ? 'status' : undefined} className="truncate">
-              {confirmedLabel ?? (errorMessage || snapshot.localError ? (errorMessage ?? snapshot.localError) : serverLabel)}
-            </span>
-          </button>
-          <MobileDockDivider />
-          <MobileDockButton
+            className="hidden md:inline-flex"
+          />
+          <FloatingDockDivider />
+          <FloatingDockButton
             type="button"
             tone="primary"
             disabled={blocked}
@@ -900,7 +898,7 @@ export function PostEditor({
             onClick={() => setUploadDialogOpen(true)}
           />
           {onExitInline && (
-            <MobileDockButton
+            <FloatingDockButton
               icon={<ArrowLeftIcon />}
               label={t.editor.exitInline}
               displayLabel={t.editor.exitInlineShort}
@@ -908,31 +906,32 @@ export function PostEditor({
               onClick={() => void handleRequestExitInline()}
             />
           )}
-        </MobileDock>
+        </FloatingDock>
       ) : (
-        <MobileDock
+        <FloatingDock
           label={t.posts.editorDockLabel}
+          visibility="mobile"
           hideOnInputFocus={false}
           hideOnScrollDown={false}
         >
-          <MobileDockButton
+          <FloatingDockButton
             icon={<PlusIcon />}
             label={t.posts.quickInsertBtn}
             onClick={event => markdownEditorRef.current?.toggleInsertMenu(event.currentTarget)}
           />
-          <MobileDockButton
+          <FloatingDockButton
             icon={copiedMarkdown ? <CheckIcon /> : <CopyIcon />}
             label={copiedMarkdown ? t.editor.copiedMarkdown : t.editor.copyMarkdown}
             onClick={() => void handleCopyMarkdown()}
           />
-          <MobileDockButton
+          <FloatingDockButton
             icon={<HistoryIcon />}
             label={t.posts.openRevisionsDrawer}
             badge={historyBadgeCount > 0 ? historyBadgeCount : undefined}
             onClick={() => setVersionsDrawerOpen(true)}
           />
-          <MobileDockDivider />
-          <MobileDockButton
+          <FloatingDockDivider />
+          <FloatingDockButton
             type="button"
             tone="primary"
             disabled={blocked}
@@ -940,7 +939,7 @@ export function PostEditor({
             label={t.posts.quickUploadBtn}
             onClick={() => setUploadDialogOpen(true)}
           />
-        </MobileDock>
+        </FloatingDock>
       )}
 
       <Dialog open={uploadDialogOpen} onOpenChange={setUploadDialogOpen}>
