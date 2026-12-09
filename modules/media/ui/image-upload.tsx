@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { CheckIcon, ImagePlusIcon, Loader2Icon, RotateCwIcon, UploadIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useI18n } from '@/lib/i18n'
+import { createUuid } from '@/lib/uuid'
 import type { MarkdownImageInsertion } from '@/modules/markdown/ui/editor'
 import { formatMarkdownImage, mediaImageFormats, MAX_MEDIA_UPLOAD_BYTES, MAX_MEDIA_IMAGE_PIXELS } from '../model'
 import { uploadMediaFile } from '../upload-client'
@@ -33,7 +34,7 @@ export function MarkdownImageUpload({ prepareInsertion }: MarkdownImageUploadPro
     insertion.current?.release()
     insertion.current = null
     setFile(selected)
-    setUploadId(selected ? crypto.randomUUID() : null)
+    setUploadId(selected ? createUuid() : null)
     setUploadedMarkdown(null)
     setError(null)
   }

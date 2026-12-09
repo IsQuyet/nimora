@@ -10,6 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
+import { createUuid } from '@/lib/uuid'
 import { cn } from '@/lib/utils'
 import { mediaImageFormats } from '@/modules/media/model'
 import { listReadyMediaAction, type ReadyMediaOption } from '@/modules/media/server/actions/list'
@@ -111,7 +112,7 @@ export function PostMetadataForm({ prefix, value, onChange }: PostMetadataFormPr
     setUploadingCover(true)
     setCoverError(null)
     try {
-      const uploaded = await uploadMediaFile({ id: crypto.randomUUID(), file })
+      const uploaded = await uploadMediaFile({ id: createUuid(), file })
       onChange({ coverImage: routes.media(uploaded.id) })
       setPickerOpen(false)
     } catch (cause) {

@@ -68,6 +68,7 @@ import { Label } from '@/components/ui/label'
 import { useSettled } from '@/hooks/useSettled'
 import { formatDate, useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
+import { createUuid } from '@/lib/uuid'
 import { cn } from '@/lib/utils'
 import {
   AGENT_DRAFT_SAVED_EVENT,
@@ -299,7 +300,7 @@ export function PostEditor({
 
     const toastId = toast.loading(t.editor.uploadingImage, { id: 'nimora-editor-image-upload' })
     try {
-      const uploaded = await uploadMediaFile({ id: crypto.randomUUID(), file: imageFile })
+      const uploaded = await uploadMediaFile({ id: createUuid(), file: imageFile })
       const markdown = formatMarkdownImage(uploaded.id, uploaded.originalName)
       if (!insertion.insert(markdown)) {
         toast.error(t.editor.uploadImageFailed, { id: toastId })

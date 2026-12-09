@@ -78,6 +78,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { useI18n } from '@/lib/i18n'
 import { getCurrentLiveWritingContext } from '@/lib/writing-context-bridge'
 import { routes } from '@/lib/routes'
+import { createUuid } from '@/lib/uuid'
 import { cn } from '@/lib/utils'
 import { applyDraftBodyPatches, type DraftPatchEdit } from '../draft-patch'
 import {
@@ -135,17 +136,6 @@ export type AgentWorkspaceProps = {
   onDraftSaved?: (draft: SavedDraftOutput) => void
   pendingSelection?: { id: number; text: string } | null
   onClearPendingSelection?: () => void
-}
-
-function createConversationUuid(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID()
-  }
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, char => {
-    const rand = Math.floor(Math.random() * 16)
-    const value = char === 'x' ? rand : (rand & 0x3) | 0x8
-    return value.toString(16)
-  })
 }
 
 function summarizeOutput(value: unknown): string {
@@ -578,7 +568,7 @@ function AgentWorkspaceInner({
     id: string
     messages: SharedAgentUIMessage[]
   }>(() => ({
-    id: initialDetail?.conversation.id ?? createConversationUuid(),
+    id: initialDetail?.conversation.id ?? createUuid(),
     messages: (initialDetail?.messages ?? []) as SharedAgentUIMessage[],
   }))
   const activeConversationId = activeSession.id
@@ -744,7 +734,7 @@ function AgentWorkspaceInner({
     if (isBusy) return
     clearError?.()
     setActiveSession({
-      id: createConversationUuid(),
+      id: createUuid(),
       messages: [],
     })
     setStoppedMessageIds(new Set())

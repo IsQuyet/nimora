@@ -28,6 +28,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { useActionFeedback } from '@/hooks/useActionFeedback'
 import { useBeforeUnload } from '@/hooks/useBeforeUnload'
 import { useI18n } from '@/lib/i18n'
+import { createUuid } from '@/lib/uuid'
 import { routes } from '@/lib/routes'
 import { mediaImageFormats, type MediaAsset } from '@/modules/media/model'
 import { uploadMediaFile } from '@/modules/media/upload-client'
@@ -102,7 +103,7 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
 
     setUploading(true)
     try {
-      const uploaded = await uploadMediaFile({ id: crypto.randomUUID(), file })
+      const uploaded = await uploadMediaFile({ id: createUuid(), file })
       const asset: MediaAsset = {
         id: uploaded.id,
         originalName: uploaded.originalName,

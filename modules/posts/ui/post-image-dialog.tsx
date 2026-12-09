@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
+import { createUuid } from '@/lib/uuid'
 import { cn } from '@/lib/utils'
 import type { MarkdownImageInsertion } from '@/modules/markdown/ui/editor'
 import { formatMarkdownImage, MAX_MEDIA_IMAGE_PIXELS, MAX_MEDIA_UPLOAD_BYTES, mediaImageFormats } from '@/modules/media/model'
@@ -122,7 +123,7 @@ export function PostImageDialog({ open, onOpenChange, prepareInsertion }: PostIm
     const selected = event.currentTarget.files?.[0] ?? null
     event.currentTarget.value = ''
     if (!selected) return
-    const nextId = crypto.randomUUID()
+    const nextId = createUuid()
     setFile(selected)
     setUploadId(nextId)
     void runUpload(selected, nextId)

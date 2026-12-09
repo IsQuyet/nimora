@@ -1,3 +1,4 @@
+import { createUuid } from '@/lib/uuid'
 import { draftPostSchema, postFieldsSchema, samePostContent, type DraftPost, type PostContent } from './model'
 import {
   draftReadResultSchema,
@@ -119,7 +120,7 @@ export class WritingSession {
   private readonly passiveRecovery: boolean
   private readonly persistDebounceMs: number
   private readonly handleControlFlow: WritingSessionOptions['handleControlFlow']
-  private sessionId = crypto.randomUUID()
+  private sessionId = createUuid()
   private postId: string
   private content: PostContent
   private cleanBaseline: PostContent | null
@@ -255,7 +256,7 @@ export class WritingSession {
     if (this.conflict) return
     const parsed = writingCommandSchema.safeParse({
       postId: this.postId,
-      operationId: crypto.randomUUID(),
+      operationId: createUuid(),
       expectedRevisionId: this.remote?.revisionId ?? null,
       intent,
       content: this.content,
@@ -362,7 +363,7 @@ export class WritingSession {
   async forkLocal(): Promise<void> {
     if (this.disposed) return
     await this.changeBranch(() => {
-      this.postId = crypto.randomUUID()
+      this.postId = createUuid()
       this.remote = null
       this.cleanBaseline = null
     })
@@ -527,7 +528,7 @@ export class WritingSession {
       if (revision === this.revision) break
     }
     this.epoch++
-    this.sessionId = crypto.randomUUID()
+    this.sessionId = createUuid()
     this.pending = null
     this.manual = null
     this.writeRequested = false
