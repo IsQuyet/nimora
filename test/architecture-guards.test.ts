@@ -174,7 +174,8 @@ describe('全仓架构一致性守门（Architecture Fitness Tests）', () => {
   it('Agent 工具与智能体前端 UI 禁止直接接触加密密钥原语、外部凭据模块或 system 顶层模块', () => {
     const forbiddenPatterns = [
       '@/lib/server/secret-box',
-      '@/modules/auth/server/secret',
+      '@/modules/auth/server/master-secret',
+      '@/modules/auth/server/secret-crypto',
       '@/modules/media/server/storage-settings',
       '@/modules/comments/server/webhook',
       '@/modules/system/',

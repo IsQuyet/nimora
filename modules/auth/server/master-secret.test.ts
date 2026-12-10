@@ -3,13 +3,14 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { getAuthSecretPath } from '@/lib/server/data-paths'
 import {
   getAuthSecret,
   getAuthSecretSource,
   initializeAuthSecret,
   stageRotatedAuthSecretFile,
-} from './secret'
-import { getAuthSecretPath } from '@/lib/server/data-paths'
+} from './master-secret'
+import { deriveScopedSigningKey } from './secret-crypto'
 
 let directory: string
 
@@ -23,13 +24,14 @@ afterEach(() => {
   if (directory) rmSync(directory, { recursive: true })
 })
 
-describe('会话密钥的初始化与持久保存', () => {
+describe('会话密钥的初始化、轮换与域隔离派生', () => {
   it('读取未初始化的密钥时不偷偷生成文件', () => {
     expect(getAuthSecret()).toBeNull()
+    expect(deriveScopedSigningKey('nimora:agent-approval:v1')).toBeUndefined()
     expect(existsSync(getAuthSecretPath())).toBe(false)
   })
 
-  it('首次生成 32 字节随机密钥，重复初始化保留同一文件', () => {
+  it('首次生成 32 字节随机密钥，重复初始化保留同一文件并支持稳定派生域签名密钥', () => {
     initializeAuthSecret()
     const secret = getAuthSecret()!
     const filename = getAuthSecretPath()
@@ -41,6 +43,13 @@ describe('会话密钥的初始化与持久保存', () => {
     if (process.platform !== 'win32') {
       expect(statSync(filename).mode & 0o777).toBe(0o600)
     }
+
+    const derivedA = deriveScopedSigningKey('nimora:agent-approval:v1')
+    const derivedB = deriveScopedSigningKey('nimora:other-scope:v1')
+    expect(derivedA).toBeDefined()
+    expect(derivedA).not.toBe(secret)
+    expect(derivedA).not.toBe(derivedB)
+    expect(deriveScopedSigningKey('nimora:agent-approval:v1')).toBe(derivedA)
 
     initializeAuthSecret()
 

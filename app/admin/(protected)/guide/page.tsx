@@ -9,7 +9,7 @@ import { getRequestLocale } from '@/modules/preferences/server/locale'
 import { routes } from '@/lib/routes'
 import { getSiteUrl } from '@/lib/server/site-config'
 import { requireAdminSession } from '@/modules/auth/server/auth'
-import { AdminGuide } from '@/modules/site/ui/admin-guide'
+import { AdminGuide } from '@/modules/system/ui/admin-guide'
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getRequestLocale()

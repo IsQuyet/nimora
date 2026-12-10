@@ -1,6 +1,6 @@
 {
-  "id": "d9923969-2ab6-45aa-a881-83be77e24287",
-  "prevId": "97968eff-1671-4b38-8b64-b982cbb90e46",
+  "id": "6d4b90f9-859f-4b39-a11a-6846ede72f59",
+  "prevId": "7c74b17b-e502-4e6a-9a71-76822b7c5c1b",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2515,6 +2515,58 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.site_preferences": {
+      "name": "site_preferences",
+      "schema": "",
+      "columns": {
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "default_locale": {
+          "name": "default_locale",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'auto'"
+        },
+        "editor_diff_gutter": {
+          "name": "editor_diff_gutter",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "accent_mode": {
+          "name": "accent_mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'neutral'"
+        },
+        "accent_hue": {
+          "name": "accent_hue",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.site_entries": {
       "name": "site_entries",
       "schema": "",
@@ -2528,12 +2580,6 @@
         "kind": {
           "name": "kind",
           "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "schema_version": {
-          "name": "schema_version",
-          "type": "integer",
           "primaryKey": false,
           "notNull": true
         },
@@ -2771,8 +2817,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.site_preferences": {
-      "name": "site_preferences",
+    "public.site_settings": {
+      "name": "site_settings",
       "schema": "",
       "columns": {
         "key": {
@@ -2781,32 +2827,11 @@
           "primaryKey": true,
           "notNull": true
         },
-        "default_locale": {
-          "name": "default_locale",
-          "type": "text",
+        "value": {
+          "name": "value",
+          "type": "jsonb",
           "primaryKey": false,
-          "notNull": true,
-          "default": "'auto'"
-        },
-        "editor_diff_gutter": {
-          "name": "editor_diff_gutter",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "accent_mode": {
-          "name": "accent_mode",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'neutral'"
-        },
-        "accent_hue": {
-          "name": "accent_hue",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "updated_at": {
           "name": "updated_at",
@@ -2823,8 +2848,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.site_settings": {
-      "name": "site_settings",
+    "public.system_bootstrap_state": {
+      "name": "system_bootstrap_state",
       "schema": "",
       "columns": {
         "key": {
@@ -2833,17 +2858,17 @@
           "primaryKey": true,
           "notNull": true
         },
-        "schema_version": {
-          "name": "schema_version",
-          "type": "integer",
+        "core_seeded_at": {
+          "name": "core_seeded_at",
+          "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
-        "value": {
-          "name": "value",
-          "type": "jsonb",
+        "gallery_seeded_at": {
+          "name": "gallery_seeded_at",
+          "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "updated_at": {
           "name": "updated_at",

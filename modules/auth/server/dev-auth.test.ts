@@ -11,7 +11,7 @@ import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { closeDatabaseConnections, initializeDatabase } from '@/lib/server/database'
 import { proxy } from '@/proxy'
-import { initializeAuthSecret } from './secret'
+import { initializeAuthSecret } from './master-secret'
 
 async function freePort() {
   const listener = createServer()

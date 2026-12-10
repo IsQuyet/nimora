@@ -31,3 +31,8 @@ export type AccessControlPageData = {
   topPublicIps: AgentPublicIpUsageSummary[]
   blockedIps: BlockedIpSummary[]
 }
+
+export type BootstrapSeedState = {
+  coreSeededAt: string | null
+  gallerySeededAt: string | null
+}

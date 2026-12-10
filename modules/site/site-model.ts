@@ -1,7 +1,6 @@
 import { z } from 'zod'
 
 export const SITE_CONFIG_FORMAT = 'nimora-site/v1'
-export const SITE_SETTINGS_SCHEMA_VERSION = 1
 
 const ENTRY_ID_MAX_LENGTH = 100
 
@@ -79,11 +78,6 @@ export type SiteConfig = {
   profile: ProfileInfo
   projects: ProjectEntry[]
   workExperience: WorkExperienceEntry[]
-}
-
-export type BootstrapSeedState = {
-  coreSeededAt: string | null
-  gallerySeededAt: string | null
 }
 
 function isSafeLink(value: string) {
@@ -202,11 +196,6 @@ export const siteConfigBundleSchema = z.object({
 }).strict().superRefine((value, context) => {
   ensureUniqueEntryIds(value.projects, value.workExperience, context)
 })
-
-export const bootstrapSeedStateSchema = z.object({
-  coreSeededAt: z.string().nullable().default(null),
-  gallerySeededAt: z.string().nullable().default(null),
-}).strict()
 
 export type SaveSiteConfigInput = z.input<typeof siteConfigInputSchema>
 export type ParsedSiteConfigInput = z.output<typeof siteConfigInputSchema>

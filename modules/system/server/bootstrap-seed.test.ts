@@ -10,8 +10,8 @@ import { createGalleryStore } from '@/modules/gallery/server/store'
 import { createFileMediaStorage } from '@/modules/media/server/storage'
 import { posts } from '@/modules/posts/server/schema'
 import { createPostStore } from '@/modules/posts/server/store'
+import { createSiteStore } from '@/modules/site/server/site-store'
 import { bootstrapDatabaseSeed } from './bootstrap-seed'
-import { createSiteStore } from './site-store'
 
 let shared: SharedTestDatabase
 let directory: string

@@ -20,6 +20,7 @@ import {
   validateAdminAgentRequest,
 } from '@/modules/agent/server/request-validation'
 import { withAdmin } from '@/modules/auth/server/admin'
+import { deriveScopedSigningKey } from '@/modules/auth/server/secret-crypto'
 import { createConfiguredMediaStorage } from '@/modules/media/server/storage'
 import { hasAllowedOrigin, jsonError } from '@/lib/server/request-guards'
 
@@ -98,6 +99,7 @@ export async function POST(request: Request) {
         storage,
         model: resolvedTarget.languageModel,
         providerOptions: resolvedTarget.providerOptions,
+        approvalSecret: deriveScopedSigningKey('nimora:agent-approval:v1'),
         conversationId,
         contextPostId,
         liveDraft,

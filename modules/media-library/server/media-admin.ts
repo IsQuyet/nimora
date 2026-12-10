@@ -21,7 +21,7 @@ import {
   type DeleteMediaResult,
 } from '@/modules/posts/server/media-admin'
 import { isMediaPublished as isPostMediaPublished } from '@/modules/posts/server/storage'
-import type { SiteMediaItem } from '../media'
+import type { SiteMediaItem } from '../model'
 
 /** 判断媒体资产是否在公开文章或公开画廊中被引用，决定匿名访客是否可读取 `/media/[id]`。 */
 export async function isSiteMediaPublished(database: AppDatabase, mediaId: string) {

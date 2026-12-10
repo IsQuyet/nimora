@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { extname, join } from 'node:path'
+import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 import type { AppDatabase } from '@/lib/server/database'
 import { galleryIdSchema } from '@/modules/gallery/model'
@@ -12,11 +13,14 @@ import { prepareMediaUpload } from '@/modules/media/server/upload'
 import { readBlogMarkdownDirectory } from '@/modules/posts/server/directory-import'
 import { posts } from '@/modules/posts/server/schema'
 import { importPublishedPosts } from '@/modules/posts/server/store'
-import { parseSiteConfigBundle } from '../site-model'
-import { siteEntries, siteSettings } from './schema'
-import { createSiteStore } from './site-store'
+import { siteEntries, siteSettings } from '@/modules/site/server/schema'
+import { createSiteStore } from '@/modules/site/server/site-store'
+import { parseSiteConfigBundle } from '@/modules/site/site-model'
+import type { BootstrapSeedState } from '../model'
+import { systemBootstrapState } from './schema'
 
 export const GALLERY_SEED_FORMAT = 'nimora-gallery/v1'
+const BOOTSTRAP_STATE_KEY = 'default'
 
 const galleryManifestEntrySchema = z.object({
   id: galleryIdSchema,
@@ -50,6 +54,38 @@ function inferImageMimeType(filename: string) {
   }
 }
 
+async function getBootstrapState(database: AppDatabase): Promise<BootstrapSeedState> {
+  const [row] = await database
+    .select()
+    .from(systemBootstrapState)
+    .where(eq(systemBootstrapState.key, BOOTSTRAP_STATE_KEY))
+    .limit(1)
+  return {
+    coreSeededAt: row?.coreSeededAt ?? null,
+    gallerySeededAt: row?.gallerySeededAt ?? null,
+  }
+}
+
+async function saveBootstrapState(database: AppDatabase, state: BootstrapSeedState): Promise<void> {
+  const now = new Date().toISOString()
+  await database
+    .insert(systemBootstrapState)
+    .values({
+      key: BOOTSTRAP_STATE_KEY,
+      coreSeededAt: state.coreSeededAt,
+      gallerySeededAt: state.gallerySeededAt,
+      updatedAt: now,
+    })
+    .onConflictDoUpdate({
+      target: systemBootstrapState.key,
+      set: {
+        coreSeededAt: state.coreSeededAt,
+        gallerySeededAt: state.gallerySeededAt,
+        updatedAt: now,
+      },
+    })
+}
+
 export type BootstrapSeedOptions = {
   root?: string
   canSeedGallery?: boolean
@@ -74,17 +110,15 @@ export async function bootstrapDatabaseSeed(
   const root = options.root ?? process.cwd()
   const canSeedGallery = options.canSeedGallery ?? await hasConfiguredMediaStorage(database)
   const siteStore = createSiteStore(database)
-  let seedState = await siteStore.getSeedState()
+  let seedState = await getBootstrapState(database)
 
   let coreSeeded = false
   let importedPosts = 0
 
   if (seedState.coreSeededAt === null) {
-    const [existingPostRows, existingSettingRows, existingEntryRows] = await Promise.all([
-      database.select({ id: posts.id }).from(posts).limit(1),
-      database.select({ key: siteSettings.key }).from(siteSettings).limit(1),
-      database.select({ id: siteEntries.id }).from(siteEntries).limit(1),
-    ])
+    const existingPostRows = await database.select({ id: posts.id }).from(posts).limit(1)
+    const existingSettingRows = await database.select({ key: siteSettings.key }).from(siteSettings).limit(1)
+    const existingEntryRows = await database.select({ id: siteEntries.id }).from(siteEntries).limit(1)
 
     const hasExistingCoreData =
       existingPostRows.length > 0 || existingSettingRows.length > 0 || existingEntryRows.length > 0
@@ -111,7 +145,7 @@ export async function bootstrapDatabaseSeed(
     }
 
     seedState = { ...seedState, coreSeededAt: new Date().toISOString() }
-    await siteStore.saveSeedState(seedState)
+    await saveBootstrapState(database, seedState)
   }
 
   let gallerySeeded = false
@@ -164,7 +198,7 @@ export async function bootstrapDatabaseSeed(
     }
 
     seedState = { ...seedState, gallerySeededAt: new Date().toISOString() }
-    await siteStore.saveSeedState(seedState)
+    await saveBootstrapState(database, seedState)
   }
 
   return { coreSeeded, gallerySeeded, importedPosts, importedGallery }

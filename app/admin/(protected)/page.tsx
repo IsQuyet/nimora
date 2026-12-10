@@ -7,7 +7,7 @@ import { getMessages } from '@/lib/i18n'
 import { getRequestLocale } from '@/modules/preferences/server/locale'
 import { routes } from '@/lib/routes'
 import { getAdminOverviewData } from '@/modules/system/server/overview'
-import { AdminOverviewPanels, type OverviewSummaryCard } from '@/modules/site/ui/admin-overview-panels'
+import { AdminOverviewPanels, type OverviewSummaryCard } from '@/modules/system/ui/admin-overview-panels'
 
 export default async function AdminOverviewPage() {
   const [{ posts, galleryItems, mediaCount, pendingCommentCount = 0, storageSettings, agentSettings }, locale] =

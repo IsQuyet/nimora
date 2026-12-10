@@ -6,7 +6,7 @@ import { isDatabaseConfigured } from '@/lib/server/platform'
 import { withDatabase } from '@/lib/server/database'
 import { createMediaStore } from '@/modules/media/server/store'
 import { createConfiguredMediaStorage } from '@/modules/media/server/storage'
-import { isSiteMediaPublished } from '@/modules/site/server/media-admin'
+import { isSiteMediaPublished } from '@/modules/media-library/server/media-admin'
 
 type MediaRouteContext = {
   params: Promise<{ id: string }>

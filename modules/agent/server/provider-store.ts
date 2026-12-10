@@ -9,7 +9,7 @@ import {
   encryptStoredSecret,
   hasEncryptionSecret,
   maskSecret,
-} from '@/modules/auth/server/secret'
+} from '@/modules/auth/server/secret-crypto'
 import {
   agentModelInputSchema,
   agentProviderInputSchema,

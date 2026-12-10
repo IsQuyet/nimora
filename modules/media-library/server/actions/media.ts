@@ -4,7 +4,7 @@ import type { AppDatabase } from '@/lib/server/database'
 import { revalidateMediaMutation } from '@/lib/server/revalidate'
 import { runAdminAction } from '@/modules/auth/server/admin-action'
 import type { MediaStorage } from '@/modules/media/server/storage'
-import type { DeleteMediaFeedback } from '../../media'
+import type { DeleteMediaFeedback } from '../../model'
 import { deleteSiteAdminMedia, withAdminSiteMediaDatabase } from '../media-admin'
 
 export type { DeleteMediaFeedback }

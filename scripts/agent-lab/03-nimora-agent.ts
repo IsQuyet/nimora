@@ -12,7 +12,7 @@ import { createMediaStore } from '@/modules/media/server/store'
 import { createPostStore } from '@/modules/posts/server/store'
 import { createWritingStore } from '@/modules/posts/server/writing-store'
 import { searchSiteDatabase } from '@/modules/search/server/search'
-import { bootstrapDatabaseSeed } from '@/modules/site/server/bootstrap-seed'
+import { bootstrapDatabaseSeed } from '@/modules/system/server/bootstrap-seed'
 import { createSiteStore } from '@/modules/site/server/site-store'
 
 /**

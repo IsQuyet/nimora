@@ -7,8 +7,8 @@ import { getMessages } from '@/lib/i18n'
 import { getRequestLocale } from '@/modules/preferences/server/locale'
 import { routes } from '@/lib/routes'
 import { GalleryAdmin } from '@/modules/gallery/ui/gallery-admin'
-import { getAdminMediaPageData } from '@/modules/site/server/media-admin'
-import { MediaLibrary } from '@/modules/site/ui/media-library'
+import { getAdminMediaPageData } from '@/modules/media-library/server/media-admin'
+import { MediaLibrary } from '@/modules/media-library/ui/media-library'
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getRequestLocale()

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { SiteMediaItem } from '@/modules/site/media'
+import type { SiteMediaItem } from '@/modules/media-library/model'
 import AdminMediaPage from './page'
 
 const mocks = vi.hoisted(() => ({
@@ -9,8 +9,8 @@ const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
 }))
 
-vi.mock('@/modules/site/server/media-admin', () => ({ getAdminMediaPageData: mocks.getAdminMediaPageData }))
-vi.mock('@/modules/site/server/actions/media', () => ({ deleteMediaAssetAction: mocks.deleteMediaAssetAction }))
+vi.mock('@/modules/media-library/server/media-admin', () => ({ getAdminMediaPageData: mocks.getAdminMediaPageData }))
+vi.mock('@/modules/media-library/server/actions/media', () => ({ deleteMediaAssetAction: mocks.deleteMediaAssetAction }))
 vi.mock('next/navigation', async importOriginal => ({
   ...await importOriginal<typeof import('next/navigation')>(),
   useRouter: () => ({ replace: vi.fn(), refresh: mocks.refresh }),

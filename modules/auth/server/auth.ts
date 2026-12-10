@@ -13,7 +13,7 @@ import { getSharedDatabase, withDatabase, type AppDatabase } from '@/lib/server/
 import { routes } from '@/lib/routes'
 import { isDevTerminalAuthEnabled, resolveAdminGithubId } from './dev-auth'
 import * as authSchema from './schema'
-import { getAuthSecret } from './secret'
+import { getAuthSecret } from './master-secret'
 
 const SESSION_MAX_AGE = 24 * 60 * 60
 let auth: ReturnType<typeof createAuthInstance> | undefined

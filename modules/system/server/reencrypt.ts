@@ -7,7 +7,7 @@ import {
   getAuthSecret,
   getFallbackAuthSecrets,
   stageRotatedAuthSecretFile,
-} from '@/modules/auth/server/secret'
+} from '@/modules/auth/server/master-secret'
 import {
   COMMENT_WEBHOOK_SECRET_AAD,
   COMMENT_WEBHOOK_SECRET_CONTEXT,

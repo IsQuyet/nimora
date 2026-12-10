@@ -6,7 +6,7 @@ import { isDatabaseConfigured, resolvePlatformEnvironment } from '@/lib/server/p
 import { listModelConfigs, listProviders } from '@/modules/agent/server/provider-store'
 import { withAdmin } from '@/modules/auth/server/admin'
 import { getAuthOptions, resetAuthInstance } from '@/modules/auth/server/auth'
-import { getAuthSecretSource, hasEncryptionSecret } from '@/modules/auth/server/secret'
+import { getAuthSecretSource, hasEncryptionSecret } from '@/modules/auth/server/master-secret'
 import { getCommentWebhookSettingsView } from '@/modules/comments/server/webhook'
 import { hasConfiguredMediaStorage } from '@/modules/media/server/storage'
 import { getMediaStorageSettingsView } from '@/modules/media/server/storage-settings'

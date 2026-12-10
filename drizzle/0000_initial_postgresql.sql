@@ -288,10 +288,18 @@ CREATE TABLE "posts" (
 	"created_at" text NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE "site_preferences" (
+	"key" text PRIMARY KEY NOT NULL,
+	"default_locale" text DEFAULT 'auto' NOT NULL,
+	"editor_diff_gutter" boolean DEFAULT true NOT NULL,
+	"accent_mode" text DEFAULT 'neutral' NOT NULL,
+	"accent_hue" integer,
+	"updated_at" text NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE "site_entries" (
 	"id" text PRIMARY KEY NOT NULL,
 	"kind" text NOT NULL,
-	"schema_version" integer NOT NULL,
 	"sort_order" integer NOT NULL,
 	"payload" jsonb NOT NULL,
 	"updated_at" text NOT NULL
@@ -317,19 +325,16 @@ CREATE TABLE "site_home_sections" (
 	"updated_at" text NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "site_preferences" (
+CREATE TABLE "site_settings" (
 	"key" text PRIMARY KEY NOT NULL,
-	"default_locale" text DEFAULT 'auto' NOT NULL,
-	"editor_diff_gutter" boolean DEFAULT true NOT NULL,
-	"accent_mode" text DEFAULT 'neutral' NOT NULL,
-	"accent_hue" integer,
+	"value" jsonb NOT NULL,
 	"updated_at" text NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "site_settings" (
+CREATE TABLE "system_bootstrap_state" (
 	"key" text PRIMARY KEY NOT NULL,
-	"schema_version" integer NOT NULL,
-	"value" jsonb NOT NULL,
+	"core_seeded_at" text,
+	"gallery_seeded_at" text,
 	"updated_at" text NOT NULL
 );
 --> statement-breakpoint

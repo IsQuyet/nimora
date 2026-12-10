@@ -20,7 +20,7 @@ import { useActionFeedback } from '@/hooks/useActionFeedback'
 import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import { formatMarkdownImage } from '@/modules/media/model'
-import type { DeleteMediaFeedback, SiteMediaItem } from '../media'
+import type { DeleteMediaFeedback, SiteMediaItem } from '../model'
 import { deleteMediaAssetAction } from '../server/actions/media'
 
 function formatBytes(bytes: number) {

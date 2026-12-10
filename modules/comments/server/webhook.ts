@@ -8,7 +8,7 @@ import {
   decryptStoredSecret,
   encryptStoredSecret,
   hasEncryptionSecret,
-} from '@/modules/auth/server/secret'
+} from '@/modules/auth/server/secret-crypto'
 import type { CommentWebhookSettingsInput, CommentWebhookSettingsView } from '../model'
 import {
   COMMENT_WEBHOOK_SECRET_AAD,

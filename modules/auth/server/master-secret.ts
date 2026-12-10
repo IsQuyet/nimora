@@ -4,14 +4,9 @@ import { dirname } from 'node:path'
 import { getAuthSecretPath } from '@/lib/server/data-paths'
 import { resolvePlatformEnvironment } from '@/lib/server/platform'
 import { UserFacingError } from '@/lib/server/user-facing-error'
-import {
-  decryptSecret,
-  encryptSecret,
-  maskSecret,
-} from '@/lib/server/secret-box'
 import type { AuthSecretSource } from '../model'
 
-export { maskSecret, type AuthSecretSource }
+export type { AuthSecretSource }
 
 export function generateAuthSecretValue(): string {
   return randomBytes(32).toString('base64url')
@@ -25,7 +20,7 @@ export function getAuthSecretSource(): AuthSecretSource {
   return 'unset'
 }
 
-export function getAuthSecret() {
+export function getAuthSecret(): string | null {
   const configured = process.env.AUTH_SECRET?.trim()
   if (configured) return configured
   if (!resolvePlatformEnvironment().hasPersistentDisk) return null
@@ -109,33 +104,4 @@ export function getFallbackAuthSecrets(environment: Readonly<Record<string, stri
     .split(',')
     .map(item => item.trim())
     .filter(Boolean)
-}
-
-/** 使用站点主密钥派生加密上下文加密第三方凭据；无持久化盘且未配置 AUTH_SECRET 时明确拒绝。 */
-export function encryptStoredSecret(
-  plaintext: string,
-  context: string,
-  masterSecret: string | null = getAuthSecret(),
-  options: { aad?: string } = {},
-): string {
-  if (!masterSecret) {
-    throw new UserFacingError('缺少 AUTH_SECRET，无法加密保存凭据。')
-  }
-  return encryptSecret(plaintext, masterSecret, context, options)
-}
-
-/** 解密数据库里保存的第三方凭据（支持 v2 AAD 绑定及 AUTH_SECRET_PREVIOUS 密钥轮换回退）。 */
-export function decryptStoredSecret(
-  ciphertext: string,
-  context: string,
-  masterSecret: string | null = getAuthSecret(),
-  options: { aad?: string } = {},
-): string {
-  if (!masterSecret) {
-    throw new UserFacingError('缺少 AUTH_SECRET，无法解密已保存的凭据。')
-  }
-  return decryptSecret(ciphertext, masterSecret, context, {
-    ...options,
-    fallbackMasterSecrets: getFallbackAuthSecrets(),
-  })
 }

@@ -1,12 +1,10 @@
 import 'server-only'
-import { createHmac } from 'node:crypto'
 import { isStepCount, pruneMessages, ToolLoopAgent, type LanguageModel, type ModelMessage } from 'ai'
 import { redirect } from 'next/navigation'
 import { LOCALE_META, type Locale } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import { getSharedDatabase, type AppDatabase } from '@/lib/server/database'
 import { withAdmin } from '@/modules/auth/server/admin'
-import { getAuthSecret } from '@/modules/auth/server/secret'
 import type { MediaStorage } from '@/modules/media/server/storage'
 import { extractMarkdownToc, formatTocLines } from '../body-slice'
 import {
@@ -182,12 +180,6 @@ export function buildPublicSiteInstructions(contextPostId?: string | null, local
   return lines.join('\n')
 }
 
-export function resolveToolApprovalSecret(): string | undefined {
-  const authSecret = getAuthSecret()
-  if (!authSecret) return undefined
-  return createHmac('sha256', authSecret).update('nimora:agent-approval:v1').digest('base64url')
-}
-
 export async function getAdminAgentSettingsPageData() {
   const result = await withAdmin(() => getSharedDatabase().then(database => getAgentSettingsData(database)))
   if (!result.authorized) redirect(routes.login)
@@ -306,7 +298,7 @@ export function createAdminWritingAgent({
   storage,
   model,
   providerOptions,
-  approvalSecret = resolveToolApprovalSecret(),
+  approvalSecret,
   conversationId = null,
   contextPostId = null,
   liveDraft = null,

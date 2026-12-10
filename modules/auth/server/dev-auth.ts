@@ -6,7 +6,7 @@ import { eq } from 'drizzle-orm'
 import { withDatabase } from '@/lib/server/database'
 import { getSiteUrl } from '@/lib/server/site-config'
 import * as authSchema from './schema'
-import { getAuthSecret, initializeAuthSecret } from './secret'
+import { getAuthSecret, initializeAuthSecret } from './master-secret'
 
 export const DEV_LOCAL_ADMIN_ID = 'dev-local-admin'
 const DEV_ADMIN_USER_ID = 'dev-local-admin'

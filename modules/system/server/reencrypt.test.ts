@@ -9,11 +9,11 @@ import { closeDatabaseConnections, type ManagedDatabase } from '@/lib/server/dat
 import { saveAgentProvider } from '@/modules/agent/server/provider-store'
 import { agentProviders } from '@/modules/agent/server/schema'
 import {
-  decryptStoredSecret,
   getAuthSecret,
   getAuthSecretSource,
   initializeAuthSecret,
-} from '@/modules/auth/server/secret'
+} from '@/modules/auth/server/master-secret'
+import { decryptStoredSecret } from '@/modules/auth/server/secret-crypto'
 import { commentNotificationSettings } from '@/modules/comments/server/schema'
 import {
   COMMENT_WEBHOOK_SECRET_AAD,
