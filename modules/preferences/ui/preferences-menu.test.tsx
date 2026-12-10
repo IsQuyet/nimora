@@ -47,7 +47,7 @@ describe('PreferencesMenu 全端统一入口与纯粹导航抽屉', () => {
     mockMatchMedia(true)
   })
 
-  it('桌面端通过顶栏 ⚙️ 弹出 Popover，4 项偏好按需提供重置钮，切语言直接写 Cookie 并单次刷新', async () => {
+  it('桌面端通过顶栏调色盘弹出 Popover，4 项偏好按需提供重置钮，切语言直接写 Cookie 并单次刷新', async () => {
     currentTheme = 'dark'
     render(
       <I18nProvider locale="zh" preference="zh">
@@ -55,11 +55,11 @@ describe('PreferencesMenu 全端统一入口与纯粹导航抽屉', () => {
       </I18nProvider>,
     )
 
-    // 关闭状态下不挂载偏好面板 DOM，且齿轮按钮无额外圆点角标
+    // 关闭状态下不挂载偏好面板 DOM，且入口按钮无额外圆点角标
     expect(screen.queryByRole('slider', { name: '强调色色相角度' })).toBeNull()
 
     const trigger = screen.getByRole('button', { name: '偏好设置' })
-    expect(trigger.querySelector('svg.lucide-settings')).not.toBeNull()
+    expect(trigger.querySelector('svg.lucide-palette')).not.toBeNull()
     expect(trigger.querySelector('span')).toBeNull()
     fireEvent.click(trigger)
 
@@ -116,7 +116,7 @@ describe('PreferencesMenu 全端统一入口与纯粹导航抽屉', () => {
     expect(document.documentElement.dataset.reducedMotion).toBeUndefined()
   }, 15_000)
 
-  it('移动端通过顶栏 ⚙️ 弹出底部全宽 Sheet 展示 4 项偏好，左侧导航抽屉保持纯粹不含偏好控件', () => {
+  it('移动端通过顶栏调色盘弹出底部全宽 Sheet 展示 4 项偏好，左侧导航抽屉保持纯粹不含偏好控件', () => {
     mockMatchMedia(false)
     render(
       <I18nProvider locale="en" preference="en">
@@ -131,7 +131,7 @@ describe('PreferencesMenu 全端统一入口与纯粹导航抽屉', () => {
     expect(screen.queryByRole('slider', { name: 'Accent hue angle' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
 
-    // 点击顶栏齿轮从底部弹出全宽 Sheet 展示 4 项偏好
+    // 点击顶栏调色盘从底部弹出全宽 Sheet 展示 4 项偏好
     fireEvent.click(screen.getByRole('button', { name: 'Preferences' }))
     const sheet = screen.getByRole('dialog', { name: 'Preferences' })
     expect(within(sheet).getByRole('combobox', { name: 'Language' })).toBeDefined()

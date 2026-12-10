@@ -3,15 +3,15 @@
 import { useEffect, useMemo, useState, useTransition, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import {
-  BlendIcon,
   CheckIcon,
-  DropletIcon,
   GlobeIcon,
   Loader2Icon,
   MonitorIcon,
   MoonIcon,
-  PaletteIcon,
+  PaintbrushIcon,
+  PipetteIcon,
   RotateCcwIcon,
+  SquareActivityIcon,
   SunIcon,
   XIcon,
   type LucideIcon,
@@ -310,11 +310,11 @@ export function PreferencesPanel({
           <SelectTrigger
             aria-label={t.nav.language}
             aria-busy={localePending}
-            className="h-9 w-full rounded-lg border-transparent bg-muted/60 px-3 text-[13px] shadow-none hover:bg-accent hover:text-accent-foreground dark:bg-muted/60 dark:hover:bg-accent"
+            className="w-full"
           >
             <SelectValue />
           </SelectTrigger>
-          <SelectContent position="popper" align="end" className="max-h-60">
+          <SelectContent className="max-h-60">
             <SelectItem value="auto">{t.nav.localeAuto}</SelectItem>
             {SUPPORTED_LOCALES.map(code => (
               <SelectItem key={code} value={code}>
@@ -327,7 +327,7 @@ export function PreferencesPanel({
 
       {/* 2. OKLCH 强调色：标题行右侧标准 Switch（关 = 纯中性，开 = 自定义强调色）+ 下方满宽预览/调色色带 */}
       <PreferenceSection
-        icon={DropletIcon}
+        icon={PipetteIcon}
         label={t.nav.accentColor}
         resetAction={
           <ResetButton
@@ -353,7 +353,7 @@ export function PreferencesPanel({
 
       {/* 3. 独立明暗主题三态切换（与减弱动效相邻，三列对齐） */}
       <PreferenceSection
-        icon={PaletteIcon}
+        icon={PaintbrushIcon}
         label={t.nav.theme}
         resetAction={
           <ResetButton
@@ -384,7 +384,7 @@ export function PreferencesPanel({
 
       {/* 4. 减弱动效本地偏好（系统居左，统一图标 + 文字） */}
       <PreferenceSection
-        icon={BlendIcon}
+        icon={SquareActivityIcon}
         label={t.nav.reducedMotion}
         resetAction={
           <ResetButton

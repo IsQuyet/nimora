@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { Settings2Icon } from 'lucide-react'
+import { SettingsIcon } from 'lucide-react'
 import { Canvas } from '@/components/layout/canvas'
 import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
@@ -39,7 +39,7 @@ export default async function AdminGuidePage() {
           actions={
             <Button asChild variant="outline">
               <Link href={routes.admin.settingsSite}>
-                <Settings2Icon aria-hidden="true" />
+                <SettingsIcon aria-hidden="true" />
                 <span>{t.guide.settingsBtn}</span>
               </Link>
             </Button>

@@ -14,13 +14,13 @@ const toggleVariants = cva(
         outline:
           "border border-input bg-transparent shadow-xs hover:bg-accent hover:text-accent-foreground",
         segmented:
-          "h-7 min-w-0 cursor-pointer rounded-md border border-transparent px-2 text-[13px] font-normal text-muted-foreground hover:bg-accent hover:text-accent-foreground data-[state=on]:bg-background data-[state=on]:font-medium data-[state=on]:text-foreground data-[state=on]:shadow-xs data-[state=on]:hover:bg-accent data-[state=on]:hover:text-accent-foreground dark:data-[state=on]:bg-secondary dark:data-[state=on]:shadow-sm dark:data-[state=on]:hover:bg-accent [&_svg:not([class*='size-'])]:size-3.5",
+          "h-full min-w-0 cursor-pointer rounded-md px-2 text-[13px] font-normal text-muted-foreground hover:bg-accent hover:text-accent-foreground data-[state=on]:bg-background data-[state=on]:font-medium data-[state=on]:text-foreground data-[state=on]:shadow-xs data-[state=on]:hover:bg-accent data-[state=on]:hover:text-accent-foreground dark:data-[state=on]:bg-secondary dark:data-[state=on]:shadow-sm dark:data-[state=on]:hover:bg-accent [&_svg:not([class*='size-'])]:size-3.5",
       },
       size: {
         default: "h-9 min-w-9 px-2",
         sm: "h-8 min-w-8 px-1.5",
         lg: "h-10 min-w-10 px-2.5",
-        segmented: "h-7 min-w-0 px-2",
+        segmented: "h-full min-w-0 px-2",
       },
     },
     defaultVariants: {

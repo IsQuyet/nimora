@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { SettingsIcon } from 'lucide-react'
+import { PaletteIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
@@ -12,7 +12,7 @@ import { DEFAULT_PROJECT_ACCENT, type AccentTheme } from '@/lib/theme-accent'
 import { PreferencesPanel } from './preferences-panel'
 
 /**
- * 全端统一的顶栏 ⚙️ 访客偏好设置入口：
+ * 全端统一的顶栏调色盘访客偏好设置入口：
  * - 桌面端（>= md / 52.5rem）：右侧向下弹出 320px Popover 浮层；
  * - 移动端（< md）：从屏幕底部弹出全宽半屏 Sheet（含安全区留白），让左侧导航抽屉保持纯粹。
  */
@@ -36,7 +36,7 @@ export function PreferencesMenu({
 
   const triggerButton = (
     <Button variant="ghost" size="icon" aria-label={t.nav.preferences}>
-      <SettingsIcon aria-hidden="true" />
+      <PaletteIcon aria-hidden="true" />
     </Button>
   )
 
@@ -46,7 +46,7 @@ export function PreferencesMenu({
         <PopoverTrigger asChild>{triggerButton}</PopoverTrigger>
         <PopoverContent align="end" aria-label={t.nav.preferences} className="w-80 space-y-4 p-4">
           <div className="flex items-center gap-2 border-b border-border/60 pb-3 text-sm font-medium text-foreground">
-            <SettingsIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+            <PaletteIcon className="size-4 text-muted-foreground" aria-hidden="true" />
             <span>{t.nav.preferences}</span>
           </div>
           {open && <PreferencesPanel defaultAccent={defaultAccent} />}
@@ -65,7 +65,7 @@ export function PreferencesMenu({
       >
         <div className="border-b border-border/60 pb-3 pr-10">
           <SheetTitle className="flex h-9 items-center gap-2 px-0 text-base font-medium">
-            <SettingsIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+            <PaletteIcon className="size-4 text-muted-foreground" aria-hidden="true" />
             <span>{t.nav.preferences}</span>
           </SheetTitle>
         </div>

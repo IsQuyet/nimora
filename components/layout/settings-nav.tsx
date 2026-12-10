@@ -6,9 +6,9 @@ import { usePathname } from 'next/navigation'
 import {
   BotIcon,
   GlobeIcon,
+  PaletteIcon,
   ShieldAlertIcon,
   ShieldCheckIcon,
-  SlidersHorizontalIcon,
   type LucideIcon,
 } from 'lucide-react'
 import { ADMIN_SETTINGS_LINKS, isAdminSectionActive } from '@/lib/admin-navigation'
@@ -18,7 +18,7 @@ import { cn } from '@/lib/utils'
 
 const iconByHref: Record<string, LucideIcon> = {
   [routes.admin.settingsSite]: GlobeIcon,
-  [routes.admin.settingsPreferences]: SlidersHorizontalIcon,
+  [routes.admin.settingsPreferences]: PaletteIcon,
   [routes.admin.settingsAgent]: BotIcon,
   [routes.admin.settingsAccess]: ShieldAlertIcon,
   [routes.admin.settingsSystem]: ShieldCheckIcon,

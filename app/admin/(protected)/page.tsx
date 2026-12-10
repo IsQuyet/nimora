@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { BookOpenIcon, FilePlusIcon, MessageSquareIcon, Settings2Icon } from 'lucide-react'
+import { BookOpenIcon, FilePlusIcon, MessageSquareIcon, SettingsIcon } from 'lucide-react'
 import { Canvas } from '@/components/layout/canvas'
 import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
@@ -83,7 +83,7 @@ export default async function AdminOverviewPage() {
               </Button>
               <Button asChild variant="outline">
                 <Link href={routes.admin.settingsSite}>
-                  <Settings2Icon aria-hidden="true" />
+                  <SettingsIcon aria-hidden="true" />
                   <span>{t.admin.settings}</span>
                 </Link>
               </Button>

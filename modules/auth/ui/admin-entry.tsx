@@ -13,7 +13,7 @@ import {
   LayoutDashboardIcon,
   LogOutIcon,
   MessageSquareIcon,
-  Settings2Icon,
+  SettingsIcon,
   UserRoundIcon,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -161,7 +161,7 @@ export function AdminEntry() {
             href={routes.admin.settingsSite}
             aria-current={pathname.startsWith(routes.admin.settings) ? 'page' : undefined}
           >
-            <Settings2Icon />
+            <SettingsIcon />
             {t.admin.settings}
           </Link>
         </DropdownMenuItem>
