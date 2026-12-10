@@ -1,1 +1,0 @@
-ALTER TABLE "agent_quota_settings" ADD COLUMN "writing_memory" text DEFAULT '' NOT NULL;

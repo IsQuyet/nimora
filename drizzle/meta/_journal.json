@@ -5,99 +5,15 @@
     {
       "idx": 0,
       "version": "7",
-      "when": 1795620530203,
+      "when": 1796871297096,
       "tag": "0000_initial_postgresql",
       "breakpoints": true
     },
     {
       "idx": 1,
       "version": "7",
-      "when": 1795620532761,
+      "when": 1796871299740,
       "tag": "0001_immutable_history_triggers",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1795712761936,
-      "tag": "0002_greedy_mikhail_rasputin",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "7",
-      "when": 1795765393412,
-      "tag": "0003_bent_silk_fever",
-      "breakpoints": true
-    },
-    {
-      "idx": 4,
-      "version": "7",
-      "when": 1795948444320,
-      "tag": "0004_outstanding_carlie_cooper",
-      "breakpoints": true
-    },
-    {
-      "idx": 5,
-      "version": "7",
-      "when": 1795948744971,
-      "tag": "0005_light_loa",
-      "breakpoints": true
-    },
-    {
-      "idx": 6,
-      "version": "7",
-      "when": 1795949370747,
-      "tag": "0006_previous_talon",
-      "breakpoints": true
-    },
-    {
-      "idx": 7,
-      "version": "7",
-      "when": 1795964348217,
-      "tag": "0007_harsh_anthem",
-      "breakpoints": true
-    },
-    {
-      "idx": 8,
-      "version": "7",
-      "when": 1795975295207,
-      "tag": "0008_ambitious_scorpion",
-      "breakpoints": true
-    },
-    {
-      "idx": 9,
-      "version": "7",
-      "when": 1796209170377,
-      "tag": "0009_daily_quasar",
-      "breakpoints": true
-    },
-    {
-      "idx": 10,
-      "version": "7",
-      "when": 1796210180315,
-      "tag": "0010_needy_dagger",
-      "breakpoints": true
-    },
-    {
-      "idx": 11,
-      "version": "7",
-      "when": 1796210379950,
-      "tag": "0011_amused_kat_farrell",
-      "breakpoints": true
-    },
-    {
-      "idx": 12,
-      "version": "7",
-      "when": 1796219888274,
-      "tag": "0012_charming_sleeper",
-      "breakpoints": true
-    },
-    {
-      "idx": 13,
-      "version": "7",
-      "when": 1796320093780,
-      "tag": "0013_friendly_whirlwind",
       "breakpoints": true
     }
   ]
