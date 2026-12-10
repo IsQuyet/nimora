@@ -16,7 +16,7 @@ Nimora 是一个极简个人网站与独立出版平台，演进自 [ibelick/nim
 - **媒体库与画廊**：`/admin/media` 统一处理图片上传、去元数据 WebP 转码、S3 / Cloudflare R2 SigV4 预签名浏览器直传（绕开 Serverless 请求体上限）、文章引用防误删与公开 `/gallery` 原图比例展示与灯箱浏览。
 - **评论精选治理与异步通知**：GitHub 登录用户可在文章页纯文本留言或 `@` 回复，默认仅本人与作者可见、经后台精选后对全站公开；支持在 `/admin/settings/site` 配置可选加密 Webhook 接收新待审评论异步提醒。
 - **AI 写作与零门禁断路器公开助手**：全站顶栏唤出侧边对话抽屉，实时感知编辑器未保存草稿上下文与阅读上下文；管理员端可经人工 AST 块级 Diff + HMAC 审批安全写入草稿；公开端开启后向访客免登录开放只读问答，配套每步 `onStepEnd` 增量记账、全站每日预算触顶自动跳闸保险丝与事后高频 IP 审计/黑名单。
-- **物理默认拒绝与后台可视化设置中心**：后台页面通过 Route Group（`(protected)`）与 `proxy.ts` 实施物理默认拒绝隔离，站点资料、首页策展、S3 / Cloudflare R2 私有图床、评论 Webhook 与多供应商 AI Key 均在 `/admin/settings` 界面配置，凭据通过 `AUTH_SECRET`（AES-256-GCM `v2 + AAD`）加密存入数据库并支持一键/命令行全库轮换重加密。
+- **物理默认拒绝与后台可视化设置中心**：后台页面通过 Route Group（`(protected)`）与 `proxy.ts` 实施物理默认拒绝隔离，站点资料、首页策展、S3 / Cloudflare R2 私有图床、评论 Webhook 与多供应商 AI Key 均在 `/admin/settings` 界面配置，凭据通过 `AUTH_SECRET`（AES-256-GCM `v2 + AAD`）加密存入数据库，并支持环境变量部署自动迁移与自托管本地密钥一键热轮换。
 - **跨内容站内检索**：提供 `Ctrl/Cmd + K` 快捷搜索弹窗与 `/search` 页面，支持 SQL 相关性加权召回，同时检索文章与画廊作品。
 
 ## 部署与运行

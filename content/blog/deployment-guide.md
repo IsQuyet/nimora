@@ -35,7 +35,7 @@ format: nimora-post/v1
 
 在 Vercel 项目的 **Settings → Environment Variables** 里添加这 4 个变量，然后到 **Deployments** 触发一次 **Redeploy**。
 
-> 如需轮换 `AUTH_SECRET`，请先将旧密钥暂存到环境变量 `AUTH_SECRET_PREVIOUS` 并部署新密钥，再进入 `/admin/settings/agent` 点击「使用当前主密钥重加密全部凭据」（或运行 `npm run db:reencrypt`），确认待重加密计数归零后即可安全移除 `AUTH_SECRET_PREVIOUS`。
+> 如需轮换 `AUTH_SECRET`，请将旧密钥暂存到环境变量 `AUTH_SECRET_PREVIOUS`、新密钥写入 `AUTH_SECRET` 并重新部署或重启，`setup.ts` 会在构建/启动阶段自动把全库加密凭据升级到新密钥，随后即可移除 `AUTH_SECRET_PREVIOUS`；自托管未填 `AUTH_SECRET` 时则可直接在 `/admin/settings/site` 一键原地轮换。
 
 ### 3. 在后台完成设置
 
@@ -43,10 +43,10 @@ format: nimora-post/v1
 
 | 页面 | 作用 |
 | --- | --- |
-| `/admin/settings/site` | 站点名称、作者简介、社交链接、项目与经历、可选新评论加密 Webhook 通知，支持 JSON 导入导出 |
+| `/admin/settings/site` | 站点名称、作者简介、社交链接、项目与经历、主密钥与账号权限、可选新评论加密 Webhook 通知，支持 JSON 导入导出 |
 | `/admin/settings/homepage` | 首页板块的顺序、显隐与精选内容 |
 | `/admin/settings/storage` | 图片存储：本地磁盘或 S3 / Cloudflare R2（支持浏览器预签名直传与 `npm run media:migrate-s3` 迁移） |
-| `/admin/settings/agent` | AI 供应商、模型、公开只读断路器策略、高频 IP 审计与密钥轮换状态 |
+| `/admin/settings/agent` | AI 供应商、模型、公开只读断路器策略、高频 IP 审计与作者写作记忆 |
 
 使用 Cloudflare R2 时，Region 填 `auto`，Endpoint 填 `https://<Account_ID>.r2.cloudflarestorage.com`。启用 R2 并配置好桶 CORS 后，浏览器会在本地剥离 EXIF 并转为 WebP 后通过 SigV4 预签名 URL 直传对象存储（单图最高 10 MB，绕开 Serverless 请求体限制）；未配置 CORS 时自动平滑回退到服务端上传通道。
 
@@ -88,4 +88,4 @@ docker compose up -d --build
 
 **GitHub 登录后回到登录页或报错。** 先检查 OAuth App 的回调地址是否和站点域名完全一致，再确认 `ADMIN_GITHUB_ID` 填的是数字 ID，而不是用户名。
 
-**需要安全轮换 `AUTH_SECRET` 时如何避免配置失效？** 将旧密钥写入 `AUTH_SECRET_PREVIOUS`、新密钥写入 `AUTH_SECRET` 并重启/重新部署，然后在 `/admin/settings/agent` 点击一键重加密（或执行 `npm run db:reencrypt`），待历史密文清零后再删除 `AUTH_SECRET_PREVIOUS` 即可。
+**需要安全轮换 `AUTH_SECRET` 时如何避免配置失效？** 环境变量模式只需将旧密钥写入 `AUTH_SECRET_PREVIOUS`、新密钥写入 `AUTH_SECRET` 并重启/重新部署，初始化脚本会自动完成全库密文重加密，随后删除 `AUTH_SECRET_PREVIOUS` 即可；自托管留空 `.data/auth-secret` 模式则直接在 `/admin/settings/site` 点击原地轮换。
