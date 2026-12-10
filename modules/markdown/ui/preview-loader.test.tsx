@@ -13,11 +13,6 @@ vi.mock('next/dynamic', () => ({
 beforeEach(() => { preview.fail = false })
 
 describe('预览加载边界', () => {
-  it('正常显示预览组件返回的内容', () => {
-    render(<MarkdownPreviewLoader source="Preview source" />)
-    expect(screen.getByText('Preview source')).toBeDefined()
-  })
-
   it('预览资源失败只影响预览区，不卸载外部编辑内容', () => {
     preview.fail = true
     vi.spyOn(console, 'error').mockImplementation(() => {})

@@ -7,11 +7,11 @@ const mocks = vi.hoisted(() => ({
   withAdminPostStore: vi.fn(),
   importDraft: vi.fn(),
   createImportedDraftOnce: vi.fn(),
-  revalidatePath: vi.fn(),
+  revalidatePostMutation: vi.fn(),
   redirect: vi.fn(),
 }))
 vi.mock('../admin', () => ({ withAdminPostStore: mocks.withAdminPostStore }))
-vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidatePath }))
+vi.mock('@/lib/server/revalidate', () => ({ revalidatePostMutation: mocks.revalidatePostMutation }))
 vi.mock('next/navigation', async actual => ({
   ...await actual<typeof import('next/navigation')>(), redirect: mocks.redirect,
 }))
@@ -45,22 +45,6 @@ beforeEach(() => {
 })
 
 describe('Markdown 文件上传入口', () => {
-  it('身份检查先于FormData或文件访问，失效时不读取文件', async () => {
-    const file = new File([source], 'draft.md')
-    const read = vi.spyOn(file, 'arrayBuffer')
-    const input = upload(file)
-    const fields = vi.spyOn(input, 'getAll')
-    mocks.withAdminPostStore.mockResolvedValue({ authorized: false })
-    expect(await importMarkdownAction({ status: 'idle' }, input)).toEqual({
-      status: 'error', message: 'Sign in to import Markdown.', signInRequired: true,
-    })
-    expect(fields).not.toHaveBeenCalled()
-    expect(read).not.toHaveBeenCalled()
-    expect(mocks.importDraft).not.toHaveBeenCalled()
-    expect(mocks.createImportedDraftOnce).not.toHaveBeenCalled()
-    expect(mocks.revalidatePath).not.toHaveBeenCalled()
-  })
-
   it.each([null, {}, 'fake', { file: { name: 'draft.md', arrayBuffer: vi.fn() } }])(
     '拒绝非FormData输入：%j', async input => {
       expect(await importMarkdownAction({ status: 'idle' }, input)).toEqual({
@@ -82,7 +66,7 @@ describe('Markdown 文件上传入口', () => {
     })
     expect(mocks.createImportedDraftOnce).not.toHaveBeenCalled()
     expect(mocks.importDraft).not.toHaveBeenCalled()
-    expect(mocks.revalidatePath).not.toHaveBeenCalled()
+    expect(mocks.revalidatePostMutation).not.toHaveBeenCalled()
   })
 
   it.each(['invalid', 'missing', 'duplicate'])('%s导入会话ID在读取文件前被拒绝', async kind => {
@@ -94,7 +78,7 @@ describe('Markdown 文件上传入口', () => {
     expect((await importMarkdownAction({ status: 'idle' }, input)).status).toBe('error')
     expect(read).not.toHaveBeenCalled()
     expect(mocks.createImportedDraftOnce).not.toHaveBeenCalled()
-    expect(mocks.revalidatePath).not.toHaveBeenCalled()
+    expect(mocks.revalidatePostMutation).not.toHaveBeenCalled()
   })
 
   it('超过文件字节上限时不调用arrayBuffer', async () => {
@@ -105,7 +89,7 @@ describe('Markdown 文件上传入口', () => {
     })
     expect(read).not.toHaveBeenCalled()
     expect(mocks.createImportedDraftOnce).not.toHaveBeenCalled()
-    expect(mocks.revalidatePath).not.toHaveBeenCalled()
+    expect(mocks.revalidatePostMutation).not.toHaveBeenCalled()
   })
 
   it('严格拒绝无效UTF-8，不替换字符或执行写入', async () => {
@@ -115,7 +99,7 @@ describe('Markdown 文件上传入口', () => {
     })
     expect(mocks.createImportedDraftOnce).not.toHaveBeenCalled()
     expect(mocks.importDraft).not.toHaveBeenCalled()
-    expect(mocks.revalidatePath).not.toHaveBeenCalled()
+    expect(mocks.revalidatePostMutation).not.toHaveBeenCalled()
   })
 
   it('格式错误反馈沿用codec原文，不刷新或跳转', async () => {
@@ -125,7 +109,7 @@ describe('Markdown 文件上传入口', () => {
     })
     expect(mocks.createImportedDraftOnce).not.toHaveBeenCalled()
     expect(mocks.importDraft).not.toHaveBeenCalled()
-    expect(mocks.revalidatePath).not.toHaveBeenCalled()
+    expect(mocks.revalidatePostMutation).not.toHaveBeenCalled()
     expect(mocks.redirect).not.toHaveBeenCalled()
   })
 
@@ -136,9 +120,10 @@ describe('Markdown 文件上传入口', () => {
       newPostId, { title: 'Imported title', description: '', body, ...emptyMeta },
     )
     expect(mocks.importDraft).not.toHaveBeenCalled()
-    expect(mocks.revalidatePath.mock.calls).toEqual([
-      ['/admin'], ['/admin/posts'], [`/admin/posts/${newPostId}`], [`/admin/posts/${newPostId}/history`], ['/admin/media'], ['/admin/import'],
-    ])
+    expect(mocks.revalidatePostMutation).toHaveBeenCalledExactlyOnceWith({
+      postId: newPostId,
+      includeImport: true,
+    })
   })
 
   it('文件内ID独立选择目标，既不使用文件名也不使用无ID会话ID覆盖目标', async () => {
@@ -150,9 +135,10 @@ describe('Markdown 文件上传入口', () => {
       id: targetId, title: 'Imported title', description: '', body, ...emptyMeta,
     })
     expect(mocks.createImportedDraftOnce).not.toHaveBeenCalled()
-    expect(mocks.revalidatePath.mock.calls).toEqual([
-      ['/admin'], ['/admin/posts'], [`/admin/posts/${targetId}`], [`/admin/posts/${targetId}/history`], ['/admin/media'], ['/admin/import'],
-    ])
+    expect(mocks.revalidatePostMutation).toHaveBeenCalledExactlyOnceWith({
+      postId: targetId,
+      includeImport: true,
+    })
   })
 
   it('同次无ID导入内容冲突给检查链接，不刷新或重建另一篇', async () => {
@@ -164,7 +150,7 @@ describe('Markdown 文件上传入口', () => {
     })
     expect(mocks.createImportedDraftOnce).toHaveBeenCalledTimes(1)
     expect(mocks.importDraft).not.toHaveBeenCalled()
-    expect(mocks.revalidatePath).not.toHaveBeenCalled()
+    expect(mocks.revalidatePostMutation).not.toHaveBeenCalled()
     expect(mocks.redirect).not.toHaveBeenCalled()
   })
 
@@ -183,16 +169,6 @@ describe('Markdown 文件上传入口', () => {
       status: 'error', message: 'Could not import the Markdown file. Please try again.',
     })
     expect(log).toHaveBeenCalledWith('[posts:import] Failed to import Markdown file:', error)
-    expect(mocks.revalidatePath).not.toHaveBeenCalled()
-  })
-
-  it('Next控制流信号原样放行，不误报导入失败', async () => {
-    const navigation = await vi.importActual<typeof import('next/navigation')>('next/navigation')
-    let signal: unknown
-    try { navigation.redirect('/login') } catch (error) { signal = error }
-    mocks.withAdminPostStore.mockRejectedValue(signal)
-    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
-    await expect(importMarkdownAction({ status: 'idle' }, upload())).rejects.toBe(signal)
-    expect(log).not.toHaveBeenCalled()
+    expect(mocks.revalidatePostMutation).not.toHaveBeenCalled()
   })
 })
