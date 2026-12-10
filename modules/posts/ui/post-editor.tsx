@@ -487,6 +487,7 @@ export function PostEditor({
       <form id={`${prefix}-form`} aria-label={t.posts.draftFormLabel} method="post" onSubmit={handleSubmit}>
         <Panes
           split="reading"
+          hideSideOnMobile={!isAdminSource}
           side={
             isAdminSource ? (
               <AdminPostManagementRail
@@ -509,7 +510,7 @@ export function PostEditor({
                 onRetryLocal={() => { void session.retryLocal() }}
               />
             ) : headings.length > 0 ? (
-              <div className="hidden md:block md:min-h-0 md:overflow-y-auto md:pb-6">
+              <div className="md:min-h-0 md:overflow-y-auto md:pb-6">
                 <TableOfContents headings={headings} />
               </div>
             ) : null

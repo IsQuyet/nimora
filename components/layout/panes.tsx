@@ -19,22 +19,32 @@ type PanesProps = {
    * 只想让其中一段滚动时，给那一段加 `md:min-h-0 md:overflow-y-auto`。
    */
   side: ReactNode
+  /** 窄屏（`< md`）不展示辅栏时，直接隐藏辅栏网格槽位，避免空槽触发多余的 `gap-y-10` 行距。 */
+  hideSideOnMobile?: boolean
   /** 需要整幅画布宽度的内容，排在两栏之后。 */
   wide?: ReactNode
   className?: string
 }
 
 /** 两栏版式。 */
-export function Panes({ split, children, side, wide, className }: PanesProps) {
+export function Panes({ split, children, side, hideSideOnMobile = false, wide, className }: PanesProps) {
   const { main, side: sideSpan, sideFirst } = SPLITS[split]
-  const sidePane = (
-    <div data-pane="side" className={cn('col-span-full min-w-0 md:sticky md:top-(--canvas-top) md:self-start', sideSpan)}>
+  const hasSide = side !== null && side !== undefined && side !== false
+  const sidePane = hasSide ? (
+    <div
+      data-pane="side"
+      className={cn(
+        'col-span-full min-w-0 md:sticky md:top-(--canvas-top) md:self-start',
+        hideSideOnMobile && 'hidden md:block',
+        sideSpan,
+      )}
+    >
       {/* 滚动容器会裁掉贴边控件的焦点轮廓，四周各让出 4px。 */}
       <div className="md:-m-1 md:flex md:max-h-[calc(100dvh-var(--canvas-top)-var(--canvas-block-padding))] md:flex-col md:overflow-y-auto md:p-1">
         {side}
       </div>
     </div>
-  )
+  ) : null
 
   return (
     <div className={cn('canvas-grid gap-y-10', className)}>

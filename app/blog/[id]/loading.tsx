@@ -7,8 +7,9 @@ export default function BlogPostLoading() {
     <Canvas>
       <Panes
         split="reading"
+        hideSideOnMobile
         side={
-          <div className="hidden space-y-3 md:block" aria-hidden="true">
+          <div className="space-y-3" aria-hidden="true">
             <Skeleton className="h-4 w-16 rounded-md" />
             <div className="space-y-2 border-l border-border pl-3">
               <Skeleton className="h-4 w-32 rounded-md" />

@@ -192,15 +192,16 @@ export function BlogPostInlineShell({
         <>
           <Panes
             split="reading"
+            hideSideOnMobile
             side={
               headings.length > 0 ? (
-                <div className="hidden md:block md:min-h-0 md:overflow-y-auto md:pb-6">
+                <div className="md:min-h-0 md:overflow-y-auto md:pb-6">
                   <TableOfContents headings={headings} />
                 </div>
               ) : null
             }
           >
-            <div className="max-w-160 pb-20">
+            <div className="max-w-160">
               <header ref={headerRef} className="mb-8 space-y-3 border-b border-border/60 pb-6">
                 <Button asChild variant="quiet" size="text" className="flex w-fit gap-0.5">
                   <Link href={routes.blog}>
