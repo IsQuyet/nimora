@@ -7,6 +7,7 @@ import { BookOpenIcon, ImagesIcon, MenuIcon, type LucideIcon } from 'lucide-reac
 import { NimoraBrandIcon } from '@/components/icons/brand-icons'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
+import { MEDIA_QUERIES } from '@/lib/breakpoints'
 import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import { cn } from '@/lib/utils'
@@ -64,7 +65,7 @@ export function NavigationDrawer({ title }: { title: string }) {
   // 视口放宽至桌面端（>= md / 52.5rem）且抽屉按钮已隐藏时自动关闭抽屉。
   useEffect(() => {
     if (!open || !everythingPinned || typeof window.matchMedia !== 'function') return
-    const desktopQuery = window.matchMedia('(min-width: 52.5rem)')
+    const desktopQuery = window.matchMedia(MEDIA_QUERIES.desktop)
     const onChange = (event: MediaQueryListEvent) => {
       if (event.matches) setOpen(false)
     }

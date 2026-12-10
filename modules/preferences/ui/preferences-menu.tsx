@@ -1,31 +1,15 @@
 'use client'
 
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useState } from 'react'
 import { SettingsIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
+import { useIsDesktop } from '@/hooks/useViewport'
+import { MEDIA_QUERIES } from '@/lib/breakpoints'
 import { useI18n } from '@/lib/i18n'
 import { DEFAULT_PROJECT_ACCENT, type AccentTheme } from '@/lib/theme-accent'
 import { PreferencesPanel } from './preferences-panel'
-
-const DESKTOP_MEDIA_QUERY = '(min-width: 52.5rem)'
-
-function subscribeDesktopMedia(onChange: () => void) {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-    return () => {}
-  }
-  const query = window.matchMedia(DESKTOP_MEDIA_QUERY)
-  query.addEventListener('change', onChange)
-  return () => query.removeEventListener('change', onChange)
-}
-
-function getDesktopSnapshot() {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-    return true
-  }
-  return window.matchMedia(DESKTOP_MEDIA_QUERY).matches
-}
 
 /**
  * 全端统一的顶栏 ⚙️ 访客偏好设置入口：
@@ -39,12 +23,12 @@ export function PreferencesMenu({
 }) {
   const { t } = useI18n()
   const [open, setOpen] = useState(false)
-  const isDesktop = useSyncExternalStore(subscribeDesktopMedia, getDesktopSnapshot, () => true)
+  const isDesktop = useIsDesktop()
 
   // 视口跨越 md（52.5rem）断点切换容器形态时自动关闭弹层，避免残留模态遮罩。
   useEffect(() => {
     if (!open || typeof window.matchMedia !== 'function') return
-    const query = window.matchMedia(DESKTOP_MEDIA_QUERY)
+    const query = window.matchMedia(MEDIA_QUERIES.desktop)
     const onChange = () => setOpen(false)
     query.addEventListener('change', onChange)
     return () => query.removeEventListener('change', onChange)

@@ -9,6 +9,7 @@ import {
   useTransform,
   type SpringOptions,
 } from 'motion/react'
+import { hasFinePointer } from '@/lib/breakpoints'
 import { useReducedMotionPreference } from './motion-provider'
 
 const SPRING_CONFIG = { stiffness: 26.7, damping: 4.1, mass: 0.2 }
@@ -25,11 +26,6 @@ export type MagneticProps = {
   asChild?: boolean
   disabled?: boolean
   ref?: React.Ref<HTMLElement>
-}
-
-function supportsFineHoverPointer(): boolean {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
-  return window.matchMedia('(hover: hover) and (pointer: fine)').matches
 }
 
 /** 将弹簧位移量化到整设备像素，避免 Windows Chromium 合成层在亚像素位置反复重栅格化文字。 */
@@ -81,7 +77,7 @@ export function Magnetic({
   const snappedY = useTransform(springY, snapToDevicePixel)
 
   useEffect(() => {
-    if (disabled || shouldReduceMotion || !supportsFineHoverPointer()) {
+    if (disabled || shouldReduceMotion || !hasFinePointer()) {
       x.set(0)
       y.set(0)
       springX.jump(0)

@@ -40,6 +40,7 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { isCompactTouchViewport } from '@/lib/breakpoints'
 import { useI18n } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import {
@@ -115,15 +116,6 @@ function computeAnchoredPopoverPosition(
       ? Math.max(12, Math.min(preferBelow, Math.max(12, vh - height - 12)))
       : flipAbove
   return { top, left }
-}
-
-function isCompactTouchViewport(): boolean {
-  if (typeof window === 'undefined') return false
-  if (typeof window.matchMedia === 'function') {
-    if (window.matchMedia('(max-width: 767px)').matches) return true
-    if (window.matchMedia('(pointer: coarse)').matches) return true
-  }
-  return window.innerWidth > 0 && window.innerWidth < 768
 }
 
 function computeMathPopoverPosition(anchor: { left: number; top: number; bottom: number }): {

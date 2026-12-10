@@ -9,14 +9,10 @@ import {
   type MotionStyle,
   type SpringOptions,
 } from 'motion/react'
+import { hasFinePointer } from '@/lib/breakpoints'
 import { useReducedMotionPreference } from './motion-provider'
 
 const DEFAULT_SPRING: SpringOptions = { stiffness: 260, damping: 24, mass: 0.5 }
-
-function supportsFineHoverPointer(): boolean {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
-  return window.matchMedia('(hover: hover) and (pointer: fine)').matches
-}
 
 export type TiltProps = {
   children: React.ReactNode
@@ -77,7 +73,7 @@ export function Tilt({
   }, [shouldReduceMotion, x, y, xSpring, ySpring])
 
   function handleMouseMove(event: React.MouseEvent<HTMLDivElement>) {
-    if (shouldReduceMotion || !supportsFineHoverPointer() || !ref.current) return
+    if (shouldReduceMotion || !hasFinePointer() || !ref.current) return
     const rect = ref.current.getBoundingClientRect()
     if (rect.width <= 0 || rect.height <= 0) return
     const xPct = (event.clientX - rect.left) / rect.width - 0.5

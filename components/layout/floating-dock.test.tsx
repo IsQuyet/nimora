@@ -10,14 +10,14 @@ import {
 } from './floating-dock'
 
 function createControllableMatchMedia(initialMobile: boolean) {
-  let matches = initialMobile
+  let isDesktop = !initialMobile
   const listeners = new Set<() => void>()
 
   const mediaQuery = {
     get matches() {
-      return matches
+      return isDesktop
     },
-    media: '(max-width: 52.499rem)',
+    media: '(min-width: 52.5rem)',
     addEventListener: (_event: string, listener: () => void) => {
       listeners.add(listener)
     },
@@ -34,7 +34,7 @@ function createControllableMatchMedia(initialMobile: boolean) {
 
   return {
     setMobile(next: boolean) {
-      matches = next
+      isDesktop = !next
       for (const listener of listeners) {
         listener()
       }

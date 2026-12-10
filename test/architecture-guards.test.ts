@@ -353,4 +353,22 @@ describe('全仓架构一致性守门（Architecture Fitness Tests）', () => {
 
     expect(violations).toEqual([])
   })
+
+  it('全仓 JS 视口断点与指针媒体查询统一收口到 lib/breakpoints.ts，禁止在业务代码中手写尺寸断点', () => {
+    const roots = [join(ROOT, 'app'), join(ROOT, 'components'), join(ROOT, 'modules'), join(ROOT, 'hooks')]
+    const offenders: string[] = []
+    const literalMediaQueryPattern = /matchMedia\s*\(\s*['"`][^'"`]*(?:min-width|max-width|pointer:)[^'"`]*['"`]\s*\)/
+
+    for (const root of roots) {
+      for (const file of walkFiles(root)) {
+        if (!isSourceFile(file)) continue
+        const source = readFileSync(file, 'utf8')
+        if (literalMediaQueryPattern.test(source)) {
+          offenders.push(toPosixRelative(file))
+        }
+      }
+    }
+
+    expect(offenders).toEqual([])
+  })
 })

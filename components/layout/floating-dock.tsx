@@ -9,6 +9,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react'
+import { useIsDesktop } from '@/hooks/useViewport'
 import { cn } from '@/lib/utils'
 
 type FloatingDockProps = {
@@ -26,27 +27,6 @@ type FloatingDockProps = {
    */
   status?: ReactNode
   className?: string
-}
-
-const MOBILE_MEDIA_QUERY = '(max-width: 52.499rem)'
-
-function getMobileViewportSnapshot(): boolean {
-  if (typeof window === 'undefined') return false
-  if (typeof window.matchMedia === 'function') {
-    return window.matchMedia(MOBILE_MEDIA_QUERY).matches
-  }
-  return window.innerWidth < 840
-}
-
-function subscribeMobileViewport(onChange: () => void): () => void {
-  if (typeof window === 'undefined') return () => {}
-  if (typeof window.matchMedia === 'function') {
-    const query = window.matchMedia(MOBILE_MEDIA_QUERY)
-    query.addEventListener('change', onChange)
-    return () => query.removeEventListener('change', onChange)
-  }
-  window.addEventListener('resize', onChange)
-  return () => window.removeEventListener('resize', onChange)
 }
 
 function isEditableElement(target: EventTarget | null): boolean {
@@ -112,11 +92,7 @@ export function FloatingDock({
   const [scrollHidden, setScrollHidden] = useState(false)
   const lastYRef = useRef(0)
 
-  const isMobileViewport = useSyncExternalStore(
-    subscribeMobileViewport,
-    getMobileViewportSnapshot,
-    () => false,
-  )
+  const isMobileViewport = !useIsDesktop()
 
   const editableFocused = useSyncExternalStore(
     subscribeEditableFocus,
