@@ -40,6 +40,8 @@ type BlogPostInlineShellProps = {
   hasMissingMermaidCache?: boolean
   headings: MarkdownHeading[]
   articleSlot: ReactNode
+  /** 阅读态文末区块（站内关联与相邻翻页导航），进入就地编辑态时自动隐藏。 */
+  footerSlot?: ReactNode
   /** 全端底部悬浮胶囊中的评论抽屉入口按钮。 */
   commentDockSlot?: ReactNode
 }
@@ -77,6 +79,7 @@ export function BlogPostInlineShell({
   hasMissingMermaidCache = false,
   headings,
   articleSlot,
+  footerSlot,
   commentDockSlot,
 }: BlogPostInlineShellProps) {
   const { locale, t } = useI18n()
@@ -258,6 +261,7 @@ export function BlogPostInlineShell({
               </header>
 
               <div ref={articleWrapperRef}>{articleSlot}</div>
+              {footerSlot}
             </div>
           </Panes>
 

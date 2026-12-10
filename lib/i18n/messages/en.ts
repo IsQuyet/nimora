@@ -130,6 +130,13 @@ export const enMessages = {
         : `Discussion · ${count} ${count === 1 ? 'comment' : 'comments'}`,
     openCommentsDrawer: 'View & comment',
     noPublishedPosts: 'No published posts yet.',
+    connectionsTitle: 'Connections',
+    connectionMutual: 'Mutual',
+    connectionOutgoing: 'Mentioned',
+    connectionIncoming: 'Mentions this',
+    postNavigationLabel: 'Adjacent posts',
+    newerPost: 'Newer',
+    olderPost: 'Older',
   },
   gallery: {
     title: 'Gallery',
@@ -1327,6 +1334,13 @@ export type Messages = {
     discussionSummary: (count: number) => string
     openCommentsDrawer: string
     noPublishedPosts: string
+    connectionsTitle: string
+    connectionMutual: string
+    connectionOutgoing: string
+    connectionIncoming: string
+    postNavigationLabel: string
+    newerPost: string
+    olderPost: string
   }
   gallery: {
     title: string

@@ -130,6 +130,13 @@ export const zhMessages: Messages = {
       count === 0 ? '评论讨论 · 暂无精选评论' : `评论讨论 · ${count} 条评论`,
     openCommentsDrawer: '查看与发表评论',
     noPublishedPosts: '暂无已发布文章。',
+    connectionsTitle: '站内关联',
+    connectionMutual: '相互提及',
+    connectionOutgoing: '文中提及',
+    connectionIncoming: '提及本文',
+    postNavigationLabel: '相邻文章导航',
+    newerPost: '较新一篇',
+    olderPost: '较早一篇',
   },
   gallery: {
     title: '画廊',

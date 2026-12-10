@@ -12,8 +12,13 @@ import { MarkdownContent } from '@/modules/markdown/server/content'
 import { extractMarkdownHeadings } from '@/modules/markdown/headings'
 import { extractMermaidBlocks, hashMermaidSource } from '@/modules/markdown/mermaid-static'
 import { MarkdownProse } from '@/modules/markdown/ui/prose'
-import { getBlogPost, getBlogPostMermaidSvgs } from '@/modules/posts/server/public'
+import {
+  getBlogPost,
+  getBlogPostMermaidSvgs,
+  getBlogPostReadingFooter,
+} from '@/modules/posts/server/public'
 import { BlogPostInlineShell } from '@/modules/posts/ui/blog-post-inline-shell'
+import { PostReadingFooter } from '@/modules/posts/ui/post-reading-footer'
 import { getRequestLocale } from '@/modules/preferences/server/locale'
 import { routes } from '@/lib/routes'
 import { getSiteShell } from '@/modules/site/server/site'
@@ -40,13 +45,12 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
   const { id } = await params
   const post = await getBlogPost(id)
   if (!post) notFound()
-  const [headings, initialComments, mermaidSvgs, , { preferences }] = await Promise.all([
-    Promise.resolve(extractMarkdownHeadings(post.body)),
-    getPublishedCommentsForPost(post.id),
-    getBlogPostMermaidSvgs(post.id),
-    getRequestLocale(),
-    getSiteShell(),
-  ])
+  const headings = extractMarkdownHeadings(post.body)
+  const initialComments = await getPublishedCommentsForPost(post.id)
+  const mermaidSvgs = await getBlogPostMermaidSvgs(post.id)
+  const readingFooter = await getBlogPostReadingFooter(post.id)
+  const locale = await getRequestLocale()
+  const { preferences } = await getSiteShell()
   const hasMissingMermaidCache = extractMermaidBlocks(post.body).some(
     block => !mermaidSvgs[hashMermaidSource(block)],
   )
@@ -76,6 +80,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
                 <MarkdownContent source={post.body} mermaidSvgs={mermaidSvgs} />
               </MarkdownProse>
             }
+            footerSlot={<PostReadingFooter footer={readingFooter} locale={locale} />}
             commentDockSlot={<PostCommentsDockTrigger />}
           />
           <PostCommentsDrawer />
