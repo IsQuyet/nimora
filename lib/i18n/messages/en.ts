@@ -387,9 +387,15 @@ export const enMessages = {
     exportJson: 'Export site.json',
     importJson: 'Import site.json',
     importingJson: 'Importing…',
-    saveSettingsBtn: 'Save site settings',
+    saveSettingsBtn: 'Save site & homepage',
     savingBtn: 'Saving…',
     unsavedChangesHint: 'You have unsaved changes.',
+    catalogSectionHeading: 'Site catalog',
+    catalogSectionDesc:
+      'Manage site metadata, profile, projects, and work experience, or import/export site.json.',
+    homepageSectionHeading: 'Homepage layout',
+    homepageSectionDesc:
+      'Arrange homepage sections, headings, limits, and curated entries; project and experience edits above sync here immediately.',
     metadataHeading: 'Site metadata',
     siteNameLabel: 'Site name',
     siteDescriptionLabel: 'Site description',
@@ -1570,6 +1576,10 @@ export type Messages = {
     saveSettingsBtn: string
     savingBtn: string
     unsavedChangesHint: string
+    catalogSectionHeading: string
+    catalogSectionDesc: string
+    homepageSectionHeading: string
+    homepageSectionDesc: string
     metadataHeading: string
     siteNameLabel: string
     siteDescriptionLabel: string

@@ -1,8 +1,9 @@
 'use client'
 
 import { useRef, useState, type ChangeEvent } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowDownIcon, ArrowUpIcon, CopyIcon, DownloadIcon, Loader2Icon, PencilIcon, PlusIcon, SaveIcon, Trash2Icon, UploadIcon } from 'lucide-react'
+import { ArrowDownIcon, ArrowUpIcon, CopyIcon, DownloadIcon, ExternalLinkIcon, Loader2Icon, PencilIcon, PlusIcon, SaveIcon, Trash2Icon, UploadIcon } from 'lucide-react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,6 +21,13 @@ import { Textarea } from '@/components/ui/textarea'
 import { useActionFeedback } from '@/hooks/useActionFeedback'
 import { useBeforeUnload } from '@/hooks/useBeforeUnload'
 import { useI18n } from '@/lib/i18n'
+import { routes } from '@/lib/routes'
+import {
+  resolveSectionMaxColumns,
+  type AdminHomeData,
+  type AdminHomeItemSummary,
+  type AdminHomeSectionState,
+} from '../home-model'
 import {
   nextCopyEntryId,
   serializeSiteConfigBundle,
@@ -28,7 +36,9 @@ import {
   type SocialLink,
   type WorkExperienceEntry,
 } from '../site-model'
+import { saveHomeConfigAction } from '../server/actions/home'
 import { importSiteConfigAction, saveSiteConfigAction } from '../server/actions/site'
+import { HomeCurationSections } from './home-admin'
 import { ExperienceEntryDialog, ProjectEntryDialog } from './site-entry-dialogs'
 
 function moveItem<T>(list: T[], index: number, direction: -1 | 1): T[] {
@@ -46,16 +56,91 @@ function nextSlugId(prefix: string, existingIds: ReadonlySet<string>) {
   return `${prefix}-${index}`
 }
 
+function syncStaticSectionItems(
+  sections: AdminHomeSectionState[],
+  config: SiteConfig,
+): AdminHomeSectionState[] {
+  return sections.map(section => {
+    if (section.sectionKey === 'projects') {
+      const byId = new Map(config.projects.map(entry => [entry.id, entry]))
+      const seen = new Set<string>()
+      const nextItems: AdminHomeItemSummary[] = []
+      for (const item of section.items) {
+        const entry = byId.get(item.itemId)
+        if (!entry || seen.has(entry.id)) continue
+        seen.add(entry.id)
+        nextItems.push({
+          itemKind: 'project',
+          itemId: entry.id,
+          label: entry.name || entry.id,
+          subtitle: entry.description,
+          visible: item.visible,
+          available: true,
+        })
+      }
+      for (const entry of config.projects) {
+        if (seen.has(entry.id)) continue
+        nextItems.push({
+          itemKind: 'project',
+          itemId: entry.id,
+          label: entry.name || entry.id,
+          subtitle: entry.description,
+          visible: true,
+          available: true,
+        })
+      }
+      return { ...section, items: nextItems }
+    }
+
+    if (section.sectionKey === 'experience') {
+      const byId = new Map(config.workExperience.map(entry => [entry.id, entry]))
+      const seen = new Set<string>()
+      const nextItems: AdminHomeItemSummary[] = []
+      for (const item of section.items) {
+        const entry = byId.get(item.itemId)
+        if (!entry || seen.has(entry.id)) continue
+        seen.add(entry.id)
+        nextItems.push({
+          itemKind: 'experience',
+          itemId: entry.id,
+          label: [entry.title, entry.company].filter(Boolean).join(' · ') || entry.id,
+          subtitle: `${entry.start} - ${entry.end}`.trim(),
+          visible: item.visible,
+          available: true,
+        })
+      }
+      for (const entry of config.workExperience) {
+        if (seen.has(entry.id)) continue
+        nextItems.push({
+          itemKind: 'experience',
+          itemId: entry.id,
+          label: [entry.title, entry.company].filter(Boolean).join(' · ') || entry.id,
+          subtitle: `${entry.start} - ${entry.end}`.trim(),
+          visible: true,
+          available: true,
+        })
+      }
+      return { ...section, items: nextItems }
+    }
+
+    return section
+  })
+}
+
 export function SiteAdmin({
-  initial,
+  initialSite,
+  initialHome,
 }: {
-  initial: SiteConfig
+  initialSite: SiteConfig
+  initialHome: AdminHomeData
 }) {
   const router = useRouter()
   const { t } = useI18n()
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const [config, setConfig] = useState<SiteConfig>(initial)
-  const [savedSnapshot, setSavedSnapshot] = useState(() => JSON.stringify(initial))
+  const [config, setConfig] = useState<SiteConfig>(initialSite)
+  const [sections, setSections] = useState<AdminHomeSectionState[]>(initialHome.sections)
+  const [savedSiteSnapshot, setSavedSiteSnapshot] = useState(() => JSON.stringify(initialSite))
+  const [savedHomeSnapshot, setSavedHomeSnapshot] = useState(() => JSON.stringify(initialHome.sections))
   const [saving, setSaving] = useState(false)
   const [importing, setImporting] = useState(false)
   const [pendingImportSource, setPendingImportSource] = useState<string | null>(null)
@@ -70,7 +155,9 @@ export function SiteAdmin({
     initial: WorkExperienceEntry
   } | null>(null)
   const { notify: reportFeedback } = useActionFeedback()
-  const isDirty = JSON.stringify(config) !== savedSnapshot
+  const isSiteDirty = JSON.stringify(config) !== savedSiteSnapshot
+  const isHomeDirty = JSON.stringify(sections) !== savedHomeSnapshot
+  const isDirty = isSiteDirty || isHomeDirty
 
   useBeforeUnload(isDirty)
 
@@ -82,7 +169,11 @@ export function SiteAdmin({
   }
 
   function updateConfig(updater: (current: SiteConfig) => SiteConfig) {
-    setConfig(updater)
+    const next = updater(config)
+    setConfig(next)
+    if (next.projects !== config.projects || next.workExperience !== config.workExperience) {
+      setSections(previous => syncStaticSectionItems(previous, next))
+    }
   }
 
   function addSocialLink() {
@@ -235,19 +326,57 @@ export function SiteAdmin({
     if (saving || importing) return
     setSaving(true)
     try {
-      const result = await saveSiteConfigAction(config)
-      if (result.status === 'success') {
-        setConfig(result.config)
-        setSavedSnapshot(JSON.stringify(result.config))
-        reportFeedback({ status: 'success', message: t.siteSettings.savedFeedback })
-        router.refresh()
-      } else {
-        reportFeedback({
-          status: 'error',
-          message: result.message,
-          signInRequired: 'signInRequired' in result ? result.signInRequired : undefined,
-        })
+      const shouldSaveSite = isSiteDirty || !isHomeDirty
+      let latestConfig = config
+      if (shouldSaveSite) {
+        const siteResult = await saveSiteConfigAction(config)
+        if (siteResult.status !== 'success') {
+          reportFeedback({
+            status: 'error',
+            message: siteResult.message,
+            signInRequired: 'signInRequired' in siteResult ? siteResult.signInRequired : undefined,
+          })
+          return
+        }
+        latestConfig = siteResult.config
+        setConfig(latestConfig)
+        setSavedSiteSnapshot(JSON.stringify(latestConfig))
       }
+
+      const syncedSections = syncStaticSectionItems(sections, latestConfig)
+      const shouldSaveHome = isHomeDirty || JSON.stringify(syncedSections) !== savedHomeSnapshot || !isSiteDirty
+      if (shouldSaveHome) {
+        const writingSection = syncedSections.find(section => section.sectionKey === 'writing')!
+        const fullWidthSections = syncedSections.filter(section => section.sectionKey !== 'writing')
+        const normalized = [writingSection, ...fullWidthSections].map((section, index) => ({
+          sectionKey: section.sectionKey,
+          title: section.title,
+          visible: section.visible,
+          sortOrder: index,
+          sourceMode: section.sourceMode,
+          maxItems: Number.isFinite(section.maxItems) ? Math.min(12, Math.max(1, section.maxItems)) : 4,
+          maxColumns: resolveSectionMaxColumns(section.sectionKey, section.maxColumns),
+          items: section.items.map(item => ({
+            itemKind: item.itemKind,
+            itemId: item.itemId,
+            visible: item.visible,
+          })),
+        }))
+        const homeResult = await saveHomeConfigAction({ sections: normalized })
+        if (homeResult.status !== 'success') {
+          reportFeedback({
+            status: 'error',
+            message: homeResult.message,
+            signInRequired: 'signInRequired' in homeResult ? homeResult.signInRequired : undefined,
+          })
+          return
+        }
+        setSections(syncedSections)
+        setSavedHomeSnapshot(JSON.stringify(syncedSections))
+      }
+
+      reportFeedback({ status: 'success', message: t.siteSettings.savedFeedback })
+      router.refresh()
     } catch {
       reportFeedback({ status: 'error', message: t.siteSettings.saveErrorFeedback })
     } finally {
@@ -294,7 +423,8 @@ export function SiteAdmin({
       const result = await importSiteConfigAction(source)
       if (result.status === 'success') {
         setConfig(result.config)
-        setSavedSnapshot(JSON.stringify(result.config))
+        setSavedSiteSnapshot(JSON.stringify(result.config))
+        setSections(previous => syncStaticSectionItems(previous, result.config))
         reportFeedback({ status: 'success', message: t.siteSettings.importedFeedback })
         router.refresh()
       } else {
@@ -312,41 +442,42 @@ export function SiteAdmin({
   }
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-y py-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="outline" onClick={handleExportJson} disabled={saving || importing}>
-            <DownloadIcon />
-            {t.siteSettings.exportJson}
-          </Button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="application/json,.json"
-            onChange={handleImportJson}
-            className="sr-only"
-            aria-label={t.siteSettings.importJson}
-          />
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={saving || importing}
-          >
-            <UploadIcon />
-            {importing ? t.siteSettings.importingJson : t.siteSettings.importJson}
-          </Button>
+    <div className="space-y-10">
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-1">
+            <h2 className="text-lg font-medium">{t.siteSettings.catalogSectionHeading}</h2>
+            <p className="text-sm text-muted-foreground">{t.siteSettings.catalogSectionDesc}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" size="sm" variant="outline" onClick={handleExportJson} disabled={saving || importing}>
+              <DownloadIcon />
+              {t.siteSettings.exportJson}
+            </Button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/json,.json"
+              onChange={handleImportJson}
+              className="sr-only"
+              aria-label={t.siteSettings.importJson}
+            />
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={saving || importing}
+            >
+              <UploadIcon />
+              {importing ? t.siteSettings.importingJson : t.siteSettings.importJson}
+            </Button>
+          </div>
         </div>
 
-        <Button type="button" onClick={handleSave} disabled={saving || importing}>
-          {saving ? <Loader2Icon className="animate-spin" /> : <SaveIcon />}
-          {saving ? t.siteSettings.savingBtn : t.siteSettings.saveSettingsBtn}
-        </Button>
-      </div>
-
-      <section className="space-y-4 rounded-2xl border p-5">
-        <h2 className="font-medium">{t.siteSettings.metadataHeading}</h2>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <section className="space-y-4 rounded-2xl border p-5">
+          <h3 className="font-medium">{t.siteSettings.metadataHeading}</h3>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="site-name">{t.siteSettings.siteNameLabel}</Label>
             <Input
@@ -377,8 +508,8 @@ export function SiteAdmin({
       </section>
 
       <section className="space-y-4 rounded-2xl border p-5">
-        <h2 className="font-medium">{t.siteSettings.profileHeading}</h2>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <h3 className="font-medium">{t.siteSettings.profileHeading}</h3>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
           <div className="space-y-2">
             <Label htmlFor="profile-name">{t.siteSettings.displayNameLabel}</Label>
             <Input
@@ -559,7 +690,7 @@ export function SiteAdmin({
       <section className="space-y-4 rounded-2xl border p-5">
         <div className="flex items-center justify-between gap-4">
           <div>
-            <h2 className="font-medium">{t.siteSettings.projectsHeading}</h2>
+            <h3 className="font-medium">{t.siteSettings.projectsHeading}</h3>
             <p className="text-sm text-muted-foreground">
               {t.siteSettings.projectsDesc}
             </p>
@@ -664,7 +795,7 @@ export function SiteAdmin({
       <section className="space-y-4 rounded-2xl border p-5">
         <div className="flex items-center justify-between gap-4">
           <div>
-            <h2 className="font-medium">{t.siteSettings.experienceHeading}</h2>
+            <h3 className="font-medium">{t.siteSettings.experienceHeading}</h3>
             <p className="text-sm text-muted-foreground">
               {t.siteSettings.experienceDesc}
             </p>
@@ -767,6 +898,21 @@ export function SiteAdmin({
           </ul>
         )}
       </section>
+      </div>
+
+      <div className="space-y-5 border-t pt-8">
+        <div className="space-y-1">
+          <h2 className="text-lg font-medium">{t.siteSettings.homepageSectionHeading}</h2>
+          <p className="text-sm text-muted-foreground">{t.siteSettings.homepageSectionDesc}</p>
+        </div>
+
+        <HomeCurationSections
+          sections={sections}
+          availablePosts={initialHome.availablePosts}
+          availableGallery={initialHome.availableGallery}
+          onChange={setSections}
+        />
+      </div>
 
       {projectDialogState && (
         <ProjectEntryDialog
@@ -794,10 +940,18 @@ export function SiteAdmin({
         <p className="text-sm text-muted-foreground">
           {isDirty ? t.siteSettings.unsavedChangesHint : ''}
         </p>
-        <Button type="button" onClick={handleSave} disabled={saving || importing}>
-          {saving ? <Loader2Icon className="animate-spin" /> : <SaveIcon />}
-          {saving ? t.siteSettings.savingBtn : t.siteSettings.saveSettingsBtn}
-        </Button>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button asChild variant="outline">
+            <Link href={routes.home}>
+              <ExternalLinkIcon />
+              {t.homeAdmin.viewHomepage}
+            </Link>
+          </Button>
+          <Button type="button" onClick={handleSave} disabled={saving || importing}>
+            {saving ? <Loader2Icon className="animate-spin" /> : <SaveIcon />}
+            {saving ? t.siteSettings.savingBtn : t.siteSettings.saveSettingsBtn}
+          </Button>
+        </div>
       </div>
 
       <AlertDialog

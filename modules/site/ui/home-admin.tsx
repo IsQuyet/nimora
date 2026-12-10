@@ -1,9 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import Link from 'next/link'
-import { useRouter } from 'next/navigation'
-import { ArrowDownIcon, ArrowUpIcon, ExternalLinkIcon, Loader2Icon, PlusIcon, SaveIcon, Trash2Icon } from 'lucide-react'
+import { ArrowDownIcon, ArrowUpIcon, PlusIcon, Trash2Icon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -15,11 +13,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { useActionFeedback } from '@/hooks/useActionFeedback'
-import { useBeforeUnload } from '@/hooks/useBeforeUnload'
 import type { BalancedGridMaxCols } from '@/lib/balanced-grid'
 import { useI18n } from '@/lib/i18n'
-import { routes } from '@/lib/routes'
 import {
   HOME_DESKTOP_COLUMN_OPTIONS,
   expectedKindForSection,
@@ -30,7 +25,6 @@ import {
   type HomeSectionKey,
   type HomeSourceMode,
 } from '../home-model'
-import { saveHomeConfigAction } from '../server/actions/home'
 
 function moveEntry<T>(list: T[], index: number, direction: -1 | 1): T[] {
   const target = index + direction
@@ -41,9 +35,20 @@ function moveEntry<T>(list: T[], index: number, direction: -1 | 1): T[] {
   return next
 }
 
-export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
-  const router = useRouter()
+export function HomeCurationSections({
+  sections,
+  availablePosts,
+  availableGallery,
+  onChange,
+}: {
+  sections: AdminHomeSectionState[]
+  availablePosts: AdminHomeData['availablePosts']
+  availableGallery: AdminHomeData['availableGallery']
+  onChange: (updater: (previous: AdminHomeSectionState[]) => AdminHomeSectionState[]) => void
+}) {
   const { t } = useI18n()
+  const [selectedAddIds, setSelectedAddIds] = useState<Partial<Record<'writing' | 'gallery', string>>>({})
+
   const sectionTitles: Record<HomeSectionKey, string> = {
     writing: t.homeAdmin.sectionNameWriting,
     gallery: t.homeAdmin.sectionNameGallery,
@@ -56,29 +61,24 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
     projects: t.homeAdmin.hintProjects,
     experience: t.homeAdmin.hintExperience,
   }
-  const [sections, setSections] = useState<AdminHomeSectionState[]>(initial.sections)
-  const [savedSnapshot, setSavedSnapshot] = useState(() => JSON.stringify(initial.sections))
-  const [selectedAddIds, setSelectedAddIds] = useState<Partial<Record<'writing' | 'gallery', string>>>({})
-  const [saving, setSaving] = useState(false)
-  const { notify: reportFeedback } = useActionFeedback()
-  const isDirty = JSON.stringify(sections) !== savedSnapshot
-
-  useBeforeUnload(isDirty)
 
   const writingSection = sections.find(section => section.sectionKey === 'writing')!
   const fullWidthSections = sections.filter(section => section.sectionKey !== 'writing')
 
-  function updateSection(sectionKey: HomeSectionKey, updater: (section: AdminHomeSectionState) => AdminHomeSectionState) {
-    setSections(previous => previous.map(section => (
-      section.sectionKey === sectionKey ? updater(section) : section
-    )))
+  function updateSection(
+    sectionKey: HomeSectionKey,
+    updater: (section: AdminHomeSectionState) => AdminHomeSectionState,
+  ) {
+    onChange(previous =>
+      previous.map(section => (section.sectionKey === sectionKey ? updater(section) : section)),
+    )
   }
 
   function moveFullWidthSection(index: number, direction: -1 | 1) {
     const target = index + direction
     if (target < 0 || target >= fullWidthSections.length) return
     const reordered = moveEntry(fullWidthSections, index, direction)
-    setSections([writingSection, ...reordered])
+    onChange(() => [writingSection, ...reordered])
   }
 
   function addDynamicItem(sectionKey: 'writing' | 'gallery') {
@@ -86,7 +86,7 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
     if (!section) return
 
     const existingIds = new Set(section.items.map(item => item.itemId))
-    const pool = sectionKey === 'writing' ? initial.availablePosts : initial.availableGallery
+    const pool = sectionKey === 'writing' ? availablePosts : availableGallery
     const chosenId = selectedAddIds[sectionKey] || pool.find(entry => !existingIds.has(entry.id))?.id
     if (!chosenId || existingIds.has(chosenId)) return
 
@@ -97,7 +97,8 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
       itemKind: expectedKindForSection(sectionKey),
       itemId: entry.id,
       label: entry.title,
-      subtitle: sectionKey === 'writing' ? t.homeAdmin.publishedPostSubtitle : t.homeAdmin.publishedPhotoSubtitle,
+      subtitle:
+        sectionKey === 'writing' ? t.homeAdmin.publishedPostSubtitle : t.homeAdmin.publishedPhotoSubtitle,
       visible: true,
       available: true,
     }
@@ -109,75 +110,59 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
     setSelectedAddIds(previous => ({ ...previous, [sectionKey]: '' }))
   }
 
-  async function handleSave() {
-    if (saving) return
-    setSaving(true)
-    try {
-      const normalized = [writingSection, ...fullWidthSections].map((section, index) => ({
-        sectionKey: section.sectionKey,
-        title: section.title,
-        visible: section.visible,
-        sortOrder: index,
-        sourceMode: section.sourceMode,
-        maxItems: Number.isFinite(section.maxItems) ? Math.min(12, Math.max(1, section.maxItems)) : 4,
-        maxColumns: resolveSectionMaxColumns(section.sectionKey, section.maxColumns),
-        items: section.items.map(item => ({
-          itemKind: item.itemKind,
-          itemId: item.itemId,
-          visible: item.visible,
-        })),
-      }))
-      const result = await saveHomeConfigAction({ sections: normalized })
-      if (result.status === 'success') {
-        setSavedSnapshot(JSON.stringify(sections))
-        reportFeedback({ status: 'success', message: t.homeAdmin.savedFeedback })
-        router.refresh()
-      } else {
-        reportFeedback({
-          status: 'error',
-          message: result.message,
-          signInRequired: 'signInRequired' in result ? result.signInRequired : undefined,
-        })
-      }
-    } catch {
-      reportFeedback({ status: 'error', message: t.homeAdmin.saveErrorFeedback })
-    } finally {
-      setSaving(false)
-    }
-  }
-
   function renderSectionCard(section: AdminHomeSectionState, fullWidthIndex?: number) {
     const isDynamic = section.sectionKey === 'writing' || section.sectionKey === 'gallery'
+    const hasColumns = typeof fullWidthIndex === 'number'
     const existingIds = new Set(section.items.map(item => item.itemId))
-    const availablePool = section.sectionKey === 'writing'
-      ? initial.availablePosts.filter(post => !existingIds.has(post.id))
-      : section.sectionKey === 'gallery'
-        ? initial.availableGallery.filter(photo => !existingIds.has(photo.id))
-        : []
-    const currentAddId = (section.sectionKey === 'writing' || section.sectionKey === 'gallery')
-      ? (selectedAddIds[section.sectionKey] || availablePool[0]?.id || '')
-      : ''
+    const availablePool =
+      section.sectionKey === 'writing'
+        ? availablePosts.filter(post => !existingIds.has(post.id))
+        : section.sectionKey === 'gallery'
+          ? availableGallery.filter(photo => !existingIds.has(photo.id))
+          : []
+    const currentAddId =
+      section.sectionKey === 'writing' || section.sectionKey === 'gallery'
+        ? (selectedAddIds[section.sectionKey] || availablePool[0]?.id || '')
+        : ''
+
+    // 按字段组合定制移动端与桌面端 12 列紧凑配比，避免单数字或短下拉独占整行
+    const titleSpan =
+      isDynamic && hasColumns
+        ? 'col-span-12 md:col-span-4'
+        : isDynamic
+          ? 'col-span-12 sm:col-span-6'
+          : 'col-span-12 sm:col-span-6 md:col-span-8'
+    const maxItemsSpan =
+      isDynamic && hasColumns
+        ? 'col-span-6 md:col-span-2'
+        : isDynamic
+          ? 'col-span-4 sm:col-span-2'
+          : 'col-span-6 sm:col-span-3 md:col-span-2'
+    const maxColsSpan = isDynamic ? 'col-span-6 md:col-span-2' : 'col-span-6 sm:col-span-3 md:col-span-2'
+    const modeSpan = hasColumns ? 'col-span-12 md:col-span-4' : 'col-span-8 sm:col-span-4'
 
     return (
       <section
         key={section.sectionKey}
         aria-labelledby={`home-section-${section.sectionKey}`}
-        className="space-y-4 rounded-xl border border-border p-5 sm:p-6"
+        className="space-y-4 rounded-2xl border p-5"
       >
-        <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-3">
-              <h2 id={`home-section-${section.sectionKey}`} className="text-lg font-medium">
+              <h3 id={`home-section-${section.sectionKey}`} className="font-medium">
                 {sectionTitles[section.sectionKey]}
-              </h2>
+              </h3>
               <div className="flex items-center gap-2">
                 <Checkbox
                   id={`home-section-visible-${section.sectionKey}`}
                   checked={section.visible}
-                  onCheckedChange={checked => updateSection(section.sectionKey, current => ({
-                    ...current,
-                    visible: checked === true,
-                  }))}
+                  onCheckedChange={checked =>
+                    updateSection(section.sectionKey, current => ({
+                      ...current,
+                      visible: checked === true,
+                    }))
+                  }
                 />
                 <Label
                   htmlFor={`home-section-visible-${section.sectionKey}`}
@@ -190,12 +175,12 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
             <p className="text-sm text-muted-foreground">{sectionHints[section.sectionKey]}</p>
           </div>
 
-          {typeof fullWidthIndex === 'number' && (
+          {hasColumns && (
             <div className="flex items-center gap-1">
               <Button
                 type="button"
                 variant="outline"
-                size="icon"
+                size="icon-sm"
                 aria-label={t.homeAdmin.moveSectionUp(section.sectionKey)}
                 disabled={fullWidthIndex === 0}
                 onClick={() => moveFullWidthSection(fullWidthIndex, -1)}
@@ -205,7 +190,7 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
               <Button
                 type="button"
                 variant="outline"
-                size="icon"
+                size="icon-sm"
                 aria-label={t.homeAdmin.moveSectionDown(section.sectionKey)}
                 disabled={fullWidthIndex === fullWidthSections.length - 1}
                 onClick={() => moveFullWidthSection(fullWidthIndex, 1)}
@@ -216,20 +201,22 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
           )}
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
-          <div className={isDynamic && typeof fullWidthIndex === 'number' ? 'space-y-1.5 sm:col-span-4' : 'space-y-1.5 sm:col-span-6'}>
+        <div className="grid grid-cols-12 gap-3 sm:gap-4">
+          <div className={`space-y-1.5 ${titleSpan}`}>
             <Label htmlFor={`home-title-${section.sectionKey}`}>{t.homeAdmin.headingLabel}</Label>
             <Input
               id={`home-title-${section.sectionKey}`}
               value={section.title}
-              onChange={event => updateSection(section.sectionKey, current => ({
-                ...current,
-                title: event.target.value,
-              }))}
+              onChange={event =>
+                updateSection(section.sectionKey, current => ({
+                  ...current,
+                  title: event.target.value,
+                }))
+              }
             />
           </div>
 
-          <div className={!isDynamic && typeof fullWidthIndex === 'number' ? 'space-y-1.5 sm:col-span-3' : 'space-y-1.5 sm:col-span-2'}>
+          <div className={`space-y-1.5 ${maxItemsSpan}`}>
             <Label htmlFor={`home-max-${section.sectionKey}`}>{t.homeAdmin.maxItemsLabel}</Label>
             <Input
               id={`home-max-${section.sectionKey}`}
@@ -247,8 +234,8 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
             />
           </div>
 
-          {typeof fullWidthIndex === 'number' && (
-            <div className={isDynamic ? 'space-y-1.5 sm:col-span-2' : 'space-y-1.5 sm:col-span-3'}>
+          {hasColumns && (
+            <div className={`space-y-1.5 ${maxColsSpan}`}>
               <Label htmlFor={`home-cols-${section.sectionKey}`}>{t.homeAdmin.maxColumnsLabel}</Label>
               <Select
                 value={String(resolveSectionMaxColumns(section.sectionKey, section.maxColumns))}
@@ -275,14 +262,16 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
           )}
 
           {isDynamic && (
-            <div className="space-y-1.5 sm:col-span-4">
+            <div className={`space-y-1.5 ${modeSpan}`}>
               <Label htmlFor={`home-mode-${section.sectionKey}`}>{t.homeAdmin.selectionModeLabel}</Label>
               <Select
                 value={section.sourceMode}
-                onValueChange={nextValue => updateSection(section.sectionKey, current => ({
-                  ...current,
-                  sourceMode: nextValue as HomeSourceMode,
-                }))}
+                onValueChange={nextValue =>
+                  updateSection(section.sectionKey, current => ({
+                    ...current,
+                    sourceMode: nextValue as HomeSourceMode,
+                  }))
+                }
               >
                 <SelectTrigger id={`home-mode-${section.sectionKey}`} className="w-full">
                   <SelectValue />
@@ -309,30 +298,44 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
           </div>
 
           {section.items.length > 0 ? (
-            <ul aria-label={t.homeAdmin.entriesListAria(section.sectionKey)} className="divide-y divide-border rounded-lg border">
+            <ul
+              aria-label={t.homeAdmin.entriesListAria(section.sectionKey)}
+              className="divide-y divide-border rounded-xl border"
+            >
               {section.items.map((item, itemIndex) => (
-                <li key={item.itemId} className="flex flex-wrap items-center justify-between gap-3 px-3 py-2.5 text-sm">
+                <li
+                  key={item.itemId}
+                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-sm"
+                >
                   <div className="min-w-0 flex-1 space-y-0.5">
                     <div className="flex items-center gap-2">
                       <span className="truncate font-medium">{item.label}</span>
                       {!item.available && (
-                        <span className="shrink-0 text-xs text-destructive">{t.homeAdmin.unpublishedBadge}</span>
+                        <span className="shrink-0 text-xs text-destructive">
+                          {t.homeAdmin.unpublishedBadge}
+                        </span>
                       )}
                     </div>
-                    <p className="truncate text-xs text-muted-foreground">{item.subtitle}</p>
+                    {item.subtitle && (
+                      <p className="truncate text-xs text-muted-foreground">{item.subtitle}</p>
+                    )}
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    <div className="mr-2 flex items-center gap-1.5">
+                  <div className="flex shrink-0 items-center gap-1">
+                    <div className="mr-1.5 flex items-center gap-1.5">
                       <Checkbox
                         id={`home-item-visible-${section.sectionKey}-${item.itemId}`}
                         checked={item.visible}
-                        onCheckedChange={checked => updateSection(section.sectionKey, current => ({
-                          ...current,
-                          items: current.items.map(entry => (
-                            entry.itemId === item.itemId ? { ...entry, visible: checked === true } : entry
-                          )),
-                        }))}
+                        onCheckedChange={checked =>
+                          updateSection(section.sectionKey, current => ({
+                            ...current,
+                            items: current.items.map(entry =>
+                              entry.itemId === item.itemId
+                                ? { ...entry, visible: checked === true }
+                                : entry,
+                            ),
+                          }))
+                        }
                       />
                       <Label
                         htmlFor={`home-item-visible-${section.sectionKey}-${item.itemId}`}
@@ -344,26 +347,30 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
                     <Button
                       type="button"
                       variant="ghost"
-                      size="icon"
+                      size="icon-sm"
                       aria-label={t.homeAdmin.moveEntryUp(item.label)}
                       disabled={itemIndex === 0}
-                      onClick={() => updateSection(section.sectionKey, current => ({
-                        ...current,
-                        items: moveEntry(current.items, itemIndex, -1),
-                      }))}
+                      onClick={() =>
+                        updateSection(section.sectionKey, current => ({
+                          ...current,
+                          items: moveEntry(current.items, itemIndex, -1),
+                        }))
+                      }
                     >
                       <ArrowUpIcon />
                     </Button>
                     <Button
                       type="button"
                       variant="ghost"
-                      size="icon"
+                      size="icon-sm"
                       aria-label={t.homeAdmin.moveEntryDown(item.label)}
                       disabled={itemIndex === section.items.length - 1}
-                      onClick={() => updateSection(section.sectionKey, current => ({
-                        ...current,
-                        items: moveEntry(current.items, itemIndex, 1),
-                      }))}
+                      onClick={() =>
+                        updateSection(section.sectionKey, current => ({
+                          ...current,
+                          items: moveEntry(current.items, itemIndex, 1),
+                        }))
+                      }
                     >
                       <ArrowDownIcon />
                     </Button>
@@ -371,12 +378,14 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
                       <Button
                         type="button"
                         variant="ghost"
-                        size="icon"
+                        size="icon-sm"
                         aria-label={t.homeAdmin.removeEntry(item.label)}
-                        onClick={() => updateSection(section.sectionKey, current => ({
-                          ...current,
-                          items: current.items.filter(entry => entry.itemId !== item.itemId),
-                        }))}
+                        onClick={() =>
+                          updateSection(section.sectionKey, current => ({
+                            ...current,
+                            items: current.items.filter(entry => entry.itemId !== item.itemId),
+                          }))
+                        }
                       >
                         <Trash2Icon />
                       </Button>
@@ -392,19 +401,18 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
           )}
 
           {isDynamic && (
-            <div className="flex flex-wrap items-center gap-2 pt-1">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 pt-1">
               <Select
                 value={currentAddId || undefined}
                 disabled={availablePool.length === 0}
-                onValueChange={nextValue => setSelectedAddIds(previous => ({
-                  ...previous,
-                  [section.sectionKey]: nextValue,
-                }))}
+                onValueChange={nextValue =>
+                  setSelectedAddIds(previous => ({
+                    ...previous,
+                    [section.sectionKey]: nextValue,
+                  }))
+                }
               >
-                <SelectTrigger
-                  aria-label={t.homeAdmin.chooseEntryAria(section.sectionKey)}
-                  className="min-w-56 flex-1"
-                >
+                <SelectTrigger aria-label={t.homeAdmin.chooseEntryAria(section.sectionKey)} className="w-full">
                   <SelectValue placeholder={t.homeAdmin.noMorePublished} />
                 </SelectTrigger>
                 <SelectContent>
@@ -432,24 +440,9 @@ export function HomeAdmin({ initial }: { initial: AdminHomeData }) {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-6">
-        {renderSectionCard(writingSection)}
-        {fullWidthSections.map((section, index) => renderSectionCard(section, index))}
-      </div>
-
-      <div className="flex flex-wrap items-center justify-end gap-3 border-t pt-6">
-        <Button asChild variant="outline">
-          <Link href={routes.home}>
-            <ExternalLinkIcon />
-            {t.homeAdmin.viewHomepage}
-          </Link>
-        </Button>
-        <Button type="button" disabled={saving} onClick={() => { void handleSave() }}>
-          {saving ? <Loader2Icon className="animate-spin" /> : <SaveIcon />}
-          {saving ? t.homeAdmin.savingBtn : t.homeAdmin.saveHomepageBtn}
-        </Button>
-      </div>
+    <div className="space-y-5">
+      {renderSectionCard(writingSection)}
+      {fullWidthSections.map((section, index) => renderSectionCard(section, index))}
     </div>
   )
 }
