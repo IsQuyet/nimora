@@ -54,3 +54,9 @@ export const userControls = pgTable('user_controls', {
   note: text('note').notNull().default(''),
   updatedAt: text('updated_at').notNull(),
 })
+
+export const ipControls = pgTable('ip_controls', {
+  ip: text('ip').primaryKey(),
+  reason: text('reason').notNull().default(''),
+  createdAt: text('created_at').notNull(),
+})

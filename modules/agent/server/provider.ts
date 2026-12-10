@@ -2,7 +2,7 @@ import 'server-only'
 import { createAnthropic } from '@ai-sdk/anthropic'
 import { createGoogleGenerativeAI } from '@ai-sdk/google'
 import { createOpenAI } from '@ai-sdk/openai'
-import type { LanguageModel } from 'ai'
+import { generateText, type LanguageModel } from 'ai'
 import { validateOutboundEndpointUrl } from '@/lib/server/outbound-url'
 import type { AgentProtocol } from '../model'
 
@@ -169,6 +169,56 @@ export async function fetchUpstreamModels(
       ok: false,
       models: [],
       message: error instanceof Error ? `Connection failed: ${error.message}` : 'Connection failed.',
+    }
+  }
+}
+
+export type ModelConnectionTestResult = {
+  ok: boolean
+  message: string
+}
+
+/** 针对单个已选定模型发起最小真实对话探活，验证协议、端点、密钥与推理参数是否可用。 */
+export async function testAgentModelConnection(
+  config: {
+    protocol: AgentProtocol
+    apiKey: string
+    baseURL?: string | null
+    modelId: string
+    providerOptions?: { openai?: { store?: boolean; forceReasoning?: boolean } }
+  },
+  generateTextImpl: typeof generateText = generateText,
+): Promise<ModelConnectionTestResult> {
+  const apiKey = config.apiKey.trim()
+  if (!apiKey) {
+    return { ok: false, message: '供应商缺少 API Key，无法测试模型。' }
+  }
+  const baseURL = config.baseURL?.trim()
+  if (baseURL) {
+    const checked = validateOutboundEndpointUrl(baseURL)
+    if (!checked.ok) {
+      return { ok: false, message: checked.message }
+    }
+  }
+
+  try {
+    const model = createProtocolLanguageModel(config)
+    const response = await generateTextImpl({
+      model,
+      prompt: 'Reply with ok.',
+      maxOutputTokens: 16,
+      abortSignal: AbortSignal.timeout(15_000),
+      ...(config.providerOptions ? { providerOptions: config.providerOptions } : {}),
+    })
+    const preview = response.text.trim().slice(0, 60)
+    return {
+      ok: true,
+      message: preview ? `Model ${config.modelId} responded: "${preview}"` : `Model ${config.modelId} responded successfully.`,
+    }
+  } catch (error) {
+    return {
+      ok: false,
+      message: error instanceof Error ? `Model test failed: ${error.message}` : 'Model test failed.',
     }
   }
 }

@@ -49,6 +49,24 @@ export type SiteInfo = {
   accent?: AccentTheme
 }
 
+export type SitePreferences = {
+  defaultLocale: LocalePreference
+  editorDiffGutter: boolean
+  accent: AccentTheme
+}
+
+export const DEFAULT_SITE_PREFERENCES: SitePreferences = {
+  defaultLocale: 'auto',
+  editorDiffGutter: true,
+  accent: { mode: 'neutral' },
+}
+
+export const sitePreferencesSchema = z.object({
+  defaultLocale: z.enum(SITE_LOCALE_PREFERENCES).default('auto'),
+  editorDiffGutter: z.boolean().default(true),
+  accent: accentThemeSchema.default({ mode: 'neutral' }),
+}).strict()
+
 export type SocialLink = {
   label: string
   link: string

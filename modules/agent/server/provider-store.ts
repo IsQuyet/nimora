@@ -18,7 +18,13 @@ import {
   type AgentProviderPublic,
   type AgentSettingsData,
 } from '../model'
-import { createProtocolLanguageModel, fetchUpstreamModels, type UpstreamModelDiscovery } from './provider'
+import {
+  createProtocolLanguageModel,
+  fetchUpstreamModels,
+  testAgentModelConnection,
+  type ModelConnectionTestResult,
+  type UpstreamModelDiscovery,
+} from './provider'
 import {
   getAgentQuotaPolicy,
   getAgentWritingMemory,
@@ -549,4 +555,53 @@ export async function resolveConfiguredModelTarget(
       isReasoning: matched.model.isReasoning,
     }),
   }
+}
+
+export async function testRegisteredAgentModel(
+  database: AppDatabase,
+  modelRecordId: string,
+  options: { masterSecret?: string | null; generateTextImpl?: Parameters<typeof testAgentModelConnection>[1] } = {},
+): Promise<ModelConnectionTestResult> {
+  const [row] = await database
+    .select({
+      model: agentModels,
+      provider: agentProviders,
+    })
+    .from(agentModels)
+    .innerJoin(agentProviders, eq(agentModels.providerId, agentProviders.id))
+    .where(eq(agentModels.id, modelRecordId))
+    .limit(1)
+
+  if (!row) {
+    return { ok: false, message: '找不到对应的已配置模型记录。' }
+  }
+
+  let apiKey: string
+  try {
+    apiKey = decryptStoredSecret(
+      row.provider.encryptedApiKey,
+      AGENT_PROVIDER_SECRET_CONTEXT,
+      options.masterSecret,
+      { aad: `provider:${row.provider.id}` },
+    )
+  } catch (error) {
+    return {
+      ok: false,
+      message: error instanceof Error ? error.message : '无法解密供应商 API Key。',
+    }
+  }
+
+  return testAgentModelConnection(
+    {
+      protocol: row.provider.protocol,
+      apiKey,
+      baseURL: row.provider.baseUrl,
+      modelId: row.model.modelId,
+      providerOptions: buildProviderOptions(row.provider.protocol, {
+        statelessStore: row.provider.statelessStore,
+        isReasoning: row.model.isReasoning,
+      }),
+    },
+    options.generateTextImpl,
+  )
 }

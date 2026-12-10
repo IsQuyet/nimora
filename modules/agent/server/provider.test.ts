@@ -15,6 +15,7 @@ import {
   saveAgentModel,
   saveAgentProvider,
   setDefaultAgentModel,
+  testRegisteredAgentModel,
 } from './provider-store'
 
 let shared: SharedTestDatabase
@@ -141,5 +142,14 @@ describe('AI 多协议适配器、上游 /models 拉取与数据库配置', () =
     await setDefaultAgentModel(database, settingsBefore.models[0].id)
     const updatedOptions = await listEnabledModelOptions(database)
     expect(updatedOptions.find(item => item.isDefault)?.modelId).toBe(settingsBefore.models[0].modelId)
+
+    const fakeGenerateText = vi.fn(async () => ({ text: 'ok' }))
+    const tested = await testRegisteredAgentModel(database, reasoningModel!.id, {
+      masterSecret,
+      generateTextImpl: fakeGenerateText as unknown as NonNullable<Parameters<typeof testRegisteredAgentModel>[2]>['generateTextImpl'],
+    })
+    expect(tested.ok).toBe(true)
+    expect(tested.message).toContain('o3-mini')
+    expect(fakeGenerateText).toHaveBeenCalledTimes(1)
   })
 })

@@ -126,9 +126,3 @@ export const agentPublicIpUsageDaily = pgTable('agent_public_ip_usage_daily', {
   primaryKey({ columns: [table.usageDate, table.clientIp], name: 'agent_public_ip_usage_daily_pk' }),
   index('agent_public_ip_usage_date_tokens_idx').on(table.usageDate, table.tokenCount),
 ])
-
-export const agentBlockedIps = pgTable('agent_blocked_ips', {
-  ip: text('ip').primaryKey(),
-  reason: text('reason').notNull().default(''),
-  createdAt: text('created_at').notNull(),
-})

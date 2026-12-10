@@ -36,3 +36,14 @@ export type ManagedUserSummary = {
   createdAt: string
   updatedAt: string
 }
+
+export const ipBlockInputSchema = z.object({
+  ip: z.string().trim().min(1).max(64),
+  reason: z.string().trim().max(200).default(''),
+}).strict()
+
+export type BlockedIpSummary = {
+  ip: string
+  reason: string
+  createdAt: string
+}

@@ -2,6 +2,12 @@ import { and, desc, eq, sql } from 'drizzle-orm'
 import type { AppDatabase } from '@/lib/server/database'
 import { UserFacingError } from '@/lib/server/user-facing-error'
 import {
+  blockIp,
+  isIpBlocked,
+  listBlockedIps,
+  unblockIp,
+} from '@/modules/auth/server/ip-controls'
+import {
   agentQuotaPolicyInputSchema,
   agentWritingMemoryInputSchema,
   type AgentBlockedIpSummary,
@@ -11,7 +17,6 @@ import {
   type AgentQuotaStatus,
 } from '../model'
 import {
-  agentBlockedIps,
   agentGlobalUsageDaily,
   agentModels,
   agentProviders,
@@ -233,25 +238,11 @@ export async function getUserAgentQuotaStatus(
 }
 
 export async function isPublicIpBlocked(database: AppDatabase, clientIp: string): Promise<boolean> {
-  const normalized = clientIp.trim().toLowerCase()
-  if (!normalized || normalized === 'unknown') return false
-  const [row] = await database
-    .select({ ip: agentBlockedIps.ip })
-    .from(agentBlockedIps)
-    .where(eq(agentBlockedIps.ip, normalized))
-    .limit(1)
-  return Boolean(row)
+  return isIpBlocked(database, clientIp)
 }
 
 export async function listBlockedPublicIps(database: AppDatabase): Promise<AgentBlockedIpSummary[]> {
-  return database
-    .select({
-      ip: agentBlockedIps.ip,
-      reason: agentBlockedIps.reason,
-      createdAt: agentBlockedIps.createdAt,
-    })
-    .from(agentBlockedIps)
-    .orderBy(desc(agentBlockedIps.createdAt), agentBlockedIps.ip)
+  return listBlockedIps(database)
 }
 
 export async function blockPublicIp(
@@ -259,30 +250,11 @@ export async function blockPublicIp(
   ip: string,
   reason = '',
 ): Promise<AgentBlockedIpSummary> {
-  const normalized = ip.trim().toLowerCase()
-  if (!normalized || normalized === 'unknown' || !/^[0-9a-f:.]{3,64}$/.test(normalized)) {
-    throw new UserFacingError('请输入合法的 IPv4 或 IPv6 地址。')
-  }
-  const now = new Date().toISOString()
-  const cleanReason = reason.trim().slice(0, 200)
-  const [saved] = await database
-    .insert(agentBlockedIps)
-    .values({ ip: normalized, reason: cleanReason, createdAt: now })
-    .onConflictDoUpdate({
-      target: agentBlockedIps.ip,
-      set: { reason: cleanReason, createdAt: now },
-    })
-    .returning()
-  return saved
+  return blockIp(database, ip, reason)
 }
 
 export async function unblockPublicIp(database: AppDatabase, ip: string): Promise<boolean> {
-  const normalized = ip.trim().toLowerCase()
-  const deleted = await database
-    .delete(agentBlockedIps)
-    .where(eq(agentBlockedIps.ip, normalized))
-    .returning({ ip: agentBlockedIps.ip })
-  return deleted.length > 0
+  return unblockIp(database, ip)
 }
 
 export async function listTopPublicIps(
@@ -298,7 +270,7 @@ export async function listTopPublicIps(
     .orderBy(desc(agentPublicIpUsageDaily.tokenCount), desc(agentPublicIpUsageDaily.requestCount))
     .limit(limit)
 
-  const blockedRows = await database.select({ ip: agentBlockedIps.ip }).from(agentBlockedIps)
+  const blockedRows = await listBlockedIps(database)
   const blockedSet = new Set(blockedRows.map(item => item.ip))
 
   return rows.map(row => ({

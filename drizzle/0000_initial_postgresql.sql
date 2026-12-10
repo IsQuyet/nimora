@@ -1,9 +1,3 @@
-CREATE TABLE "agent_blocked_ips" (
-	"ip" text PRIMARY KEY NOT NULL,
-	"reason" text DEFAULT '' NOT NULL,
-	"created_at" text NOT NULL
-);
---> statement-breakpoint
 CREATE TABLE "agent_conversations" (
 	"id" text PRIMARY KEY NOT NULL,
 	"title" text NOT NULL,
@@ -118,6 +112,12 @@ CREATE TABLE "account" (
 	"password" text,
 	"createdAt" timestamp with time zone NOT NULL,
 	"updatedAt" timestamp with time zone NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "ip_controls" (
+	"ip" text PRIMARY KEY NOT NULL,
+	"reason" text DEFAULT '' NOT NULL,
+	"created_at" text NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "session" (
@@ -314,6 +314,15 @@ CREATE TABLE "site_home_sections" (
 	"source_mode" text NOT NULL,
 	"max_items" integer NOT NULL,
 	"max_columns" integer,
+	"updated_at" text NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "site_preferences" (
+	"key" text PRIMARY KEY NOT NULL,
+	"default_locale" text DEFAULT 'auto' NOT NULL,
+	"editor_diff_gutter" boolean DEFAULT true NOT NULL,
+	"accent_mode" text DEFAULT 'neutral' NOT NULL,
+	"accent_hue" integer,
 	"updated_at" text NOT NULL
 );
 --> statement-breakpoint
