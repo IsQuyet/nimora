@@ -50,7 +50,11 @@ describe('系统安全与账号权限面板（SystemSecurityPanel）', () => {
       <SystemSecurityPanel
         initial={{
           deployMode: 'self-hosted',
+          providerLabel: 'local',
           hasPersistentDisk: true,
+          databaseConfigured: true,
+          mediaStorageConfigured: true,
+          authConfigured: true,
           authSecretSource: 'file',
           encryptionReady: true,
           users: [],
@@ -58,6 +62,7 @@ describe('系统安全与账号权限面板（SystemSecurityPanel）', () => {
       />,
     )
 
+    expect(screen.getByText('Runtime & storage status')).toBeDefined()
     expect(screen.getByText('Local data file (.data/auth-secret)')).toBeDefined()
     fireEvent.click(screen.getByRole('button', { name: 'Rotate local master key' }))
     fireEvent.click(screen.getByRole('button', { name: 'Rotate & sign out' }))
@@ -73,7 +78,11 @@ describe('系统安全与账号权限面板（SystemSecurityPanel）', () => {
       <SystemSecurityPanel
         initial={{
           deployMode: 'serverless',
+          providerLabel: 'vercel',
           hasPersistentDisk: false,
+          databaseConfigured: true,
+          mediaStorageConfigured: true,
+          authConfigured: true,
           authSecretSource: 'env',
           encryptionReady: true,
           users: [

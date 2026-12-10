@@ -47,7 +47,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 - **数据库与迁移**：统一使用 Drizzle PostgreSQL Schema（`modules/*/server/schema.ts`）与 `./drizzle` 迁移；本地 `self-hosted` 留空 `DATABASE_URL` 时走嵌入式 PGlite，托管平台（`serverless`）约束由 `lib/server/platform.ts` 统一隔离。
 - **内容与媒体隔离**：文章使用 UUID 身份（`nimora-post/v1`）；未发布草稿与未公开关联图片严格限制仅管理员可读；跨平台数据目录与密钥读取只走服务端工具；高频保存自动按锚点保留策略裁剪超额非锚点 `post_revisions`（始终保留当前草稿、全部历史发布与 `restored_from_revision_id` 溯源链）。
-- **物理默认拒绝与最小启动环境变量**：所有受保护后台页面归入 `app/admin/(protected)/`（由布局无条件调用 `requireAdminSession()`），`/api/admin/*` 与文章导出路由外层由 `proxy.ts` 实施无会话 Cookie 即刻 401 拦截，内层由 `withAdmin` / `getAdminSession` 纵深核验并受 `test/admin-auth-matrix.test.ts` 全仓自动化越权矩阵回归覆盖。启动只需数据库（`self-hosted` 留空 `DATABASE_URL` 走嵌入式 PGlite）与登录/加密锚点（`AUTH_SECRET`、`GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET`、`ADMIN_GITHUB_ID`）。R2/S3 存储连接参数、AI 供应商/模型策略配置与可选新评论 Webhook URL 均通过 `AUTH_SECRET` 派生 AES-256-GCM（`v2 + AAD`）密文存入数据库并在 `/admin/settings/*` 图形界面管理（绝不下发客户端或明文落库）；环境变量模式通过 `AUTH_SECRET_PREVIOUS` 在 `setup.ts` 启动/构建阶段自动重加密，自托管文件模式可在 `/admin/settings/site` 原地热轮换。
+- **物理默认拒绝与最小启动环境变量**：所有受保护后台页面归入 `app/admin/(protected)/`（由布局无条件调用 `requireAdminSession()`），`/api/admin/*` 与文章导出路由外层由 `proxy.ts` 实施无会话 Cookie 即刻 401 拦截，内层由 `withAdmin` / `getAdminSession` 纵深核验并受 `test/admin-auth-matrix.test.ts` 全仓自动化越权矩阵回归覆盖。启动只需数据库（`self-hosted` 留空 `DATABASE_URL` 走嵌入式 PGlite）与登录/加密锚点（`AUTH_SECRET`、`GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET`、`ADMIN_GITHUB_ID`）。R2/S3 存储连接参数、AI 供应商/模型策略配置与可选新评论 Webhook URL 均通过 `AUTH_SECRET` 派生 AES-256-GCM（`v2 + AAD`）密文存入数据库并在 `/admin/settings/*` 图形界面管理（绝不下发客户端或明文落库）；环境变量模式通过 `AUTH_SECRET_PREVIOUS` 在 `setup.ts` 启动/构建阶段自动重加密，自托管文件模式可在 `/admin/settings/system` 原地热轮换。
 - **绝对不向仓库或日志提交或打印 `.env.local` 中的真实密钥**。
 
 ## 4. 验证与命令约定

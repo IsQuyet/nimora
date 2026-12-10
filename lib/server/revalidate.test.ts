@@ -50,14 +50,14 @@ describe('lib/server/revalidate 领域缓存失效映射', () => {
     vi.mocked(revalidatePath).mockClear()
     revalidateUserControlMutation()
     expect(vi.mocked(revalidatePath).mock.calls).toEqual([
-      ['/admin/settings/site'],
+      ['/admin/settings/system'],
       ['/admin/comments'],
     ])
 
     vi.mocked(revalidatePath).mockClear()
     revalidateSystemSecurityMutation()
     expect(vi.mocked(revalidatePath).mock.calls).toEqual([
-      ['/admin/settings/site'],
+      ['/admin/settings/system'],
       ['/admin'],
     ])
 

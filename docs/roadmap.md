@@ -50,13 +50,13 @@
 - [ ] 本地启动 `npm run dev` 完成站点资料、Markdown 示例渲染与画廊灯箱的直观体验确认。
 
 ### Phase 2：第三方集成配置入库、架构收口与 P0 安全闭环
-- [x] **服务端统一密钥加密与轮换闭环**：基于 `AUTH_SECRET`（`getAuthSecret()`）派生 AES-256-GCM `v2 + AAD` 加密能力，第三方 Secret（R2/S3 `secretAccessKey`、AI `apiKey`、新评论 Webhook URL）统一加密落库；环境变量模式通过 `AUTH_SECRET_PREVIOUS` 在 `setup.ts` 启动/部署阶段自动迁移，自托管留空文件模式可在 `/admin/settings/site` 原地热轮换并刷新认证实例。
+- [x] **服务端统一密钥加密与轮换闭环**：基于 `AUTH_SECRET`（`getAuthSecret()`）派生 AES-256-GCM `v2 + AAD` 加密能力，第三方 Secret（R2/S3 `secretAccessKey`、AI `apiKey`、新评论 Webhook URL）统一加密落库；环境变量模式通过 `AUTH_SECRET_PREVIOUS` 在 `setup.ts` 启动/部署阶段自动迁移，自托管留空文件模式可在 `/admin/settings/system` 原地热轮换并刷新认证实例。
 - [x] **物理默认拒绝（Default-Deny）与全仓越权压测矩阵**：将受保护管理页全部收拢至 `app/admin/(protected)/`（布局无条件 `requireAdminSession()`），登录页独立于顶级 `/login` 路由；新增 Next.js 16 `proxy.ts` 守卫 `/api/admin/*` 与文章导出路由，并新增自动枚举全仓管理端 API 与 Server Action 的 `test/admin-auth-matrix.test.ts`。
 - [x] **`/admin` 后台信息架构重整（仪表盘 + 独立文章入口 + 合并媒体画廊 + 统一设置中心，4 个一级入口）**：
   - **`Overview`（`/admin`）**：后台仪表盘总览——聚合文章/草稿/媒体与画廊统计、数据库/R2 存储/AI 供应商就绪状态与近期运行摘要。
   - **`Posts`（`/admin/posts`，统一 `/admin/posts/*` 与 `/admin/import`）**：独立文章管理列表、草稿、带锚点保留裁剪的修订历史与导入导出。
   - **`Media`（`/admin/media`）**：合并原 Media 与 Gallery 后台管理，支持 S3/R2 浏览器去 EXIF WebP 预签名直传（无感回退服务端通道）与 `npm run media:migrate-s3` 本地迁移脚本。
-  - **`Settings`（`/admin/settings/*`）**：统一配置中心（`site` 含主密钥托管与账号权限控制、可选加密评论 Webhook；`homepage`；`storage`；`agent` 聚焦 AI 供应商、模型、公开 AI 断路器与高频 IP 黑名单）。
+  - **`Settings`（`/admin/settings/*`）**：统一配置中心（`site` 含站点资料与可选加密评论 Webhook、`homepage`、`storage`、`agent` 聚焦 AI 供应商/模型/断路器/IP 黑名单、`system` 含运行环境、主密钥托管轮换与账号权限）。
 - [x] **取消重复聊天页，全站对话收口到侧边抽屉**：移除 `/admin/agent` 聊天室页面（仅保留侧边抽屉作为全站对话入口）。
 - [x] **公开 AI 零门禁断路器与每步增量记账**：
   - [x] 取消 90s 单并发短锁与机械冷却；`publicChatEnabled` 默认关闭（公开模型池为空时禁止开启），开启后对访客免登录开放只读问答。

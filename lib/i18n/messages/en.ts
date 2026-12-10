@@ -109,6 +109,7 @@ export const enMessages = {
     settingsHomepage: 'Homepage',
     settingsStorage: 'Storage',
     settingsAgent: 'Agent',
+    settingsSystem: 'System',
     settingsTitle: 'Settings',
   },
   blog: {
@@ -350,6 +351,7 @@ export const enMessages = {
     homepagePageTitle: 'Homepage settings',
     storagePageTitle: 'Storage settings',
     agentPageTitle: 'Agent settings',
+    systemPageTitle: 'System settings',
     defaultLocaleLabel: 'Default site language',
     defaultLocaleHint: 'Used when visitors have not explicitly chosen a language.',
     editorDiffGutterLabel: 'Editor diff gutter markers',
@@ -367,19 +369,6 @@ export const enMessages = {
     exportInvalidFeedback: 'Fix invalid fields before exporting site.json.',
     importErrorFeedback: 'Could not read or import site.json.',
     importedFeedback: 'Site configuration imported from JSON.',
-    runtimeStatusHeading: 'Runtime & storage status',
-    localDiskLabel: 'Local disk',
-    localDiskPersistent: 'Persistent',
-    localDiskEphemeral: 'Ephemeral',
-    databaseLabel: 'Database',
-    databaseConnected: 'Connected',
-    databaseMissing: 'Missing',
-    mediaStorageLabel: 'Media storage',
-    mediaStorageReady: 'Ready',
-    mediaStorageUnconfigured: 'Not configured',
-    adminOAuthLabel: 'Admin OAuth',
-    adminOAuthConfigured: 'Configured',
-    adminOAuthDisabled: 'Disabled',
     exportJson: 'Export site.json',
     importJson: 'Import site.json',
     importingJson: 'Importing…',
@@ -1248,6 +1237,19 @@ export const enMessages = {
     blockUserDesc: 'Restricted accounts cannot post comments or use the public AI assistant.',
     blockedUserFeedback: (name: string) => `Blocked ${name}.`,
     unblockedUserFeedback: (name: string) => `Unblocked ${name}.`,
+    runtimeStatusHeading: 'Runtime & storage status',
+    localDiskLabel: 'Local disk',
+    localDiskPersistent: 'Persistent',
+    localDiskEphemeral: 'Ephemeral',
+    databaseLabel: 'Database',
+    databaseConnected: 'Connected',
+    databaseMissing: 'Missing',
+    mediaStorageLabel: 'Media storage',
+    mediaStorageReady: 'Ready',
+    mediaStorageUnconfigured: 'Not configured',
+    adminOAuthLabel: 'Admin OAuth',
+    adminOAuthConfigured: 'Configured',
+    adminOAuthDisabled: 'Disabled',
   },
 }
 
@@ -1471,6 +1473,7 @@ export type Messages = {
     homepagePageTitle: string
     storagePageTitle: string
     agentPageTitle: string
+    systemPageTitle: string
     defaultLocaleLabel: string
     defaultLocaleHint: string
     editorDiffGutterLabel: string
@@ -1487,19 +1490,6 @@ export type Messages = {
     exportInvalidFeedback: string
     importErrorFeedback: string
     importedFeedback: string
-    runtimeStatusHeading: string
-    localDiskLabel: string
-    localDiskPersistent: string
-    localDiskEphemeral: string
-    databaseLabel: string
-    databaseConnected: string
-    databaseMissing: string
-    mediaStorageLabel: string
-    mediaStorageReady: string
-    mediaStorageUnconfigured: string
-    adminOAuthLabel: string
-    adminOAuthConfigured: string
-    adminOAuthDisabled: string
     exportJson: string
     importJson: string
     importingJson: string
@@ -2163,5 +2153,18 @@ export type Messages = {
     blockUserDesc: string
     blockedUserFeedback: (name: string) => string
     unblockedUserFeedback: (name: string) => string
+    runtimeStatusHeading: string
+    localDiskLabel: string
+    localDiskPersistent: string
+    localDiskEphemeral: string
+    databaseLabel: string
+    databaseConnected: string
+    databaseMissing: string
+    mediaStorageLabel: string
+    mediaStorageReady: string
+    mediaStorageUnconfigured: string
+    adminOAuthLabel: string
+    adminOAuthConfigured: string
+    adminOAuthDisabled: string
   }
 }

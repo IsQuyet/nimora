@@ -11,6 +11,7 @@ export const ADMIN_SETTINGS_LINKS: readonly AdminSectionLink[] = [
   { href: routes.admin.settingsHomepage, label: 'Homepage' },
   { href: routes.admin.settingsStorage, label: 'Storage' },
   { href: routes.admin.settingsAgent, label: 'Agent' },
+  { href: routes.admin.settingsSystem, label: 'System' },
 ]
 
 export function isAdminSectionActive(section: AdminSectionLink, pathname: string): boolean {

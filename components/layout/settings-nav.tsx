@@ -8,6 +8,7 @@ import {
   GlobeIcon,
   HardDriveIcon,
   LayoutTemplateIcon,
+  ShieldCheckIcon,
   type LucideIcon,
 } from 'lucide-react'
 import { ADMIN_SETTINGS_LINKS, isAdminSectionActive } from '@/lib/admin-navigation'
@@ -20,6 +21,7 @@ const iconByHref: Record<string, LucideIcon> = {
   [routes.admin.settingsHomepage]: LayoutTemplateIcon,
   [routes.admin.settingsStorage]: HardDriveIcon,
   [routes.admin.settingsAgent]: BotIcon,
+  [routes.admin.settingsSystem]: ShieldCheckIcon,
 }
 
 /**
@@ -34,6 +36,7 @@ export function SettingsNav() {
     [routes.admin.settingsHomepage]: t.admin.settingsHomepage,
     [routes.admin.settingsStorage]: t.admin.settingsStorage,
     [routes.admin.settingsAgent]: t.admin.settingsAgent,
+    [routes.admin.settingsSystem]: t.admin.settingsSystem,
   }
 
   return (

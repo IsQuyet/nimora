@@ -21,8 +21,6 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { Card } from '@/components/ui/card'
 import { Switch } from '@/components/ui/switch'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -36,7 +34,6 @@ import {
   serializeSiteConfigBundle,
   type ProjectEntry,
   type SiteConfig,
-  type SiteEnvironmentStatus,
   type SocialLink,
   type WorkExperienceEntry,
 } from '../site-model'
@@ -60,10 +57,8 @@ function nextSlugId(prefix: string, existingIds: ReadonlySet<string>) {
 
 export function SiteAdmin({
   initial,
-  environment,
 }: {
   initial: SiteConfig
-  environment: SiteEnvironmentStatus
 }) {
   const router = useRouter()
   const { t } = useI18n()
@@ -269,35 +264,6 @@ export function SiteAdmin({
 
   return (
     <div className="space-y-8">
-      <Card className="gap-4 text-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-medium">{t.siteSettings.runtimeStatusHeading}</h2>
-          <Badge variant="secondary" className="font-normal">
-            {environment.deployMode} ({environment.providerLabel})
-          </Badge>
-        </div>
-        <dl className="grid grid-cols-1 gap-3 text-muted-foreground sm:grid-cols-2 lg:grid-cols-4">
-          <div>
-            <dt className="text-xs uppercase">{t.siteSettings.localDiskLabel}</dt>
-            <dd className="text-foreground">{environment.hasPersistentDisk ? t.siteSettings.localDiskPersistent : t.siteSettings.localDiskEphemeral}</dd>
-          </div>
-          <div>
-            <dt className="text-xs uppercase">{t.siteSettings.databaseLabel}</dt>
-            <dd className="text-foreground">{environment.databaseConfigured ? t.siteSettings.databaseConnected : t.siteSettings.databaseMissing}</dd>
-          </div>
-          <div>
-            <dt className="text-xs uppercase">{t.siteSettings.mediaStorageLabel}</dt>
-            <dd className="text-foreground">
-              {environment.mediaStorageConfigured ? t.siteSettings.mediaStorageReady : t.siteSettings.mediaStorageUnconfigured}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs uppercase">{t.siteSettings.adminOAuthLabel}</dt>
-            <dd className="text-foreground">{environment.authConfigured ? t.siteSettings.adminOAuthConfigured : t.siteSettings.adminOAuthDisabled}</dd>
-          </div>
-        </dl>
-      </Card>
-
       <div className="flex flex-wrap items-center justify-between gap-4 border-y py-4">
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" variant="outline" onClick={handleExportJson} disabled={saving || importing}>

@@ -91,15 +91,6 @@ export type BootstrapSeedState = {
   gallerySeededAt: string | null
 }
 
-export type SiteEnvironmentStatus = {
-  deployMode: 'self-hosted' | 'serverless'
-  providerLabel: string
-  hasPersistentDisk: boolean
-  databaseConfigured: boolean
-  mediaStorageConfigured: boolean
-  authConfigured: boolean
-}
-
 function isSafeLink(value: string) {
   if (!value) return false
   if ((value.startsWith('/') && !value.startsWith('//')) || value.startsWith('#')) return true

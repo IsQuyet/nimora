@@ -44,7 +44,7 @@
    | 变量名 | 示例 / 可选值 | 必填范围 | 说明 |
    | --- | --- | --- | --- |
    | `AUTH_SECRET` | `vQ7m9Kp2xR...=` | `serverless` 开启后台必填；`self-hosted` 留空自动生成 | 32 字节 Base64 随机密钥，用于会话签名及后台存储、AI、评论 Webhook 密钥入库加密（AES-256-GCM `v2 + AAD`）。 |
-   | `AUTH_SECRET_PREVIOUS` | `oldKey1,oldKey2` | 可选（环境变量轮换过渡期使用） | 通过环境变量更换 `AUTH_SECRET` 时暂存旧主密钥（逗号分隔），`setup.ts` 会在启动/部署构建时自动将全库密文重加密为新主密钥，完成后移除即可（自托管留空文件模式可直接在 `/admin/settings/site` 原地热轮换）。 |
+   | `AUTH_SECRET_PREVIOUS` | `oldKey1,oldKey2` | 可选（环境变量轮换过渡期使用） | 通过环境变量更换 `AUTH_SECRET` 时暂存旧主密钥（逗号分隔），`setup.ts` 会在启动/部署构建时自动将全库密文重加密为新主密钥，完成后移除即可（自托管留空文件模式可直接在 `/admin/settings/system` 原地热轮换）。 |
    | `GITHUB_CLIENT_ID` | `Ov23li8a9b...` | 登录后台必填 | GitHub OAuth App 的 Client ID。 |
    | `GITHUB_CLIENT_SECRET` | `9f8e7d6c5b...` | 登录后台必填 | GitHub OAuth App 的 Client Secret。 |
    | `ADMIN_GITHUB_ID` | `12345678` | 登录后台必填 | 唯一管理员的 GitHub 纯数字账号 ID。 |

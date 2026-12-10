@@ -100,110 +100,155 @@ export function SystemSecurityPanel({ initial }: { initial: SystemSecurityData }
   }
 
   return (
-    <section aria-labelledby="system-security-heading" className="mt-10 space-y-6 border-t pt-8">
-      <div className="space-y-1">
-        <h2 id="system-security-heading" className="flex items-center gap-2 text-lg font-medium">
-          <KeyRoundIcon className="size-4 text-muted-foreground" aria-hidden="true" />
-          <span>{t.systemSecurity.heading}</span>
-        </h2>
-        <p className="text-sm text-muted-foreground">{t.systemSecurity.description}</p>
-      </div>
-
-      <Card className="gap-3 text-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-muted-foreground">{t.systemSecurity.secretSourceLabel}</span>
-              <Badge variant="secondary" className="font-normal">
-                {sourceLabel}
-              </Badge>
-            </div>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              {initial.authSecretSource === 'file'
-                ? t.systemSecurity.secretFileHint
-                : t.systemSecurity.secretEnvHint}
-            </p>
-          </div>
-
-          {canRotateLocalFile && (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={busyKey !== null}
-              onClick={() => setConfirmRotateOpen(true)}
-            >
-              {busyKey === 'rotate-local-secret' ? (
-                <Loader2Icon className="animate-spin" aria-hidden="true" />
-              ) : (
-                <KeyRoundIcon aria-hidden="true" />
-              )}
-              {busyKey === 'rotate-local-secret'
-                ? t.systemSecurity.rotatingLocalKeyBtn
-                : t.systemSecurity.rotateLocalKeyBtn}
-            </Button>
-          )}
+    <div className="space-y-8">
+      <Card className="gap-4 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-medium">{t.systemSecurity.runtimeStatusHeading}</h2>
+          <Badge variant="secondary" className="font-normal">
+            {initial.deployMode} ({initial.providerLabel})
+          </Badge>
         </div>
+        <dl className="grid grid-cols-1 gap-3 text-muted-foreground sm:grid-cols-2 lg:grid-cols-4">
+          <div>
+            <dt className="text-xs uppercase">{t.systemSecurity.localDiskLabel}</dt>
+            <dd className="text-foreground">
+              {initial.hasPersistentDisk
+                ? t.systemSecurity.localDiskPersistent
+                : t.systemSecurity.localDiskEphemeral}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs uppercase">{t.systemSecurity.databaseLabel}</dt>
+            <dd className="text-foreground">
+              {initial.databaseConfigured
+                ? t.systemSecurity.databaseConnected
+                : t.systemSecurity.databaseMissing}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs uppercase">{t.systemSecurity.mediaStorageLabel}</dt>
+            <dd className="text-foreground">
+              {initial.mediaStorageConfigured
+                ? t.systemSecurity.mediaStorageReady
+                : t.systemSecurity.mediaStorageUnconfigured}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs uppercase">{t.systemSecurity.adminOAuthLabel}</dt>
+            <dd className="text-foreground">
+              {initial.authConfigured
+                ? t.systemSecurity.adminOAuthConfigured
+                : t.systemSecurity.adminOAuthDisabled}
+            </dd>
+          </div>
+        </dl>
       </Card>
 
-      <div className="space-y-3">
-        <h3 className="text-sm font-medium">{t.systemSecurity.signedInUsersHeading}</h3>
-        {users.length > 0 ? (
-          <ul className="divide-y rounded-2xl border">
-            {users.map(item => (
-              <li
-                key={item.id}
-                className="flex flex-wrap items-center justify-between gap-4 px-5 py-3.5 text-sm"
-              >
-                <div className="min-w-0 space-y-0.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium">{item.name}</span>
-                    {item.isAdmin && (
-                      <Badge variant="default" className="font-normal">
-                        {t.systemSecurity.adminBadge}
-                      </Badge>
-                    )}
-                    {item.status === 'blocked' && (
-                      <Badge
-                        variant="outline"
-                        className="border-destructive/40 bg-destructive/5 font-normal text-destructive"
-                      >
-                        {t.systemSecurity.blockedBadge}
-                      </Badge>
-                    )}
-                  </div>
-                  <p className="truncate text-sm text-muted-foreground">
-                    {item.githubAccountId ? `GitHub #${item.githubAccountId}` : item.id}
-                  </p>
-                </div>
+      <section aria-labelledby="system-security-heading" className="space-y-6">
+        <div className="space-y-1">
+          <h2 id="system-security-heading" className="flex items-center gap-2 text-lg font-medium">
+            <KeyRoundIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+            <span>{t.systemSecurity.heading}</span>
+          </h2>
+          <p className="text-sm text-muted-foreground">{t.systemSecurity.description}</p>
+        </div>
 
-                {!item.isAdmin && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={item.status === 'blocked' ? 'outline' : 'ghost'}
-                    disabled={busyKey === `user-${item.id}`}
-                    onClick={() =>
-                      item.status === 'blocked'
-                        ? void handleToggleUserBlock(item)
-                        : setPendingBlockUser(item)
-                    }
-                  >
-                    {item.status === 'blocked' ? <ShieldCheckIcon /> : <ShieldBanIcon />}
-                    {item.status === 'blocked'
-                      ? t.systemSecurity.unblockUserBtn
-                      : t.systemSecurity.blockUserBtn}
-                  </Button>
+        <Card className="gap-3 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-muted-foreground">{t.systemSecurity.secretSourceLabel}</span>
+                <Badge variant="secondary" className="font-normal">
+                  {sourceLabel}
+                </Badge>
+              </div>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {initial.authSecretSource === 'file'
+                  ? t.systemSecurity.secretFileHint
+                  : t.systemSecurity.secretEnvHint}
+              </p>
+            </div>
+
+            {canRotateLocalFile && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={busyKey !== null}
+                onClick={() => setConfirmRotateOpen(true)}
+              >
+                {busyKey === 'rotate-local-secret' ? (
+                  <Loader2Icon className="animate-spin" aria-hidden="true" />
+                ) : (
+                  <KeyRoundIcon aria-hidden="true" />
                 )}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="rounded-xl border bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
-            {t.systemSecurity.noSignedInUsers}
-          </p>
-        )}
-      </div>
+                {busyKey === 'rotate-local-secret'
+                  ? t.systemSecurity.rotatingLocalKeyBtn
+                  : t.systemSecurity.rotateLocalKeyBtn}
+              </Button>
+            )}
+          </div>
+        </Card>
+
+        <div className="space-y-3">
+          <h3 className="text-sm font-medium">{t.systemSecurity.signedInUsersHeading}</h3>
+          {users.length > 0 ? (
+            <ul className="divide-y rounded-2xl border">
+              {users.map(item => (
+                <li
+                  key={item.id}
+                  className="flex flex-wrap items-center justify-between gap-4 px-5 py-3.5 text-sm"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-medium">{item.name}</span>
+                      {item.isAdmin && (
+                        <Badge variant="default" className="font-normal">
+                          {t.systemSecurity.adminBadge}
+                        </Badge>
+                      )}
+                      {item.status === 'blocked' && (
+                        <Badge
+                          variant="outline"
+                          className="border-destructive/40 bg-destructive/5 font-normal text-destructive"
+                        >
+                          {t.systemSecurity.blockedBadge}
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="truncate text-sm text-muted-foreground">
+                      {item.githubAccountId ? `GitHub #${item.githubAccountId}` : item.id}
+                    </p>
+                  </div>
+
+                  {!item.isAdmin && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={item.status === 'blocked' ? 'outline' : 'ghost'}
+                      disabled={busyKey === `user-${item.id}`}
+                      onClick={() =>
+                        item.status === 'blocked'
+                          ? void handleToggleUserBlock(item)
+                          : setPendingBlockUser(item)
+                      }
+                    >
+                      {item.status === 'blocked' ? <ShieldCheckIcon /> : <ShieldBanIcon />}
+                      {item.status === 'blocked'
+                        ? t.systemSecurity.unblockUserBtn
+                        : t.systemSecurity.blockUserBtn}
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="rounded-xl border bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
+              {t.systemSecurity.noSignedInUsers}
+            </p>
+          )}
+        </div>
+      </section>
 
       <AlertDialog open={confirmRotateOpen} onOpenChange={setConfirmRotateOpen}>
         <AlertDialogContent>
@@ -252,6 +297,6 @@ export function SystemSecurityPanel({ initial }: { initial: SystemSecurityData }
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </section>
+    </div>
   )
 }

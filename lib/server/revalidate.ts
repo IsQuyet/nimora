@@ -84,12 +84,12 @@ export function revalidateCommentWebhookMutation() {
 }
 
 export function revalidateUserControlMutation() {
-  safeRevalidatePath(routes.admin.settingsSite)
+  safeRevalidatePath(routes.admin.settingsSystem)
   safeRevalidatePath(routes.admin.comments)
 }
 
 export function revalidateSystemSecurityMutation() {
-  safeRevalidatePath(routes.admin.settingsSite)
+  safeRevalidatePath(routes.admin.settingsSystem)
   safeRevalidatePath(routes.admin.home)
 }
 
