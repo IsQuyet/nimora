@@ -23,3 +23,9 @@ export const getBlogPosts = cache(async () => {
   if (!isDatabaseConfigured()) return []
   return withDatabase(database => createPostStore(database).listPublishedPosts())
 })
+
+export const getBlogPostReadingFooter = cache(async (id: string) => {
+  await connection()
+  if (!isDatabaseConfigured()) return { connections: [], newer: null, older: null }
+  return withDatabase(database => createPostStore(database).getPublishedPostReadingFooter(id))
+})

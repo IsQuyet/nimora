@@ -87,6 +87,23 @@ export const postPublicationMedia = pgTable('post_publication_media', {
   }).onDelete('cascade'),
 ])
 
+// 记录每次公开发布快照中正文引用的站内文章 UUID 与首次出现次序。
+// target_post_id 刻意不设外键：避免批量导入互链文章受顺序约束，也避免撤稿/删文被引用关系阻塞；
+// 公开读取时统一 INNER JOIN post_published 动态收敛到当前真实已发布文章。
+export const postPublicationLinks = pgTable('post_publication_links', {
+  postId: text('post_id').notNull(),
+  publicationId: integer('publication_id').notNull(),
+  targetPostId: text('target_post_id').notNull(),
+  position: integer('position').notNull(),
+}, table => [
+  primaryKey({ name: 'post_publication_links_pk', columns: [table.postId, table.publicationId, table.targetPostId] }),
+  index('post_publication_links_target_post_id_idx').on(table.targetPostId),
+  foreignKey({
+    columns: [table.postId, table.publicationId],
+    foreignColumns: [postPublications.postId, postPublications.id],
+  }).onDelete('cascade'),
+])
+
 export const postPublished = pgTable('post_published', {
   postId: text('post_id').primaryKey().references(() => posts.id, { onDelete: 'cascade' }),
   publicationId: integer('publication_id').notNull(),

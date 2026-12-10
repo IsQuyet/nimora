@@ -22,6 +22,7 @@ const store = {
   importDraft: vi.fn<PostStore['importDraft']>(),
   getDraft: vi.fn<PostStore['getDraft']>(),
   getPublishedPost,
+  getPublishedPostReadingFooter: vi.fn<PostStore['getPublishedPostReadingFooter']>(),
   getRevision: vi.fn<PostStore['getRevision']>(),
   getRevisionHistory: vi.fn<PostStore['getRevisionHistory']>(),
   listRevisions: vi.fn<PostStore['listRevisions']>(),

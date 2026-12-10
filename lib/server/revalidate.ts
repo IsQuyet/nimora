@@ -39,6 +39,8 @@ export function revalidatePostMutation(options: {
     safeRevalidatePath(routes.home)
     safeRevalidatePath(routes.blog)
     safeRevalidatePath(routes.post(options.postId))
+    // 文章发布/改链/撤稿/删文会影响其他已发布文章的反向站内关联与相邻翻页导航。
+    safeRevalidatePath('/blog/[id]', 'page')
     safeRevalidatePath(routes.search)
     safeRevalidatePath(routes.admin.settingsSite)
     safeRevalidatePath(routes.admin.comments)

@@ -8,6 +8,9 @@ function route<T extends string>(path: Route<T>) {
 // 正文里引用站内图片的地址以它开头，发布时据此识别媒体引用。
 export const MEDIA_PATH_PREFIX = '/media/'
 
+// 正文里引用站内文章的地址以它开头，发布时据此识别站内文章关联。
+export const BLOG_PATH_PREFIX = '/blog/'
+
 // 修订历史页上，选中修订的详情所在的页内锚点。
 export const REVISION_DETAILS_ANCHOR = 'revision'
 
@@ -30,7 +33,7 @@ function searchParamsQuery(query: string, scope: 'all' | 'posts' | 'gallery') {
 export const routes = {
   home: route('/'),
   blog: route('/blog'),
-  post: (id: string) => route(`/blog/${id}`),
+  post: (id: string) => route(`${BLOG_PATH_PREFIX}${id}`),
   gallery: route('/gallery'),
   galleryItem: (id: string) => route(`/gallery/${id}`),
   search: route('/search'),

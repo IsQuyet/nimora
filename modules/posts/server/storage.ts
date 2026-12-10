@@ -3,7 +3,16 @@ import type { AppDatabase } from '@/lib/server/database'
 import { samePostContent, type DraftPost, type PostContentInput, type PostRevision, type PublishedPost } from '../model'
 import { extractMediaReferences } from '@/modules/media/server/references'
 import { mediaAssets } from '@/modules/media/server/schema'
-import { postPublicationMedia, postDrafts, postPublications, postPublished, postRevisions, posts } from './schema'
+import { extractPostLinkIds } from './links'
+import {
+  postPublicationLinks,
+  postPublicationMedia,
+  postDrafts,
+  postPublications,
+  postPublished,
+  postRevisions,
+  posts,
+} from './schema'
 
 export type PostDatabase = Pick<AppDatabase, 'select' | 'insert' | 'update'>
 type PostTransaction = Parameters<Parameters<AppDatabase['transaction']>[0]>[0]
@@ -125,6 +134,7 @@ export async function isMediaPublished(database: PostDatabase, mediaId: string) 
 
 export async function writePublication(database: PostTransaction, draft: DraftPost): Promise<PublishedPost> {
   const mediaIds = await publicationMediaIds(database, draft.body, draft.coverImage)
+  const linkIds = extractPostLinkIds(draft.body, draft.id)
   const current = await getPublishedPost(database, draft.id)
   let published: PublishedPost
   if (current?.revisionId === draft.revisionId) {
@@ -143,6 +153,16 @@ export async function writePublication(database: PostTransaction, draft: DraftPo
   if (mediaIds.length > 0) {
     await database.insert(postPublicationMedia)
       .values(mediaIds.map(mediaId => ({ postId: draft.id, publicationId: published.publicationId, mediaId })))
+      .onConflictDoNothing()
+  }
+  if (linkIds.length > 0) {
+    await database.insert(postPublicationLinks)
+      .values(linkIds.map((targetPostId, position) => ({
+        postId: draft.id,
+        publicationId: published.publicationId,
+        targetPostId,
+        position,
+      })))
       .onConflictDoNothing()
   }
   return published

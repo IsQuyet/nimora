@@ -106,6 +106,20 @@ export type PublishedPostSummary = Pick<
   'id' | 'title' | 'description' | 'publishedAt' | 'category' | 'tags' | 'coverImage'
 >
 
+export type PostLinkRelation = 'mutual' | 'outgoing' | 'incoming'
+
+export type PublishedPostReference = Pick<PublishedPostSummary, 'id' | 'title' | 'publishedAt'>
+
+export type PublishedPostConnection = PublishedPostReference & {
+  relation: PostLinkRelation
+}
+
+export type PublishedPostReadingFooter = {
+  connections: PublishedPostConnection[]
+  newer: PublishedPostReference | null
+  older: PublishedPostReference | null
+}
+
 export const postStatusSchema = z.enum(['draft', 'published', 'modified'])
 
 export type PostSummary = Pick<

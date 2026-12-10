@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gt, ilike, inArray, lt, ne, or, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import type { AppDatabase } from '@/lib/server/database'
 import {
@@ -17,12 +17,15 @@ import type {
   PostPublication,
   PostRevision,
   PublishedPost,
+  PublishedPostConnection,
+  PublishedPostReadingFooter,
   PublishedPostSummary,
   PostSummary,
 } from '../model'
 import {
   postDrafts,
   postMermaidSvgs,
+  postPublicationLinks,
   postPublications,
   postPublished,
   postRevisions,
@@ -37,6 +40,7 @@ export type PostStore = {
   importDraft(input: ImportPostSeedInput): Promise<DraftPost>
   getDraft(id: string): Promise<DraftPost | null>
   getPublishedPost(id: string): Promise<PublishedPost | null>
+  getPublishedPostReadingFooter(id: string): Promise<PublishedPostReadingFooter>
   getRevision(id: string, revisionId: number): Promise<PostRevision | null>
   getRevisionHistory(id: string, query?: RevisionHistoryQuery): Promise<PostRevisionHistory | null>
   listRevisions(id: string): Promise<PostRevision[]>
@@ -201,6 +205,121 @@ export function createPostStore(database: AppDatabase): PostStore {
       .orderBy(desc(effectivePublishedAt), asc(posts.id))
   }
 
+  async function getPublishedPostReadingFooter(id: string): Promise<PublishedPostReadingFooter> {
+    const parsed = postIdSchema.safeParse(id)
+    if (!parsed.success) {
+      return { connections: [], newer: null, older: null }
+    }
+    const postId = parsed.data
+    const effectivePublishedAt = sql<string>`coalesce(${postRevisions.customPublishedAt}, ${postPublications.publishedAt})`
+
+    const [current] = await database
+      .select({
+        publicationId: postPublished.publicationId,
+        publishedAt: effectivePublishedAt,
+      })
+      .from(postPublished)
+      .innerJoin(postPublications, eq(postPublications.id, postPublished.publicationId))
+      .innerJoin(postRevisions, eq(postRevisions.id, postPublications.revisionId))
+      .where(eq(postPublished.postId, postId))
+      .limit(1)
+
+    if (!current) {
+      return { connections: [], newer: null, older: null }
+    }
+
+    // 顺序查询以兼容嵌入式 PGlite 单连接；所有查询均严格 INNER JOIN post_published 隔离草稿与已撤稿文章。
+    const outgoingRows = await database
+      .select({
+        id: postPublished.postId,
+        title: postRevisions.title,
+        publishedAt: effectivePublishedAt,
+      })
+      .from(postPublicationLinks)
+      .innerJoin(postPublished, eq(postPublished.postId, postPublicationLinks.targetPostId))
+      .innerJoin(postPublications, eq(postPublications.id, postPublished.publicationId))
+      .innerJoin(postRevisions, eq(postRevisions.id, postPublications.revisionId))
+      .where(and(
+        eq(postPublicationLinks.postId, postId),
+        eq(postPublicationLinks.publicationId, current.publicationId),
+        ne(postPublicationLinks.targetPostId, postId),
+      ))
+      .orderBy(asc(postPublicationLinks.position))
+
+    const incomingRows = await database
+      .select({
+        id: postPublished.postId,
+        title: postRevisions.title,
+        publishedAt: effectivePublishedAt,
+      })
+      .from(postPublicationLinks)
+      .innerJoin(postPublished, and(
+        eq(postPublished.postId, postPublicationLinks.postId),
+        eq(postPublished.publicationId, postPublicationLinks.publicationId),
+      ))
+      .innerJoin(postPublications, eq(postPublications.id, postPublished.publicationId))
+      .innerJoin(postRevisions, eq(postRevisions.id, postPublications.revisionId))
+      .where(and(
+        eq(postPublicationLinks.targetPostId, postId),
+        ne(postPublicationLinks.postId, postId),
+      ))
+      .orderBy(desc(effectivePublishedAt), asc(postPublished.postId))
+
+    const incomingIdSet = new Set(incomingRows.map(row => row.id))
+    const outgoingIdSet = new Set(outgoingRows.map(row => row.id))
+
+    const mutual: PublishedPostConnection[] = []
+    const outgoing: PublishedPostConnection[] = []
+    for (const row of outgoingRows) {
+      if (incomingIdSet.has(row.id)) {
+        mutual.push({ ...row, relation: 'mutual' })
+      } else {
+        outgoing.push({ ...row, relation: 'outgoing' })
+      }
+    }
+    const incoming: PublishedPostConnection[] = incomingRows
+      .filter(row => !outgoingIdSet.has(row.id))
+      .map(row => ({ ...row, relation: 'incoming' }))
+
+    const [newer] = await database
+      .select({
+        id: postPublished.postId,
+        title: postRevisions.title,
+        publishedAt: effectivePublishedAt,
+      })
+      .from(postPublished)
+      .innerJoin(postPublications, eq(postPublications.id, postPublished.publicationId))
+      .innerJoin(postRevisions, eq(postRevisions.id, postPublications.revisionId))
+      .where(or(
+        gt(effectivePublishedAt, current.publishedAt),
+        and(eq(effectivePublishedAt, current.publishedAt), lt(postPublished.postId, postId)),
+      ))
+      .orderBy(asc(effectivePublishedAt), desc(postPublished.postId))
+      .limit(1)
+
+    const [older] = await database
+      .select({
+        id: postPublished.postId,
+        title: postRevisions.title,
+        publishedAt: effectivePublishedAt,
+      })
+      .from(postPublished)
+      .innerJoin(postPublications, eq(postPublications.id, postPublished.publicationId))
+      .innerJoin(postRevisions, eq(postRevisions.id, postPublications.revisionId))
+      .where(or(
+        lt(effectivePublishedAt, current.publishedAt),
+        and(eq(effectivePublishedAt, current.publishedAt), gt(postPublished.postId, postId)),
+      ))
+      .orderBy(desc(effectivePublishedAt), asc(postPublished.postId))
+      .limit(1)
+
+    return {
+      connections: [...mutual, ...outgoing, ...incoming],
+      newer: newer ?? null,
+      older: older ?? null,
+    }
+  }
+
   async function unpublishPost(id: string): Promise<'unpublished' | 'not_published' | 'missing'> {
     const parsedId = postIdSchema.parse(id)
     return database.transaction(async transaction => {
@@ -236,6 +355,7 @@ export function createPostStore(database: AppDatabase): PostStore {
     importDraft,
     getDraft: id => getDraft(database, id),
     getPublishedPost: id => getPublishedPost(database, id),
+    getPublishedPostReadingFooter,
     getRevision,
     getRevisionHistory,
     listRevisions: id => database.select().from(postRevisions).where(eq(postRevisions.postId, id))
