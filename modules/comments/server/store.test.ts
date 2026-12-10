@@ -6,7 +6,17 @@ import { account, user } from '@/modules/auth/server/schema'
 import { createUserControlStore } from '@/modules/auth/server/users'
 import { createWritingStore } from '@/modules/posts/server/writing-store'
 import { startSharedTestDatabase, type SharedTestDatabase } from '@/test/pglite-db'
+import {
+  dispatchPendingCommentWebhook,
+  getCommentWebhookSettingsView,
+  saveCommentWebhookSettings,
+  testCommentWebhook,
+} from './credentials-webhook'
 import { createCommentStore } from './store'
+
+vi.mock('server-only', () => ({}))
+
+const TEST_WEBHOOK_SECRET = 'test-webhook-master-secret-32-bytes-minimum'
 
 let shared: SharedTestDatabase
 let db: ManagedDatabase
@@ -228,5 +238,63 @@ describe('原生纯文本评论仓储（modules/comments/server/store.ts）', ()
       postTitle: 'Commentable Post',
       authorStatus: 'blocked',
     })
+  })
+
+  it('新评论可选 Webhook 通知支持加密落库、脱敏展示、探活并拒绝空 URL 启用', async () => {
+    const initial = await getCommentWebhookSettingsView(db)
+    expect(initial.enabled).toBe(false)
+    expect(initial.hasWebhookUrl).toBe(false)
+
+    await expect(
+      saveCommentWebhookSettings(db, { enabled: true }, TEST_WEBHOOK_SECRET),
+    ).rejects.toThrow()
+
+    const fetchMock = vi.fn()
+    const skipped = await dispatchPendingCommentWebhook(
+      db,
+      {
+        commentId: 'c1',
+        postId: 'p1',
+        authorName: 'Alice',
+        body: 'Hello world',
+        createdAt: '2026-12-02T00:00:00.000Z',
+      },
+      { fetchImpl: fetchMock as unknown as typeof fetch, masterSecret: TEST_WEBHOOK_SECRET },
+    )
+    expect(skipped).toBe(false)
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    const saved = await saveCommentWebhookSettings(
+      db,
+      { enabled: true, webhookUrl: 'https://hooks.example.com/secret-token-9876' },
+      TEST_WEBHOOK_SECRET,
+    )
+    expect(saved.enabled).toBe(true)
+    expect(saved.hasWebhookUrl).toBe(true)
+    expect(saved.webhookUrlMask).toContain('https://hooks.example.com')
+    expect(saved.webhookUrlMask).not.toContain('secret-token')
+
+    fetchMock.mockResolvedValue({ ok: true, status: 200 })
+    const sent = await dispatchPendingCommentWebhook(
+      db,
+      {
+        commentId: 'c2',
+        postId: 'p1',
+        authorName: 'Bob',
+        body: 'Pending review comment body',
+        createdAt: '2026-12-02T00:01:00.000Z',
+      },
+      { fetchImpl: fetchMock as unknown as typeof fetch, masterSecret: TEST_WEBHOOK_SECRET },
+    )
+    expect(sent).toBe(true)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock.mock.calls[0][0]).toBe('https://hooks.example.com/secret-token-9876')
+
+    const ping = await testCommentWebhook(
+      db,
+      {},
+      { fetchImpl: fetchMock as unknown as typeof fetch, masterSecret: TEST_WEBHOOK_SECRET },
+    )
+    expect(ping.ok).toBe(true)
   })
 })

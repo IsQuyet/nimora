@@ -2,16 +2,13 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { once } from 'node:events'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
-import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { PGlite } from '@electric-sql/pglite'
-import { PGLiteSocketServer } from '@electric-sql/pglite-socket'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { initializeDatabase, openDatabase, type ManagedDatabase } from '@/lib/server/database'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { type ManagedDatabase } from '@/lib/server/database'
+import { startSharedTestDatabase, type SharedTestDatabase } from '@/test/pglite-db'
 import { parseMarkdownFile, serializeMarkdownFile } from './file-format'
 import { decodeMarkdownBytes, exportPostMarkdown, importPostMarkdown } from './file-exchange'
 import { createPostStore, type PostStore } from './store'
@@ -31,22 +28,11 @@ const content = {
   ...emptyMeta,
 }
 const noIdSource = '---\ntitle: No identity\n---\n# New draft\r\n'
+let shared: SharedTestDatabase
 let directory: string
 let databaseUrl: string
-let pglite: PGlite
-let pgServer: PGLiteSocketServer
 let database: ManagedDatabase
 let store: PostStore
-
-async function freePort() {
-  const listener = createServer()
-  listener.listen(0, '127.0.0.1')
-  await once(listener, 'listening')
-  const address = listener.address()
-  assert.ok(address && typeof address !== 'string')
-  await new Promise<void>((resolve, reject) => listener.close(error => (error ? reject(error) : resolve())))
-  return address.port
-}
 
 function parse(source: string) {
   const result = parseMarkdownFile(source)
@@ -102,23 +88,25 @@ function runCli(
   })
 }
 
+beforeAll(async () => {
+  shared = await startSharedTestDatabase()
+  databaseUrl = shared.url
+})
+
 beforeEach(async () => {
   directory = mkdtempSync(join(tmpdir(), 'nim-post-files-'))
-  const port = await freePort()
-  pglite = new PGlite()
-  pgServer = new PGLiteSocketServer({ db: pglite, port, host: '127.0.0.1', maxConnections: 10 })
-  await pgServer.start()
-  databaseUrl = `postgres://postgres:postgres@127.0.0.1:${port}/postgres`
-  await initializeDatabase(databaseUrl)
-  database = await openDatabase(databaseUrl)
+  await shared.reset()
+  database = await shared.open()
   store = createPostStore(database)
 })
 
 afterEach(async () => {
   await database?.close()
-  await pgServer?.stop()
-  await pglite?.close()
   if (directory) rmSync(directory, { recursive: true, force: true })
+})
+
+afterAll(async () => {
+  await shared?.close()
 })
 
 describe('Markdown 文件与真实文章存储', () => {
@@ -263,19 +251,22 @@ describe('Markdown 文件与真实文章存储', () => {
 })
 
 describe('文件 CLI 与隔离数据库', () => {
-  it.each([
-    ['import'],
-    ['import', 'file.md', '--published'],
-    ['import', 'file.md', '--overwrite'],
-    ['export', 'not-a-uuid', 'output.md'],
-    ['export', randomUUID(), 'output.md', '--unknown'],
-  ])('命令参数错误在打开数据库前失败：%j', async (...args) => {
-    const missingDatabase = join(directory, 'not-created-pgdata')
-    const result = await runCli(args, { databasePath: missingDatabase })
-    expect(result.code).not.toBe(0)
-    expect(result.stdout).toBe('')
-    expect(result.stderr).not.toMatch(/Cannot open database|unable to open database|Database is not initialized/i)
-    expect(existsSync(missingDatabase)).toBe(false)
+  it('命令参数错误在打开数据库前失败，不创建或污染数据库', async () => {
+    const invalidArgSets = [
+      ['import'],
+      ['import', 'file.md', '--published'],
+      ['import', 'file.md', '--overwrite'],
+      ['export', 'not-a-uuid', 'output.md'],
+      ['export', randomUUID(), 'output.md', '--unknown'],
+    ]
+    await Promise.all(invalidArgSets.map(async (args, index) => {
+      const missingDatabase = join(directory, `not-created-pgdata-${index}`)
+      const result = await runCli(args, { databasePath: missingDatabase })
+      expect(result.code).not.toBe(0)
+      expect(result.stdout).toBe('')
+      expect(result.stderr).not.toMatch(/Cannot open database|unable to open database|Database is not initialized/i)
+      expect(existsSync(missingDatabase)).toBe(false)
+    }))
     expect((await snapshot()).posts).toEqual([])
   }, 15_000)
 

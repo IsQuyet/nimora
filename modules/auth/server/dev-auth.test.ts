@@ -1,27 +1,14 @@
 // @vitest-environment node
 import assert from 'node:assert/strict'
-import { once } from 'node:events'
 import { mkdtempSync, rmSync } from 'node:fs'
-import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { PGlite } from '@electric-sql/pglite'
-import { PGLiteSocketServer } from '@electric-sql/pglite-socket'
 import { NextRequest } from 'next/server'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { closeDatabaseConnections, initializeDatabase } from '@/lib/server/database'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { closeDatabaseConnections } from '@/lib/server/database'
+import { startSharedTestDatabase, type SharedTestDatabase } from '@/test/pglite-db'
 import { proxy } from '@/proxy'
 import { initializeAuthSecret } from './master-secret'
-
-async function freePort() {
-  const listener = createServer()
-  listener.listen(0, '127.0.0.1')
-  await once(listener, 'listening')
-  const address = listener.address()
-  assert.ok(address && typeof address !== 'string')
-  await new Promise<void>((resolve, reject) => listener.close(error => (error ? reject(error) : resolve())))
-  return address.port
-}
 
 const nextMocks = vi.hoisted(() => ({ requestHeaders: new Headers() }))
 vi.mock('server-only', () => ({}))
@@ -31,22 +18,21 @@ vi.mock('next/server', async importOriginal => ({
 }))
 vi.mock('next/headers', () => ({ headers: async () => nextMocks.requestHeaders }))
 
+let shared: SharedTestDatabase
 let directory: string
-let pglite: PGlite
-let pgServer: PGLiteSocketServer
 let databaseUrl: string
+
+beforeAll(async () => {
+  shared = await startSharedTestDatabase()
+  databaseUrl = shared.url
+}, 30_000)
 
 beforeEach(async () => {
   vi.resetModules()
   vi.unstubAllEnvs()
   nextMocks.requestHeaders = new Headers()
   directory = mkdtempSync(join(tmpdir(), 'nim-dev-auth-test-'))
-  pglite = new PGlite(join(directory, 'pgdata'))
-  await pglite.waitReady
-  const port = await freePort()
-  pgServer = new PGLiteSocketServer({ db: pglite, host: '127.0.0.1', port })
-  await pgServer.start()
-  databaseUrl = `postgresql://postgres@127.0.0.1:${port}/postgres`
+  await shared.reset()
 
   vi.stubEnv('DATA_DIR', directory)
   vi.stubEnv('DATABASE_URL', databaseUrl)
@@ -57,19 +43,21 @@ beforeEach(async () => {
   vi.stubEnv('ADMIN_GITHUB_ID', '')
   vi.stubEnv('AUTH_SECRET', '')
 
-  await initializeDatabase(databaseUrl)
   initializeAuthSecret()
-}, 30_000)
+})
 
 afterEach(async () => {
   const devAuth = await import('./dev-auth')
   devAuth.resetDevLoginChallengeForTest()
   await closeDatabaseConnections()
-  await pgServer.stop()
-  await pglite.close()
+  await (await import('@/lib/server/database')).closeDatabaseConnections()
   rmSync(directory, { recursive: true, force: true })
   vi.unstubAllEnvs()
   vi.restoreAllMocks()
+})
+
+afterAll(async () => {
+  await shared?.close()
 })
 
 describe('开发态终端一次性口令登录（Proof of Terminal）', () => {

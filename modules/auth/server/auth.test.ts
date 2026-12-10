@@ -1,31 +1,17 @@
 // @vitest-environment node
-import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
-import { once } from 'node:events'
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
-import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { PGlite } from '@electric-sql/pglite'
-import { PGLiteSocketServer } from '@electric-sql/pglite-socket'
 import { eq, sql, type SQL } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getAuthSecret, initializeAuthSecret, stageRotatedAuthSecretFile } from './master-secret'
 import { getAuthSecretPath } from '@/lib/server/data-paths'
 import { closeDatabaseConnections, initializeDatabase, openDatabase, type AppDatabase, type ManagedDatabase } from '@/lib/server/database'
+import { startSharedTestDatabase, type SharedTestDatabase } from '@/test/pglite-db'
 import { session as sessions } from './schema'
 import { createWritingStore } from '@/modules/posts/server/writing-store'
 import { createTestDraft } from '@/test/post-commands'
-
-async function freePort() {
-  const listener = createServer()
-  listener.listen(0, '127.0.0.1')
-  await once(listener, 'listening')
-  const address = listener.address()
-  assert.ok(address && typeof address !== 'string')
-  await new Promise<void>((resolve, reject) => listener.close(error => (error ? reject(error) : resolve())))
-  return address.port
-}
 
 async function queryRows<T = Record<string, unknown>>(db: AppDatabase, statement: SQL): Promise<T[]> {
   return ((await db.execute(statement)) as { rows: T[] }).rows
@@ -44,9 +30,8 @@ const environment = {
   ADMIN_GITHUB_ID: '1234',
 }
 
+let shared: SharedTestDatabase
 let directory: string
-let pglite: PGlite
-let pgServer: PGLiteSocketServer
 let databaseUrl: string
 let app: typeof import('./auth')
 let route: typeof import('@/app/api/auth/[...all]/route')
@@ -115,19 +100,19 @@ async function finishSignIn(authorization: URL) {
   return request(`/callback/github?code=test-code&state=${encodeURIComponent(state)}`)
 }
 
+beforeAll(async () => {
+  shared = await startSharedTestDatabase()
+  databaseUrl = shared.url
+})
+
 beforeEach(async () => {
   scenario += 1
   vi.resetModules()
   directory = mkdtempSync(join(tmpdir(), 'nim-auth-'))
-  const port = await freePort()
-  pglite = new PGlite()
-  pgServer = new PGLiteSocketServer({ db: pglite, port, host: '127.0.0.1', maxConnections: 10 })
-  await pgServer.start()
-  databaseUrl = `postgres://postgres:postgres@127.0.0.1:${port}/postgres`
+  await shared.reset()
   vi.stubEnv('DATABASE_URL', databaseUrl)
   vi.stubEnv('DATA_DIR', directory)
   for (const [name, value] of Object.entries(environment)) vi.stubEnv(name, value)
-  await initializeDatabase(databaseUrl)
   initializeAuthSecret()
   cookies = new Map()
   next.requestHeaders = new Headers()
@@ -173,11 +158,13 @@ afterEach(async () => {
   await database?.close()
   await closeDatabaseConnections()
   await (await import('@/lib/server/database')).closeDatabaseConnections()
-  await pgServer?.stop()
-  await pglite?.close()
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
   if (directory) rmSync(directory, { recursive: true, force: true })
+})
+
+afterAll(async () => {
+  await shared?.close()
 })
 
 describe('管理员认证与数据库会话', () => {

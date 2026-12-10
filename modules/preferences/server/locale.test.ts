@@ -4,6 +4,7 @@ import { closeDatabaseConnections, openDatabase } from '@/lib/server/database'
 import { startSharedTestDatabase, type SharedTestDatabase } from '@/test/pglite-db'
 import { getRequestLocale, getRequestLocaleContext } from './locale'
 import { sitePreferences } from './schema'
+import { createSitePreferencesStore } from './store'
 
 const mockCookies = vi.hoisted(() => vi.fn())
 const mockHeaders = vi.hoisted(() => vi.fn())
@@ -88,5 +89,42 @@ describe('服务端请求语言解析（与站点默认语言同步）', () => {
 
     expect(await getRequestLocale()).toBe('en')
     expect(await getRequestLocaleContext()).toEqual({ locale: 'en', preference: 'en' })
+  })
+
+  it('空库返回默认偏好值，保存与覆盖读写强类型偏好列', async () => {
+    const db = await openDatabase(filename)
+    try {
+      const store = createSitePreferencesStore(db)
+      expect(await store.getPreferences()).toEqual({
+        defaultLocale: 'auto',
+        editorDiffGutter: true,
+        accent: { mode: 'neutral' },
+      })
+
+      const saved = await store.savePreferences({
+        defaultLocale: 'zh',
+        editorDiffGutter: false,
+        accent: { mode: 'hue', hue: 205 },
+      })
+      expect(saved).toEqual({
+        defaultLocale: 'zh',
+        editorDiffGutter: false,
+        accent: { mode: 'hue', hue: 205 },
+      })
+      expect(await store.getPreferences()).toEqual(saved)
+
+      await store.savePreferences({
+        defaultLocale: 'en',
+        editorDiffGutter: true,
+        accent: { mode: 'neutral' },
+      })
+      expect(await store.getPreferences()).toEqual({
+        defaultLocale: 'en',
+        editorDiffGutter: true,
+        accent: { mode: 'neutral' },
+      })
+    } finally {
+      await db.close()
+    }
   })
 })

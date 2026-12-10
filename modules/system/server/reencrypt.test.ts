@@ -20,9 +20,15 @@ import {
   COMMENT_WEBHOOK_SECRET_CONTEXT,
   saveCommentWebhookSettings,
 } from '@/modules/comments/server/credentials-webhook'
+import { createGalleryStore } from '@/modules/gallery/server/store'
+import { createFileMediaStorage } from '@/modules/media/server/storage'
 import { mediaStorageSettings } from '@/modules/media/server/schema'
 import { resolveConfiguredS3Config, saveMediaStorageSettings } from '@/modules/media/server/credentials-storage'
+import { posts } from '@/modules/posts/server/schema'
+import { createPostStore } from '@/modules/posts/server/store'
+import { createSiteStore } from '@/modules/site/server/site-store'
 import { startSharedTestDatabase, type SharedTestDatabase } from '@/test/pglite-db'
+import { bootstrapDatabaseSeed } from './bootstrap-seed'
 import { reencryptAllStoredSecrets, rotateLocalAuthSecretFile } from './reencrypt'
 
 let shared: SharedTestDatabase
@@ -238,5 +244,49 @@ describe('AUTH_SECRET 密钥轮换与自托管文件原地热轮换（system/ree
         aad: buildCommentWebhookSecretAad('default'),
       }),
     ).toBe('https://hooks.example.com/ok')
+  })
+
+  it('空库一次性示例数据引导支持分阶段补种画廊且删除后不复活', async () => {
+    dataDir = mkdtempSync(join(tmpdir(), 'nim-bootstrap-seed-'))
+
+    const first = await bootstrapDatabaseSeed(db, {
+      canSeedGallery: false,
+    })
+    expect(first.coreSeeded).toBe(true)
+    expect(first.gallerySeeded).toBe(false)
+    expect(first.importedPosts).toBeGreaterThanOrEqual(2)
+
+    const postsBeforeDelete = await createPostStore(db).listPublishedPosts()
+    expect(postsBeforeDelete.length).toBeGreaterThanOrEqual(2)
+    const siteConfig = await createSiteStore(db).getConfig()
+    expect(siteConfig.projects.length).toBeGreaterThan(0)
+
+    // 管理员删掉其中一篇文章后，再次执行引导也不会复活。
+    await db.delete(posts).where(eq(posts.id, postsBeforeDelete[0].id))
+    const storage = createFileMediaStorage(join(dataDir, 'media'))
+    const second = await bootstrapDatabaseSeed(db, {
+      canSeedGallery: true,
+      storage,
+    })
+    expect(second.coreSeeded).toBe(false)
+    expect(second.gallerySeeded).toBe(true)
+    expect(second.importedGallery).toBeGreaterThanOrEqual(3)
+
+    const postsAfterSecond = await createPostStore(db).listPublishedPosts()
+    expect(postsAfterSecond).toHaveLength(postsBeforeDelete.length - 1)
+
+    // 管理员删除画廊条目后，再次执行也不会重新写入示例画廊。
+    const gallery = createGalleryStore(db)
+    const initialPhotos = await gallery.listPublished()
+    expect(initialPhotos.length).toBeGreaterThanOrEqual(3)
+    await gallery.remove(initialPhotos[0].id)
+
+    const third = await bootstrapDatabaseSeed(db, {
+      canSeedGallery: true,
+      storage,
+    })
+    expect(third.coreSeeded).toBe(false)
+    expect(third.gallerySeeded).toBe(false)
+    expect(await gallery.listPublished()).toHaveLength(initialPhotos.length - 1)
   })
 })

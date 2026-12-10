@@ -13,6 +13,7 @@ import { prepareMediaUpload } from '@/modules/media/server/upload'
 import { createWritingStore } from '@/modules/posts/server/writing-store'
 import { createTestImage } from '@/test/media-fixtures'
 import { createTestDraft, publishTestDraft } from '@/test/post-commands'
+import { parseSiteConfigBundle, serializeSiteConfigBundle } from '../site-model'
 import { createHomeStore } from './home-store'
 import { createSiteStore } from './site-store'
 
@@ -166,5 +167,47 @@ describe('首页独立策展存储', () => {
     const adminState = await home.getAdminHomepage()
     const adminGallerySection = adminState.sections.find(section => section.sectionKey === 'gallery')
     expect(adminGallerySection?.items.find(item => item.itemId === photo1.id)?.available).toBe(false)
+  })
+
+  it('站点配置空库返回中立默认值，保存与 JSON 导出导入后完整读写并保持条目顺序', async () => {
+    const store = createSiteStore(database)
+    const initial = await store.getConfig()
+    expect(initial.site.name).toBe('Nimora')
+    expect(initial.projects).toEqual([])
+    expect(initial.workExperience).toEqual([])
+
+    await store.saveConfig({
+      site: {
+        name: 'Quyet Studio',
+        description: 'Notes and software.',
+      },
+      profile: {
+        name: 'Quyet',
+        role: 'Engineer',
+        description: 'Building calm tools.',
+        email: 'hi@example.com',
+        socialLinks: [{ label: 'GitHub', link: 'https://github.com/IsQuyet/nimora' }],
+      },
+      projects: [
+        { id: 'proj-b', name: 'Beta', description: 'Second', link: '/blog', video: '' },
+        { id: 'proj-a', name: 'Alpha', description: 'First', link: 'https://example.com', video: '' },
+      ],
+      workExperience: [
+        { id: 'exp-1', company: 'Lab', title: 'Builder', start: '2024', end: 'Present', link: 'https://example.com' },
+      ],
+    })
+
+    const saved = await store.getConfig()
+    expect(saved.site.name).toBe('Quyet Studio')
+    expect(saved.profile.socialLinks).toHaveLength(1)
+    expect(saved.projects.map(item => item.id)).toEqual(['proj-b', 'proj-a'])
+    expect(saved.workExperience.map(item => item.id)).toEqual(['exp-1'])
+
+    const exported = serializeSiteConfigBundle(saved)
+    const reparsed = parseSiteConfigBundle(exported)
+    expect(reparsed.status).toBe('success')
+    if (reparsed.status === 'success') {
+      expect(reparsed.value).toEqual(saved)
+    }
   })
 })

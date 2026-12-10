@@ -1,36 +1,22 @@
 // @vitest-environment node
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { once } from 'node:events'
-import { createServer } from 'node:net'
-import { PGlite } from '@electric-sql/pglite'
-import { PGLiteSocketServer } from '@electric-sql/pglite-socket'
 import { asc, sql } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { initializeDatabase, openDatabase, type AppDatabase, type ManagedDatabase } from '@/lib/server/database'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { openDatabase, type AppDatabase, type ManagedDatabase } from '@/lib/server/database'
+import { startSharedTestDatabase, type SharedTestDatabase } from '@/test/pglite-db'
 import { createPostStore } from './store'
 import { createWritingStore } from './writing-store'
 import { postDrafts, postPublications, postPublished, postRevisions, posts, postWriteReceipts } from './schema'
 import type { DraftPost } from '../model'
 import { operationIdentitySchema, writingCommandSchema, type WritingCommandInput, type WritingResult, type WritingStore } from '../writing'
 
-let pglite: PGlite
-let pgServer: PGLiteSocketServer
+let shared: SharedTestDatabase
 let databaseUrl: string
 let database: ManagedDatabase
 let writer: WritingStore
 const emptyMeta = { category: '', tags: [] as string[], coverImage: '', customPublishedAt: null }
 const content = { title: 'Title', description: '', body: '原文\r\n', ...emptyMeta }
-
-async function freePort() {
-  const listener = createServer()
-  listener.listen(0, '127.0.0.1')
-  await once(listener, 'listening')
-  const address = listener.address()
-  assert.ok(address && typeof address !== 'string')
-  await new Promise<void>((resolve, reject) => listener.close(error => (error ? reject(error) : resolve())))
-  return address.port
-}
 
 function command(current: DraftPost | null, input: Partial<WritingCommandInput> = {}): WritingCommandInput {
   return {
@@ -55,21 +41,23 @@ async function snapshot() {
   }
 }
 
+beforeAll(async () => {
+  shared = await startSharedTestDatabase()
+  databaseUrl = shared.url
+})
+
 beforeEach(async () => {
-  const port = await freePort()
-  pglite = new PGlite()
-  pgServer = new PGLiteSocketServer({ db: pglite, port, host: '127.0.0.1', maxConnections: 10 })
-  await pgServer.start()
-  databaseUrl = `postgres://postgres:postgres@127.0.0.1:${port}/postgres`
-  await initializeDatabase(databaseUrl)
-  database = await openDatabase(databaseUrl)
+  await shared.reset()
+  database = await shared.open()
   writer = createWritingStore(database)
 })
 
 afterEach(async () => {
   await database?.close()
-  await pgServer?.stop()
-  await pglite?.close()
+})
+
+afterAll(async () => {
+  await shared?.close()
 })
 
 describe('明确草稿写入与修订基线', () => {

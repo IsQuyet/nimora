@@ -1,9 +1,10 @@
 // @vitest-environment node
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { closeDatabaseConnections, type ManagedDatabase } from '@/lib/server/database'
+import { startSharedTestDatabase, type SharedTestDatabase } from '@/test/pglite-db'
+import { blockIp, isIpBlocked, listBlockedIps, unblockIp } from './ip-controls'
 import { account, user } from './schema'
 import { createUserControlStore } from './users'
-import { startSharedTestDatabase, type SharedTestDatabase } from '@/test/pglite-db'
 
 let shared: SharedTestDatabase
 let database: ManagedDatabase
@@ -48,7 +49,25 @@ async function seedUser(id: string, name: string, githubId: string) {
   })
 }
 
-describe('站点用户与封禁管理', () => {
+describe('站点用户封禁与 IP 黑名单存储', () => {
+  it('支持标准化 IPv4/IPv6 拉黑、查询与解封，并拒绝非法输入', async () => {
+    await expect(blockIp(database, 'unknown', 'bad')).rejects.toThrow('合法')
+    await expect(blockIp(database, 'not-an-ip!', 'bad')).rejects.toThrow('合法')
+
+    expect(await isIpBlocked(database, 'unknown')).toBe(false)
+    expect(await isIpBlocked(database, '203.0.113.42')).toBe(false)
+
+    await blockIp(database, ' 2001:DB8::1 ', 'Abuse')
+    expect(await isIpBlocked(database, '2001:db8::1')).toBe(true)
+
+    const list = await listBlockedIps(database)
+    expect(list).toHaveLength(1)
+    expect(list[0]).toMatchObject({ ip: '2001:db8::1', reason: 'Abuse' })
+
+    expect(await unblockIp(database, '2001:DB8::1')).toBe(true)
+    expect(await isIpBlocked(database, '2001:db8::1')).toBe(false)
+  })
+
   it('区分管理员与普通成员，支持拉黑和解封普通成员并禁止拉黑管理员', async () => {
     await seedUser('u-admin', 'Admin', '1234')
     await seedUser('u-member', 'Member', '5678')

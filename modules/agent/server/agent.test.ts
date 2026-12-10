@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { ModelMessage, ToolApprovalResponse } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
+import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   closeDatabaseConnections,
@@ -14,12 +15,14 @@ import { startSharedTestDatabase, type SharedTestDatabase } from '@/test/pglite-
 import { createFileMediaStorage, type MediaStorage } from '@/modules/media/server/storage'
 import { createMediaStore } from '@/modules/media/server/store'
 import { prepareMediaUpload } from '@/modules/media/server/upload'
+import { posts } from '@/modules/posts/server/schema'
 import { createPostStore } from '@/modules/posts/server/store'
 import { createWritingStore } from '@/modules/posts/server/writing-store'
 import { createTestImage } from '@/test/media-fixtures'
 import { createTestDraft, publishTestDraft, saveTestDraft } from '@/test/post-commands'
-import { MAX_TOOL_BODY_CHARS } from '../model'
+import { MAX_TOOL_BODY_CHARS, type AdminAgentUIMessage } from '../model'
 import { createAdminWritingAgent } from './agent'
+import { createAgentConversationStore } from './conversation-store'
 
 let shared: SharedTestDatabase
 let directory: string
@@ -514,5 +517,83 @@ describe('管理员写作助手 Agent', () => {
     const updated = await createPostStore(database).getDraft(draft.id)
     expect(updated?.title).toBe('Long Post (Live)')
     expect(updated?.body).toBe('Intro paragraph.\n\nUnsaved middle paragraph.\n\nPolished conclusion.')
+  })
+
+  it('会话持久化能保存消息、记录运行轨迹、推导标题并在关联文章删除后保留会话', async () => {
+    const writer = createWritingStore(database)
+    const draft = await createTestDraft(writer, {
+      title: 'Linked Post',
+      description: 'Desc',
+      body: 'Body',
+    })
+
+    const store = createAgentConversationStore(database)
+    const conversationId = randomUUID()
+    const messages: AdminAgentUIMessage[] = [
+      {
+        id: 'u-1',
+        role: 'user',
+        parts: [{ type: 'text', text: '帮我检查一下当前文章草稿结构并优化开头' }],
+      },
+      {
+        id: 'a-1',
+        role: 'assistant',
+        parts: [
+          {
+            type: 'tool-read_post_draft',
+            toolCallId: 'tc-1',
+            state: 'output-available',
+            input: { postId: draft.id },
+            output: {
+              found: true,
+              id: draft.id,
+              revisionId: 1,
+              title: 'Linked Post',
+              description: 'Desc',
+              body: 'Body',
+              truncated: false,
+              originalChars: 4,
+            },
+          },
+          {
+            type: 'text',
+            text: '我读完草稿了，建议开头更聚焦一点。',
+          },
+        ],
+      },
+    ]
+
+    const saved = await store.saveMessages({
+      conversationId,
+      postId: draft.id,
+      model: 'gpt-4.1-mini',
+      messages,
+    })
+    expect(saved.title).toBe('帮我检查一下当前文章草稿结构并优化开头')
+    expect(saved.messageCount).toBe(2)
+    expect(saved.postId).toBe(draft.id)
+
+    await store.recordRun({
+      conversationId,
+      model: 'gpt-4.1-mini',
+      stepCount: 2,
+      inputTokens: 120,
+      outputTokens: 45,
+      stoppedBy: 'model',
+    })
+
+    const loaded = await store.getConversation(conversationId)
+    expect(loaded?.messages).toEqual(messages)
+    expect(loaded?.runs).toHaveLength(1)
+    expect(loaded?.runs[0]).toMatchObject({ stepCount: 2, inputTokens: 120, outputTokens: 45 })
+
+    // 删除关联文章后，会话本身不被误删，postId 自动置空。
+    await database.delete(posts).where(eq(posts.id, draft.id))
+    const afterPostDelete = await store.getConversation(conversationId)
+    expect(afterPostDelete?.conversation.postId).toBeNull()
+
+    expect(await store.listConversations()).toHaveLength(1)
+    expect(await store.deleteConversation(conversationId)).toBe(true)
+    expect(await store.getConversation(conversationId)).toBeNull()
   })
 })
