@@ -137,6 +137,8 @@ export const enMessages = {
     postNavigationLabel: 'Adjacent posts',
     newerPost: 'Newer',
     olderPost: 'Older',
+    noNewerPost: 'Already the latest',
+    noOlderPost: 'Already the earliest',
   },
   gallery: {
     title: 'Gallery',
@@ -1341,6 +1343,8 @@ export type Messages = {
     postNavigationLabel: string
     newerPost: string
     olderPost: string
+    noNewerPost: string
+    noOlderPost: string
   }
   gallery: {
     title: string

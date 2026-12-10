@@ -137,6 +137,8 @@ export const zhMessages: Messages = {
     postNavigationLabel: '相邻文章导航',
     newerPost: '较新一篇',
     olderPost: '较早一篇',
+    noNewerPost: '已是最新一篇',
+    noOlderPost: '已是最早一篇',
   },
   gallery: {
     title: '画廊',

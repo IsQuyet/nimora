@@ -72,7 +72,7 @@ describe('PostReadingFooter', () => {
     expect(nav.textContent).toContain('更早的相邻篇')
   })
 
-  it('无站内关联时自动隐藏关联区块并正确渲染英文翻页标签', () => {
+  it('无站内关联时自动隐藏关联区块，并对称展示边界占位与英文翻页标签', () => {
     render(
       <PostReadingFooter
         locale="en"
@@ -90,8 +90,38 @@ describe('PostReadingFooter', () => {
 
     expect(screen.queryByRole('heading', { name: 'Connections' })).toBeNull()
     const nav = screen.getByRole('navigation', { name: 'Adjacent posts' })
+    expect(nav.textContent).toContain('Newer')
+    expect(nav.textContent).toContain('Already the latest')
     expect(nav.textContent).toContain('Older')
     expect(nav.textContent).toContain('Earlier Note')
-    expect(nav.textContent).not.toContain('Newer')
+    expect(screen.queryByRole('link', { name: /Newer/ })).toBeNull()
+    expect(screen.getByRole('link', { name: /Earlier Note/ }).getAttribute('href')).toBe(
+      '/blog/55555555-5555-4555-8555-555555555555',
+    )
+  })
+
+  it('缺少较早一篇时在右侧渲染不可点击的对称中文占位', () => {
+    render(
+      <PostReadingFooter
+        locale="zh"
+        footer={{
+          connections: [],
+          newer: {
+            id: '44444444-4444-4444-8444-444444444444',
+            title: '更新一篇',
+            publishedAt: '2026-01-05T00:00:00.000Z',
+          },
+          older: null,
+        }}
+      />,
+    )
+
+    const nav = screen.getByRole('navigation', { name: '相邻文章导航' })
+    expect(nav.textContent).toContain('较早一篇')
+    expect(nav.textContent).toContain('已是最早一篇')
+    expect(screen.queryByRole('link', { name: /较早一篇/ })).toBeNull()
+    expect(screen.getByRole('link', { name: /更新一篇/ }).getAttribute('href')).toBe(
+      '/blog/44444444-4444-4444-8444-444444444444',
+    )
   })
 })

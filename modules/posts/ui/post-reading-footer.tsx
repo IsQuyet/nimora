@@ -50,7 +50,8 @@ function RelationIndicator({
 /**
  * 文章阅读页文末双区块（纯服务端渲染、零客户端 JS）：
  * 1. 基于站内链接图谱自动生成的「站内关联」（相互提及 / 文中提及 / 提及本文，无关联时自动隐藏）；
- * 2. 与博客列表排序严格一致的「较新一篇 / 较早一篇」相邻翻页导航。
+ * 2. 与博客列表排序严格一致的「较新一篇 / 较早一篇」全端左右对称翻页导航（边界一侧展示淡雅占位）。
+ * 交互样式与首页 Recent writing、博客列表保持完全一致：纯中性文字 + 柔和 bg-accent 悬停底色。
  */
 export function PostReadingFooter({ footer, locale }: PostReadingFooterProps) {
   const { connections, newer, older } = footer
@@ -74,7 +75,7 @@ export function PostReadingFooter({ footer, locale }: PostReadingFooterProps) {
         >
           <h2
             id="post-connections-heading"
-            className="mb-3 text-xs font-medium tracking-wide text-muted-foreground"
+            className="mb-3 text-sm font-medium text-muted-foreground"
           >
             {messages.blog.connectionsTitle}
           </h2>
@@ -83,9 +84,9 @@ export function PostReadingFooter({ footer, locale }: PostReadingFooterProps) {
               <li key={connection.id}>
                 <Link
                   href={routes.post(connection.id)}
-                  className="group -mx-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 rounded-lg px-2 py-2.5 transition-colors hover:bg-accent/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  className="group -mx-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 rounded-xl px-3 py-2.5 outline-offset-2 outline-ring transition-colors duration-150 hover:bg-accent focus-visible:outline-2"
                 >
-                  <span className="min-w-0 text-sm font-medium text-foreground transition-colors group-hover:text-primary">
+                  <span className="min-w-0 text-sm font-medium text-foreground">
                     {connection.title}
                   </span>
                   <span className="flex shrink-0 items-center gap-2.5">
@@ -107,19 +108,19 @@ export function PostReadingFooter({ footer, locale }: PostReadingFooterProps) {
       {(newer || older) && (
         <nav
           aria-label={messages.blog.postNavigationLabel}
-          className="border-t border-border/60 pt-8"
+          className="border-t border-border/60 pt-6"
         >
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="-mx-3 grid grid-cols-2 gap-1 sm:gap-2">
             {newer ? (
               <Link
                 href={routes.post(newer.id)}
-                className="group flex flex-col items-start gap-1.5 rounded-xl border border-border/60 px-4 py-3.5 transition-colors hover:border-border hover:bg-accent/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="group flex min-w-0 flex-col items-start gap-1 rounded-xl px-3 py-3 outline-offset-2 outline-ring transition-colors duration-150 hover:bg-accent focus-visible:outline-2"
               >
-                <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <ArrowLeftIcon className="size-3.5 transition-transform group-hover:-translate-x-0.5" aria-hidden="true" />
+                <span className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors duration-150 group-hover:text-foreground">
+                  <ArrowLeftIcon className="size-3.5 shrink-0" aria-hidden="true" />
                   {messages.blog.newerPost}
                 </span>
-                <span className="line-clamp-2 text-sm font-medium text-foreground transition-colors group-hover:text-primary">
+                <span className="line-clamp-2 text-sm font-medium text-foreground">
                   {newer.title}
                 </span>
                 <time dateTime={newer.publishedAt} className="text-xs text-muted-foreground tabular-nums">
@@ -127,25 +128,45 @@ export function PostReadingFooter({ footer, locale }: PostReadingFooterProps) {
                 </time>
               </Link>
             ) : (
-              <div className="hidden sm:block" aria-hidden="true" />
+              <div
+                aria-disabled="true"
+                className="flex min-w-0 select-none flex-col items-start gap-1 rounded-xl px-3 py-3 text-muted-foreground/60"
+              >
+                <span className="inline-flex items-center gap-1 text-xs">
+                  <ArrowLeftIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                  {messages.blog.newerPost}
+                </span>
+                <span className="text-sm">{messages.blog.noNewerPost}</span>
+              </div>
             )}
 
-            {older && (
+            {older ? (
               <Link
                 href={routes.post(older.id)}
-                className="group flex flex-col items-start gap-1.5 rounded-xl border border-border/60 px-4 py-3.5 transition-colors hover:border-border hover:bg-accent/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:items-end sm:text-right"
+                className="group flex min-w-0 flex-col items-end gap-1 rounded-xl px-3 py-3 text-right outline-offset-2 outline-ring transition-colors duration-150 hover:bg-accent focus-visible:outline-2"
               >
-                <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                <span className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors duration-150 group-hover:text-foreground">
                   {messages.blog.olderPost}
-                  <ArrowRightIcon className="size-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                  <ArrowRightIcon className="size-3.5 shrink-0" aria-hidden="true" />
                 </span>
-                <span className="line-clamp-2 text-sm font-medium text-foreground transition-colors group-hover:text-primary">
+                <span className="line-clamp-2 text-sm font-medium text-foreground">
                   {older.title}
                 </span>
                 <time dateTime={older.publishedAt} className="text-xs text-muted-foreground tabular-nums">
                   {formatDate(older.publishedAt, locale)}
                 </time>
               </Link>
+            ) : (
+              <div
+                aria-disabled="true"
+                className="flex min-w-0 select-none flex-col items-end gap-1 rounded-xl px-3 py-3 text-right text-muted-foreground/60"
+              >
+                <span className="inline-flex items-center gap-1 text-xs">
+                  {messages.blog.olderPost}
+                  <ArrowRightIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                </span>
+                <span className="text-sm">{messages.blog.noOlderPost}</span>
+              </div>
             )}
           </div>
         </nav>
