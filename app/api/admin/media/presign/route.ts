@@ -8,7 +8,7 @@ import { withAdmin } from '@/modules/auth/server/admin'
 import { MAX_MEDIA_UPLOAD_BYTES, mediaIdSchema } from '@/modules/media/model'
 import { createPresignedS3PutUrl } from '@/modules/media/server/s3-storage'
 import { mediaAssets } from '@/modules/media/server/schema'
-import { resolveConfiguredS3Config } from '@/modules/media/server/storage-settings'
+import { resolveConfiguredS3Config } from '@/modules/media/server/storage'
 
 export const runtime = 'nodejs'
 

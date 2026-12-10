@@ -2,15 +2,17 @@
 
 import { z } from 'zod'
 import { getMessages } from '@/lib/i18n'
-import { getRequestLocale } from '@/modules/preferences/server/locale'
-import { withDatabase } from '@/lib/server/database'
+import { withDatabase, type AppDatabase } from '@/lib/server/database'
 import { revalidateCommentWebhookMutation } from '@/lib/server/revalidate'
+import { extractSafeErrorMessage, UserFacingError } from '@/lib/server/user-facing-error'
 import { withAdmin } from '@/modules/auth/server/admin'
+import { runAdminAction, type AdminActionError } from '@/modules/auth/server/admin-action'
+import { getRequestLocale } from '@/modules/preferences/server/locale'
 import {
   saveCommentWebhookSettings,
   testCommentWebhook,
   type CommentWebhookSettingsView,
-} from '../webhook'
+} from '../credentials-webhook'
 
 const saveWebhookSchema = z.object({
   enabled: z.boolean(),
@@ -24,47 +26,53 @@ const testWebhookSchema = z.object({
 
 export type SaveCommentWebhookResult =
   | { status: 'success'; settings: CommentWebhookSettingsView }
-  | { status: 'error'; message: string; signInRequired?: boolean }
+  | AdminActionError
+
+function withAdminWebhookDatabase<T>(operation: (database: AppDatabase) => Promise<T> | T) {
+  return withAdmin(() => withDatabase(operation))
+}
 
 export async function saveCommentWebhookSettingsAction(
   input: unknown,
 ): Promise<SaveCommentWebhookResult> {
   const t = getMessages(await getRequestLocale())
-  const authorized = await withAdmin(() => {
-    const parsed = saveWebhookSchema.safeParse(input)
-    if (!parsed.success) {
-      return { status: 'error' as const, message: parsed.error.issues[0]?.message ?? t.common.tryAgain }
-    }
-    return withDatabase(async database => {
+  return runAdminAction(
+    withAdminWebhookDatabase,
+    {
+      unauthorizedMessage: t.common.adminRequired,
+      errorLog: '[comments:webhook] Failed to save comment webhook settings:',
+      errorMessage: t.common.tryAgain,
+    },
+    async database => {
       try {
+        const parsed = saveWebhookSchema.safeParse(input)
+        if (!parsed.success) {
+          throw new UserFacingError(parsed.error.issues[0]?.message ?? t.common.operationFailed)
+        }
         const settings = await saveCommentWebhookSettings(database, parsed.data)
         revalidateCommentWebhookMutation()
         return { status: 'success' as const, settings }
       } catch (error) {
-        return {
-          status: 'error' as const,
-          message: error instanceof Error ? error.message : t.common.tryAgain,
+        const safeMessage = extractSafeErrorMessage(error)
+        if (safeMessage) {
+          return { status: 'error' as const, message: safeMessage }
         }
+        throw error
       }
-    })
-  })
-
-  if (!authorized.authorized) {
-    return { status: 'error', message: t.common.adminRequired, signInRequired: true }
-  }
-  return authorized.value
+    },
+  )
 }
 
 export async function testCommentWebhookAction(
   input: unknown,
 ): Promise<{ ok: boolean; message: string; signInRequired?: boolean }> {
   const t = getMessages(await getRequestLocale())
-  const authorized = await withAdmin(() => {
+  const authorized = await withAdminWebhookDatabase(database => {
     const parsed = testWebhookSchema.safeParse(input ?? {})
     if (!parsed.success) {
-      return { ok: false, message: parsed.error.issues[0]?.message ?? t.common.tryAgain }
+      return { ok: false, message: parsed.error.issues[0]?.message ?? t.common.operationFailed }
     }
-    return withDatabase(database => testCommentWebhook(database, parsed.data))
+    return testCommentWebhook(database, parsed.data)
   })
   if (!authorized.authorized) {
     return { ok: false, message: t.common.adminRequired, signInRequired: true }

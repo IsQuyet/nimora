@@ -7,7 +7,7 @@ import {
   resolveConfiguredS3Config,
   saveMediaStorageSettings,
   testMediaStorageConnection,
-} from './storage-settings'
+} from './credentials-storage'
 
 let shared: SharedTestDatabase
 let database: ManagedDatabase

@@ -17,7 +17,7 @@ import {
   type PublicCommentThread,
 } from '../../model'
 import { createCommentStore, type CreateCommentResult, type UpdateCommentResult } from '../store'
-import { dispatchPendingCommentWebhook } from '../webhook'
+import { dispatchPendingCommentWebhook } from '../credentials-webhook'
 
 export type CommentActionResult =
   | { status: 'success'; threads: PublicCommentThread[]; message?: string }

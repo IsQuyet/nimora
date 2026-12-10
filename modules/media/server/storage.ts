@@ -6,9 +6,13 @@ import { getMediaDirectory } from '@/lib/server/data-paths'
 import { isDatabaseConfigured, resolvePlatformEnvironment } from '@/lib/server/platform'
 import { mediaIdSchema, mediaImageFormats, mediaTypeSchema, type MediaAsset } from '../model'
 import { createS3MediaStorage } from './s3-storage'
-import { createConfiguredS3Storage } from './storage-settings'
+import {
+  createConfiguredS3Storage,
+  getMediaStorageSettingsView,
+  resolveConfiguredS3Config,
+} from './credentials-storage'
 
-export { createS3MediaStorage }
+export { createConfiguredS3Storage, createS3MediaStorage, getMediaStorageSettingsView, resolveConfiguredS3Config }
 
 type StoredMedia = Pick<MediaAsset, 'id' | 'mediaType' | 'sha256'>
 

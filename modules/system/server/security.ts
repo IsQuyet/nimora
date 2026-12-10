@@ -7,9 +7,8 @@ import { listModelConfigs, listProviders } from '@/modules/agent/server/provider
 import { withAdmin } from '@/modules/auth/server/admin'
 import { getAuthOptions, resetAuthInstance } from '@/modules/auth/server/auth'
 import { getAuthSecretSource, hasEncryptionSecret } from '@/modules/auth/server/master-secret'
-import { getCommentWebhookSettingsView } from '@/modules/comments/server/webhook'
-import { hasConfiguredMediaStorage } from '@/modules/media/server/storage'
-import { getMediaStorageSettingsView } from '@/modules/media/server/storage-settings'
+import { getCommentWebhookSettingsView } from '@/modules/comments/server/credentials-webhook'
+import { getMediaStorageSettingsView, hasConfiguredMediaStorage } from '@/modules/media/server/storage'
 import type { SystemSecurityData } from '../model'
 import { rotateLocalAuthSecretFile } from './reencrypt'
 

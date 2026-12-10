@@ -10,7 +10,7 @@ import {
   getCommentWebhookSettingsView,
   saveCommentWebhookSettings,
   testCommentWebhook,
-} from './webhook'
+} from './credentials-webhook'
 
 const TEST_SECRET = 'test-webhook-master-secret-32-bytes-minimum'
 

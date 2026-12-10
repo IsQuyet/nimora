@@ -12,8 +12,7 @@ import {
 import { createGalleryStore } from '@/modules/gallery/server/store'
 import { mediaIdSchema, type MediaAsset } from '@/modules/media/model'
 import { mediaAssets } from '@/modules/media/server/schema'
-import { createConfiguredMediaStorage, type MediaStorage } from '@/modules/media/server/storage'
-import { getMediaStorageSettingsView } from '@/modules/media/server/storage-settings'
+import { createConfiguredMediaStorage, getMediaStorageSettingsView, type MediaStorage } from '@/modules/media/server/storage'
 import { createMediaStore } from '@/modules/media/server/store'
 import {
   findPostMediaBlocker,

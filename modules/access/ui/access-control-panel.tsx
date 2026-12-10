@@ -20,9 +20,8 @@ import { Input } from '@/components/ui/input'
 import { useActionFeedback } from '@/hooks/useActionFeedback'
 import { useI18n } from '@/lib/i18n'
 import type { ManagedUserSummary } from '@/modules/auth/model'
-import { setUserControlStatusAction } from '@/modules/auth/server/actions/users'
 import type { AccessControlPageData } from '../model'
-import { blockIpAction, unblockIpAction } from '../server/actions/access'
+import { blockIpAction, setUserControlStatusAction, unblockIpAction } from '../server/actions/access'
 
 export function AccessControlPanel({ initial }: { initial: AccessControlPageData }) {
   const router = useRouter()

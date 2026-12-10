@@ -19,9 +19,9 @@ import {
   COMMENT_WEBHOOK_SECRET_AAD,
   COMMENT_WEBHOOK_SECRET_CONTEXT,
   saveCommentWebhookSettings,
-} from '@/modules/comments/server/webhook'
+} from '@/modules/comments/server/credentials-webhook'
 import { mediaStorageSettings } from '@/modules/media/server/schema'
-import { resolveConfiguredS3Config, saveMediaStorageSettings } from '@/modules/media/server/storage-settings'
+import { resolveConfiguredS3Config, saveMediaStorageSettings } from '@/modules/media/server/credentials-storage'
 import { startSharedTestDatabase, type SharedTestDatabase } from '@/test/pglite-db'
 import { reencryptAllStoredSecrets, rotateLocalAuthSecretFile } from './reencrypt'
 

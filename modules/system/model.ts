@@ -1,12 +1,9 @@
 import type {
   AgentModelConfig,
   AgentProviderPublic,
-  AgentPublicIpUsageSummary,
 } from '@/modules/agent/model'
 import type {
   AuthSecretSource,
-  BlockedIpSummary,
-  ManagedUserSummary,
 } from '@/modules/auth/model'
 import type { CommentWebhookSettingsView } from '@/modules/comments/model'
 import type { MediaStorageSettingsView } from '@/modules/media/model'
@@ -24,12 +21,6 @@ export type SystemSecurityData = {
   models?: AgentModelConfig[]
   storageSettings?: MediaStorageSettingsView
   webhookSettings?: CommentWebhookSettingsView
-}
-
-export type AccessControlPageData = {
-  users: ManagedUserSummary[]
-  topPublicIps: AgentPublicIpUsageSummary[]
-  blockedIps: BlockedIpSummary[]
 }
 
 export type BootstrapSeedState = {

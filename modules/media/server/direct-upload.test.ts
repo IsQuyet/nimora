@@ -15,7 +15,7 @@ import { migrateLocalMediaToS3 } from './migrate-s3'
 import * as s3StorageModule from './s3-storage'
 import { createPresignedS3PutUrl } from './s3-storage'
 import { createFileMediaStorage, type MediaStorage } from './storage'
-import { saveMediaStorageSettings } from './storage-settings'
+import { saveMediaStorageSettings } from './credentials-storage'
 import { createMediaStore } from './store'
 
 vi.mock('@/modules/auth/server/auth', () => ({ getAdminSession: vi.fn() }))

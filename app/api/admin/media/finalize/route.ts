@@ -21,7 +21,7 @@ import {
   readRawS3MediaObject,
 } from '@/modules/media/server/s3-storage'
 import { mediaAssets } from '@/modules/media/server/schema'
-import { resolveConfiguredS3Config } from '@/modules/media/server/storage-settings'
+import { resolveConfiguredS3Config } from '@/modules/media/server/storage'
 
 export const runtime = 'nodejs'
 

@@ -12,9 +12,12 @@ vi.mock('next/navigation', async importOriginal => ({
   ...(await importOriginal<typeof import('next/navigation')>()),
   useRouter: () => ({ replace: vi.fn(), refresh: refreshMock }),
 }))
-vi.mock('@/modules/system/server/access', () => ({ getAdminAccessControlPageData }))
-vi.mock('@/modules/auth/server/actions/users', () => ({ setUserControlStatusAction }))
-vi.mock('@/modules/system/server/actions/access', () => ({ blockIpAction, unblockIpAction }))
+vi.mock('@/modules/access/server/access', () => ({ getAdminAccessControlPageData }))
+vi.mock('@/modules/access/server/actions/access', () => ({
+  setUserControlStatusAction,
+  blockIpAction,
+  unblockIpAction,
+}))
 
 beforeEach(() => {
   refreshMock.mockReset()

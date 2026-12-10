@@ -20,7 +20,11 @@ import { createS3MediaStorage, type S3MediaStorageConfig } from './s3-storage'
 import { mediaStorageSettings } from './schema'
 
 const MEDIA_STORAGE_SETTINGS_KEY = 'default'
-const MEDIA_STORAGE_SECRET_CONTEXT = 'media:storage:v1'
+export const MEDIA_STORAGE_SECRET_CONTEXT = 'media:storage:v1'
+
+export function buildMediaStorageSecretAad(key: string): string {
+  return `storage:${key}`
+}
 
 export type MediaStorageConnectionResult = {
   ok: boolean

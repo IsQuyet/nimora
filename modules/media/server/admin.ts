@@ -4,7 +4,7 @@ import { routes } from '@/lib/routes'
 import { withDatabase } from '@/lib/server/database'
 import { withAdmin } from '@/modules/auth/server/admin'
 import type { MediaStorageSettingsView } from '../model'
-import { getMediaStorageSettingsView } from './storage-settings'
+import { getMediaStorageSettingsView } from './credentials-storage'
 
 export async function getAdminMediaStorageSettings(): Promise<MediaStorageSettingsView> {
   const result = await withAdmin(() =>

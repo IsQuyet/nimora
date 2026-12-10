@@ -19,7 +19,6 @@ import { Button } from '@/components/ui/button'
 import { useActionFeedback, type FeedbackNotice } from '@/hooks/useActionFeedback'
 import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
-import { setUserControlStatusAction } from '@/modules/auth/server/actions/users'
 import type { AdminCommentItem, CommentStatus } from '../model'
 import {
   adminDeleteCommentListAction,
@@ -28,7 +27,21 @@ import {
 
 type FilterTab = 'all' | CommentStatus
 
-export function CommentsAdmin({ initialItems }: { initialItems: AdminCommentItem[] }) {
+export type SetCommentAuthorStatusAction = (input: {
+  userId: string
+  status: 'active' | 'blocked'
+}) => Promise<
+  | { status: 'success'; user: { status: 'active' | 'blocked' } }
+  | { status: 'error'; message: string; signInRequired?: boolean }
+>
+
+export function CommentsAdmin({
+  initialItems,
+  onSetUserStatus,
+}: {
+  initialItems: AdminCommentItem[]
+  onSetUserStatus: SetCommentAuthorStatusAction
+}) {
   const router = useRouter()
   const { t, formatDateTime } = useI18n()
   const [items, setItems] = useState<AdminCommentItem[]>(initialItems)
@@ -112,7 +125,7 @@ export function CommentsAdmin({ initialItems }: { initialItems: AdminCommentItem
     setFeedback(null)
     try {
       const nextStatus = item.authorStatus === 'blocked' ? 'active' : 'blocked'
-      const result = await setUserControlStatusAction({
+      const result = await onSetUserStatus({
         userId: item.author.id,
         status: nextStatus,
       })

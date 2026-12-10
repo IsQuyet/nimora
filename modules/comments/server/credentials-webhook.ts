@@ -4,6 +4,7 @@ import type { AppDatabase } from '@/lib/server/database'
 import { validateOutboundEndpointUrl } from '@/lib/server/outbound-url'
 import { getSiteUrl } from '@/lib/server/site-config'
 import { routes } from '@/lib/routes'
+import { UserFacingError } from '@/lib/server/user-facing-error'
 import {
   decryptStoredSecret,
   encryptStoredSecret,
@@ -82,7 +83,7 @@ export async function saveCommentWebhookSettings(
   if (trimmedUrl) {
     const validated = validateOutboundEndpointUrl(trimmedUrl)
     if (!validated.ok) {
-      throw new Error(validated.message)
+      throw new UserFacingError(validated.message)
     }
     encryptedWebhookUrl = encryptStoredSecret(
       validated.url.toString(),
@@ -94,7 +95,7 @@ export async function saveCommentWebhookSettings(
   }
 
   if (input.enabled && !encryptedWebhookUrl) {
-    throw new Error('请先填写有效的 Webhook URL 再开启新评论通知。')
+    throw new UserFacingError('请先填写有效的 Webhook URL 再开启新评论通知。')
   }
 
   const now = new Date().toISOString()
@@ -128,7 +129,7 @@ async function resolveActiveWebhookUrl(
   const trimmedOverride = options.overrideUrl?.trim()
   if (trimmedOverride) {
     const validated = validateOutboundEndpointUrl(trimmedOverride)
-    if (!validated.ok) throw new Error(validated.message)
+    if (!validated.ok) throw new UserFacingError(validated.message)
     return validated.url.toString()
   }
 

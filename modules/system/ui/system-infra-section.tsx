@@ -12,9 +12,9 @@ import {
 } from '@/components/ui/dialog'
 import { useI18n } from '@/lib/i18n'
 import type { CommentWebhookSettingsView } from '@/modules/comments/model'
-import { CommentWebhookSettings } from '@/modules/comments/ui/comment-webhook-settings'
+import { CommentWebhookSettings } from '@/modules/comments/ui/admin-webhook-settings'
 import type { MediaStorageSettingsView } from '@/modules/media/model'
-import { StorageSettingsForm } from '@/modules/media/ui/storage-settings-form'
+import { StorageSettingsForm } from '@/modules/media/ui/admin-storage-settings-form'
 
 export function SystemInfraSection({
   initialStorage,

@@ -9,6 +9,7 @@ import { getMessages } from '@/lib/i18n'
 import { getRequestLocale } from '@/modules/preferences/server/locale'
 import { routes } from '@/lib/routes'
 import { withDatabase } from '@/lib/server/database'
+import { setUserControlStatusAction } from '@/modules/access/server/actions/access'
 import { withAdmin } from '@/modules/auth/server/admin'
 import { createCommentStore } from '@/modules/comments/server/store'
 import { CommentsAdmin } from '@/modules/comments/ui/comments-admin'
@@ -41,7 +42,10 @@ export default async function AdminCommentsPage() {
             </Button>
           }
         />
-        <CommentsAdmin initialItems={result.value} />
+        <CommentsAdmin
+          initialItems={result.value}
+          onSetUserStatus={setUserControlStatusAction}
+        />
       </main>
     </Canvas>
   )

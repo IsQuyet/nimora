@@ -12,7 +12,7 @@ import {
   saveMediaStorageSettings,
   testMediaStorageConnection,
   type MediaStorageConnectionResult,
-} from '../storage-settings'
+} from '../credentials-storage'
 
 export type SaveMediaStorageResult =
   | { status: 'success'; settings: MediaStorageSettingsView }

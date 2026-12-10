@@ -8,7 +8,7 @@ import { withAdmin } from '@/modules/auth/server/admin'
 import { postComments } from '@/modules/comments/server/schema'
 import { createGalleryStore } from '@/modules/gallery/server/store'
 import { mediaAssets } from '@/modules/media/server/schema'
-import { getMediaStorageSettingsView } from '@/modules/media/server/storage-settings'
+import { getMediaStorageSettingsView } from '@/modules/media/server/storage'
 import { createPostStore } from '@/modules/posts/server/store'
 
 /** 单次鉴权与单数据库连接顺序加载 /admin 仪表盘聚合数据，避免并发连接竞争 PGlite 事务。 */
