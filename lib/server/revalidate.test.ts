@@ -33,6 +33,7 @@ describe('lib/server/revalidate 领域缓存失效映射', () => {
 
     vi.mocked(revalidatePath).mockClear()
     revalidatePostMutation({ postId: 'p-1', published: true })
+    expect(vi.mocked(revalidatePath).mock.calls).toContainEqual(['/blog/[id]', 'page'])
     expect(vi.mocked(revalidatePath).mock.calls).toContainEqual(['/search'])
     expect(vi.mocked(revalidatePath).mock.calls).toContainEqual(['/admin/settings/site'])
     expect(vi.mocked(revalidatePath).mock.calls).toContainEqual(['/admin/comments'])
