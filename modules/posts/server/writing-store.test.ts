@@ -253,14 +253,17 @@ describe('明确动作操作回执', () => {
     `)
     const input = command(null, { intent: 'publish' })
     const before = await snapshot()
-    await expect(writer.write(input)).rejects.toMatchObject({
-      cause: { message: expect.stringContaining('receipt unavailable') },
-    })
-    expect(await writer.getDraft(input.postId)).toBeNull()
-    expect(await writer.inspect({ postId: input.postId, operationId: input.operationId })).toEqual({ status: 'unconfirmed' })
-    expect(await snapshot()).toEqual(before)
-    await database.execute(sql`DROP TRIGGER reject_receipt ON post_write_receipts`)
-    await database.execute(sql`DROP FUNCTION reject_receipt_fn()`)
+    try {
+      await expect(writer.write(input)).rejects.toMatchObject({
+        cause: { message: expect.stringContaining('receipt unavailable') },
+      })
+      expect(await writer.getDraft(input.postId)).toBeNull()
+      expect(await writer.inspect({ postId: input.postId, operationId: input.operationId })).toEqual({ status: 'unconfirmed' })
+      expect(await snapshot()).toEqual(before)
+    } finally {
+      await database.execute(sql`DROP TRIGGER IF EXISTS reject_receipt ON post_write_receipts`)
+      await database.execute(sql`DROP FUNCTION IF EXISTS reject_receipt_fn()`)
+    }
     expect((await writer.write(input)).status).toBe('success')
   })
 
@@ -277,14 +280,17 @@ describe('明确动作操作回执', () => {
       CREATE TRIGGER reject_receipt BEFORE INSERT ON post_write_receipts
       FOR EACH ROW EXECUTE FUNCTION reject_receipt_fn();
     `)
-    await expect(writer.write(input)).rejects.toMatchObject({
-      cause: { message: expect.stringContaining('receipt unavailable') },
-    })
-    expect(await writer.getDraft(first.id)).toEqual(first)
-    expect(await writer.inspect({ postId: first.id, operationId: input.operationId })).toEqual({ status: 'unconfirmed' })
-    expect(await snapshot()).toEqual(before)
-    await database.execute(sql`DROP TRIGGER reject_receipt ON post_write_receipts`)
-    await database.execute(sql`DROP FUNCTION reject_receipt_fn()`)
+    try {
+      await expect(writer.write(input)).rejects.toMatchObject({
+        cause: { message: expect.stringContaining('receipt unavailable') },
+      })
+      expect(await writer.getDraft(first.id)).toEqual(first)
+      expect(await writer.inspect({ postId: first.id, operationId: input.operationId })).toEqual({ status: 'unconfirmed' })
+      expect(await snapshot()).toEqual(before)
+    } finally {
+      await database.execute(sql`DROP TRIGGER IF EXISTS reject_receipt ON post_write_receipts`)
+      await database.execute(sql`DROP FUNCTION IF EXISTS reject_receipt_fn()`)
+    }
     expect((await writer.write(input)).status).toBe('success')
   })
 

@@ -69,20 +69,32 @@ describe('明确草稿 Server Actions 幂等与故障边界', () => {
     log.mockRestore()
   })
 
-  it('read 与 inspect 保持纯只读，inspect 查询故障绝不冒充 unconfirmed', async () => {
+  it('read 与 inspect 保持纯只读，拒绝非法参数且查询故障绝不冒充 unconfirmed', async () => {
     expect(await readDraftAction('not-a-uuid')).toEqual({ status: 'error', message: 'Invalid post ID.' })
     expect(store.getDraft).not.toHaveBeenCalled()
+
+    for (const invalidInspect of [null, {}, command(), { postId: draft.id, operationId: 'bad' }]) {
+      expect(await inspectDraftOperationAction(invalidInspect)).toMatchObject({ status: 'invalid' })
+    }
+    expect(store.inspect).not.toHaveBeenCalled()
 
     const inspectInput = { postId: draft.id, operationId: randomUUID() }
     store.inspect.mockResolvedValueOnce({ status: 'unconfirmed' })
     expect(await inspectDraftOperationAction(inspectInput)).toEqual({ status: 'unconfirmed' })
 
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
-    store.inspect.mockImplementationOnce(() => { throw new Error('unavailable') })
-    expect(await inspectDraftOperationAction(inspectInput))
-      .toMatchObject({ status: 'error', message: expect.stringContaining('Could not check') })
-    expect(store.write).not.toHaveBeenCalled()
-    expect(revalidatePostMutation).not.toHaveBeenCalled()
-    log.mockRestore()
+    try {
+      store.getDraft.mockImplementationOnce(() => { throw new Error('unavailable') })
+      expect(await readDraftAction(draft.id))
+        .toMatchObject({ status: 'error', message: expect.stringContaining('Could not check') })
+
+      store.inspect.mockImplementationOnce(() => { throw new Error('unavailable') })
+      expect(await inspectDraftOperationAction(inspectInput))
+        .toMatchObject({ status: 'error', message: expect.stringContaining('Could not check') })
+      expect(store.write).not.toHaveBeenCalled()
+      expect(revalidatePostMutation).not.toHaveBeenCalled()
+    } finally {
+      log.mockRestore()
+    }
   })
 })

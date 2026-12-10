@@ -280,15 +280,17 @@ describe('管理员认证与数据库会话', () => {
       CREATE TRIGGER reject_account BEFORE INSERT ON account
       FOR EACH ROW EXECUTE FUNCTION reject_account_fn();
     `)
-    const response = await finishSignIn(await beginSignIn())
-    expect(response.status).toBe(302)
-    expect(new URL(response.headers.get('location')!, environment.SITE_URL).pathname).toBe('/login')
-    expect(await queryRows(database, sql`SELECT * FROM "user"`)).toEqual([])
-    expect(await queryRows(database, sql`SELECT * FROM account`)).toEqual([])
-    expect(await queryRows(database, sql`SELECT * FROM session`)).toEqual([])
-
-    await database.execute(sql`DROP TRIGGER reject_account ON account`)
-    await database.execute(sql`DROP FUNCTION reject_account_fn()`)
+    try {
+      const response = await finishSignIn(await beginSignIn())
+      expect(response.status).toBe(302)
+      expect(new URL(response.headers.get('location')!, environment.SITE_URL).pathname).toBe('/login')
+      expect(await queryRows(database, sql`SELECT * FROM "user"`)).toEqual([])
+      expect(await queryRows(database, sql`SELECT * FROM account`)).toEqual([])
+      expect(await queryRows(database, sql`SELECT * FROM session`)).toEqual([])
+    } finally {
+      await database.execute(sql`DROP TRIGGER IF EXISTS reject_account ON account`)
+      await database.execute(sql`DROP FUNCTION IF EXISTS reject_account_fn()`)
+    }
     expect((await finishSignIn(await beginSignIn())).status).toBe(302)
     expect(await app.getAdminSession()).not.toBeNull()
   })

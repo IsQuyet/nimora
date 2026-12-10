@@ -59,6 +59,7 @@ describe('跨模块媒体引用、公开判断与删除守卫', () => {
     const unused = await uploadAsset('unused.png')
     const galleryDraftImg = await uploadAsset('gallery-draft.png')
     const galleryPubImg = await uploadAsset('gallery-pub.png')
+    const postDraftOnlyImg = await uploadAsset('post-draft-only.png')
     const postPubImg = await uploadAsset('post-pub.png')
     const historicalPostImg = await uploadAsset('post-historical.png')
 
@@ -83,6 +84,11 @@ describe('跨模块媒体引用、公开判断与删除守卫', () => {
     expect(pubItem.status).toBe('success')
 
     const writer = createWritingStore(database)
+    const draftOnlyPost = await createTestDraft(writer, {
+      title: 'Draft only post',
+      description: '',
+      body: `![draft-only](/media/${postDraftOnlyImg.id})`,
+    })
     const post = await createTestDraft(writer, {
       title: 'Post with image',
       description: '',
@@ -99,12 +105,20 @@ describe('跨模块媒体引用、公开判断与删除守卫', () => {
     expect(await isSiteMediaPublished(database, unused.id)).toBe(false)
     expect(await isSiteMediaPublished(database, galleryDraftImg.id)).toBe(false)
     expect(await isSiteMediaPublished(database, galleryPubImg.id)).toBe(true)
+    expect(await isSiteMediaPublished(database, postDraftOnlyImg.id)).toBe(false)
     expect(await isSiteMediaPublished(database, postPubImg.id)).toBe(true)
 
     const items = await listSiteAdminMedia(database, storage)
     const byId = new Map(items.map(item => [item.asset.id, item]))
     expect(byId.get(galleryDraftImg.id)?.galleryReferences).toHaveLength(1)
     expect(byId.get(galleryPubImg.id)?.galleryReferences).toHaveLength(1)
+    expect(byId.get(postDraftOnlyImg.id)?.postReferences).toEqual([{
+      postId: draftOnlyPost.id,
+      title: 'Draft only post',
+      inDraft: true,
+      inPublished: false,
+      publicationCount: 0,
+    }])
     expect(byId.get(postPubImg.id)?.postReferences).toEqual([{
       postId: post.id,
       title: 'Post with image',
@@ -124,6 +138,10 @@ describe('跨模块媒体引用、公开判断与删除守卫', () => {
     expect(await deleteSiteAdminMedia(database, storage, randomUUID())).toEqual({ status: 'missing' })
     expect(await deleteSiteAdminMedia(database, storage, galleryDraftImg.id)).toMatchObject({ status: 'referenced' })
     expect(await deleteSiteAdminMedia(database, storage, galleryPubImg.id)).toMatchObject({ status: 'referenced' })
+    expect(await deleteSiteAdminMedia(database, storage, postDraftOnlyImg.id)).toEqual({
+      status: 'referenced',
+      message: 'Remove this image from drafts before deleting.',
+    })
     expect(await deleteSiteAdminMedia(database, storage, postPubImg.id)).toMatchObject({ status: 'referenced' })
     expect(await deleteSiteAdminMedia(database, storage, historicalPostImg.id)).toMatchObject({ status: 'referenced' })
 
@@ -131,5 +149,6 @@ describe('跨模块媒体引用、公开判断与删除守卫', () => {
     expect(existsSync(unusedFile)).toBe(true)
     expect(await deleteSiteAdminMedia(database, storage, unused.id)).toEqual({ status: 'success', id: unused.id })
     expect(existsSync(unusedFile)).toBe(false)
+    expect(await createMediaStore(database, storage).get(unused.id)).toBeNull()
   })
 })
