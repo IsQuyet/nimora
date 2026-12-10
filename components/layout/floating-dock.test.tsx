@@ -88,7 +88,7 @@ describe('FloatingDock', () => {
     expect(onStatus).toHaveBeenCalledTimes(1)
   })
 
-  it('仅在移动端因输入聚焦自动退避，桌面端聚焦输入时保持常驻，且跨断点即时同步', () => {
+  it('仅在移动端因输入聚焦自动退避，桌面端聚焦输入时保持常驻，且跨断点即时同步', async () => {
     const viewport = createControllableMatchMedia(true)
     render(
       <div>
@@ -122,36 +122,53 @@ describe('FloatingDock', () => {
     })
     expect(wrapper.getAttribute('aria-hidden')).toBe('true')
 
-    // 移动端失焦：Dock 立刻归位
-    act(() => {
+    // 移动端失焦：模拟真实浏览器时序（触发 focusout 瞬间 activeElement 尚未切离 input）
+    await act(async () => {
+      fireEvent.focusOut(input, { relatedTarget: null })
       input.blur()
-      fireEvent.focusOut(input)
+      await Promise.resolve()
     })
     expect(wrapper.getAttribute('aria-hidden')).toBeNull()
   })
 
-  it('移动端下滑收起、上滑浮现，且 visibility="mobile" 仅在移动端展示', () => {
+  it('移动端下滑收起、上滑浮现，且短暂焦点波动绝不破坏已收起状态', async () => {
     createControllableMatchMedia(true)
     Object.defineProperty(document.documentElement, 'scrollHeight', { value: 2400, configurable: true })
     Object.defineProperty(window, 'innerHeight', { value: 700, configurable: true })
     Object.defineProperty(window, 'scrollY', { value: 0, writable: true, configurable: true })
 
     render(
-      <FloatingDock label="History tools" visibility="mobile">
-        <FloatingDockButton icon={<span>H</span>} label="History" />
-      </FloatingDock>,
+      <div>
+        <input aria-label="Transient input" />
+        <FloatingDock label="History tools" visibility="mobile">
+          <FloatingDockButton icon={<span>H</span>} label="History" />
+        </FloatingDock>
+      </div>,
     )
 
+    const input = screen.getByLabelText('Transient input')
     const wrapper = screen.getByRole('navigation', { name: 'History tools' }).parentElement!
     expect(wrapper.className).toContain('md:hidden')
     expect(wrapper.getAttribute('aria-hidden')).toBeNull()
 
+    // 下滑收起 Dock
     act(() => {
       window.scrollY = 200
       fireEvent.scroll(window)
     })
     expect(wrapper.getAttribute('aria-hidden')).toBe('true')
 
+    // 模拟 iOS Safari 短暂聚焦/失焦：绝不能把本来下滑收起的 Dock 意外弹出来
+    await act(async () => {
+      input.focus()
+      fireEvent.focusIn(input)
+      fireEvent.focusOut(input, { relatedTarget: null })
+      input.blur()
+      await Promise.resolve()
+    })
+    expect(wrapper.getAttribute('aria-hidden')).toBe('true')
+
+    // 主动上滑后正常浮现
     act(() => {
       window.scrollY = 160
       fireEvent.scroll(window)

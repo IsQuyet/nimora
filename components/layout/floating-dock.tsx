@@ -60,18 +60,56 @@ function subscribeDialogState(onChange: () => void): () => void {
   return () => observer.disconnect()
 }
 
+let editableFocusSnapshot = false
+const editableFocusListeners = new Set<() => void>()
+let editableFocusListening = false
+
+function notifyEditableFocus(next: boolean) {
+  if (editableFocusSnapshot === next) return
+  editableFocusSnapshot = next
+  for (const listener of editableFocusListeners) {
+    listener()
+  }
+}
+
+function handleGlobalFocusIn(event: FocusEvent) {
+  notifyEditableFocus(isEditableElement(event.target))
+}
+
+function handleGlobalFocusOut(event: FocusEvent) {
+  // 浏览器触发 focusout 时 document.activeElement 往往仍指向旧元素，
+  // 因此优先依据标准 event.relatedTarget 立即判定新焦点，再在微任务里以最终 activeElement 兜底校对。
+  notifyEditableFocus(isEditableElement(event.relatedTarget))
+  queueMicrotask(() => {
+    if (typeof document === 'undefined' || !editableFocusListening) return
+    notifyEditableFocus(isEditableElement(document.activeElement))
+  })
+}
+
 function getEditableFocusSnapshot(): boolean {
   if (typeof document === 'undefined') return false
-  return isEditableElement(document.activeElement)
+  if (!editableFocusListening) {
+    return isEditableElement(document.activeElement)
+  }
+  return editableFocusSnapshot
 }
 
 function subscribeEditableFocus(onChange: () => void): () => void {
   if (typeof document === 'undefined') return () => {}
-  document.addEventListener('focusin', onChange)
-  document.addEventListener('focusout', onChange)
+  editableFocusListeners.add(onChange)
+  if (!editableFocusListening) {
+    editableFocusListening = true
+    editableFocusSnapshot = isEditableElement(document.activeElement)
+    document.addEventListener('focusin', handleGlobalFocusIn)
+    document.addEventListener('focusout', handleGlobalFocusOut)
+  }
   return () => {
-    document.removeEventListener('focusin', onChange)
-    document.removeEventListener('focusout', onChange)
+    editableFocusListeners.delete(onChange)
+    if (editableFocusListeners.size === 0 && editableFocusListening) {
+      editableFocusListening = false
+      document.removeEventListener('focusin', handleGlobalFocusIn)
+      document.removeEventListener('focusout', handleGlobalFocusOut)
+    }
   }
 }
 
@@ -79,7 +117,7 @@ function subscribeEditableFocus(onChange: () => void): () => void {
  * 全站统一底部居中悬浮玻璃胶囊原语（阅读、就地编辑、后台编辑与移动端历史对比共享唯一契约）：
  * - 桌面端（`>= md`）：常驻清晰，不因滚动或正文输入聚焦而隐藏；
  * - 移动端（`< md`）：向下滚动浏览自动收起（上滑/回顶/滚底浮现），聚焦任意输入框或正文编辑器时自动退避让位给软键盘与格式条；
- * - 全端任意 Dialog / Sheet 打开时自动退避，跨 `md` 断点切换视口时即时重算状态。
+ * - 滚动收起与输入聚焦退避完全正交，互不改写对方状态；全端任意 Dialog / Sheet 打开时自动退避。
  */
 export function FloatingDock({
   label,
@@ -128,18 +166,9 @@ export function FloatingDock({
       }
     }
 
-    const handleFocusOut = () => {
-      // 退出输入态（例如点击移动端格式条的「收起键盘」）时一并解除滚动收起，让 Dock 立刻归位。
-      if (!isEditableElement(document.activeElement)) {
-        setScrollHidden(false)
-      }
-    }
-
     window.addEventListener('scroll', handleScroll, { passive: true })
-    document.addEventListener('focusout', handleFocusOut)
     return () => {
       window.removeEventListener('scroll', handleScroll)
-      document.removeEventListener('focusout', handleFocusOut)
     }
   }, [isMobileViewport])
 
