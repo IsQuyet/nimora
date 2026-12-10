@@ -5,7 +5,7 @@
 ## 一、核心架构与产品约定
 
 1. **模块划分与依赖方向**（由 `eslint.config.mjs` 的 `moduleTiers` 强制检查）
-   - 顶层按能力划分为 `modules/auth`、`modules/markdown`、`modules/media`、`modules/posts`、`modules/gallery`、`modules/search`、`modules/comments`、`modules/site`、`modules/agent`、`modules/system`（纯人类站长顶层收口层）。
+   - 顶层按 8 层 15 模块划分：`auth` / `markdown` → `preferences` → `media` → `posts` / `gallery` → `search` / `comments` / `media-library` → `site` → `agent` / `llm`（双轨同层物理隔离）→ `system` / `access` / `agent-policy`（纯人类站长顶层控制面）。
    - `lib/` 与 `components/` 不认识具体业务；模块内 `server/` 仅在服务端运行，浏览器端只能通过 `server/actions/` 调用；同层模块互不引用。
    - 新增内容栏目或 Agent 能力时按 `modules/<能力>/` 建模块并登记到 `eslint.config.mjs` 分层中，跨内容能力放在内容模块之上的一层。
 
@@ -18,7 +18,7 @@
 3. **写作、修订与媒体边界**
    - 文章 ID 统一使用系统生成的 UUID，修改标题不改变文章地址；文件导入仅按元数据 `id` 决定覆盖目标草稿，不直接发布（格式契约 `nimora-post/v1`）。
    - 本机（IndexedDB）持续保存写作恢复副本（含离线编辑与多标签隔离），服务端内容与修订历史只由保存、导入、恢复历史、发布等明确动作改变；每条修订保存完整快照，恢复只追加新修订。
-   - 未发布图片仅管理员可读；发布时由 `remark-rehype` 解析实际引用的站内图片并登记到 `post_publication_media`。
+   - 未发布图片仅管理员可读；发布时由 `remark-rehype` AST 解析实际引用的站内图片与站内文章链接，分别登记到 `post_publication_media` 与 `post_publication_links`。
 
 4. **认证、存储与平台兼容层**
    - 首版采用 GitHub 单管理员登录（Better Auth + PostgreSQL 会话，按 `ADMIN_GITHUB_ID` 授权），后续扩展普通登录用户用于分配受控免费额度；表结构与迁移统一由 Drizzle PostgreSQL schema（`modules/*/server/schema.ts` + `./drizzle`）管理。
@@ -73,9 +73,18 @@
   - [x] 新增 `patch_post_draft` 局部精确补丁工具（`edits: Array<{ target, replacement }>` 原子防呆、同 `revisionId` 下对齐未保存 `liveDraft` 基线、HMAC 人工审批与 AST 语义块级 Diff 预览）。
   - [x] 复用 `agent_quota_settings` 单例表增加管理员专属「作者写作规范 / 长期记忆」（`/admin/settings/agent`，4,000 字上限，仅注入管理员 System Prompt 静态前缀，与公开访客物理隔离）。
   - [x] 支持 Tiptap 选区悬浮工具栏「问 AI」划选直问联动侧边抽屉、`AgentMarkdownLink` 站内 `[文章标题](/blog/<uuid>)` 平滑跳转与 10 项 Vitest Agent 行为回归评测（`modules/agent/server/evals.test.ts`）。
+- [x] **文章双向站内关联与相邻翻页导航**：
+  - [x] 新增 `post_publication_links` 轻量发布链接索引表（不设目标外键、查询 `INNER JOIN post_published` 严格隔离草稿与已撤稿文章）及基于 `remark-rehype` AST 的站内 `/blog/<uuid>` 链接提取。
+  - [x] 文章阅读页底部纯服务端渲染双区块（零公开页客户端 JS、就地编辑态自动隐藏）：「站内关联」（合并去重呈现「相互提及 / 文中提及 / 提及本文」三态，无关联自动隐藏）与对齐博客列表排序的「较新一篇 / 较早一篇」翻页导航。
 
 ### Phase 3：线上真实环境闭环验收
 - [x] 已绑定 Vercel 与 `IsQuyet/nimora`（生产分支 `main`），并完成多轮生产部署（均 Ready）。
 - [x] 在空白 Neon 库（`nimora-db`）完成首次建表与 Bootstrap Seed 自动触发验证（写入示例文章 2 篇，未配存储时画廊跳过）。
 - [ ] 仅配置最小启动环境变量（`DATABASE_URL`、GitHub OAuth、`AUTH_SECRET`、`ADMIN_GITHUB_ID`——已完成并验证 `/login` 切换），随后在 `/admin/settings` 图形界面完成 R2 存储与 AI 供应商配置及连通测试。
 - [ ] 在真实域名与真机环境下验收登录、媒体上传、侧边抽屉 Agent 对话及中文输入法（IME）编辑器交互。
+
+### Phase 4：内容网络与阅读体验延伸（待文章积累后推进）
+- [ ] **独立文章关系图谱视图（`/blog/graph`）**：
+  - [ ] 直接复用 `post_publication_links` 与 `post_published` 公开索引构建有向引用图谱，零额外内容维护字段、严格隔离草稿。
+  - [ ] 定位为 `/blog` 列表页顶部的克制视图切换入口（列表 / 关系图谱），不占用一级顶栏导航，保持文章阅读页 0KB 图谱运行时。
+  - [ ] 纸墨极简风格渲染（全部读取全站语义颜色变量，自动适配明暗主题与自定义强调色；减弱动效下直接收敛静态布局），支持悬停高亮一跳关联、节点摘要预览卡片与“隐藏孤立文章”开关。
