@@ -15,7 +15,7 @@ import { buildReducedMotionInitScript } from '@/lib/motion-preference'
 import { getSiteUrl } from '@/lib/server/site-config'
 import { buildAccentInitScript, normalizeAccentTheme } from '@/lib/theme-accent'
 import { THEME_STORAGE_KEY } from '@/lib/theme-storage'
-import { getPublicAgentRuntimeStatus } from '@/modules/agent/server/runtime-status'
+import { getPublicAgentRuntimeStatus } from '@/modules/agent-policy/server/runtime-status'
 import { SiteAgentDrawer } from '@/modules/agent/ui/site-agent-drawer'
 import { getSiteShell } from '@/modules/site/server/site'
 

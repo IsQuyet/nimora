@@ -12,15 +12,15 @@ import {
   type AgentRunMetrics,
 } from '@/modules/agent/server/agent'
 import { createAgentConversationStore } from '@/modules/agent/server/conversation-store'
-import { resolveConfiguredModelTarget } from '@/modules/agent/server/provider-store'
-import { getAgentWritingMemory } from '@/modules/agent/server/quota-store'
 import {
   ADMIN_AGENT_MAX_BODY_BYTES,
   readBoundedJsonBody,
   validateAdminAgentRequest,
 } from '@/modules/agent/server/request-validation'
+import { getAgentWritingMemory } from '@/modules/agent-policy/server/store'
 import { withAdmin } from '@/modules/auth/server/admin'
 import { deriveScopedSigningKey } from '@/modules/auth/server/secret-crypto'
+import { resolveConfiguredModelTarget } from '@/modules/llm/server/runtime'
 import { createConfiguredMediaStorage } from '@/modules/media/server/storage'
 import { hasAllowedOrigin, jsonError } from '@/lib/server/request-guards'
 
@@ -65,7 +65,7 @@ export async function POST(request: Request) {
       const resolvedTarget = await resolveConfiguredModelTarget(database, validated.data.model)
       if (!resolvedTarget) {
         return jsonError(
-          'No enabled AI provider or model is configured. Configure one in Settings → Agent.',
+          'No enabled AI provider or model is configured. Configure one in Settings → System.',
           503,
         )
       }

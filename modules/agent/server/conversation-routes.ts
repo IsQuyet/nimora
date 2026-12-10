@@ -8,7 +8,6 @@ import { withAdmin } from '@/modules/auth/server/admin'
 import { withAuthUser } from '@/modules/auth/server/user'
 import { DEFAULT_AGENT_MODEL } from '../model'
 import { createAgentConversationStore } from './conversation-store'
-import { listEnabledModelOptions } from './provider-store'
 
 type AgentConversationScope = 'admin' | 'public'
 
@@ -57,7 +56,11 @@ export async function handleListConversations(request: Request, scope: AgentConv
   })
 }
 
-export async function handleCreateConversation(request: Request, scope: AgentConversationScope) {
+export async function handleCreateConversation(
+  request: Request,
+  scope: AgentConversationScope,
+  options?: { resolveDefaultModel?: (database: Awaited<ReturnType<typeof getSharedDatabase>>) => Promise<string | null> },
+) {
   await connection()
   if (!hasAllowedOrigin(request)) {
     return jsonError('This agent request origin is not allowed.', 403)
@@ -81,11 +84,7 @@ export async function handleCreateConversation(request: Request, scope: AgentCon
     }
 
     const database = await getSharedDatabase()
-    const enabledModels = await listEnabledModelOptions(database, {
-      publicOnly: scope === 'public',
-    })
-    const defaultModel =
-      enabledModels.find(item => item.isDefault)?.modelId ?? enabledModels[0]?.modelId ?? DEFAULT_AGENT_MODEL
+    const defaultModel = (await options?.resolveDefaultModel?.(database)) || DEFAULT_AGENT_MODEL
     const conversation = await createAgentConversationStore(database).createConversation({
       id: parsed.data.id,
       title: parsed.data.title,

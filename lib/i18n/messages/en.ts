@@ -447,7 +447,6 @@ export const enMessages = {
     dailyRequests: 'Global daily request fuse',
     dailyTokens: 'Global daily token fuse',
     maxSteps: 'Max tool steps / run',
-    cooldownSeconds: 'Cooldown (seconds)',
     saveQuotaPolicy: 'Save circuit breaker policy',
     noPublicModelsHint: 'Enable at least one Public model under an enabled provider above before turning on public AI.',
     circuitTrippedTitle: 'Public AI circuit breaker tripped',
@@ -499,7 +498,6 @@ export const enMessages = {
     baseUrl: 'Base URL',
     apiKeyLabel: 'API Key',
     addBtn: 'Add',
-    statelessStoreLabel: 'Stateless / non-storing (zero-data-retention compatibility)',
     testConnection: 'Test & fetch models',
     saveProviderFull: 'Save provider',
     discoveredModelsCount: (count: number) => `${count} models`,
@@ -1614,7 +1612,6 @@ export type Messages = {
     dailyRequests: string
     dailyTokens: string
     maxSteps: string
-    cooldownSeconds: string
     saveQuotaPolicy: string
     noPublicModelsHint: string
     circuitTrippedTitle: string
@@ -1665,7 +1662,6 @@ export type Messages = {
     baseUrl: string
     apiKeyLabel: string
     addBtn: string
-    statelessStoreLabel: string
     testConnection: string
     saveProviderFull: string
     discoveredModelsCount: (count: number) => string

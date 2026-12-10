@@ -361,76 +361,7 @@ export function deriveConversationTitle(messages: ReadonlyArray<Pick<AdminAgentU
   return NEW_CONVERSATION_TITLE
 }
 
-function isValidOptionalHttpUrl(value: string) {
-  if (!value) return true
-  try {
-    const parsed = new URL(value)
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
-  } catch {
-    return false
-  }
-}
-
-export const agentProviderInputSchema = z.object({
-  id: z.string().uuid().optional(),
-  name: z.string().trim().min(1, { error: '请填写供应商名称。' }).max(80),
-  protocol: z.enum(AGENT_PROTOCOLS),
-  baseUrl: z
-    .string()
-    .trim()
-    .max(500)
-    .default('')
-    .refine(isValidOptionalHttpUrl, { error: 'Base URL 必须是合法的 http:// 或 https:// 地址。' }),
-  apiKey: z.string().trim().max(500).optional(),
-  enabled: z.boolean().default(true),
-  statelessStore: z.boolean().default(false),
-}).strict()
-
-export type AgentProviderInput = z.infer<typeof agentProviderInputSchema>
-
-export const agentModelInputSchema = z.object({
-  id: z.string().uuid().optional(),
-  providerId: z.string().uuid(),
-  modelId: z.string().trim().min(1, { error: '请填写模型 ID。' }).max(160),
-  label: z.string().trim().max(160).default(''),
-  isReasoning: z.boolean().default(false),
-  isDefault: z.boolean().default(false),
-  enabled: z.boolean().default(true),
-  publicEnabled: z.boolean().default(false),
-  sortOrder: z.number().int().min(0).default(0),
-}).strict()
-
-export type AgentModelInput = z.infer<typeof agentModelInputSchema>
-
-export type AgentProviderPublic = {
-  id: string
-  name: string
-  protocol: AgentProtocol
-  baseUrl: string
-  hasApiKey: boolean
-  apiKeyMask: string
-  enabled: boolean
-  statelessStore: boolean
-  createdAt: string
-  updatedAt: string
-}
-
-export type AgentModelConfig = {
-  id: string
-  providerId: string
-  providerName: string
-  protocol: AgentProtocol
-  modelId: string
-  label: string
-  isReasoning: boolean
-  isDefault: boolean
-  enabled: boolean
-  publicEnabled: boolean
-  sortOrder: number
-  createdAt: string
-}
-
-/** 对话抽屉模型选择器使用的已启用模型视图（绝不包含供应商密钥或底层 URL）。 */
+/** 对话抽屉模型选择器使用的已启用模型脱敏视图（绝不包含供应商密钥或底层 URL）。 */
 export type AgentModelOption = {
   id: string
   providerId: string
@@ -443,45 +374,12 @@ export type AgentModelOption = {
   publicEnabled?: boolean
 }
 
-export const AGENT_WRITING_MEMORY_MAX_CHARS = 4_000
-
-export const agentWritingMemoryInputSchema = z
-  .string()
-  .max(AGENT_WRITING_MEMORY_MAX_CHARS, `写作规范最长不超过 ${AGENT_WRITING_MEMORY_MAX_CHARS} 字符。`)
-
-export const agentQuotaPolicyInputSchema = z.object({
-  publicChatEnabled: z.boolean(),
-  dailyRequestLimit: z.number().int().min(1).max(100000),
-  dailyTokenLimit: z.number().int().min(1000).max(50000000),
-  maxStepsPerRun: z.number().int().min(1).max(AGENT_MAX_STEPS_GUARD),
-  cooldownSeconds: z.number().int().min(0).max(300).default(0),
-}).strict()
-
-export type AgentQuotaPolicyInput = z.input<typeof agentQuotaPolicyInputSchema>
-
-export type AgentQuotaPolicy = {
-  publicChatEnabled: boolean
-  dailyRequestLimit: number
-  dailyTokenLimit: number
-  maxStepsPerRun: number
-  cooldownSeconds: number
-  trippedAt: string | null
-  trippedReason: string | null
-  updatedAt: string
-}
-
 export type AgentPublicIpUsageSummary = {
   clientIp: string
   requestCount: number
   tokenCount: number
   lastSeenAt: string
   blocked: boolean
-}
-
-export type AgentBlockedIpSummary = {
-  ip: string
-  reason: string
-  createdAt: string
 }
 
 export type AgentQuotaStatus = {
@@ -496,23 +394,6 @@ export type AgentQuotaStatus = {
   usedTokens: number
   remainingRequests: number
   remainingTokens: number
-  cooldownSeconds: number
   maxStepsPerRun: number
   resetsAt: string
-}
-
-export type AgentSettingsData = {
-  encryptionReady: boolean
-  providers: AgentProviderPublic[]
-  models: AgentModelConfig[]
-  recentRuns: Array<AgentRunSummary & { conversationId: string }>
-  quotaPolicy?: AgentQuotaPolicy
-  todayGlobalUsage?: {
-    usageDate: string
-    requestCount: number
-    tokenCount: number
-  }
-  topPublicIps?: AgentPublicIpUsageSummary[]
-  blockedIps?: AgentBlockedIpSummary[]
-  writingMemory?: string
 }

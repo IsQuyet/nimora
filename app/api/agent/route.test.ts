@@ -5,22 +5,23 @@ import { simulateReadableStream } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
 import { closeDatabaseConnections, openDatabase, type AppDatabase } from '@/lib/server/database'
 import {
-  saveAgentModel,
-  saveAgentProvider,
-} from '@/modules/agent/server/provider-store'
+  saveLlmModel,
+  saveLlmProvider,
+} from '@/modules/llm/server/credentials-llm'
 import {
-  blockPublicIp,
+  
   getPublicAgentQuotaStatus,
-  saveAgentQuotaPolicy,
-} from '@/modules/agent/server/quota-store'
+  saveAgentPublicPolicy,
+} from '@/modules/agent-policy/server/store'
 import { createPublicAgentTools } from '@/modules/agent/server/tools'
 import { getAuthSession } from '@/modules/auth/server/auth'
+import { blockIp } from '@/modules/auth/server/ip-controls'
 import { user } from '@/modules/auth/server/schema'
 import { createPostStore } from '@/modules/posts/server/store'
 import { createWritingStore } from '@/modules/posts/server/writing-store'
 import { createTestAdminSession } from '@/test/admin-session'
 import { startSharedTestDatabase, type SharedTestDatabase } from '@/test/pglite-db'
-import * as providerModule from '@/modules/agent/server/provider'
+import * as providerModule from '@/modules/llm/server/protocol'
 import { GET as listConversations, POST as createConversation } from './conversations/route'
 import { GET as getConversation, DELETE as deleteConversation } from './conversations/[id]/route'
 import { GET as getQuota } from './quota/route'
@@ -88,7 +89,7 @@ async function seedMember(db: AppDatabase, userId: string) {
 }
 
 async function seedModels(db: AppDatabase, options: { withPublicModel?: boolean } = {}) {
-  const provider = await saveAgentProvider(
+  const provider = await saveLlmProvider(
     db,
     {
       name: 'Test OpenAI',
@@ -96,11 +97,10 @@ async function seedModels(db: AppDatabase, options: { withPublicModel?: boolean 
       baseUrl: '',
       apiKey: 'sk-test-placeholder',
       enabled: true,
-      statelessStore: true,
     },
     { masterSecret },
   )
-  const adminModel = await saveAgentModel(db, {
+  const adminModel = await saveLlmModel(db, {
     providerId: provider.id,
     modelId: 'gpt-4.1-admin-only',
     label: 'Admin Only',
@@ -112,7 +112,7 @@ async function seedModels(db: AppDatabase, options: { withPublicModel?: boolean 
   })
   let publicModel = null
   if (options.withPublicModel) {
-    publicModel = await saveAgentModel(db, {
+    publicModel = await saveLlmModel(db, {
       providerId: provider.id,
       modelId: 'gpt-4.1-mini-public',
       label: 'Public Mini',
@@ -178,14 +178,13 @@ describe('公开只读 Agent 接口、断路器保护与用户会话隔离', () 
     const db2 = await openDatabase(filename)
     try {
       await seedModels(db2, { withPublicModel: true })
-      await saveAgentQuotaPolicy(db2, {
+      await saveAgentPublicPolicy(db2, {
         publicChatEnabled: true,
         dailyRequestLimit: 10,
         dailyTokenLimit: 10_000,
         maxStepsPerRun: 4,
-        cooldownSeconds: 0,
       })
-      await blockPublicIp(db2, '203.0.113.99', 'test block')
+      await blockIp(db2, '203.0.113.99', 'test block')
     } finally {
       await db2.close()
     }
@@ -272,12 +271,11 @@ describe('公开只读 Agent 接口、断路器保护与用户会话隔离', () 
       await seedMember(db, 'member-a')
       await seedMember(db, 'member-b')
       await seedModels(db, { withPublicModel: true })
-      await saveAgentQuotaPolicy(db, {
+      await saveAgentPublicPolicy(db, {
         publicChatEnabled: true,
         dailyRequestLimit: 5,
         dailyTokenLimit: 10000,
         maxStepsPerRun: 4,
-        cooldownSeconds: 0,
       })
     } finally {
       await db.close()
@@ -404,12 +402,11 @@ describe('公开只读 Agent 接口、断路器保护与用户会话隔离', () 
     try {
       await seedMember(db, 'member-a')
       await seedModels(db, { withPublicModel: true })
-      await saveAgentQuotaPolicy(db, {
+      await saveAgentPublicPolicy(db, {
         publicChatEnabled: true,
         dailyRequestLimit: 5,
         dailyTokenLimit: 10000,
         maxStepsPerRun: 4,
-        cooldownSeconds: 0,
       })
       const draftId = randomUUID()
       await createWritingStore(db).write({
@@ -503,12 +500,11 @@ describe('公开只读 Agent 接口、断路器保护与用户会话隔离', () 
     try {
       await seedMember(db, 'member-a')
       await seedModels(db, { withPublicModel: true })
-      await saveAgentQuotaPolicy(db, {
+      await saveAgentPublicPolicy(db, {
         publicChatEnabled: true,
         dailyRequestLimit: 5,
         dailyTokenLimit: 10000,
         maxStepsPerRun: 4,
-        cooldownSeconds: 0,
       })
     } finally {
       await db.close()

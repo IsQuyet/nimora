@@ -5,22 +5,22 @@ import {
   type ManagedDatabase,
 } from '@/lib/server/database'
 import { startSharedTestDatabase, type SharedTestDatabase } from '@/test/pglite-db'
-import { createProtocolLanguageModel, fetchUpstreamModels } from './provider'
 import {
   buildProviderOptions,
-  getAgentSettingsData,
-  importAgentModelsForProvider,
+  importLlmModelsForProvider,
   listEnabledModelOptions,
+  listModelConfigs,
   resolveConfiguredModelTarget,
-  saveAgentModel,
-  saveAgentProvider,
-  setDefaultAgentModel,
-  testRegisteredAgentModel,
-} from './provider-store'
+  saveLlmModel,
+  saveLlmProvider,
+  setDefaultLlmModel,
+  testRegisteredLlmModel,
+} from './credentials-llm'
+import { createProtocolLanguageModel, fetchUpstreamModels } from './protocol'
 
 let shared: SharedTestDatabase
 let database: ManagedDatabase
-const masterSecret = 'agent-provider-test-master-secret'
+const masterSecret = 'llm-provider-test-master-secret'
 
 beforeAll(async () => {
   shared = await startSharedTestDatabase()
@@ -86,8 +86,8 @@ describe('AI 多协议适配器、上游 /models 拉取与数据库配置', () =
     expect(mockFetch).toHaveBeenCalledWith('https://custom-gateway.test/v1/models', expect.any(Object))
   })
 
-  it('将供应商密钥加密存库、支持按供应商与模型策略生成 openai-responses 兼容选项', async () => {
-    const provider = await saveAgentProvider(
+  it('将供应商密钥加密存库、支持推理选项与单默认模型约束及单模型连通探活', async () => {
+    const provider = await saveLlmProvider(
       database,
       {
         name: 'Custom OpenAI Compatible',
@@ -95,7 +95,6 @@ describe('AI 多协议适配器、上游 /models 拉取与数据库配置', () =
         baseUrl: 'https://custom-gateway.test/v1',
         apiKey: 'sk-real-secret-9999',
         enabled: true,
-        statelessStore: true,
       },
       { masterSecret },
     )
@@ -104,13 +103,13 @@ describe('AI 多协议适配器、上游 /models 拉取与数据库配置', () =
     expect(provider.apiKeyMask).toBe('sk-••••9999')
     expect(JSON.stringify(provider)).not.toContain('sk-real-secret-9999')
 
-    await importAgentModelsForProvider(database, provider.id, ['gpt-4.1-mini', 'o3-mini'])
-    const settingsBefore = await getAgentSettingsData(database)
-    const reasoningModel = settingsBefore.models.find(item => item.modelId === 'o3-mini')
+    await importLlmModelsForProvider(database, provider.id, ['gpt-4.1-mini', 'o3-mini'])
+    const modelsBefore = await listModelConfigs(database)
+    const reasoningModel = modelsBefore.find(item => item.modelId === 'o3-mini')
     expect(reasoningModel).toBeDefined()
 
     // 标记推理模型并设为默认
-    await saveAgentModel(database, {
+    await saveLlmModel(database, {
       id: reasoningModel!.id,
       providerId: provider.id,
       modelId: 'o3-mini',
@@ -124,29 +123,27 @@ describe('AI 多协议适配器、上游 /models 拉取与数据库配置', () =
     const resolvedReasoning = await resolveConfiguredModelTarget(database, 'o3-mini', { masterSecret })
     expect(resolvedReasoning?.modelId).toBe('o3-mini')
     expect(resolvedReasoning?.providerOptions).toEqual({
-      openai: { store: false, forceReasoning: true },
+      openai: { forceReasoning: true },
     })
 
     const resolvedMini = await resolveConfiguredModelTarget(database, 'gpt-4.1-mini', { masterSecret })
-    expect(resolvedMini?.providerOptions).toEqual({
-      openai: { store: false },
-    })
+    expect(resolvedMini?.providerOptions).toBeUndefined()
 
     // 非 openai-responses 协议不注入 openai providerOptions
-    expect(buildProviderOptions('openai-chat', { statelessStore: true, isReasoning: true })).toBeUndefined()
+    expect(buildProviderOptions('openai-chat', { isReasoning: true })).toBeUndefined()
 
     const enabledOptions = await listEnabledModelOptions(database)
     expect(enabledOptions[0]?.modelId).toBe('o3-mini')
     expect(enabledOptions[0]?.isDefault).toBe(true)
 
-    await setDefaultAgentModel(database, settingsBefore.models[0].id)
+    await setDefaultLlmModel(database, modelsBefore[0].id)
     const updatedOptions = await listEnabledModelOptions(database)
-    expect(updatedOptions.find(item => item.isDefault)?.modelId).toBe(settingsBefore.models[0].modelId)
+    expect(updatedOptions.find(item => item.isDefault)?.modelId).toBe(modelsBefore[0].modelId)
 
     const fakeGenerateText = vi.fn(async () => ({ text: 'ok' }))
-    const tested = await testRegisteredAgentModel(database, reasoningModel!.id, {
+    const tested = await testRegisteredLlmModel(database, reasoningModel!.id, {
       masterSecret,
-      generateTextImpl: fakeGenerateText as unknown as NonNullable<Parameters<typeof testRegisteredAgentModel>[2]>['generateTextImpl'],
+      generateTextImpl: fakeGenerateText as unknown as NonNullable<Parameters<typeof testRegisteredLlmModel>[2]>['generateTextImpl'],
     })
     expect(tested.ok).toBe(true)
     expect(tested.message).toContain('o3-mini')

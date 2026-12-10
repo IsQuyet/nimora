@@ -7,41 +7,33 @@ import { UserFacingError } from '@/lib/server/user-facing-error'
 import {
   decryptStoredSecret,
   encryptStoredSecret,
-  hasEncryptionSecret,
   maskSecret,
 } from '@/modules/auth/server/secret-crypto'
 import {
-  agentModelInputSchema,
-  agentProviderInputSchema,
-  type AgentModelConfig,
-  type AgentProtocol,
-  type AgentProviderPublic,
-  type AgentSettingsData,
+  llmModelInputSchema,
+  llmProviderInputSchema,
+  type LlmModelConfig,
+  type LlmModelOption,
+  type LlmProtocol,
+  type LlmProviderPublic,
 } from '../model'
 import {
   createProtocolLanguageModel,
   fetchUpstreamModels,
-  testAgentModelConnection,
+  testLlmModelConnection,
   type ModelConnectionTestResult,
   type UpstreamModelDiscovery,
-} from './provider'
-import {
-  getAgentQuotaPolicy,
-  getAgentWritingMemory,
-  getTodayGlobalPublicUsage,
-  listBlockedPublicIps,
-  listTopPublicIps,
-} from './quota-store'
-import { listEnabledModelOptions } from './runtime-status'
-import { agentModels, agentProviders, agentRuns } from './schema'
+} from './protocol'
+import { llmModels, llmProviders } from './schema'
 
-export { listEnabledModelOptions }
+export const LLM_PROVIDER_SECRET_CONTEXT = 'llm:provider:v1'
 
-const AGENT_PROVIDER_SECRET_CONTEXT = 'agent:provider:v1'
+export function buildLlmProviderSecretAad(providerId: string): string {
+  return `provider:${providerId}`
+}
 
 export type OpenAIProviderStepOptions = {
   openai: {
-    store?: false
     forceReasoning?: true
   }
 }
@@ -51,14 +43,13 @@ export type ResolvedModelTarget = {
   modelId: string
   providerId: string
   providerName: string
-  protocol: AgentProtocol
+  protocol: LlmProtocol
   isReasoning: boolean
-  statelessStore: boolean
   languageModel: LanguageModel
   providerOptions?: OpenAIProviderStepOptions
 }
 
-function toPublicProvider(row: typeof agentProviders.$inferSelect): AgentProviderPublic {
+function toPublicProvider(row: typeof llmProviders.$inferSelect): LlmProviderPublic {
   return {
     id: row.id,
     name: row.name,
@@ -67,49 +58,42 @@ function toPublicProvider(row: typeof agentProviders.$inferSelect): AgentProvide
     hasApiKey: Boolean(row.encryptedApiKey),
     apiKeyMask: row.apiKeyMask,
     enabled: row.enabled,
-    statelessStore: row.statelessStore,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   }
 }
 
-export function buildProviderOptions(protocol: AgentProtocol, options: {
-  statelessStore: boolean
-  isReasoning: boolean
-}): OpenAIProviderStepOptions | undefined {
+export function buildProviderOptions(
+  protocol: LlmProtocol,
+  options: { isReasoning: boolean },
+): OpenAIProviderStepOptions | undefined {
   if (protocol !== 'openai-responses') return undefined
-  const openaiOptions: OpenAIProviderStepOptions['openai'] = {}
-  if (options.statelessStore) {
-    openaiOptions.store = false
-  }
-  if (options.isReasoning) {
-    openaiOptions.forceReasoning = true
-  }
-  return Object.keys(openaiOptions).length > 0 ? { openai: openaiOptions } : undefined
+  if (!options.isReasoning) return undefined
+  return { openai: { forceReasoning: true } }
 }
 
-export async function listProviders(database: AppDatabase): Promise<AgentProviderPublic[]> {
+export async function listProviders(database: AppDatabase): Promise<LlmProviderPublic[]> {
   const rows = await database
     .select()
-    .from(agentProviders)
-    .orderBy(asc(agentProviders.createdAt), asc(agentProviders.id))
+    .from(llmProviders)
+    .orderBy(asc(llmProviders.createdAt), asc(llmProviders.id))
   return rows.map(toPublicProvider)
 }
 
-export async function listModelConfigs(database: AppDatabase): Promise<AgentModelConfig[]> {
+export async function listModelConfigs(database: AppDatabase): Promise<LlmModelConfig[]> {
   const rows = await database
     .select({
-      model: agentModels,
-      providerName: agentProviders.name,
-      protocol: agentProviders.protocol,
+      model: llmModels,
+      providerName: llmProviders.name,
+      protocol: llmProviders.protocol,
     })
-    .from(agentModels)
-    .innerJoin(agentProviders, eq(agentModels.providerId, agentProviders.id))
+    .from(llmModels)
+    .innerJoin(llmProviders, eq(llmModels.providerId, llmProviders.id))
     .orderBy(
-      desc(agentModels.isDefault),
-      asc(agentModels.sortOrder),
-      asc(agentModels.createdAt),
-      asc(agentModels.id),
+      desc(llmModels.isDefault),
+      asc(llmModels.sortOrder),
+      asc(llmModels.createdAt),
+      asc(llmModels.id),
     )
 
   return rows.map(({ model, providerName, protocol }) => ({
@@ -128,49 +112,66 @@ export async function listModelConfigs(database: AppDatabase): Promise<AgentMode
   }))
 }
 
-export async function getAgentSettingsData(database: AppDatabase): Promise<AgentSettingsData> {
-  // 顺序读取以兼容 PGlite 单连接串行约束
-  const providers = await listProviders(database)
-  const models = await listModelConfigs(database)
-  const recentRuns = await database
-    .select({
-      id: agentRuns.id,
-      conversationId: agentRuns.conversationId,
-      model: agentRuns.model,
-      stepCount: agentRuns.stepCount,
-      inputTokens: agentRuns.inputTokens,
-      outputTokens: agentRuns.outputTokens,
-      stoppedBy: agentRuns.stoppedBy,
-      createdAt: agentRuns.createdAt,
-    })
-    .from(agentRuns)
-    .orderBy(desc(agentRuns.id))
-    .limit(20)
-  const quotaPolicy = await getAgentQuotaPolicy(database)
-  const writingMemory = await getAgentWritingMemory(database)
-  const todayGlobalUsage = await getTodayGlobalPublicUsage(database)
-  const topPublicIps = await listTopPublicIps(database)
-  const blockedIps = await listBlockedPublicIps(database)
-
-  return {
-    encryptionReady: hasEncryptionSecret(),
-    providers,
-    models,
-    recentRuns,
-    quotaPolicy,
-    writingMemory,
-    todayGlobalUsage,
-    topPublicIps,
-    blockedIps,
+/** 查询当前已启用供应商下的可用模型（可在 SQL 层直接按公开白名单过滤）。 */
+export async function listEnabledModelOptions(
+  database: AppDatabase,
+  options: { publicOnly?: boolean } = {},
+): Promise<LlmModelOption[]> {
+  const conditions = [eq(llmProviders.enabled, true), eq(llmModels.enabled, true)]
+  if (options.publicOnly) {
+    conditions.push(eq(llmModels.publicEnabled, true))
   }
+
+  const rows = await database
+    .select({
+      model: llmModels,
+      providerName: llmProviders.name,
+      protocol: llmProviders.protocol,
+    })
+    .from(llmModels)
+    .innerJoin(llmProviders, eq(llmModels.providerId, llmProviders.id))
+    .where(and(...conditions))
+    .orderBy(
+      desc(llmModels.isDefault),
+      asc(llmModels.sortOrder),
+      asc(llmModels.createdAt),
+      asc(llmModels.id),
+    )
+
+  return rows.map(({ model, providerName, protocol }) => ({
+    id: model.id,
+    providerId: model.providerId,
+    providerName,
+    protocol,
+    modelId: model.modelId,
+    label: model.label || model.modelId,
+    isReasoning: model.isReasoning,
+    isDefault: model.isDefault,
+    publicEnabled: model.publicEnabled,
+  }))
 }
 
-export async function saveAgentProvider(
+export async function countEnabledPublicModels(database: Pick<AppDatabase, 'select'>): Promise<number> {
+  const rows = await database
+    .select({ id: llmModels.id })
+    .from(llmModels)
+    .innerJoin(llmProviders, eq(llmModels.providerId, llmProviders.id))
+    .where(
+      and(
+        eq(llmProviders.enabled, true),
+        eq(llmModels.enabled, true),
+        eq(llmModels.publicEnabled, true),
+      ),
+    )
+  return rows.length
+}
+
+export async function saveLlmProvider(
   database: AppDatabase,
   rawInput: unknown,
   options: { masterSecret?: string | null } = {},
-): Promise<AgentProviderPublic> {
-  const parsedResult = agentProviderInputSchema.safeParse(rawInput)
+): Promise<LlmProviderPublic> {
+  const parsedResult = llmProviderInputSchema.safeParse(rawInput)
   if (!parsedResult.success) {
     throw new UserFacingError(parsedResult.error.issues[0]?.message ?? '请检查供应商配置后再试。')
   }
@@ -180,8 +181,8 @@ export async function saveAgentProvider(
   if (parsed.id) {
     const [existing] = await database
       .select()
-      .from(agentProviders)
-      .where(eq(agentProviders.id, parsed.id))
+      .from(llmProviders)
+      .where(eq(llmProviders.id, parsed.id))
       .limit(1)
     if (!existing) {
       throw new UserFacingError('找不到要更新的 AI 供应商。')
@@ -189,14 +190,14 @@ export async function saveAgentProvider(
 
     const nextKey = parsed.apiKey?.trim() || ''
     const encryptedApiKey = nextKey
-      ? encryptStoredSecret(nextKey, AGENT_PROVIDER_SECRET_CONTEXT, options.masterSecret, {
-          aad: `provider:${parsed.id}`,
+      ? encryptStoredSecret(nextKey, LLM_PROVIDER_SECRET_CONTEXT, options.masterSecret, {
+          aad: buildLlmProviderSecretAad(parsed.id),
         })
       : existing.encryptedApiKey
     const apiKeyMask = nextKey ? maskSecret(nextKey) : existing.apiKeyMask
 
     await database
-      .update(agentProviders)
+      .update(llmProviders)
       .set({
         name: parsed.name,
         protocol: parsed.protocol,
@@ -204,15 +205,14 @@ export async function saveAgentProvider(
         encryptedApiKey,
         apiKeyMask,
         enabled: parsed.enabled,
-        statelessStore: parsed.statelessStore,
         updatedAt: now,
       })
-      .where(eq(agentProviders.id, parsed.id))
+      .where(eq(llmProviders.id, parsed.id))
 
     const [updated] = await database
       .select()
-      .from(agentProviders)
-      .where(eq(agentProviders.id, parsed.id))
+      .from(llmProviders)
+      .where(eq(llmProviders.id, parsed.id))
       .limit(1)
     return toPublicProvider(updated!)
   }
@@ -228,33 +228,32 @@ export async function saveAgentProvider(
     name: parsed.name,
     protocol: parsed.protocol,
     baseUrl: parsed.baseUrl || null,
-    encryptedApiKey: encryptStoredSecret(apiKey, AGENT_PROVIDER_SECRET_CONTEXT, options.masterSecret, {
-      aad: `provider:${providerId}`,
+    encryptedApiKey: encryptStoredSecret(apiKey, LLM_PROVIDER_SECRET_CONTEXT, options.masterSecret, {
+      aad: buildLlmProviderSecretAad(providerId),
     }),
     apiKeyMask: maskSecret(apiKey),
     enabled: parsed.enabled,
-    statelessStore: parsed.statelessStore,
     createdAt: now,
     updatedAt: now,
   }
 
-  await database.insert(agentProviders).values(record)
+  await database.insert(llmProviders).values(record)
   return toPublicProvider(record)
 }
 
-export async function deleteAgentProvider(database: AppDatabase, id: string): Promise<boolean> {
+export async function deleteLlmProvider(database: AppDatabase, id: string): Promise<boolean> {
   const deleted = await database
-    .delete(agentProviders)
-    .where(eq(agentProviders.id, id))
-    .returning({ id: agentProviders.id })
+    .delete(llmProviders)
+    .where(eq(llmProviders.id, id))
+    .returning({ id: llmProviders.id })
   return deleted.length > 0
 }
 
-export async function probeAgentProviderModels(
+export async function probeLlmProviderModels(
   database: AppDatabase,
   input: {
     providerId?: string
-    protocol: AgentProtocol
+    protocol: LlmProtocol
     baseUrl?: string
     apiKey?: string
   },
@@ -267,8 +266,8 @@ export async function probeAgentProviderModels(
   if (input.providerId) {
     const [existing] = await database
       .select()
-      .from(agentProviders)
-      .where(eq(agentProviders.id, input.providerId))
+      .from(llmProviders)
+      .where(eq(llmProviders.id, input.providerId))
       .limit(1)
     if (!existing) {
       return { ok: false, models: [], message: '找不到对应的 AI 供应商记录。' }
@@ -285,9 +284,9 @@ export async function probeAgentProviderModels(
       try {
         apiKey = decryptStoredSecret(
           existing.encryptedApiKey,
-          AGENT_PROVIDER_SECRET_CONTEXT,
+          LLM_PROVIDER_SECRET_CONTEXT,
           options.masterSecret,
-          { aad: `provider:${existing.id}` },
+          { aad: buildLlmProviderSecretAad(existing.id) },
         )
       } catch (error) {
         return {
@@ -311,19 +310,19 @@ export async function probeAgentProviderModels(
   )
 }
 
-export async function saveAgentModel(
+export async function saveLlmModel(
   database: AppDatabase,
   rawInput: unknown,
-): Promise<AgentModelConfig> {
-  const parsedResult = agentModelInputSchema.safeParse(rawInput)
+): Promise<LlmModelConfig> {
+  const parsedResult = llmModelInputSchema.safeParse(rawInput)
   if (!parsedResult.success) {
     throw new UserFacingError(parsedResult.error.issues[0]?.message ?? '请检查模型配置后再试。')
   }
   const parsed = parsedResult.data
   const [provider] = await database
     .select()
-    .from(agentProviders)
-    .where(eq(agentProviders.id, parsed.providerId))
+    .from(llmProviders)
+    .where(eq(llmProviders.id, parsed.providerId))
     .limit(1)
   if (!provider) {
     throw new UserFacingError('关联的 AI 供应商不存在。')
@@ -334,19 +333,19 @@ export async function saveAgentModel(
 
   const savedId = await database.transaction(async transaction => {
     const existingDefaults = await transaction
-      .select({ id: agentModels.id })
-      .from(agentModels)
-      .where(eq(agentModels.isDefault, true))
+      .select({ id: llmModels.id })
+      .from(llmModels)
+      .where(eq(llmModels.isDefault, true))
       .limit(1)
     const shouldDefault = parsed.isDefault || existingDefaults.length === 0
 
     if (shouldDefault) {
-      await transaction.update(agentModels).set({ isDefault: false })
+      await transaction.update(llmModels).set({ isDefault: false }).where(eq(llmModels.isDefault, true))
     }
 
     if (parsed.id) {
       await transaction
-        .update(agentModels)
+        .update(llmModels)
         .set({
           modelId: parsed.modelId,
           label,
@@ -356,13 +355,13 @@ export async function saveAgentModel(
           publicEnabled: parsed.publicEnabled,
           sortOrder: parsed.sortOrder,
         })
-        .where(eq(agentModels.id, parsed.id))
+        .where(eq(llmModels.id, parsed.id))
       return parsed.id
     }
 
     const id = randomUUID()
     await transaction
-      .insert(agentModels)
+      .insert(llmModels)
       .values({
         id,
         providerId: parsed.providerId,
@@ -376,7 +375,7 @@ export async function saveAgentModel(
         createdAt: now,
       })
       .onConflictDoUpdate({
-        target: [agentModels.providerId, agentModels.modelId],
+        target: [llmModels.providerId, llmModels.modelId],
         set: {
           label,
           isReasoning: parsed.isReasoning,
@@ -387,42 +386,44 @@ export async function saveAgentModel(
       })
 
     const [row] = await transaction
-      .select({ id: agentModels.id })
-      .from(agentModels)
-      .where(and(eq(agentModels.providerId, parsed.providerId), eq(agentModels.modelId, parsed.modelId)))
+      .select({ id: llmModels.id })
+      .from(llmModels)
+      .where(and(eq(llmModels.providerId, parsed.providerId), eq(llmModels.modelId, parsed.modelId)))
       .limit(1)
     return row?.id ?? id
   })
 
   const all = await listModelConfigs(database)
-  const match = all.find(item => item.id === savedId) ?? all.find(item => item.providerId === parsed.providerId && item.modelId === parsed.modelId)
+  const match =
+    all.find(item => item.id === savedId) ??
+    all.find(item => item.providerId === parsed.providerId && item.modelId === parsed.modelId)
   if (!match) {
     throw new UserFacingError('保存模型配置失败。')
   }
   return match
 }
 
-export async function importAgentModelsForProvider(
+export async function importLlmModelsForProvider(
   database: AppDatabase,
   providerId: string,
   modelIds: string[],
-): Promise<AgentModelConfig[]> {
+): Promise<LlmModelConfig[]> {
   const uniqueIds = Array.from(new Set(modelIds.map(id => id.trim()).filter(Boolean)))
   if (uniqueIds.length === 0) return listModelConfigs(database)
 
   const [provider] = await database
-    .select({ id: agentProviders.id })
-    .from(agentProviders)
-    .where(eq(agentProviders.id, providerId))
+    .select({ id: llmProviders.id })
+    .from(llmProviders)
+    .where(eq(llmProviders.id, providerId))
     .limit(1)
   if (!provider) throw new UserFacingError('关联的 AI 供应商不存在。')
 
   const now = new Date().toISOString()
   await database.transaction(async transaction => {
     const existingDefault = await transaction
-      .select({ id: agentModels.id })
-      .from(agentModels)
-      .where(eq(agentModels.isDefault, true))
+      .select({ id: llmModels.id })
+      .from(llmModels)
+      .where(eq(llmModels.isDefault, true))
       .limit(1)
     let hasDefault = existingDefault.length > 0
 
@@ -431,7 +432,7 @@ export async function importAgentModelsForProvider(
       const isDefault = !hasDefault && index === 0
       if (isDefault) hasDefault = true
       await transaction
-        .insert(agentModels)
+        .insert(llmModels)
         .values({
           id: randomUUID(),
           providerId,
@@ -445,7 +446,7 @@ export async function importAgentModelsForProvider(
           createdAt: now,
         })
         .onConflictDoNothing({
-          target: [agentModels.providerId, agentModels.modelId],
+          target: [llmModels.providerId, llmModels.modelId],
         })
     }
   })
@@ -453,14 +454,14 @@ export async function importAgentModelsForProvider(
   return listModelConfigs(database)
 }
 
-export async function updateAgentModelAvailability(
+export async function updateLlmModelAvailability(
   database: AppDatabase,
   input: { id: string; enabled: boolean; publicEnabled: boolean },
-): Promise<AgentModelConfig> {
+): Promise<LlmModelConfig> {
   const [existing] = await database
     .select()
-    .from(agentModels)
-    .where(eq(agentModels.id, input.id))
+    .from(llmModels)
+    .where(eq(llmModels.id, input.id))
     .limit(1)
   if (!existing) {
     throw new UserFacingError('找不到指定的模型配置。')
@@ -468,12 +469,12 @@ export async function updateAgentModelAvailability(
 
   const nextEnabled = existing.isDefault ? true : input.enabled
   await database
-    .update(agentModels)
+    .update(llmModels)
     .set({
       enabled: nextEnabled,
       publicEnabled: nextEnabled ? input.publicEnabled : false,
     })
-    .where(eq(agentModels.id, input.id))
+    .where(eq(llmModels.id, input.id))
 
   const all = await listModelConfigs(database)
   const updated = all.find(item => item.id === input.id)
@@ -483,44 +484,44 @@ export async function updateAgentModelAvailability(
   return updated
 }
 
-export async function setDefaultAgentModel(database: AppDatabase, id: string): Promise<boolean> {
+export async function setDefaultLlmModel(database: AppDatabase, id: string): Promise<boolean> {
   return database.transaction(async transaction => {
     const [target] = await transaction
-      .select({ id: agentModels.id })
-      .from(agentModels)
-      .where(eq(agentModels.id, id))
+      .select({ id: llmModels.id })
+      .from(llmModels)
+      .where(eq(llmModels.id, id))
       .limit(1)
     if (!target) return false
 
-    await transaction.update(agentModels).set({ isDefault: false })
+    await transaction.update(llmModels).set({ isDefault: false }).where(eq(llmModels.isDefault, true))
     await transaction
-      .update(agentModels)
+      .update(llmModels)
       .set({ isDefault: true, enabled: true })
-      .where(eq(agentModels.id, id))
+      .where(eq(llmModels.id, id))
     return true
   })
 }
 
-export async function deleteAgentModel(database: AppDatabase, id: string): Promise<boolean> {
+export async function deleteLlmModel(database: AppDatabase, id: string): Promise<boolean> {
   return database.transaction(async transaction => {
     const [deleted] = await transaction
-      .delete(agentModels)
-      .where(eq(agentModels.id, id))
-      .returning({ id: agentModels.id, isDefault: agentModels.isDefault })
+      .delete(llmModels)
+      .where(eq(llmModels.id, id))
+      .returning({ id: llmModels.id, isDefault: llmModels.isDefault })
     if (!deleted) return false
 
     if (deleted.isDefault) {
       const [fallback] = await transaction
-        .select({ id: agentModels.id })
-        .from(agentModels)
-        .where(eq(agentModels.enabled, true))
-        .orderBy(asc(agentModels.sortOrder), asc(agentModels.createdAt), asc(agentModels.id))
+        .select({ id: llmModels.id })
+        .from(llmModels)
+        .where(eq(llmModels.enabled, true))
+        .orderBy(asc(llmModels.sortOrder), asc(llmModels.createdAt), asc(llmModels.id))
         .limit(1)
       if (fallback) {
         await transaction
-          .update(agentModels)
+          .update(llmModels)
           .set({ isDefault: true })
-          .where(eq(agentModels.id, fallback.id))
+          .where(eq(llmModels.id, fallback.id))
       }
     }
 
@@ -536,16 +537,16 @@ export async function resolveConfiguredModelTarget(
 ): Promise<ResolvedModelTarget | null> {
   const rows = await database
     .select({
-      model: agentModels,
-      provider: agentProviders,
+      model: llmModels,
+      provider: llmProviders,
     })
-    .from(agentModels)
-    .innerJoin(agentProviders, eq(agentModels.providerId, agentProviders.id))
+    .from(llmModels)
+    .innerJoin(llmProviders, eq(llmModels.providerId, llmProviders.id))
     .orderBy(
-      desc(agentModels.isDefault),
-      asc(agentModels.sortOrder),
-      asc(agentModels.createdAt),
-      asc(agentModels.id),
+      desc(llmModels.isDefault),
+      asc(llmModels.sortOrder),
+      asc(llmModels.createdAt),
+      asc(llmModels.id),
     )
 
   const enabledRows = rows.filter(
@@ -561,9 +562,9 @@ export async function resolveConfiguredModelTarget(
 
   const apiKey = decryptStoredSecret(
     matched.provider.encryptedApiKey,
-    AGENT_PROVIDER_SECRET_CONTEXT,
+    LLM_PROVIDER_SECRET_CONTEXT,
     options.masterSecret,
-    { aad: `provider:${matched.provider.id}` },
+    { aad: buildLlmProviderSecretAad(matched.provider.id) },
   )
 
   return {
@@ -573,7 +574,6 @@ export async function resolveConfiguredModelTarget(
     providerName: matched.provider.name,
     protocol: matched.provider.protocol,
     isReasoning: matched.model.isReasoning,
-    statelessStore: matched.provider.statelessStore,
     languageModel: createProtocolLanguageModel({
       protocol: matched.provider.protocol,
       apiKey,
@@ -581,25 +581,24 @@ export async function resolveConfiguredModelTarget(
       modelId: matched.model.modelId,
     }),
     providerOptions: buildProviderOptions(matched.provider.protocol, {
-      statelessStore: matched.provider.statelessStore,
       isReasoning: matched.model.isReasoning,
     }),
   }
 }
 
-export async function testRegisteredAgentModel(
+export async function testRegisteredLlmModel(
   database: AppDatabase,
   modelRecordId: string,
-  options: { masterSecret?: string | null; generateTextImpl?: Parameters<typeof testAgentModelConnection>[1] } = {},
+  options: { masterSecret?: string | null; generateTextImpl?: Parameters<typeof testLlmModelConnection>[1] } = {},
 ): Promise<ModelConnectionTestResult> {
   const [row] = await database
     .select({
-      model: agentModels,
-      provider: agentProviders,
+      model: llmModels,
+      provider: llmProviders,
     })
-    .from(agentModels)
-    .innerJoin(agentProviders, eq(agentModels.providerId, agentProviders.id))
-    .where(eq(agentModels.id, modelRecordId))
+    .from(llmModels)
+    .innerJoin(llmProviders, eq(llmModels.providerId, llmProviders.id))
+    .where(eq(llmModels.id, modelRecordId))
     .limit(1)
 
   if (!row) {
@@ -610,9 +609,9 @@ export async function testRegisteredAgentModel(
   try {
     apiKey = decryptStoredSecret(
       row.provider.encryptedApiKey,
-      AGENT_PROVIDER_SECRET_CONTEXT,
+      LLM_PROVIDER_SECRET_CONTEXT,
       options.masterSecret,
-      { aad: `provider:${row.provider.id}` },
+      { aad: buildLlmProviderSecretAad(row.provider.id) },
     )
   } catch (error) {
     return {
@@ -621,14 +620,13 @@ export async function testRegisteredAgentModel(
     }
   }
 
-  return testAgentModelConnection(
+  return testLlmModelConnection(
     {
       protocol: row.provider.protocol,
       apiKey,
       baseURL: row.provider.baseUrl,
       modelId: row.model.modelId,
       providerOptions: buildProviderOptions(row.provider.protocol, {
-        statelessStore: row.provider.statelessStore,
         isReasoning: row.model.isReasoning,
       }),
     },

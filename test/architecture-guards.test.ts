@@ -124,27 +124,26 @@ describe('全仓架构一致性守门（Architecture Fitness Tests）', () => {
       revalidatePath: vi.fn(),
     }))
 
-    const { deleteSystemProviderAction, saveSystemProviderAction } = await import(
-      '@/modules/system/server/actions/providers'
+    const { deleteLlmProviderAction, saveLlmProviderAction } = await import(
+      '@/modules/llm/server/actions/providers'
     )
     const { saveMediaStorageSettingsAction } = await import(
       '@/modules/media/server/actions/storage'
     )
 
-    const badUuidResult = await deleteSystemProviderAction('not-a-valid-uuid')
+    const badUuidResult = await deleteLlmProviderAction('not-a-valid-uuid')
     expect(badUuidResult.status).toBe('error')
     if (badUuidResult.status === 'error') {
       expect(badUuidResult.message).not.toContain('syntax for type uuid')
       expect(badUuidResult.message.trim().startsWith('[')).toBe(false)
     }
 
-    const badProviderResult = await saveSystemProviderAction({
+    const badProviderResult = await saveLlmProviderAction({
       name: '',
       protocol: 'openai-chat',
       baseUrl: '',
       apiKey: '',
       enabled: true,
-      statelessStore: false,
     })
     expect(badProviderResult.status).toBe('error')
     if (badProviderResult.status === 'error') {

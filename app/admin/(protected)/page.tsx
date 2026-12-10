@@ -10,14 +10,14 @@ import { getAdminOverviewData } from '@/modules/system/server/overview'
 import { AdminOverviewPanels, type OverviewSummaryCard } from '@/modules/system/ui/admin-overview-panels'
 
 export default async function AdminOverviewPage() {
-  const [{ posts, galleryItems, mediaCount, pendingCommentCount = 0, storageSettings, agentSettings }, locale] =
+  const [{ posts, galleryItems, mediaCount, pendingCommentCount = 0, storageSettings, providers, models, recentRuns }, locale] =
     await Promise.all([getAdminOverviewData(), getRequestLocale()])
   const t = getMessages(locale)
 
   const publishedPostCount = posts.filter(post => post.status !== 'draft').length
   const pendingDraftCount = posts.filter(post => post.status !== 'published').length
   const publishedGalleryCount = galleryItems.filter(item => item.status === 'published').length
-  const enabledModels = agentSettings.models.filter(model => model.enabled)
+  const enabledModels = models.filter(model => model.enabled)
   const defaultModel = enabledModels.find(model => model.isDefault) ?? enabledModels[0] ?? null
 
   const cards: OverviewSummaryCard[] = [
@@ -54,7 +54,7 @@ export default async function AdminOverviewPage() {
       href: routes.admin.settingsAgent,
       label: t.admin.overviewAgentTitle,
       value: defaultModel ? defaultModel.label : t.admin.overviewStorageNotConfigured,
-      detail: t.admin.overviewAgentDetail(agentSettings.providers.length, enabledModels.length),
+      detail: t.admin.overviewAgentDetail(providers.length, enabledModels.length),
     },
   ]
 
@@ -104,7 +104,7 @@ export default async function AdminOverviewPage() {
             title: post.title,
             updatedAt: post.updatedAt,
           }))}
-          recentRuns={agentSettings.recentRuns.slice(0, 5).map(run => ({
+          recentRuns={recentRuns.slice(0, 5).map(run => ({
             id: run.id,
             model: run.model,
             stepCount: run.stepCount,

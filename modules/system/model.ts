@@ -1,12 +1,4 @@
-import type {
-  AgentModelConfig,
-  AgentProviderPublic,
-} from '@/modules/agent/model'
-import type {
-  AuthSecretSource,
-} from '@/modules/auth/model'
-import type { CommentWebhookSettingsView } from '@/modules/comments/model'
-import type { MediaStorageSettingsView } from '@/modules/media/model'
+import type { AuthSecretSource } from '@/modules/auth/model'
 
 export type SystemSecurityData = {
   deployMode: 'self-hosted' | 'serverless'
@@ -17,10 +9,6 @@ export type SystemSecurityData = {
   authConfigured: boolean
   authSecretSource: AuthSecretSource
   encryptionReady: boolean
-  providers?: AgentProviderPublic[]
-  models?: AgentModelConfig[]
-  storageSettings?: MediaStorageSettingsView
-  webhookSettings?: CommentWebhookSettingsView
 }
 
 export type BootstrapSeedState = {

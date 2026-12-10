@@ -6,8 +6,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { eq } from 'drizzle-orm'
 import { getAuthSecretPath } from '@/lib/server/data-paths'
 import { closeDatabaseConnections, type ManagedDatabase } from '@/lib/server/database'
-import { saveAgentProvider } from '@/modules/agent/server/provider-store'
-import { agentProviders } from '@/modules/agent/server/schema'
+import { saveLlmProvider } from '@/modules/llm/server/credentials-llm'
+import { llmProviders } from '@/modules/llm/server/schema'
 import {
   getAuthSecret,
   getAuthSecretSource,
@@ -58,7 +58,7 @@ afterAll(async () => {
 
 describe('AUTH_SECRET 密钥轮换与自托管文件原地热轮换（system/reencrypt）', () => {
   it('环境变量模式下使用 AUTH_SECRET_PREVIOUS 将旧 v2 密文重加密为当前主密钥密文且幂等', async () => {
-    const provider = await saveAgentProvider(
+    const provider = await saveLlmProvider(
       db,
       {
         name: 'Rotation OpenAI',
@@ -66,7 +66,6 @@ describe('AUTH_SECRET 密钥轮换与自托管文件原地热轮换（system/ree
         baseUrl: '',
         apiKey: 'sk-old-provider-key-1234',
         enabled: true,
-        statelessStore: false,
       },
       { masterSecret: OLD_SECRET },
     )
@@ -112,10 +111,10 @@ describe('AUTH_SECRET 密钥轮换与自托管文件原地热轮换（system/ree
     expect(secondRun.skipped).toBe(3)
     expect(secondRun.failed).toBe(0)
 
-    const [pRow] = await db.select().from(agentProviders).where(eq(agentProviders.id, provider.id))
+    const [pRow] = await db.select().from(llmProviders).where(eq(llmProviders.id, provider.id))
     expect(pRow.encryptedApiKey.startsWith('v2:')).toBe(true)
     expect(
-      decryptStoredSecret(pRow.encryptedApiKey, 'agent:provider:v1', NEW_SECRET, {
+      decryptStoredSecret(pRow.encryptedApiKey, 'llm:provider:v1', NEW_SECRET, {
         aad: `provider:${provider.id}`,
       }),
     ).toBe('sk-old-provider-key-1234')
@@ -143,7 +142,7 @@ describe('AUTH_SECRET 密钥轮换与自托管文件原地热轮换（system/ree
     expect(getAuthSecretSource()).toBe('file')
     const oldSecret = getAuthSecret()!
 
-    const provider = await saveAgentProvider(
+    const provider = await saveLlmProvider(
       db,
       {
         name: 'Local File OpenAI',
@@ -151,7 +150,6 @@ describe('AUTH_SECRET 密钥轮换与自托管文件原地热轮换（system/ree
         baseUrl: '',
         apiKey: 'sk-local-file-provider-9999',
         enabled: true,
-        statelessStore: false,
       },
       { masterSecret: oldSecret },
     )
@@ -189,9 +187,9 @@ describe('AUTH_SECRET 密钥轮换与自托管文件原地热轮换（system/ree
     expect(newSecret).not.toBe(oldSecret)
     expect(readFileSync(getAuthSecretPath(), 'utf8').trim()).toBe(newSecret)
 
-    const [pRow] = await db.select().from(agentProviders).where(eq(agentProviders.id, provider.id))
+    const [pRow] = await db.select().from(llmProviders).where(eq(llmProviders.id, provider.id))
     expect(
-      decryptStoredSecret(pRow.encryptedApiKey, 'agent:provider:v1', newSecret, {
+      decryptStoredSecret(pRow.encryptedApiKey, 'llm:provider:v1', newSecret, {
         aad: `provider:${provider.id}`,
       }),
     ).toBe('sk-local-file-provider-9999')
@@ -217,7 +215,7 @@ describe('AUTH_SECRET 密钥轮换与自托管文件原地热轮换（system/ree
       },
       oldSecret,
     )
-    await saveAgentProvider(
+    await saveLlmProvider(
       db,
       {
         name: 'Corrupted',
@@ -225,7 +223,6 @@ describe('AUTH_SECRET 密钥轮换与自托管文件原地热轮换（system/ree
         baseUrl: '',
         apiKey: 'sk-other-key',
         enabled: true,
-        statelessStore: false,
       },
       { masterSecret: 'completely-different-secret-xyz' },
     )

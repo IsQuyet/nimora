@@ -2,7 +2,11 @@ import { and, eq } from 'drizzle-orm'
 import type { AppDatabase } from '@/lib/server/database'
 import { decryptSecret, encryptSecret, inspectSecretCiphertext } from '@/lib/server/secret-box'
 import { UserFacingError } from '@/lib/server/user-facing-error'
-import { agentProviders } from '@/modules/agent/server/schema'
+import {
+  buildLlmProviderSecretAad,
+  LLM_PROVIDER_SECRET_CONTEXT,
+} from '@/modules/llm/server/credentials-llm'
+import { llmProviders } from '@/modules/llm/server/schema'
 import {
   getAuthSecret,
   getFallbackAuthSecrets,
@@ -15,13 +19,12 @@ import {
 } from '@/modules/comments/server/schema'
 import { mediaStorageSettings } from '@/modules/media/server/schema'
 
-const AGENT_PROVIDER_SECRET_CONTEXT = 'agent:provider:v1'
 const MEDIA_STORAGE_SECRET_CONTEXT = 'media:storage:v1'
 
 type DatabaseExecutor = Pick<AppDatabase, 'select' | 'update'>
 
 export type SecretReencryptionFailure = {
-  table: 'agent_providers' | 'media_storage_settings' | 'comment_notification_settings'
+  table: 'llm_providers' | 'media_storage_settings' | 'comment_notification_settings'
   id: string
   message: string
 }
@@ -46,20 +49,20 @@ type EncryptedRecordDescriptor = {
 async function collectEncryptedRecords(database: DatabaseExecutor): Promise<EncryptedRecordDescriptor[]> {
   const descriptors: EncryptedRecordDescriptor[] = []
 
-  const providers = await database.select().from(agentProviders)
+  const providers = await database.select().from(llmProviders)
   for (const row of providers) {
     if (!row.encryptedApiKey) continue
     descriptors.push({
-      table: 'agent_providers',
+      table: 'llm_providers',
       id: row.id,
       ciphertext: row.encryptedApiKey,
-      context: AGENT_PROVIDER_SECRET_CONTEXT,
-      aad: `provider:${row.id}`,
+      context: LLM_PROVIDER_SECRET_CONTEXT,
+      aad: buildLlmProviderSecretAad(row.id),
       update: async (nextCiphertext, nowIso) => {
         await database
-          .update(agentProviders)
+          .update(llmProviders)
           .set({ encryptedApiKey: nextCiphertext, updatedAt: nowIso })
-          .where(and(eq(agentProviders.id, row.id), eq(agentProviders.encryptedApiKey, row.encryptedApiKey)))
+          .where(and(eq(llmProviders.id, row.id), eq(llmProviders.encryptedApiKey, row.encryptedApiKey)))
       },
     })
   }

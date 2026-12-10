@@ -21,8 +21,6 @@ import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import type { SystemSecurityData } from '../model'
 import { rotateLocalAuthSecretAction } from '../server/actions/security'
-import { SystemAiProviders } from './system-ai-providers'
-import { SystemInfraSection } from './system-infra-section'
 
 export function SystemSecurityPanel({ initial }: { initial: SystemSecurityData }) {
   const router = useRouter()
@@ -155,17 +153,6 @@ export function SystemSecurityPanel({ initial }: { initial: SystemSecurityData }
           </div>
         </Card>
       </section>
-
-      <SystemAiProviders
-        encryptionReady={initial.encryptionReady}
-        initialProviders={initial.providers ?? []}
-        initialModels={initial.models ?? []}
-      />
-
-      <SystemInfraSection
-        initialStorage={initial.storageSettings}
-        initialWebhook={initial.webhookSettings}
-      />
 
       <AlertDialog open={confirmRotateOpen} onOpenChange={setConfirmRotateOpen}>
         <AlertDialogContent>

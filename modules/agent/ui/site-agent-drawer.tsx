@@ -158,7 +158,6 @@ export function SiteAgentDrawer({
                   usedTokens: 0,
                   remainingRequests: 0,
                   remainingTokens: 0,
-                  cooldownSeconds: 0,
                   maxStepsPerRun: 0,
                   resetsAt: '',
                 },

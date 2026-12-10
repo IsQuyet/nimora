@@ -8,9 +8,9 @@ import { startSharedTestDatabase, type SharedTestDatabase } from '@/test/pglite-
 import { createAgentConversationStore } from '@/modules/agent/server/conversation-store'
 import * as agentModule from '@/modules/agent/server/agent'
 import {
-  importAgentModelsForProvider,
-  saveAgentProvider,
-} from '@/modules/agent/server/provider-store'
+  importLlmModelsForProvider,
+  saveLlmProvider,
+} from '@/modules/llm/server/credentials-llm'
 import { getAdminSession } from '@/modules/auth/server/auth'
 import { createTestAdminSession } from '@/test/admin-session'
 import { GET as listConversations, POST as createConversation } from './conversations/route'
@@ -37,7 +37,7 @@ beforeAll(async () => {
 async function seedConfiguredModel() {
   const db = await openDatabase(filename)
   try {
-    const provider = await saveAgentProvider(
+    const provider = await saveLlmProvider(
       db,
       {
         name: 'Test OpenAI',
@@ -45,11 +45,10 @@ async function seedConfiguredModel() {
         baseUrl: '',
         apiKey: 'sk-test-placeholder',
         enabled: true,
-        statelessStore: true,
       },
       { masterSecret },
     )
-    await importAgentModelsForProvider(db, provider.id, ['gpt-4.1-mini', 'o3-mini'])
+    await importLlmModelsForProvider(db, provider.id, ['gpt-4.1-mini', 'o3-mini'])
   } finally {
     await db.close()
   }

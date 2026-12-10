@@ -1,3 +1,20 @@
+CREATE TABLE "agent_public_policy" (
+	"key" text PRIMARY KEY NOT NULL,
+	"public_chat_enabled" boolean DEFAULT false NOT NULL,
+	"daily_request_limit" integer NOT NULL,
+	"daily_token_limit" integer NOT NULL,
+	"max_steps_per_run" integer NOT NULL,
+	"tripped_at" text,
+	"tripped_reason" text,
+	"updated_at" text NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "agent_writing_memory" (
+	"key" text PRIMARY KEY NOT NULL,
+	"content" text DEFAULT '' NOT NULL,
+	"updated_at" text NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE "agent_conversations" (
 	"id" text PRIMARY KEY NOT NULL,
 	"title" text NOT NULL,
@@ -25,32 +42,6 @@ CREATE TABLE "agent_messages" (
 	CONSTRAINT "agent_messages_pk" PRIMARY KEY("conversation_id","id")
 );
 --> statement-breakpoint
-CREATE TABLE "agent_models" (
-	"id" text PRIMARY KEY NOT NULL,
-	"provider_id" text NOT NULL,
-	"model_id" text NOT NULL,
-	"label" text NOT NULL,
-	"is_reasoning" boolean NOT NULL,
-	"is_default" boolean NOT NULL,
-	"enabled" boolean NOT NULL,
-	"public_enabled" boolean DEFAULT false NOT NULL,
-	"sort_order" integer NOT NULL,
-	"created_at" text NOT NULL
-);
---> statement-breakpoint
-CREATE TABLE "agent_providers" (
-	"id" text PRIMARY KEY NOT NULL,
-	"name" text NOT NULL,
-	"protocol" text NOT NULL,
-	"base_url" text,
-	"encrypted_api_key" text NOT NULL,
-	"api_key_mask" text NOT NULL,
-	"enabled" boolean NOT NULL,
-	"stateless_store" boolean NOT NULL,
-	"created_at" text NOT NULL,
-	"updated_at" text NOT NULL
-);
---> statement-breakpoint
 CREATE TABLE "agent_public_ip_usage_daily" (
 	"usage_date" text NOT NULL,
 	"client_ip" text NOT NULL,
@@ -58,19 +49,6 @@ CREATE TABLE "agent_public_ip_usage_daily" (
 	"token_count" integer DEFAULT 0 NOT NULL,
 	"last_seen_at" text NOT NULL,
 	CONSTRAINT "agent_public_ip_usage_daily_pk" PRIMARY KEY("usage_date","client_ip")
-);
---> statement-breakpoint
-CREATE TABLE "agent_quota_settings" (
-	"key" text PRIMARY KEY NOT NULL,
-	"public_chat_enabled" boolean DEFAULT false NOT NULL,
-	"daily_request_limit" integer NOT NULL,
-	"daily_token_limit" integer NOT NULL,
-	"max_steps_per_run" integer NOT NULL,
-	"cooldown_seconds" integer NOT NULL,
-	"tripped_at" text,
-	"tripped_reason" text,
-	"writing_memory" text DEFAULT '' NOT NULL,
-	"updated_at" text NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "agent_runs" (
@@ -85,17 +63,6 @@ CREATE TABLE "agent_runs" (
 	"stopped_by" text NOT NULL,
 	"created_at" text NOT NULL,
 	CONSTRAINT "agent_runs_run_id_unique" UNIQUE("run_id")
-);
---> statement-breakpoint
-CREATE TABLE "agent_usage_daily" (
-	"user_id" text NOT NULL,
-	"usage_date" text NOT NULL,
-	"request_count" integer DEFAULT 0 NOT NULL,
-	"token_count" integer DEFAULT 0 NOT NULL,
-	"in_flight_until" text,
-	"last_request_at" text,
-	"updated_at" text NOT NULL,
-	CONSTRAINT "agent_usage_daily_pk" PRIMARY KEY("user_id","usage_date")
 );
 --> statement-breakpoint
 CREATE TABLE "account" (
@@ -190,6 +157,31 @@ CREATE TABLE "gallery_items" (
 	"created_at" text NOT NULL,
 	"updated_at" text NOT NULL,
 	"published_at" text
+);
+--> statement-breakpoint
+CREATE TABLE "llm_models" (
+	"id" text PRIMARY KEY NOT NULL,
+	"provider_id" text NOT NULL,
+	"model_id" text NOT NULL,
+	"label" text NOT NULL,
+	"is_reasoning" boolean NOT NULL,
+	"is_default" boolean NOT NULL,
+	"enabled" boolean NOT NULL,
+	"public_enabled" boolean DEFAULT false NOT NULL,
+	"sort_order" integer NOT NULL,
+	"created_at" text NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "llm_providers" (
+	"id" text PRIMARY KEY NOT NULL,
+	"name" text NOT NULL,
+	"protocol" text NOT NULL,
+	"base_url" text,
+	"encrypted_api_key" text NOT NULL,
+	"api_key_mask" text NOT NULL,
+	"enabled" boolean NOT NULL,
+	"created_at" text NOT NULL,
+	"updated_at" text NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "media_assets" (
@@ -341,10 +333,8 @@ CREATE TABLE "system_bootstrap_state" (
 ALTER TABLE "agent_conversations" ADD CONSTRAINT "agent_conversations_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "agent_conversations" ADD CONSTRAINT "agent_conversations_post_id_posts_id_fk" FOREIGN KEY ("post_id") REFERENCES "public"."posts"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "agent_messages" ADD CONSTRAINT "agent_messages_conversation_id_agent_conversations_id_fk" FOREIGN KEY ("conversation_id") REFERENCES "public"."agent_conversations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "agent_models" ADD CONSTRAINT "agent_models_provider_id_agent_providers_id_fk" FOREIGN KEY ("provider_id") REFERENCES "public"."agent_providers"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "agent_runs" ADD CONSTRAINT "agent_runs_conversation_id_agent_conversations_id_fk" FOREIGN KEY ("conversation_id") REFERENCES "public"."agent_conversations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "agent_runs" ADD CONSTRAINT "agent_runs_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "agent_usage_daily" ADD CONSTRAINT "agent_usage_daily_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "account" ADD CONSTRAINT "account_userId_user_id_fk" FOREIGN KEY ("userId") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "session" ADD CONSTRAINT "session_userId_user_id_fk" FOREIGN KEY ("userId") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "user_controls" ADD CONSTRAINT "user_controls_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -353,6 +343,7 @@ ALTER TABLE "post_comments" ADD CONSTRAINT "post_comments_user_id_user_id_fk" FO
 ALTER TABLE "post_comments" ADD CONSTRAINT "post_comments_parent_id_post_comments_id_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."post_comments"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "post_comments" ADD CONSTRAINT "post_comments_reply_to_user_id_user_id_fk" FOREIGN KEY ("reply_to_user_id") REFERENCES "public"."user"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "gallery_items" ADD CONSTRAINT "gallery_items_media_id_media_assets_id_fk" FOREIGN KEY ("media_id") REFERENCES "public"."media_assets"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "llm_models" ADD CONSTRAINT "llm_models_provider_id_llm_providers_id_fk" FOREIGN KEY ("provider_id") REFERENCES "public"."llm_providers"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "post_drafts" ADD CONSTRAINT "post_drafts_post_id_posts_id_fk" FOREIGN KEY ("post_id") REFERENCES "public"."posts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "post_drafts" ADD CONSTRAINT "post_drafts_post_id_revision_id_post_revisions_post_id_id_fk" FOREIGN KEY ("post_id","revision_id") REFERENCES "public"."post_revisions"("post_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "post_mermaid_svgs" ADD CONSTRAINT "post_mermaid_svgs_post_id_posts_id_fk" FOREIGN KEY ("post_id") REFERENCES "public"."posts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -372,9 +363,6 @@ CREATE INDEX "agent_conversations_updated_idx" ON "agent_conversations" USING bt
 CREATE INDEX "agent_conversations_post_updated_idx" ON "agent_conversations" USING btree ("post_id","updated_at","id");--> statement-breakpoint
 CREATE INDEX "agent_conversations_user_updated_idx" ON "agent_conversations" USING btree ("user_id","updated_at","id");--> statement-breakpoint
 CREATE INDEX "agent_messages_order_idx" ON "agent_messages" USING btree ("conversation_id","sort_order");--> statement-breakpoint
-CREATE UNIQUE INDEX "agent_models_provider_model_unique" ON "agent_models" USING btree ("provider_id","model_id");--> statement-breakpoint
-CREATE INDEX "agent_models_provider_order_idx" ON "agent_models" USING btree ("provider_id","sort_order","id");--> statement-breakpoint
-CREATE INDEX "agent_providers_updated_idx" ON "agent_providers" USING btree ("updated_at","id");--> statement-breakpoint
 CREATE INDEX "agent_public_ip_usage_date_tokens_idx" ON "agent_public_ip_usage_daily" USING btree ("usage_date","token_count");--> statement-breakpoint
 CREATE INDEX "agent_runs_conversation_idx" ON "agent_runs" USING btree ("conversation_id","id");--> statement-breakpoint
 CREATE INDEX "agent_runs_user_idx" ON "agent_runs" USING btree ("user_id","id");--> statement-breakpoint
@@ -386,6 +374,10 @@ CREATE INDEX "post_comments_user_created_idx" ON "post_comments" USING btree ("u
 CREATE INDEX "post_comments_parent_idx" ON "post_comments" USING btree ("parent_id","created_at","id");--> statement-breakpoint
 CREATE INDEX "gallery_items_media_id_idx" ON "gallery_items" USING btree ("media_id");--> statement-breakpoint
 CREATE INDEX "gallery_items_status_published_at_idx" ON "gallery_items" USING btree ("status","published_at");--> statement-breakpoint
+CREATE UNIQUE INDEX "llm_models_provider_model_unique" ON "llm_models" USING btree ("provider_id","model_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "llm_models_single_default_unique" ON "llm_models" USING btree ("is_default") WHERE "llm_models"."is_default" = true;--> statement-breakpoint
+CREATE INDEX "llm_models_provider_order_idx" ON "llm_models" USING btree ("provider_id","sort_order","id");--> statement-breakpoint
+CREATE INDEX "llm_providers_updated_idx" ON "llm_providers" USING btree ("updated_at","id");--> statement-breakpoint
 CREATE INDEX "post_publication_media_media_id_idx" ON "post_publication_media" USING btree ("media_id");--> statement-breakpoint
 CREATE INDEX "post_revisions_history_idx" ON "post_revisions" USING btree ("post_id","created_at","id");--> statement-breakpoint
 CREATE INDEX "post_write_receipts_post_id_idx" ON "post_write_receipts" USING btree ("post_id");--> statement-breakpoint

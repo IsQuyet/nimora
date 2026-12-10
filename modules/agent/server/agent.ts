@@ -1,10 +1,7 @@
 import 'server-only'
 import { isStepCount, pruneMessages, ToolLoopAgent, type LanguageModel, type ModelMessage } from 'ai'
-import { redirect } from 'next/navigation'
 import { LOCALE_META, type Locale } from '@/lib/i18n'
-import { routes } from '@/lib/routes'
-import { getSharedDatabase, type AppDatabase } from '@/lib/server/database'
-import { withAdmin } from '@/modules/auth/server/admin'
+import type { AppDatabase } from '@/lib/server/database'
 import type { MediaStorage } from '@/modules/media/server/storage'
 import { extractMarkdownToc, formatTocLines } from '../body-slice'
 import {
@@ -14,26 +11,15 @@ import {
 } from '../model'
 import type { AdminLiveDraftContext } from './request-validation'
 import {
-  getAgentSettingsData,
-  type OpenAIProviderStepOptions,
-} from './provider-store'
-import {
-  getAgentRuntimeStatus,
-  getPublicAgentRuntimeStatus,
-  type AgentRuntimeStatus,
-  type PublicAgentRuntimeStatus,
-} from './runtime-status'
-import {
   computeLiveDraftBaselineDigest,
   createAdminAgentTools,
   createPublicAgentTools,
 } from './tools'
 
-export {
-  getAgentRuntimeStatus,
-  getPublicAgentRuntimeStatus,
-  type AgentRuntimeStatus,
-  type PublicAgentRuntimeStatus,
+export type AgentProviderStepOptions = {
+  openai?: {
+    forceReasoning?: true
+  }
 }
 
 export type AgentRunMetrics = {
@@ -180,12 +166,6 @@ export function buildPublicSiteInstructions(contextPostId?: string | null, local
   return lines.join('\n')
 }
 
-export async function getAdminAgentSettingsPageData() {
-  const result = await withAdmin(() => getSharedDatabase().then(database => getAgentSettingsData(database)))
-  if (!result.authorized) redirect(routes.login)
-  return result.value
-}
-
 function createSharedStepHandlers(
   onRunCompleted?: (metrics: AgentRunMetrics) => Promise<void> | void,
   onStepCompleted?: (metrics: AgentStepMetrics) => void,
@@ -311,7 +291,7 @@ export function createAdminWritingAgent({
   database: AppDatabase
   storage: MediaStorage
   model: LanguageModel
-  providerOptions?: OpenAIProviderStepOptions
+  providerOptions?: AgentProviderStepOptions
   approvalSecret?: string
   conversationId?: string | null
   contextPostId?: string | null
@@ -371,7 +351,7 @@ export function createPublicSiteAgent({
 }: {
   database: AppDatabase
   model: LanguageModel
-  providerOptions?: OpenAIProviderStepOptions
+  providerOptions?: AgentProviderStepOptions
   maxSteps?: number
   contextPostId?: string | null
   locale?: Locale

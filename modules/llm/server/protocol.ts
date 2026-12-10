@@ -4,9 +4,9 @@ import { createGoogleGenerativeAI } from '@ai-sdk/google'
 import { createOpenAI } from '@ai-sdk/openai'
 import { generateText, type LanguageModel } from 'ai'
 import { validateOutboundEndpointUrl } from '@/lib/server/outbound-url'
-import type { AgentProtocol } from '../model'
+import type { LlmProtocol } from '../model'
 
-const DEFAULT_BASE_URLS: Record<AgentProtocol, string> = {
+const DEFAULT_BASE_URLS: Record<LlmProtocol, string> = {
   'openai-responses': 'https://api.openai.com/v1',
   'openai-chat': 'https://api.openai.com/v1',
   anthropic: 'https://api.anthropic.com/v1',
@@ -21,7 +21,7 @@ export type UpstreamModelDiscovery = {
 
 /** 按指定消息协议、自定义端点、密钥与目标模型构造对应的 AI SDK LanguageModel。 */
 export function createProtocolLanguageModel(config: {
-  protocol: AgentProtocol
+  protocol: LlmProtocol
   apiKey: string
   baseURL?: string | null
   modelId: string
@@ -45,7 +45,7 @@ export function createProtocolLanguageModel(config: {
   }
 }
 
-export function resolveModelsEndpoint(protocol: AgentProtocol, baseURL?: string | null): string {
+export function resolveModelsEndpoint(protocol: LlmProtocol, baseURL?: string | null): string {
   const trimmed = (baseURL?.trim() || DEFAULT_BASE_URLS[protocol]).replace(/\/+$/, '')
   if (trimmed.endsWith('/models')) {
     return trimmed
@@ -56,7 +56,7 @@ export function resolveModelsEndpoint(protocol: AgentProtocol, baseURL?: string 
   return `${trimmed}/models`
 }
 
-function buildModelsRequestHeaders(protocol: AgentProtocol, apiKey: string): Record<string, string> {
+function buildModelsRequestHeaders(protocol: LlmProtocol, apiKey: string): Record<string, string> {
   if (protocol === 'anthropic') {
     return {
       'x-api-key': apiKey,
@@ -95,7 +95,7 @@ function extractIdsFromArray(items: unknown[], normalizeName?: (value: string) =
   return Array.from(new Set(collected))
 }
 
-export function extractModelIds(protocol: AgentProtocol, payload: unknown): string[] {
+export function extractModelIds(protocol: LlmProtocol, payload: unknown): string[] {
   if (Array.isArray(payload)) {
     return extractIdsFromArray(
       payload,
@@ -122,7 +122,7 @@ export function extractModelIds(protocol: AgentProtocol, payload: unknown): stri
 /** 向上游 `/models` 端点拉取可用模型清单，用于后台供应商测试与模型导入。 */
 export async function fetchUpstreamModels(
   config: {
-    protocol: AgentProtocol
+    protocol: LlmProtocol
     apiKey: string
     baseURL?: string | null
   },
@@ -179,13 +179,13 @@ export type ModelConnectionTestResult = {
 }
 
 /** 针对单个已选定模型发起最小真实对话探活，验证协议、端点、密钥与推理参数是否可用。 */
-export async function testAgentModelConnection(
+export async function testLlmModelConnection(
   config: {
-    protocol: AgentProtocol
+    protocol: LlmProtocol
     apiKey: string
     baseURL?: string | null
     modelId: string
-    providerOptions?: { openai?: { store?: boolean; forceReasoning?: boolean } }
+    providerOptions?: { openai?: { forceReasoning?: boolean } }
   },
   generateTextImpl: typeof generateText = generateText,
 ): Promise<ModelConnectionTestResult> {

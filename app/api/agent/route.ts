@@ -13,19 +13,19 @@ import {
   type AgentRunMetrics,
 } from '@/modules/agent/server/agent'
 import { createAgentConversationStore } from '@/modules/agent/server/conversation-store'
-import { resolveConfiguredModelTarget } from '@/modules/agent/server/provider-store'
-import {
-  checkAndRecordPublicRequest,
-  getAgentQuotaPolicy,
-  isPublicIpBlocked,
-  recordIncrementalPublicTokens,
-} from '@/modules/agent/server/quota-store'
 import {
   PUBLIC_AGENT_MAX_BODY_BYTES,
   readBoundedJsonBody,
   validatePublicAgentRequest,
 } from '@/modules/agent/server/request-validation'
+import {
+  checkAndRecordPublicRequest,
+  getAgentPublicPolicy,
+  recordIncrementalPublicTokens,
+} from '@/modules/agent-policy/server/store'
 import { getAuthSession } from '@/modules/auth/server/auth'
+import { isIpBlocked } from '@/modules/auth/server/ip-controls'
+import { resolveConfiguredModelTarget } from '@/modules/llm/server/runtime'
 import { createPostStore } from '@/modules/posts/server/store'
 
 export const runtime = 'nodejs'
@@ -44,7 +44,7 @@ export async function POST(request: Request) {
     const database = await getSharedDatabase()
     const clientIp = resolveTrustedClientIp(request)
 
-    if (await isPublicIpBlocked(database, clientIp)) {
+    if (await isIpBlocked(database, clientIp)) {
       return Response.json(
         { error: '当前来源已被站点限制访问公开 AI 助手。', reason: 'blocked_ip' },
         { status: 403, headers: { 'Cache-Control': 'no-store' } },
@@ -58,7 +58,7 @@ export async function POST(request: Request) {
     }
 
     // 未开启或已跳闸时立即返回 503，避免无意义的请求体解析与上游查询
-    const currentPolicy = await getAgentQuotaPolicy(database)
+    const currentPolicy = await getAgentPublicPolicy(database)
     if (!currentPolicy.publicChatEnabled) {
       return Response.json(
         {

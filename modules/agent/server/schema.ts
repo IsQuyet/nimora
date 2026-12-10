@@ -1,40 +1,6 @@
-import { boolean, index, integer, jsonb, pgTable, primaryKey, serial, text, uniqueIndex } from 'drizzle-orm/pg-core'
+import { index, integer, jsonb, pgTable, primaryKey, serial, text } from 'drizzle-orm/pg-core'
 import { user } from '@/modules/auth/server/schema'
 import { posts } from '@/modules/posts/server/schema'
-import { AGENT_PROTOCOLS, type AgentProtocol } from '../model'
-
-export const agentProviders = pgTable('agent_providers', {
-  id: text('id').primaryKey(),
-  name: text('name').notNull(),
-  protocol: text('protocol', { enum: AGENT_PROTOCOLS }).$type<AgentProtocol>().notNull(),
-  baseUrl: text('base_url'),
-  encryptedApiKey: text('encrypted_api_key').notNull(),
-  apiKeyMask: text('api_key_mask').notNull(),
-  enabled: boolean('enabled').notNull(),
-  statelessStore: boolean('stateless_store').notNull(),
-  createdAt: text('created_at').notNull(),
-  updatedAt: text('updated_at').notNull(),
-}, table => [
-  index('agent_providers_updated_idx').on(table.updatedAt, table.id),
-])
-
-export const agentModels = pgTable('agent_models', {
-  id: text('id').primaryKey(),
-  providerId: text('provider_id')
-    .notNull()
-    .references(() => agentProviders.id, { onDelete: 'cascade' }),
-  modelId: text('model_id').notNull(),
-  label: text('label').notNull(),
-  isReasoning: boolean('is_reasoning').notNull(),
-  isDefault: boolean('is_default').notNull(),
-  enabled: boolean('enabled').notNull(),
-  publicEnabled: boolean('public_enabled').notNull().default(false),
-  sortOrder: integer('sort_order').notNull(),
-  createdAt: text('created_at').notNull(),
-}, table => [
-  uniqueIndex('agent_models_provider_model_unique').on(table.providerId, table.modelId),
-  index('agent_models_provider_order_idx').on(table.providerId, table.sortOrder, table.id),
-])
 
 export const agentConversations = pgTable('agent_conversations', {
   id: text('id').primaryKey(),
@@ -80,33 +46,6 @@ export const agentRuns = pgTable('agent_runs', {
 }, table => [
   index('agent_runs_conversation_idx').on(table.conversationId, table.id),
   index('agent_runs_user_idx').on(table.userId, table.id),
-])
-
-export const agentQuotaSettings = pgTable('agent_quota_settings', {
-  key: text('key').primaryKey(),
-  publicChatEnabled: boolean('public_chat_enabled').notNull().default(false),
-  dailyRequestLimit: integer('daily_request_limit').notNull(),
-  dailyTokenLimit: integer('daily_token_limit').notNull(),
-  maxStepsPerRun: integer('max_steps_per_run').notNull(),
-  cooldownSeconds: integer('cooldown_seconds').notNull(),
-  trippedAt: text('tripped_at'),
-  trippedReason: text('tripped_reason'),
-  writingMemory: text('writing_memory').notNull().default(''),
-  updatedAt: text('updated_at').notNull(),
-})
-
-export const agentUsageDaily = pgTable('agent_usage_daily', {
-  userId: text('user_id')
-    .notNull()
-    .references(() => user.id, { onDelete: 'cascade' }),
-  usageDate: text('usage_date').notNull(),
-  requestCount: integer('request_count').notNull().default(0),
-  tokenCount: integer('token_count').notNull().default(0),
-  inFlightUntil: text('in_flight_until'),
-  lastRequestAt: text('last_request_at'),
-  updatedAt: text('updated_at').notNull(),
-}, table => [
-  primaryKey({ columns: [table.userId, table.usageDate], name: 'agent_usage_daily_pk' }),
 ])
 
 export const agentGlobalUsageDaily = pgTable('agent_global_usage_daily', {

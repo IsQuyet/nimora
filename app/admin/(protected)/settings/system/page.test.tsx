@@ -1,16 +1,55 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import AdminSettingsSystemPage from './page'
 
-const getAdminSystemSettingsPageData = vi.hoisted(() => vi.fn())
-vi.mock('@/modules/system/server/security', () => ({ getAdminSystemSettingsPageData }))
+const mocks = vi.hoisted(() => ({
+  withAdmin: vi.fn(),
+  withDatabase: vi.fn(),
+  getSystemSecurityData: vi.fn(),
+  listProviders: vi.fn(),
+  listModelConfigs: vi.fn(),
+  getMediaStorageSettingsView: vi.fn(),
+  getCommentWebhookSettingsView: vi.fn(),
+  testLlmModelAction: vi.fn(),
+}))
+
+vi.mock('@/lib/server/database', () => ({ withDatabase: mocks.withDatabase }))
+vi.mock('@/modules/auth/server/admin', () => ({ withAdmin: mocks.withAdmin }))
+vi.mock('@/modules/system/server/security', () => ({ getSystemSecurityData: mocks.getSystemSecurityData }))
+vi.mock('@/modules/llm/server/runtime', () => ({
+  listProviders: mocks.listProviders,
+  listModelConfigs: mocks.listModelConfigs,
+}))
+vi.mock('@/modules/llm/server/actions/providers', () => ({
+  saveLlmProviderAction: vi.fn(),
+  deleteLlmProviderAction: vi.fn(),
+  fetchLlmProviderModelsAction: vi.fn(),
+  importLlmModelsAction: vi.fn(),
+  saveLlmModelAction: vi.fn(),
+  deleteLlmModelAction: vi.fn(),
+  testLlmModelAction: mocks.testLlmModelAction,
+}))
+vi.mock('@/modules/media/server/storage', () => ({ getMediaStorageSettingsView: mocks.getMediaStorageSettingsView }))
+vi.mock('@/modules/comments/server/credentials-webhook', () => ({
+  getCommentWebhookSettingsView: mocks.getCommentWebhookSettingsView,
+}))
+vi.mock('@/modules/preferences/server/locale', () => ({ getRequestLocale: vi.fn(async () => 'en') }))
 vi.mock('next/navigation', async importOriginal => ({
   ...(await importOriginal<typeof import('next/navigation')>()),
+  redirect: vi.fn((url: string) => {
+    throw new Error(`NEXT_REDIRECT:${url}`)
+  }),
   useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }),
 }))
 
 beforeEach(() => {
-  getAdminSystemSettingsPageData.mockReset().mockResolvedValue({
+  vi.clearAllMocks()
+  mocks.withAdmin.mockImplementation(async (op: () => Promise<unknown>) => ({
+    authorized: true,
+    value: await op(),
+  }))
+  mocks.withDatabase.mockImplementation(async (op: (db: unknown) => Promise<unknown>) => op({}))
+  mocks.getSystemSecurityData.mockResolvedValue({
     deployMode: 'self-hosted',
     providerLabel: 'local',
     hasPersistentDisk: true,
@@ -19,72 +58,89 @@ beforeEach(() => {
     authConfigured: true,
     authSecretSource: 'file',
     encryptionReady: true,
-    providers: [],
-    models: [],
-    storageSettings: {
-      deployMode: 'self-hosted',
-      hasPersistentDisk: true,
-      encryptionReady: true,
-      mode: 'local',
-      activeMode: 'local',
-      bucket: '',
-      region: 'auto',
-      endpoint: '',
-      accessKeyId: '',
-      hasSecretAccessKey: false,
-      secretAccessKeyMask: '',
-      keyPrefix: 'media',
-      forcePathStyle: false,
-      updatedAt: null,
-    },
-    webhookSettings: {
-      enabled: false,
-      hasWebhookUrl: false,
-      webhookUrlMask: '',
-      encryptionReady: true,
-      updatedAt: null,
-    },
   })
+  mocks.listProviders.mockResolvedValue([
+    {
+      id: 'prov-1',
+      name: 'OpenAI',
+      protocol: 'openai-responses',
+      baseUrl: '',
+      hasApiKey: true,
+      apiKeyMask: 'sk-•••',
+      enabled: true,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    },
+  ])
+  mocks.listModelConfigs.mockResolvedValue([
+    {
+      id: 'mod-1',
+      providerId: 'prov-1',
+      providerName: 'OpenAI',
+      protocol: 'openai-responses',
+      modelId: 'gpt-5',
+      label: 'GPT-5',
+      isReasoning: false,
+      isDefault: true,
+      enabled: true,
+      publicEnabled: false,
+      sortOrder: 0,
+      createdAt: '2026-01-01T00:00:00.000Z',
+    },
+  ])
+  mocks.getMediaStorageSettingsView.mockResolvedValue({
+    deployMode: 'self-hosted',
+    hasPersistentDisk: true,
+    encryptionReady: true,
+    mode: 's3',
+    activeMode: 's3',
+    bucket: 'nimora-media',
+    region: 'auto',
+    endpoint: 'https://r2.example.com',
+    accessKeyId: 'AKIA...',
+    hasSecretAccessKey: true,
+    secretAccessKeyMask: '••••',
+    keyPrefix: 'media',
+    forcePathStyle: false,
+    updatedAt: null,
+  })
+  mocks.getCommentWebhookSettingsView.mockResolvedValue({
+    enabled: false,
+    hasWebhookUrl: false,
+    webhookUrlMask: '',
+    encryptionReady: true,
+    updatedAt: null,
+  })
+  mocks.testLlmModelAction.mockResolvedValue({ ok: true, message: 'Connection OK (42ms).' })
 })
 
-describe('后台 Settings → System 页面', () => {
+describe('后台 Settings → System 页面（组合根）', () => {
   it('未登录时由鉴权守卫抛出重定向', async () => {
-    const denied = new Error('Redirect to sign-in')
-    getAdminSystemSettingsPageData.mockRejectedValue(denied)
-    await expect(AdminSettingsSystemPage()).rejects.toBe(denied)
+    mocks.withAdmin.mockResolvedValueOnce({ authorized: false })
+    await expect(AdminSettingsSystemPage()).rejects.toThrow('NEXT_REDIRECT:/login')
   })
 
-  it('集中展示运行环境、主密钥轮换、AI 供应商接入（弹窗表单）与对象存储/通知', async () => {
+  it('集中组合系统底座、AI 供应商与单模型探活、对象存储弹窗与评论 Webhook', async () => {
     render(await AdminSettingsSystemPage())
     expect(screen.getByRole('heading', { name: 'Runtime & storage status' })).toBeDefined()
     expect(screen.getByRole('heading', { name: 'Master Key & Encryption' })).toBeDefined()
     expect(screen.getByRole('button', { name: 'Rotate local master key' })).toBeDefined()
     expect(screen.getByRole('heading', { name: 'AI providers & model registration' })).toBeDefined()
     expect(screen.getByRole('heading', { name: 'Official providers' })).toBeDefined()
-    expect(screen.getByText('OpenAI')).toBeDefined()
-    expect(screen.getByText('Anthropic')).toBeDefined()
-    expect(screen.getByText('Google')).toBeDefined()
-    expect(screen.getByRole('link', { name: 'Get OpenAI API key' }).getAttribute('href')).toBe(
-      'https://platform.openai.com/api-keys',
-    )
-    expect(screen.getByRole('link', { name: 'Get Anthropic API key' }).getAttribute('href')).toBe(
-      'https://console.anthropic.com/settings/keys',
-    )
-    expect(screen.getByRole('link', { name: 'Get Google API key' }).getAttribute('href')).toBe(
-      'https://aistudio.google.com/apikey',
-    )
     expect(screen.getByRole('heading', { name: 'Object storage & notifications' })).toBeDefined()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Test' }))
+    await waitFor(() => {
+      expect(mocks.testLlmModelAction).toHaveBeenCalledWith('mod-1')
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Configure storage' }))
+    expect(screen.getByRole('dialog')).toBeDefined()
+    expect(screen.getByLabelText('Bucket')).toBeDefined()
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
 
     fireEvent.click(screen.getByRole('button', { name: 'Add provider' }))
     expect(screen.getByLabelText('Provider name')).toBeDefined()
-    expect(screen.getByLabelText('Base URL')).toBeDefined()
-    expect(screen.getByPlaceholderText('https://.../v1')).toBeDefined()
-
-    const protocolTrigger = screen.getByRole('combobox', { name: 'Protocol' })
-    fireEvent.keyDown(protocolTrigger, { key: 'ArrowDown' })
-    fireEvent.click(screen.getByRole('option', { name: 'Google Generative AI' }))
-    expect(screen.getByPlaceholderText('https://.../v1beta')).toBeDefined()
-    expect(screen.getAllByPlaceholderText('AIza...').some(el => el.id === 'provider-api-key')).toBe(true)
     expect(screen.queryByText(/zero-data-retention/i)).toBeNull()
   })
 })

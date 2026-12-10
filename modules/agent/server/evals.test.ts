@@ -21,7 +21,7 @@ import {
 } from './agent'
 import { computeLiveDraftBaselineDigest } from './tools'
 import { createAgentConversationStore } from './conversation-store'
-import { getPublicAgentQuotaStatus, saveAgentWritingMemory } from './quota-store'
+import { getPublicAgentQuotaStatus, saveAgentWritingMemory } from '@/modules/agent-policy/server/store'
 
 let shared: SharedTestDatabase
 let directory: string

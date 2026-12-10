@@ -48,19 +48,19 @@ import { Switch } from '@/components/ui/switch'
 import { useActionFeedback, type FeedbackNotice } from '@/hooks/useActionFeedback'
 import { useI18n } from '@/lib/i18n'
 import {
-  AGENT_PROTOCOLS,
-  type AgentModelConfig,
-  type AgentProtocol,
-  type AgentProviderPublic,
-} from '@/modules/agent/model'
+  LLM_PROTOCOLS,
+  type LlmModelConfig,
+  type LlmProtocol,
+  type LlmProviderPublic,
+} from '../model'
 import {
-  deleteSystemModelAction,
-  deleteSystemProviderAction,
-  fetchSystemProviderModelsAction,
-  importSystemModelsAction,
-  saveSystemModelAction,
-  saveSystemProviderAction,
-  testSystemModelAction,
+  deleteLlmModelAction,
+  deleteLlmProviderAction,
+  fetchLlmProviderModelsAction,
+  importLlmModelsAction,
+  saveLlmModelAction,
+  saveLlmProviderAction,
+  testLlmModelAction,
 } from '../server/actions/providers'
 
 const OFFICIAL_SLOTS = [
@@ -89,21 +89,21 @@ const OFFICIAL_SLOTS = [
 
 type OfficialSlotKey = (typeof OFFICIAL_SLOTS)[number]['key']
 
-const PROTOCOL_LABELS: Record<AgentProtocol, string> = {
+const PROTOCOL_LABELS: Record<LlmProtocol, string> = {
   'openai-chat': 'OpenAI Chat Completions',
   'openai-responses': 'OpenAI Responses',
   anthropic: 'Anthropic Messages',
   google: 'Google Generative AI',
 }
 
-const PROTOCOL_KEY_PLACEHOLDERS: Record<AgentProtocol, string> = {
+const PROTOCOL_KEY_PLACEHOLDERS: Record<LlmProtocol, string> = {
   'openai-chat': 'sk-...',
   'openai-responses': 'sk-...',
   anthropic: 'sk-ant-...',
   google: 'AIza...',
 }
 
-const PROTOCOL_URL_PLACEHOLDERS: Record<AgentProtocol, string> = {
+const PROTOCOL_URL_PLACEHOLDERS: Record<LlmProtocol, string> = {
   'openai-chat': 'https://.../v1',
   'openai-responses': 'https://.../v1',
   anthropic: 'https://.../v1',
@@ -118,7 +118,7 @@ type OfficialDraft = {
 type CustomProviderDraft = {
   id?: string
   name: string
-  protocol: AgentProtocol
+  protocol: LlmProtocol
   baseUrl: string
   apiKey: string
   enabled: boolean
@@ -131,7 +131,7 @@ type FetchDialogState = {
   selected: string[]
 }
 
-function buildOfficialDrafts(providers: AgentProviderPublic[]): Record<OfficialSlotKey, OfficialDraft> {
+function buildOfficialDrafts(providers: LlmProviderPublic[]): Record<OfficialSlotKey, OfficialDraft> {
   const result = {} as Record<OfficialSlotKey, OfficialDraft>
   for (const slot of OFFICIAL_SLOTS) {
     const existing = providers.find(
@@ -145,20 +145,20 @@ function buildOfficialDrafts(providers: AgentProviderPublic[]): Record<OfficialS
   return result
 }
 
-export function SystemAiProviders({
+export function AdminLlmProviders({
   encryptionReady,
   initialProviders,
   initialModels,
 }: {
   encryptionReady: boolean
-  initialProviders: AgentProviderPublic[]
-  initialModels: AgentModelConfig[]
+  initialProviders: LlmProviderPublic[]
+  initialModels: LlmModelConfig[]
 }) {
   const router = useRouter()
   const { t } = useI18n()
   const { notify: reportFeedback } = useActionFeedback()
-  const [providers, setProviders] = useState<AgentProviderPublic[]>(initialProviders)
-  const [models, setModels] = useState<AgentModelConfig[]>(initialModels)
+  const [providers, setProviders] = useState<LlmProviderPublic[]>(initialProviders)
+  const [models, setModels] = useState<LlmModelConfig[]>(initialModels)
   const [officialDrafts, setOfficialDrafts] = useState<Record<OfficialSlotKey, OfficialDraft>>(() =>
     buildOfficialDrafts(initialProviders),
   )
@@ -171,14 +171,14 @@ export function SystemAiProviders({
     label: string
     isReasoning: boolean
   } | null>(null)
-  const [pendingDeleteProvider, setPendingDeleteProvider] = useState<AgentProviderPublic | null>(null)
-  const [pendingDeleteModel, setPendingDeleteModel] = useState<AgentModelConfig | null>(null)
+  const [pendingDeleteProvider, setPendingDeleteProvider] = useState<LlmProviderPublic | null>(null)
+  const [pendingDeleteModel, setPendingDeleteModel] = useState<LlmModelConfig | null>(null)
 
   function setFeedback(next: FeedbackNotice | null) {
     if (next) reportFeedback(next)
   }
 
-  function applyProviderState(nextProviders: AgentProviderPublic[], nextModels: AgentModelConfig[]) {
+  function applyProviderState(nextProviders: LlmProviderPublic[], nextModels: LlmModelConfig[]) {
     setProviders(nextProviders)
     setModels(nextModels)
     setOfficialDrafts(buildOfficialDrafts(nextProviders))
@@ -199,18 +199,17 @@ export function SystemAiProviders({
 
   async function saveOfficialProvider(
     slot: (typeof OFFICIAL_SLOTS)[number],
-  ): Promise<AgentProviderPublic | null> {
+  ): Promise<LlmProviderPublic | null> {
     const existing = findOfficialProvider(slot)
     const draft = officialDrafts[slot.key]
     const trimmedKey = draft.apiKey.trim()
-    const result = await saveSystemProviderAction({
+    const result = await saveLlmProviderAction({
       id: existing?.id,
       name: slot.name,
       protocol: slot.protocol,
       baseUrl: '',
       apiKey: trimmedKey || undefined,
       enabled: draft.enabled,
-      statelessStore: false,
     })
     if (result.status === 'error') {
       setFeedback({ status: 'error', message: result.message, signInRequired: result.signInRequired })
@@ -245,7 +244,7 @@ export function SystemAiProviders({
         if (!saved) return
         existing = saved
       }
-      const discovery = await fetchSystemProviderModelsAction({
+      const discovery = await fetchLlmProviderModelsAction({
         providerId: existing.id,
         protocol: slot.protocol,
         baseUrl: '',
@@ -282,7 +281,7 @@ export function SystemAiProviders({
     })
   }
 
-  function openEditCustomDialog(provider: AgentProviderPublic) {
+  function openEditCustomDialog(provider: LlmProviderPublic) {
     setCustomDialogDraft({
       id: provider.id,
       name: provider.name,
@@ -293,16 +292,15 @@ export function SystemAiProviders({
     })
   }
 
-  async function saveCustomProvider(): Promise<AgentProviderPublic | null> {
+  async function saveCustomProvider(): Promise<LlmProviderPublic | null> {
     if (!customDialogDraft) return null
-    const result = await saveSystemProviderAction({
+    const result = await saveLlmProviderAction({
       id: customDialogDraft.id,
       name: customDialogDraft.name,
       protocol: customDialogDraft.protocol,
       baseUrl: customDialogDraft.baseUrl,
       apiKey: customDialogDraft.apiKey.trim() || undefined,
       enabled: customDialogDraft.enabled,
-      statelessStore: false,
     })
     if (result.status === 'error') {
       setFeedback({ status: 'error', message: result.message, signInRequired: result.signInRequired })
@@ -336,7 +334,7 @@ export function SystemAiProviders({
     try {
       const saved = await saveCustomProvider()
       if (!saved) return
-      const discovery = await fetchSystemProviderModelsAction({
+      const discovery = await fetchLlmProviderModelsAction({
         providerId: saved.id,
         protocol: saved.protocol,
         baseUrl: saved.baseUrl,
@@ -369,7 +367,7 @@ export function SystemAiProviders({
     setBusyKey('import-models')
     setFeedback(null)
     try {
-      const result = await importSystemModelsAction({
+      const result = await importLlmModelsAction({
         providerId: fetchDialog.providerId,
         modelIds: fetchDialog.selected,
       })
@@ -388,12 +386,12 @@ export function SystemAiProviders({
     }
   }
 
-  async function handleDeleteProvider(provider: AgentProviderPublic) {
+  async function handleDeleteProvider(provider: LlmProviderPublic) {
     setPendingDeleteProvider(null)
     setBusyKey(`delete-provider-${provider.id}`)
     setFeedback(null)
     try {
-      const result = await deleteSystemProviderAction(provider.id)
+      const result = await deleteLlmProviderAction(provider.id)
       if (result.status === 'error') {
         setFeedback({ status: 'error', message: result.message, signInRequired: result.signInRequired })
         return
@@ -414,7 +412,7 @@ export function SystemAiProviders({
     setBusyKey('add-manual-model')
     setFeedback(null)
     try {
-      const result = await saveSystemModelAction({
+      const result = await saveLlmModelAction({
         providerId: manualModelDialog.providerId,
         modelId: targetId,
         label: manualModelDialog.label.trim() || targetId,
@@ -439,11 +437,11 @@ export function SystemAiProviders({
     }
   }
 
-  async function handleToggleReasoning(model: AgentModelConfig, isReasoning: boolean) {
+  async function handleToggleReasoning(model: LlmModelConfig, isReasoning: boolean) {
     setBusyKey(`reasoning-${model.id}`)
     setFeedback(null)
     try {
-      const result = await saveSystemModelAction({
+      const result = await saveLlmModelAction({
         id: model.id,
         providerId: model.providerId,
         modelId: model.modelId,
@@ -468,11 +466,11 @@ export function SystemAiProviders({
     }
   }
 
-  async function handleTestModel(model: AgentModelConfig) {
+  async function handleTestModel(model: LlmModelConfig) {
     setBusyKey(`test-model-${model.id}`)
     setFeedback(null)
     try {
-      const result = await testSystemModelAction(model.id)
+      const result = await testLlmModelAction(model.id)
       setFeedback({
         status: result.ok ? 'success' : 'error',
         message: result.message,
@@ -485,12 +483,12 @@ export function SystemAiProviders({
     }
   }
 
-  async function handleDeleteModel(model: AgentModelConfig) {
+  async function handleDeleteModel(model: LlmModelConfig) {
     setPendingDeleteModel(null)
     setBusyKey(`delete-model-${model.id}`)
     setFeedback(null)
     try {
-      const result = await deleteSystemModelAction(model.id)
+      const result = await deleteLlmModelAction(model.id)
       if (result.status === 'error') {
         setFeedback({ status: 'error', message: result.message, signInRequired: result.signInRequired })
         return
@@ -833,7 +831,7 @@ export function SystemAiProviders({
                     value={customDialogDraft.protocol}
                     onValueChange={value =>
                       setCustomDialogDraft(current =>
-                        current ? { ...current, protocol: value as AgentProtocol } : null,
+                        current ? { ...current, protocol: value as LlmProtocol } : null,
                       )
                     }
                   >
@@ -841,7 +839,7 @@ export function SystemAiProviders({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {AGENT_PROTOCOLS.map(protocol => (
+                      {LLM_PROTOCOLS.map(protocol => (
                         <SelectItem key={protocol} value={protocol}>
                           {PROTOCOL_LABELS[protocol]}
                         </SelectItem>
