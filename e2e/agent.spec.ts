@@ -39,10 +39,14 @@ test('管理员可通过 Settings → Agent 配置页面与顶栏抽屉联动并
   await expect(page.getByRole('link', { name: 'Back to overview', exact: true })).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Settings sections' }).getByRole('link', { name: 'Agent', exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Official providers', exact: true })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Third-party providers', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Model availability & public scope', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Public AI & Circuit Breaker', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Agent assistant', exact: true })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+
+  await page.goto('/admin/settings/system')
+  await expect(page.getByRole('heading', { name: 'Official providers', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Third-party providers', exact: true })).toBeVisible()
 
   // 编辑页打开全站顶栏抽屉可自动感知文章 UUID 上下文，且在桌面和手机宽度无横向溢出
   for (const viewport of [desktop, phone]) {

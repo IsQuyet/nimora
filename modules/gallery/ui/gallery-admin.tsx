@@ -3,7 +3,17 @@
 import { useMemo, useState, type ChangeEvent } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ExternalLinkIcon, EyeOffIcon, Loader2Icon, PencilIcon, SaveIcon, SendIcon, Trash2Icon, UploadIcon, XIcon } from 'lucide-react'
+import {
+  ExternalLinkIcon,
+  EyeOffIcon,
+  Loader2Icon,
+  PencilIcon,
+  PlusIcon,
+  SaveIcon,
+  SendIcon,
+  Trash2Icon,
+  UploadIcon,
+} from 'lucide-react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -15,6 +25,13 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -28,8 +45,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { useActionFeedback } from '@/hooks/useActionFeedback'
 import { useBeforeUnload } from '@/hooks/useBeforeUnload'
 import { useI18n } from '@/lib/i18n'
-import { createUuid } from '@/lib/uuid'
 import { routes } from '@/lib/routes'
+import { createUuid } from '@/lib/uuid'
 import { mediaImageFormats, type MediaAsset } from '@/modules/media/model'
 import { uploadMediaFile } from '@/modules/media/upload-client'
 import type { GalleryItem, GalleryStatus } from '../model'
@@ -47,6 +64,7 @@ type GalleryAdminProps = {
 export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
   const router = useRouter()
   const { t, formatDate } = useI18n()
+  const [dialogOpen, setDialogOpen] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [uploadedAssets, setUploadedAssets] = useState<MediaAsset[]>([])
   const [selectedMediaId, setSelectedMediaId] = useState<string>(assets[0]?.id ?? '')
@@ -60,11 +78,11 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
   const [pendingDelete, setPendingDelete] = useState<GalleryItem | null>(null)
   const { notify: reportFeedback } = useActionFeedback()
   const isDirty =
-    editingId !== null ||
-    title.trim().length > 0 ||
-    caption.trim().length > 0 ||
-    location.trim().length > 0 ||
-    takenAt.trim().length > 0
+    dialogOpen &&
+    (title.trim().length > 0 ||
+      caption.trim().length > 0 ||
+      location.trim().length > 0 ||
+      takenAt.trim().length > 0)
 
   useBeforeUnload(isDirty)
 
@@ -85,6 +103,17 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
     setCaption('')
     setLocation('')
     setTakenAt('')
+    setDialogOpen(false)
+  }
+
+  function openAddDialog() {
+    setEditingId(null)
+    setMediaId(mediaOptions[0]?.id ?? '')
+    setTitle('')
+    setCaption('')
+    setLocation('')
+    setTakenAt('')
+    setDialogOpen(true)
   }
 
   function startEdit(item: GalleryItem) {
@@ -94,6 +123,7 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
     setCaption(item.caption)
     setLocation(item.location)
     setTakenAt(item.takenAt ?? '')
+    setDialogOpen(true)
   }
 
   async function handleFileSelect(event: ChangeEvent<HTMLInputElement>) {
@@ -223,157 +253,23 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
   }
 
   return (
-    <div className="space-y-10">
-      <section aria-labelledby="gallery-editor-heading" className="rounded-xl border border-border p-5 sm:p-6">
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 id="gallery-editor-heading" className="text-lg font-medium">
-              {editingId ? t.mediaAdmin.editPhoto : t.mediaAdmin.addPhoto}
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              {t.mediaAdmin.editorHint}
-            </p>
-          </div>
-          {editingId && (
-            <Button type="button" variant="outline" size="sm" onClick={resetForm}>
-              <XIcon />
-              {t.mediaAdmin.cancelEdit}
-            </Button>
-          )}
-        </div>
-
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-12">
-          <div className="space-y-4 md:col-span-5">
-            <div className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-lg border bg-muted">
-              {selectedMedia ? (
-                 
-                <img
-                  src={routes.media(selectedMedia.id)}
-                  alt={selectedMedia.originalName}
-                  width={selectedMedia.width}
-                  height={selectedMedia.height}
-                  className="h-full w-full object-contain"
-                />
-              ) : (
-                <span className="text-sm text-muted-foreground">{t.mediaAdmin.noImageSelected}</span>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3">
-              <Button asChild variant="outline" disabled={uploading} className="has-focus-visible:outline-2">
-                <label className="cursor-pointer">
-                  <UploadIcon />
-                  <span>{uploading ? t.mediaAdmin.uploading : t.mediaAdmin.uploadNewImage}</span>
-                  <input
-                    aria-label={t.mediaAdmin.uploadNewImage}
-                    type="file"
-                    accept={mediaImageFormats.map(format => format.mediaType).join(',')}
-                    disabled={uploading}
-                    onChange={handleFileSelect}
-                    className="sr-only"
-                  />
-                </label>
-              </Button>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="gallery-media-select">{t.mediaAdmin.existingMediaAsset}</Label>
-              <Select
-                value={mediaId || undefined}
-                disabled={mediaOptions.length === 0}
-                onValueChange={setMediaId}
-              >
-                <SelectTrigger id="gallery-media-select" className="w-full">
-                  <SelectValue placeholder={t.mediaAdmin.noUploadedMediaOption} />
-                </SelectTrigger>
-                <SelectContent>
-                  {mediaOptions.map(asset => (
-                    <SelectItem key={asset.id} value={asset.id}>
-                      {asset.originalName} ({asset.width}×{asset.height})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          <div className="space-y-4 md:col-span-7">
-            <div className="space-y-1.5">
-              <Label htmlFor="gallery-title">{t.mediaAdmin.fieldTitle}</Label>
-              <Input
-                id="gallery-title"
-                value={title}
-                onChange={event => setTitle(event.target.value)}
-                placeholder={t.mediaAdmin.titlePlaceholder}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="gallery-caption">{t.mediaAdmin.fieldCaption}</Label>
-              <Textarea
-                id="gallery-caption"
-                rows={3}
-                value={caption}
-                onChange={event => setCaption(event.target.value)}
-                placeholder={t.mediaAdmin.captionPlaceholder}
-              />
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="gallery-location">{t.mediaAdmin.fieldLocation}</Label>
-                <Input
-                  id="gallery-location"
-                  value={location}
-                  onChange={event => setLocation(event.target.value)}
-                  placeholder={t.mediaAdmin.locationPlaceholder}
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="gallery-taken-at">{t.mediaAdmin.fieldTakenAt}</Label>
-                <Input
-                  id="gallery-taken-at"
-                  type="date"
-                  value={takenAt}
-                  onChange={event => setTakenAt(event.target.value)}
-                />
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3 pt-2">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={saving || uploading}
-                onClick={() => { void handleSave('draft') }}
-              >
-                {saving ? <Loader2Icon className="animate-spin" /> : <SaveIcon />}
-                {saving ? t.mediaAdmin.saving : t.mediaAdmin.saveDraftBtn}
-              </Button>
-              <Button
-                type="button"
-                disabled={saving || uploading}
-                onClick={() => { void handleSave('published') }}
-              >
-                {saving ? <Loader2Icon className="animate-spin" /> : <SendIcon />}
-                {saving ? t.mediaAdmin.saving : t.mediaAdmin.publishPhotoBtn}
-              </Button>
-            </div>
-          </div>
-        </div>
-      </section>
-
+    <div className="space-y-6">
       <section aria-labelledby="gallery-list-heading" className="space-y-4">
-        <h2 id="gallery-list-heading" className="text-lg font-medium">
-          {t.mediaAdmin.allPhotosHeading(items.length)}
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="gallery-list-heading" className="text-lg font-medium">
+            {t.mediaAdmin.allPhotosHeading(items.length)}
+          </h2>
+          <Button type="button" size="sm" variant="outline" onClick={openAddDialog}>
+            <PlusIcon />
+            {t.mediaAdmin.addPhoto}
+          </Button>
+        </div>
 
         {items.length > 0 ? (
           <ul aria-label={t.mediaAdmin.galleryItemsAria} className="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3">
             {items.map(item => {
               const isBusy = busyItemId === item.id
-              const isEditing = editingId === item.id
+              const isEditing = dialogOpen && editingId === item.id
               return (
                 <li
                   key={item.id}
@@ -385,7 +281,6 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
                   }
                 >
                   <div className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-lg bg-muted">
-                    { }
                     <img
                       src={routes.media(item.mediaId)}
                       alt={item.title}
@@ -466,17 +361,156 @@ export function GalleryAdmin({ items, assets }: GalleryAdminProps) {
         )}
       </section>
 
+      <Dialog
+        open={dialogOpen}
+        onOpenChange={open => {
+          if (!open) resetForm()
+        }}
+      >
+        <DialogContent className="sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>{editingId ? t.mediaAdmin.editPhoto : t.mediaAdmin.addPhoto}</DialogTitle>
+            <DialogDescription>{t.mediaAdmin.editorHint}</DialogDescription>
+          </DialogHeader>
+
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-12">
+            <div className="space-y-4 md:col-span-5">
+              <div className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-lg border bg-muted">
+                {selectedMedia ? (
+                  <img
+                    src={routes.media(selectedMedia.id)}
+                    alt={selectedMedia.originalName}
+                    width={selectedMedia.width}
+                    height={selectedMedia.height}
+                    className="h-full w-full object-contain"
+                  />
+                ) : (
+                  <p className="px-4 text-center text-sm text-muted-foreground">{t.mediaAdmin.noImageSelected}</p>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <Button asChild variant="outline" disabled={uploading} className="has-focus-visible:outline-2">
+                  <label className="cursor-pointer">
+                    <UploadIcon />
+                    <span>{uploading ? t.mediaAdmin.uploading : t.mediaAdmin.uploadNewImage}</span>
+                    <input
+                      aria-label={t.mediaAdmin.uploadNewImage}
+                      type="file"
+                      accept={mediaImageFormats.map(format => format.mediaType).join(',')}
+                      disabled={uploading}
+                      onChange={handleFileSelect}
+                      className="sr-only"
+                    />
+                  </label>
+                </Button>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="gallery-media-select">{t.mediaAdmin.existingMediaAsset}</Label>
+                <Select
+                  value={mediaId || undefined}
+                  disabled={mediaOptions.length === 0}
+                  onValueChange={setMediaId}
+                >
+                  <SelectTrigger id="gallery-media-select" className="w-full">
+                    <SelectValue placeholder={t.mediaAdmin.noUploadedMediaOption} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {mediaOptions.map(asset => (
+                      <SelectItem key={asset.id} value={asset.id}>
+                        {asset.originalName} ({asset.width}×{asset.height})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="space-y-4 md:col-span-7">
+              <div className="space-y-1.5">
+                <Label htmlFor="gallery-title">{t.mediaAdmin.fieldTitle}</Label>
+                <Input
+                  id="gallery-title"
+                  value={title}
+                  onChange={event => setTitle(event.target.value)}
+                  placeholder={t.mediaAdmin.titlePlaceholder}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="gallery-caption">{t.mediaAdmin.fieldCaption}</Label>
+                <Textarea
+                  id="gallery-caption"
+                  rows={3}
+                  value={caption}
+                  onChange={event => setCaption(event.target.value)}
+                  placeholder={t.mediaAdmin.captionPlaceholder}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="gallery-location">{t.mediaAdmin.fieldLocation}</Label>
+                  <Input
+                    id="gallery-location"
+                    value={location}
+                    onChange={event => setLocation(event.target.value)}
+                    placeholder={t.mediaAdmin.locationPlaceholder}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="gallery-taken-at">{t.mediaAdmin.fieldTakenAt}</Label>
+                  <Input
+                    id="gallery-taken-at"
+                    type="date"
+                    value={takenAt}
+                    onChange={event => setTakenAt(event.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
+                <Button type="button" variant="outline" onClick={resetForm}>
+                  {t.common.cancel}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={saving || uploading}
+                  onClick={() => { void handleSave('draft') }}
+                >
+                  {saving ? <Loader2Icon className="animate-spin" /> : <SaveIcon />}
+                  {saving ? t.mediaAdmin.saving : t.mediaAdmin.saveDraftBtn}
+                </Button>
+                <Button
+                  type="button"
+                  disabled={saving || uploading}
+                  onClick={() => { void handleSave('published') }}
+                >
+                  {saving ? <Loader2Icon className="animate-spin" /> : <SendIcon />}
+                  {saving ? t.mediaAdmin.saving : t.mediaAdmin.publishPhotoBtn}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       <AlertDialog open={pendingDelete !== null} onOpenChange={open => { if (!open) setPendingDelete(null) }}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t.mediaAdmin.deleteGalleryTitle}</AlertDialogTitle>
             <AlertDialogDescription>
-              {pendingDelete ? t.mediaAdmin.deleteGalleryDesc(pendingDelete.title) : ''}
+              {t.mediaAdmin.deleteGalleryDesc(pendingDelete?.title ?? '')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
-            <AlertDialogAction onClick={() => { void confirmDelete() }}>{t.common.delete}</AlertDialogAction>
+            <AlertDialogAction onClick={() => { void confirmDelete() }}>
+              {t.common.delete}
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

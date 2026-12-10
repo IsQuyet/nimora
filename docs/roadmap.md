@@ -56,7 +56,7 @@
   - **`Overview`（`/admin`）**：后台仪表盘总览——聚合文章/草稿/媒体与画廊统计、数据库/R2 存储/AI 供应商就绪状态与近期运行摘要。
   - **`Posts`（`/admin/posts`，统一 `/admin/posts/*` 与 `/admin/import`）**：独立文章管理列表、草稿、带锚点保留裁剪的修订历史与导入导出。
   - **`Media`（`/admin/media`）**：合并原 Media 与 Gallery 后台管理，支持 S3/R2 浏览器去 EXIF WebP 预签名直传（无感回退服务端通道）与 `npm run media:migrate-s3` 本地迁移脚本。
-  - **`Settings`（`/admin/settings/*`）**：统一配置中心（`site` 含站点资料与可选加密评论 Webhook、`homepage`、`storage`、`agent` 聚焦 AI 供应商/模型/断路器/IP 黑名单、`system` 含运行环境、主密钥托管轮换与账号权限）。
+  - **`Settings`（`/admin/settings/*`）**：按域名与安全隔离边界拆分为五栏配置中心——`site`（站点资料与首页策展）、`preferences`（独立 `site_preferences` 全站非涉密偏好）、`agent`（模型启用/公开策略、作者写作规范与公开断路器）、`access`（账号限制与独立 `ip_controls` 风控黑名单）、`system`（运行环境、主密钥热轮换、AI 供应商接入与单模型探活、对象存储与评论 Webhook，全面收口高噪音表单至弹窗编辑）。
 - [x] **取消重复聊天页，全站对话收口到侧边抽屉**：移除 `/admin/agent` 聊天室页面（仅保留侧边抽屉作为全站对话入口）。
 - [x] **公开 AI 零门禁断路器与每步增量记账**：
   - [x] 取消 90s 单并发短锁与机械冷却；`publicChatEnabled` 默认关闭（公开模型池为空时禁止开启），开启后对访客免登录开放只读问答。

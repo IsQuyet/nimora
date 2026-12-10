@@ -18,11 +18,13 @@ test('画廊从草稿到公开灯箱与详情页，以及首页独立策展控�
 
   const galleryRegion = page.getByRole('region', { name: 'Gallery management', exact: true })
 
-  // 上传第一张图片并先存为草稿，验证匿名访问隔离。
+  // 通过弹窗表单上传第一张图片并先存为草稿，验证匿名访问隔离。
+  await galleryRegion.getByRole('button', { name: 'Add photo', exact: true }).click()
+  const firstDialog = page.getByRole('dialog')
   const uploadFirst = page.waitForResponse(
     response => response.url().endsWith('/api/admin/media') && response.request().method() === 'POST',
   )
-  await galleryRegion.getByLabel('Upload new image', { exact: true }).setInputFiles({
+  await firstDialog.getByLabel('Upload new image', { exact: true }).setInputFiles({
     name: 'harbor.png',
     mimeType: 'image/png',
     buffer: pngOne,
@@ -32,12 +34,13 @@ test('画廊从草稿到公开灯箱与详情页，以及首页独立策展控�
   const firstMedia = mediaUploadResponseSchema.parse(await firstUploadResponse.json())
   if (firstMedia.status !== 'success') throw new Error('Expected upload to succeed.')
 
-  await page.getByLabel('Title', { exact: true }).fill('Harbor Dawn')
-  await page.getByLabel('Caption', { exact: true }).fill('Morning fog by the pier.')
-  await page.getByLabel('Location', { exact: true }).fill('Kobe')
-  await page.getByLabel('Date taken', { exact: true }).fill('2026-10-12')
-  await page.getByRole('button', { name: 'Save draft', exact: true }).click()
+  await firstDialog.getByLabel('Title', { exact: true }).fill('Harbor Dawn')
+  await firstDialog.getByLabel('Caption', { exact: true }).fill('Morning fog by the pier.')
+  await firstDialog.getByLabel('Location', { exact: true }).fill('Kobe')
+  await firstDialog.getByLabel('Date taken', { exact: true }).fill('2026-10-12')
+  await firstDialog.getByRole('button', { name: 'Save draft', exact: true }).click()
   await expect(page.getByText('Gallery draft saved.', { exact: true })).toBeVisible()
+  await expect(firstDialog).toBeHidden()
 
   const anonymous = await browser.newContext()
   try {
@@ -54,21 +57,24 @@ test('画廊从草稿到公开灯箱与详情页，以及首页独立策展控�
   await list.getByRole('button', { name: 'Publish', exact: true }).click()
   await expect(page.getByText('Gallery item published.', { exact: true })).toBeVisible()
 
+  await galleryRegion.getByRole('button', { name: 'Add photo', exact: true }).click()
+  const secondDialog = page.getByRole('dialog')
   const uploadSecond = page.waitForResponse(
     response => response.url().endsWith('/api/admin/media') && response.request().method() === 'POST',
   )
-  await galleryRegion.getByLabel('Upload new image', { exact: true }).setInputFiles({
+  await secondDialog.getByLabel('Upload new image', { exact: true }).setInputFiles({
     name: 'tram.png',
     mimeType: 'image/png',
     buffer: pngTwo,
   })
   expect((await uploadSecond).status()).toBe(200)
 
-  await page.getByLabel('Title', { exact: true }).fill('Night Tram')
-  await page.getByLabel('Caption', { exact: true }).fill('Reflections after rain.')
-  await page.getByLabel('Location', { exact: true }).fill('Sapporo')
-  await page.getByRole('button', { name: 'Publish photo', exact: true }).click()
+  await secondDialog.getByLabel('Title', { exact: true }).fill('Night Tram')
+  await secondDialog.getByLabel('Caption', { exact: true }).fill('Reflections after rain.')
+  await secondDialog.getByLabel('Location', { exact: true }).fill('Sapporo')
+  await secondDialog.getByRole('button', { name: 'Publish photo', exact: true }).click()
   await expect(page.getByText('Gallery item published.', { exact: true })).toBeVisible()
+  await expect(secondDialog).toBeHidden()
 
   // 公开访客浏览 /gallery，测试手机端无横向滚动、灯箱键盘切换和详情页。
   const reader = await browser.newContext()
@@ -104,8 +110,8 @@ test('画廊从草稿到公开灯箱与详情页，以及首页独立策展控�
     await reader.close()
   }
 
-  // 管理员通过 /admin/settings/homepage 控制首页条目与区块显隐。
-  await page.goto('/admin/settings/homepage')
+  // 管理员通过 /admin/settings/site 控制首页条目与区块显隐。
+  await page.goto('/admin/settings/site')
   await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible()
 
   await page.getByLabel('Selection mode', { exact: true }).nth(1).click()

@@ -6,7 +6,14 @@ test('管理员通过 /admin/settings/site 修改站点资料并导出 JSON 后�
   await page.goto('/admin/settings/system')
   await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Runtime & storage status', exact: true })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Master Key & Account Access', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Master Key & Encryption', exact: true })).toBeVisible()
+
+  await page.goto('/admin/settings/access')
+  await expect(page.getByRole('heading', { name: 'Signed-in accounts', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Site-wide IP blacklist', exact: true })).toBeVisible()
+
+  await page.goto('/admin/settings/preferences')
+  await expect(page.getByRole('heading', { name: 'Site preferences', exact: true })).toBeVisible()
 
   await page.goto('/admin/settings/site')
   await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible()
@@ -23,9 +30,12 @@ test('管理员通过 /admin/settings/site 修改站点资料并导出 JSON 后�
   await page.getByLabel('Social URL 1', { exact: true }).fill('https://github.com/IsQuyet/nimora')
 
   await page.getByRole('button', { name: 'Add project', exact: true }).click()
-  await page.getByLabel('Name', { exact: true }).fill('Nimora')
-  await page.getByLabel('Link', { exact: true }).fill('https://github.com/IsQuyet/nimora')
-  await page.getByLabel('Description', { exact: true }).fill('Personal publishing platform.')
+  const projectDialog = page.getByRole('dialog')
+  await projectDialog.getByLabel('Name', { exact: true }).fill('Nimora')
+  await projectDialog.getByLabel('Link', { exact: true }).fill('https://github.com/IsQuyet/nimora')
+  await projectDialog.getByLabel('Description', { exact: true }).fill('Personal publishing platform.')
+  await projectDialog.getByRole('button', { name: 'Apply', exact: true }).click()
+  await expect(projectDialog).toBeHidden()
 
   await page.getByRole('button', { name: 'Save site settings', exact: true }).first().click()
   await expect(page.getByText('Site settings saved.', { exact: true })).toBeVisible()

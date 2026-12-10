@@ -96,17 +96,21 @@ test('普通 GitHub 用户评论（默认仅本人与作者可见）到管理员
   await expect(guestPage.getByText('@Local administrator').first()).toBeVisible()
   await guestContext.close()
 
-  // 4. 管理员在 Settings -> Agent 配置公开模型并开启免登录公开 AI 断路器，匿名与已登录访客均可免门禁打开 AI 抽屉
-  await adminPage.goto(`${runtime.origin}/admin/settings/agent`)
+  // 4. 管理员在 Settings -> System 注册供应商与模型，再到 Settings -> Agent 开启公开只读与断路器，匿名与已登录访客均可免门禁打开 AI 抽屉
+  await adminPage.goto(`${runtime.origin}/admin/settings/system`)
   await expect(adminPage.getByRole('heading', { level: 1 })).toBeVisible()
-  await adminPage.getByRole('main').locator('#official-key-openai').fill('sk-e2e-public-placeholder')
+  await adminPage.getByLabel('OpenAI API key', { exact: true }).fill('sk-e2e-public-placeholder')
   await adminPage.getByRole('button', { name: 'Save', exact: true }).first().click()
   await expect(adminPage.getByText('Saved OpenAI.')).toBeVisible()
 
-  await adminPage.locator('#manual-model-id').fill('gpt-4.1-mini')
-  await adminPage.getByRole('button', { name: 'Add', exact: true }).click()
+  await adminPage.getByRole('button', { name: 'Add model manually', exact: true }).click()
+  const modelDialog = adminPage.getByRole('dialog')
+  await modelDialog.locator('#manual-model-id').fill('gpt-4.1-mini')
+  await modelDialog.getByRole('button', { name: 'Add', exact: true }).click()
   await expect(adminPage.getByText('Added gpt-4.1-mini.')).toBeVisible()
+  await expect(modelDialog).toBeHidden()
 
+  await adminPage.goto(`${runtime.origin}/admin/settings/agent`)
   const publicModelToggle = adminPage.getByLabel('Public', { exact: true })
   await publicModelToggle.click()
   await expect(publicModelToggle).toBeChecked()

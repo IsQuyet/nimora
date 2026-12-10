@@ -18,7 +18,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 ## 1. 模块分层与依赖边界（由 `eslint.config.mjs` 强校验）
 
 - 顶层依赖方向：**`lib/`、`components/`、`hooks/` → `modules/`（按 `moduleTiers` 逐层向上）→ `app/`**。
-- 当前模块层级（`eslint.config.mjs`）：`[['auth', 'markdown'], ['media'], ['posts', 'gallery'], ['search', 'comments'], ['site'], ['agent'], ['system']]`（`system` 为仅服务人类站长后台的顶层收口层，涵盖仪表盘总览与密钥轮换）。
+- 当前模块层级（`eslint.config.mjs`）：`[['auth', 'markdown'], ['media'], ['posts', 'gallery'], ['search', 'comments'], ['site'], ['agent'], ['system']]`（`system` 为仅服务人类站长后台的顶层收口层，涵盖仪表盘总览、主密钥轮换、AI 供应商与模型接入、对象存储、评论通知及账号风控）。
   - 新增 `modules/<能力>/` 时必须同步登记到 `eslint.config.mjs` 的 `moduleTiers`。
   - 同层模块禁止互引；下层禁止引用上层；跨模块和跨顶层目录统一使用 `@/` 路径导入。
 - **前后端隔离**：`modules/*/server/` 仅允许服务端调用；客户端组件只能通过 `server/actions/` 或 `app/api/` 路由与服务端通信（ESLint `serverOnly` 规则强拦截）。

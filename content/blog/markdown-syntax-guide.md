@@ -197,7 +197,7 @@ flowchart LR
 ![图片说明](/media/<media-uuid>)
 ```
 
-未发布草稿中引用的图片只有管理员本人可见，文章发布后会自动加入公开访问白名单。需要先在 `/admin/settings/storage` 配置图片存储（本地磁盘，或 S3 / Cloudflare R2）。
+未发布草稿中引用的图片只有管理员本人可见，文章发布后会自动加入公开访问白名单。需要先在 `/admin/settings/system` 配置图片存储（本地磁盘，或 S3 / Cloudflare R2）。
 
 ## 不支持的写法
 

@@ -43,11 +43,11 @@ format: nimora-post/v1
 
 | 页面 | 作用 |
 | --- | --- |
-| `/admin/settings/site` | 站点名称、作者简介、社交链接、项目与经历、可选新评论加密 Webhook 通知，支持 JSON 导入导出 |
-| `/admin/settings/homepage` | 首页板块的顺序、显隐与精选内容 |
-| `/admin/settings/storage` | 图片存储：本地磁盘或 S3 / Cloudflare R2（支持浏览器预签名直传与 `npm run media:migrate-s3` 迁移） |
-| `/admin/settings/agent` | AI 供应商、模型、公开只读断路器策略、高频 IP 审计与作者写作记忆 |
-| `/admin/settings/system` | 运行环境与存储状态、主密钥托管与热轮换、已登录账号权限控制 |
+| `/admin/settings/site` | 站点名称、作者简介、社交链接、项目与经历、首页板块编排（含 JSON 导入导出） |
+| `/admin/settings/preferences` | 站点默认语言、默认 OKLCH 强调色与编辑器默认行为等全站非涉密偏好 |
+| `/admin/settings/agent` | 已注册模型的启用/默认/公开范围、作者写作规范与公开 AI 断路器策略 |
+| `/admin/settings/access` | 已登录账号访问限制、今日高频来源 IP 审计与全站 IP 黑名单 |
+| `/admin/settings/system` | 运行环境与主密钥热轮换、AI 供应商接入与单模型探活、S3 / R2 对象存储与加密评论 Webhook |
 
 使用 Cloudflare R2 时，Region 填 `auto`，Endpoint 填 `https://<Account_ID>.r2.cloudflarestorage.com`。启用 R2 并配置好桶 CORS 后，浏览器会在本地剥离 EXIF 并转为 WebP 后通过 SigV4 预签名 URL 直传对象存储（单图最高 10 MB，绕开 Serverless 请求体限制）；未配置 CORS 时自动平滑回退到服务端上传通道。
 
