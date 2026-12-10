@@ -1,12 +1,8 @@
 import { and, eq } from 'drizzle-orm'
+import type { AnyPgColumn, AnyPgTable } from 'drizzle-orm/pg-core'
 import type { AppDatabase } from '@/lib/server/database'
 import { decryptSecret, encryptSecret, inspectSecretCiphertext } from '@/lib/server/secret-box'
 import { UserFacingError } from '@/lib/server/user-facing-error'
-import {
-  buildLlmProviderSecretAad,
-  LLM_PROVIDER_SECRET_CONTEXT,
-} from '@/modules/llm/server/credentials-llm'
-import { llmProviders } from '@/modules/llm/server/schema'
 import {
   getAuthSecret,
   getFallbackAuthSecrets,
@@ -17,14 +13,74 @@ import {
   COMMENT_WEBHOOK_SECRET_CONTEXT,
   commentNotificationSettings,
 } from '@/modules/comments/server/schema'
+import {
+  buildLlmProviderSecretAad,
+  LLM_PROVIDER_SECRET_CONTEXT,
+} from '@/modules/llm/server/credentials-llm'
+import { llmProviders } from '@/modules/llm/server/schema'
+import {
+  buildMediaStorageSecretAad,
+  MEDIA_STORAGE_SECRET_CONTEXT,
+} from '@/modules/media/server/credentials-storage'
 import { mediaStorageSettings } from '@/modules/media/server/schema'
-
-const MEDIA_STORAGE_SECRET_CONTEXT = 'media:storage:v1'
 
 type DatabaseExecutor = Pick<AppDatabase, 'select' | 'update'>
 
+export type EncryptedTableName =
+  | 'llm_providers'
+  | 'media_storage_settings'
+  | 'comment_notification_settings'
+
+export type SecretColumnSpec = {
+  tableName: EncryptedTableName
+  columnName: string
+  table: AnyPgTable
+  idColumn: AnyPgColumn
+  ciphertextColumn: AnyPgColumn
+  buildUpdateSet: (nextCiphertext: string, nowIso: string) => Record<string, unknown>
+  context: string
+  buildAad: (rowId: string) => string
+}
+
+/**
+ * 全库加密凭据列的单一声明式注册表（受 architecture-guards.test.ts 自动扫描全仓 schema.ts 强校验防遗漏）。
+ * 新增任意含 encrypted/secret 列的表时，只需在此追加一条声明即可自动接入主密钥轮换与重加密。
+ */
+export const SECRET_REENCRYPTION_REGISTRY: readonly SecretColumnSpec[] = [
+  {
+    tableName: 'llm_providers',
+    columnName: 'encrypted_api_key',
+    table: llmProviders,
+    idColumn: llmProviders.id,
+    ciphertextColumn: llmProviders.encryptedApiKey,
+    buildUpdateSet: (encryptedApiKey, updatedAt) => ({ encryptedApiKey, updatedAt }),
+    context: LLM_PROVIDER_SECRET_CONTEXT,
+    buildAad: buildLlmProviderSecretAad,
+  },
+  {
+    tableName: 'media_storage_settings',
+    columnName: 'encrypted_secret_access_key',
+    table: mediaStorageSettings,
+    idColumn: mediaStorageSettings.key,
+    ciphertextColumn: mediaStorageSettings.encryptedSecretAccessKey,
+    buildUpdateSet: (encryptedSecretAccessKey, updatedAt) => ({ encryptedSecretAccessKey, updatedAt }),
+    context: MEDIA_STORAGE_SECRET_CONTEXT,
+    buildAad: buildMediaStorageSecretAad,
+  },
+  {
+    tableName: 'comment_notification_settings',
+    columnName: 'encrypted_webhook_url',
+    table: commentNotificationSettings,
+    idColumn: commentNotificationSettings.key,
+    ciphertextColumn: commentNotificationSettings.encryptedWebhookUrl,
+    buildUpdateSet: (encryptedWebhookUrl, updatedAt) => ({ encryptedWebhookUrl, updatedAt }),
+    context: COMMENT_WEBHOOK_SECRET_CONTEXT,
+    buildAad: key => (key === 'default' ? COMMENT_WEBHOOK_SECRET_AAD : `comments:webhook:${key}`),
+  },
+] as const
+
 export type SecretReencryptionFailure = {
-  table: 'llm_providers' | 'media_storage_settings' | 'comment_notification_settings'
+  table: EncryptedTableName
   id: string
   message: string
 }
@@ -37,88 +93,9 @@ export type ReencryptSecretsResult = {
   failures: SecretReencryptionFailure[]
 }
 
-type EncryptedRecordDescriptor = {
-  table: SecretReencryptionFailure['table']
-  id: string
-  ciphertext: string
-  context: string
-  aad: string
-  update: (nextCiphertext: string, nowIso: string) => Promise<void>
-}
-
-async function collectEncryptedRecords(database: DatabaseExecutor): Promise<EncryptedRecordDescriptor[]> {
-  const descriptors: EncryptedRecordDescriptor[] = []
-
-  const providers = await database.select().from(llmProviders)
-  for (const row of providers) {
-    if (!row.encryptedApiKey) continue
-    descriptors.push({
-      table: 'llm_providers',
-      id: row.id,
-      ciphertext: row.encryptedApiKey,
-      context: LLM_PROVIDER_SECRET_CONTEXT,
-      aad: buildLlmProviderSecretAad(row.id),
-      update: async (nextCiphertext, nowIso) => {
-        await database
-          .update(llmProviders)
-          .set({ encryptedApiKey: nextCiphertext, updatedAt: nowIso })
-          .where(and(eq(llmProviders.id, row.id), eq(llmProviders.encryptedApiKey, row.encryptedApiKey)))
-      },
-    })
-  }
-
-  const storages = await database.select().from(mediaStorageSettings)
-  for (const row of storages) {
-    if (!row.encryptedSecretAccessKey) continue
-    descriptors.push({
-      table: 'media_storage_settings',
-      id: row.key,
-      ciphertext: row.encryptedSecretAccessKey,
-      context: MEDIA_STORAGE_SECRET_CONTEXT,
-      aad: `storage:${row.key}`,
-      update: async (nextCiphertext, nowIso) => {
-        await database
-          .update(mediaStorageSettings)
-          .set({ encryptedSecretAccessKey: nextCiphertext, updatedAt: nowIso })
-          .where(
-            and(
-              eq(mediaStorageSettings.key, row.key),
-              eq(mediaStorageSettings.encryptedSecretAccessKey, row.encryptedSecretAccessKey),
-            ),
-          )
-      },
-    })
-  }
-
-  const webhooks = await database.select().from(commentNotificationSettings)
-  for (const row of webhooks) {
-    if (!row.encryptedWebhookUrl) continue
-    descriptors.push({
-      table: 'comment_notification_settings',
-      id: row.key,
-      ciphertext: row.encryptedWebhookUrl,
-      context: COMMENT_WEBHOOK_SECRET_CONTEXT,
-      aad: row.key === 'default' ? COMMENT_WEBHOOK_SECRET_AAD : `comments:webhook:${row.key}`,
-      update: async (nextCiphertext, nowIso) => {
-        await database
-          .update(commentNotificationSettings)
-          .set({ encryptedWebhookUrl: nextCiphertext, updatedAt: nowIso })
-          .where(
-            and(
-              eq(commentNotificationSettings.key, row.key),
-              eq(commentNotificationSettings.encryptedWebhookUrl, row.encryptedWebhookUrl),
-            ),
-          )
-      },
-    })
-  }
-
-  return descriptors
-}
-
 /**
- * 扫描全库 3 张加密凭据表（AI 供应商 API Key、S3/R2 Secret Access Key、评论 Webhook URL），
- * 将旧 `AUTH_SECRET`（不同 `kid`）加密的记录用回退密钥解密，并重新加密为当前主密钥密文。
+ * 按声明式注册表扫描全库加密凭据列，
+ * 将旧 `AUTH_SECRET`（不同 `kid`）加密的记录用回退密钥解密，并乐观锁重加密为当前主密钥密文。
  */
 export async function reencryptAllStoredSecrets(
   database: DatabaseExecutor,
@@ -133,41 +110,57 @@ export async function reencryptAllStoredSecrets(
     throw new Error('缺少 AUTH_SECRET，无法执行全库凭据重加密。')
   }
   const fallbackMasterSecrets = options.fallbackMasterSecrets ?? getFallbackAuthSecrets()
-  const records = await collectEncryptedRecords(database)
   const nowIso = new Date().toISOString()
 
+  let total = 0
   let reencrypted = 0
   let skipped = 0
   const failures: SecretReencryptionFailure[] = []
 
-  for (const record of records) {
-    const inspected = inspectSecretCiphertext(record.ciphertext, masterSecret)
-    if (!options.force && !inspected.needsReencryption) {
-      skipped += 1
-      continue
-    }
+  for (const spec of SECRET_REENCRYPTION_REGISTRY) {
+    const rows = await database
+      .select({
+        id: spec.idColumn,
+        ciphertext: spec.ciphertextColumn,
+      })
+      .from(spec.table)
 
-    try {
-      const plaintext = decryptSecret(record.ciphertext, masterSecret, record.context, {
-        aad: record.aad,
-        fallbackMasterSecrets,
-      })
-      const nextCiphertext = encryptSecret(plaintext, masterSecret, record.context, {
-        aad: record.aad,
-      })
-      await record.update(nextCiphertext, nowIso)
-      reencrypted += 1
-    } catch (error) {
-      failures.push({
-        table: record.table,
-        id: record.id,
-        message: error instanceof Error ? error.message : '重加密失败。',
-      })
+    for (const row of rows) {
+      const id = String(row.id ?? '')
+      const ciphertext = typeof row.ciphertext === 'string' ? row.ciphertext : ''
+      if (!ciphertext) continue
+
+      total += 1
+      const inspected = inspectSecretCiphertext(ciphertext, masterSecret)
+      if (!options.force && !inspected.needsReencryption) {
+        skipped += 1
+        continue
+      }
+
+      const aad = spec.buildAad(id)
+      try {
+        const plaintext = decryptSecret(ciphertext, masterSecret, spec.context, {
+          aad,
+          fallbackMasterSecrets,
+        })
+        const nextCiphertext = encryptSecret(plaintext, masterSecret, spec.context, { aad })
+        await database
+          .update(spec.table)
+          .set(spec.buildUpdateSet(nextCiphertext, nowIso))
+          .where(and(eq(spec.idColumn, id), eq(spec.ciphertextColumn, ciphertext)))
+        reencrypted += 1
+      } catch (error) {
+        failures.push({
+          table: spec.tableName,
+          id,
+          message: error instanceof Error ? error.message : '重加密失败。',
+        })
+      }
     }
   }
 
   return {
-    total: records.length,
+    total,
     reencrypted,
     skipped,
     failed: failures.length,

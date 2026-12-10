@@ -1,7 +1,11 @@
 // @vitest-environment node
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { is } from 'drizzle-orm'
+import { getTableConfig, PgTable } from 'drizzle-orm/pg-core'
 import { describe, expect, it, vi } from 'vitest'
+import { SECRET_REENCRYPTION_REGISTRY } from '@/modules/system/server/reencrypt'
 
 const ROOT = resolve(__dirname, '..')
 
@@ -110,7 +114,7 @@ describe('全仓架构一致性守门（Architecture Fitness Tests）', () => {
     expect(offenders).toEqual([])
   })
 
-  it('Agent 与对象存储 Action 在收到非法参数或底层异常时不向前端泄漏 ZodError JSON 或数据库报错原文', async () => {
+  it('LLM、对象存储与评论 Webhook 凭据 Action 在收到非法参数或底层异常时不向前端泄漏 ZodError JSON 或数据库报错原文', async () => {
     vi.doMock('@/modules/auth/server/admin', () => ({
       withAdmin: async <T,>(op: () => Promise<T> | T) => ({ authorized: true as const, value: await op() }),
     }))
@@ -129,6 +133,9 @@ describe('全仓架构一致性守门（Architecture Fitness Tests）', () => {
     )
     const { saveMediaStorageSettingsAction } = await import(
       '@/modules/media/server/actions/storage'
+    )
+    const { saveCommentWebhookSettingsAction } = await import(
+      '@/modules/comments/server/actions/webhook'
     )
 
     const badUuidResult = await deleteLlmProviderAction('not-a-valid-uuid')
@@ -164,32 +171,44 @@ describe('全仓架构一致性守门（Architecture Fitness Tests）', () => {
       expect(badStorageResult.message.trim().startsWith('[')).toBe(false)
     }
 
+    const badWebhookResult = await saveCommentWebhookSettingsAction({
+      enabled: true,
+      webhookUrl: 'http://127.0.0.1:8080/hook',
+    })
+    expect(badWebhookResult.status).toBe('error')
+    if (badWebhookResult.status === 'error') {
+      expect(badWebhookResult.message.trim().startsWith('[')).toBe(false)
+    }
+
     vi.doUnmock('@/modules/auth/server/admin')
     vi.doUnmock('@/modules/preferences/server/locale')
     vi.doUnmock('@/lib/server/database')
     vi.doUnmock('next/cache')
   })
 
-  it('Agent 工具与智能体前端 UI 禁止直接接触加密密钥原语、外部凭据模块或 system 顶层模块', () => {
+  it('全仓 modules/agent/** 物理零信任：禁止接触加密主密钥、凭据模块、顶层人类管理面与 process.env', () => {
     const forbiddenPatterns = [
       '@/lib/server/secret-box',
       '@/modules/auth/server/master-secret',
       '@/modules/auth/server/secret-crypto',
+      '@/modules/auth/server/users',
       '@/modules/media/server/credentials-storage',
       '@/modules/comments/server/credentials-webhook',
+      '@/modules/llm/',
       '@/modules/system/',
+      '@/modules/access/',
+      '@/modules/agent-policy/',
       'decryptStoredSecret',
       'encryptStoredSecret',
+      'getAuthSecret',
+      'process.env',
     ]
 
-    const targetFiles = [
-      join(ROOT, 'modules/agent/server/tools.ts'),
-      ...walkFiles(join(ROOT, 'modules/agent/ui')).filter(isSourceFile),
-    ]
+    const targetFiles = walkFiles(join(ROOT, 'modules/agent')).filter(isSourceFile)
+    expect(targetFiles.length).toBeGreaterThan(0)
 
     const offenders: Array<{ file: string; pattern: string }> = []
     for (const file of targetFiles) {
-      if (!existsSync(file)) continue
       const source = readFileSync(file, 'utf8')
       for (const pattern of forbiddenPatterns) {
         if (source.includes(pattern)) {
@@ -197,6 +216,56 @@ describe('全仓架构一致性守门（Architecture Fitness Tests）', () => {
         }
       }
     }
+
+    expect(offenders).toEqual([])
+  })
+
+  it('全仓 Drizzle Schema 中所有含 encrypted / secret 的密文列均已登记进声明式重加密注册表（防主密钥轮换遗漏）', async () => {
+    const registered = new Set(
+      SECRET_REENCRYPTION_REGISTRY.map(entry => `${entry.tableName}.${entry.columnName}`),
+    )
+
+    const schemaFiles = walkFiles(join(ROOT, 'modules')).filter(file =>
+      toPosixRelative(file).endsWith('/server/schema.ts'),
+    )
+
+    const discovered: string[] = []
+    for (const file of schemaFiles) {
+      const schemaModule = (await import(pathToFileURL(file).href)) as Record<string, unknown>
+      for (const exported of Object.values(schemaModule)) {
+        if (!is(exported, PgTable)) continue
+        const config = getTableConfig(exported)
+        for (const column of config.columns) {
+          const columnName = column.name
+          if (columnName.includes('encrypted') || (columnName.includes('secret') && !columnName.endsWith('_mask'))) {
+            discovered.push(`${config.name}.${columnName}`)
+          }
+        }
+      }
+    }
+
+    expect(discovered.length).toBeGreaterThanOrEqual(3)
+    const missing = discovered.filter(key => !registered.has(key))
+    expect(missing).toEqual([])
+  })
+
+  it('三类加密凭据与所有顶层治理模块的后台写 Action 均统一经 runAdminAction 收口', () => {
+    const requiredRunAdminActionFiles = [
+      'modules/llm/server/actions/providers.ts',
+      'modules/media/server/actions/storage.ts',
+      'modules/comments/server/actions/webhook.ts',
+      'modules/access/server/actions/access.ts',
+      'modules/agent-policy/server/actions/policy.ts',
+      'modules/system/server/actions/security.ts',
+      'modules/preferences/server/actions/preferences.ts',
+    ]
+
+    const offenders = requiredRunAdminActionFiles.filter(rel => {
+      const full = join(ROOT, rel)
+      if (!existsSync(full)) return true
+      const source = readFileSync(full, 'utf8')
+      return !source.includes('runAdminAction(')
+    })
 
     expect(offenders).toEqual([])
   })

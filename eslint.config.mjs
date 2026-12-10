@@ -5,7 +5,16 @@ import nextTs from 'eslint-config-next/typescript'
 import prettier from 'eslint-config-prettier/flat'
 
 // 模块按层排列，后面的层可以引用前面的层，同层之间互不引用。新增模块时在这里登记。
-const moduleTiers = [['auth', 'markdown'], ['preferences'], ['media'], ['posts', 'gallery'], ['search', 'comments', 'media-library'], ['site'], ['agent', 'llm'], ['system', 'access', 'agent-policy']]
+const moduleTiers = [
+  ['auth', 'markdown'],
+  ['preferences'],
+  ['media'],
+  ['posts', 'gallery'],
+  ['search', 'comments', 'media-library'],
+  ['site'],
+  ['agent', 'llm'],
+  ['system', 'access', 'agent-policy'],
+]
 
 const moduleNames = moduleTiers.flat()
 const unlisted = readdirSync(new URL('./modules', import.meta.url), { withFileTypes: true })
@@ -37,11 +46,42 @@ function outside(allowedModules) {
   }
 }
 
+const masterSecretRestricted = {
+  regex: '^@/modules/auth/server/master-secret$',
+  message: '主密钥托管模块 master-secret.ts 仅限 auth、system 与 scripts/setup.ts 访问，业务代码请使用受限派生或加密接口。',
+}
+
+const crossModuleCredentialsRestricted = {
+  regex: '^@/modules/[^/]+/server/credentials-[^/]+$',
+  message: '外部凭据核心文件 credentials-*.ts 仅允许本模块内部、system 重加密注册表或受保护后台页面导入。',
+}
+
+const adminSensitiveUiRestricted = {
+  regex: '^@/modules/(llm|media|comments|system|access|agent-policy)/ui/admin-[^/]+$',
+  message: '高敏后台配置组件 ui/admin-*.tsx 仅允许本模块或 app/admin/(protected)/** 组合根导入。',
+}
+
+const agentZeroTrustPatterns = [
+  {
+    regex: '^@/lib/server/secret-box$',
+    message: '智能体模块禁止直接引用底层加密原语 secret-box。',
+  },
+  {
+    regex: '^@/modules/auth/server/(master-secret|secret-crypto|users)$',
+    message: '智能体模块禁止直接接触主密钥、加解密原语或账号风控管理模块。',
+  },
+  {
+    regex: '^@/modules/comments(/|$)',
+    message: '智能体模块禁止跨界引用评论与 Webhook 通知模块。',
+  },
+]
+
 function restrictImports(files, ignores, patterns) {
+  const uniquePatterns = Array.from(new Map(patterns.map(item => [item.regex, item])).values())
   return {
     files,
     ignores: [...tests, ...ignores],
-    rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns }] },
+    rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: uniquePatterns }] },
   }
 }
 
@@ -52,15 +92,54 @@ const motionInUi = {
 
 // 同一条规则在多个配置块里后者覆盖前者，所以每类文件只落在一个块里，块内列全它要遵守的限制。
 const boundaries = [
-  restrictImports(['app/**'], [], [crossBoundary]),
+  restrictImports(['app/admin/(protected)/**'], [], [crossBoundary, masterSecretRestricted]),
+  restrictImports(
+    ['app/api/admin/**'],
+    [],
+    [crossBoundary, masterSecretRestricted, crossModuleCredentialsRestricted, adminSensitiveUiRestricted],
+  ),
+  restrictImports(
+    ['app/**'],
+    ['app/admin/(protected)/**', 'app/api/admin/**'],
+    [
+      crossBoundary,
+      masterSecretRestricted,
+      crossModuleCredentialsRestricted,
+      adminSensitiveUiRestricted,
+      {
+        regex: '^@/modules/(system|access)(/|$)',
+        message: '公开路由禁止引用顶层人类管理模块 system / access。',
+      },
+      {
+        regex: '^@/modules/agent-policy/(ui|server/actions)(/|$)',
+        message: '公开路由禁止引用 agent-policy 后台策略界面或写操作 Action。',
+      },
+    ],
+  ),
   restrictImports(['lib/server/**'], [], [crossBoundary, outside([])]),
   restrictImports(['components/ui/**'], [], [crossBoundary, outside([]), serverOnly, motionInUi]),
   restrictImports(['lib/**', 'components/**', 'hooks/**'], ['lib/server/**', 'components/ui/**'], [crossBoundary, outside([]), serverOnly]),
   ...moduleTiers.flatMap((tier, index) => tier.flatMap(name => {
     const direction = outside([name, ...moduleTiers.slice(0, index).flat()])
+    const extraServerPatterns = []
+    if (name !== 'auth' && name !== 'system') {
+      extraServerPatterns.push(masterSecretRestricted)
+    }
+    if (name !== 'system') {
+      extraServerPatterns.push(crossModuleCredentialsRestricted, adminSensitiveUiRestricted)
+    }
+    if (name === 'agent') {
+      extraServerPatterns.push(...agentZeroTrustPatterns)
+    }
+
+    const extraClientPatterns = [adminSensitiveUiRestricted]
+    if (name === 'agent') {
+      extraClientPatterns.push(...agentZeroTrustPatterns)
+    }
+
     return [
-      restrictImports([`modules/${name}/server/**`], [], [crossBoundary, direction]),
-      restrictImports([`modules/${name}/**`], [`modules/${name}/server/**`], [crossBoundary, direction, serverOnly]),
+      restrictImports([`modules/${name}/server/**`], [], [crossBoundary, direction, ...extraServerPatterns]),
+      restrictImports([`modules/${name}/**`], [`modules/${name}/server/**`], [crossBoundary, direction, serverOnly, ...extraClientPatterns]),
     ]
   })),
 ]
@@ -105,12 +184,31 @@ const rawDatabaseExecuteSelectors = [
     message: '禁止调用裸 SQL .execute(sql`...`) 绕过 Drizzle 强类型 Schema，请改用 Drizzle 类型安全查询。',
   },
 ]
+const processEnvInAgentSelector = {
+  selector: 'MemberExpression[object.name="process"][property.name="env"]',
+  message: '智能体模块禁止直接读取 process.env 环境变量，所需能力必须由上层安全注入。',
+}
 
 // 与 boundaries 同理，按互斥文件块组合 no-restricted-syntax，确保每类文件只落在一个块内不互相覆盖。
 const syntaxGuards = [
   {
-    files: ['components/**', 'modules/*/ui/**'],
+    files: ['modules/agent/ui/**'],
     ignores: tests,
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...paletteSelectors,
+        nativeSelectSelector,
+        browserDialogSelector,
+        inlineLocaleBranchSelector,
+        wildCustomEventSelector,
+        processEnvInAgentSelector,
+      ],
+    },
+  },
+  {
+    files: ['components/**', 'modules/*/ui/**'],
+    ignores: [...tests, 'modules/agent/ui/**'],
     rules: {
       'no-restricted-syntax': [
         'error',
@@ -144,15 +242,27 @@ const syntaxGuards = [
     },
   },
   {
+    files: ['modules/agent/**'],
+    ignores: [...tests, 'modules/agent/ui/**'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...paletteSelectors,
+        ...rawDatabaseExecuteSelectors,
+        processEnvInAgentSelector,
+      ],
+    },
+  },
+  {
     files: ['modules/*/server/actions/**'],
-    ignores: tests,
+    ignores: [...tests, 'modules/agent/**'],
     rules: {
       'no-restricted-syntax': ['error', ...paletteSelectors, zodParseInActionsSelector, ...rawDatabaseExecuteSelectors],
     },
   },
   {
     files: ['modules/**'],
-    ignores: [...tests, 'modules/*/ui/**', 'modules/*/server/actions/**'],
+    ignores: [...tests, 'modules/*/ui/**', 'modules/*/server/actions/**', 'modules/agent/**'],
     rules: {
       'no-restricted-syntax': ['error', ...paletteSelectors, ...rawDatabaseExecuteSelectors],
     },

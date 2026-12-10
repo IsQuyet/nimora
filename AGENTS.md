@@ -18,11 +18,14 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 ## 1. 模块分层与依赖边界（由 `eslint.config.mjs` 强校验）
 
 - 顶层依赖方向：**`lib/`、`components/`、`hooks/` → `modules/`（按 `moduleTiers` 逐层向上）→ `app/`**。
-- 当前模块层级（`eslint.config.mjs`）：`[['auth', 'markdown'], ['media'], ['posts', 'gallery'], ['search', 'comments'], ['site'], ['agent'], ['system']]`（`system` 为仅服务人类站长后台的顶层收口层，涵盖仪表盘总览、主密钥轮换、AI 供应商与模型接入、对象存储、评论通知及账号风控）。
+- 当前模块层级（`eslint.config.mjs`）：`[['auth', 'markdown'], ['preferences'], ['media'], ['posts', 'gallery'], ['search', 'comments', 'media-library'], ['site'], ['agent', 'llm'], ['system', 'access', 'agent-policy']]`：
+  - Tier 7 采用双轨同层物理隔离：`agent`（纯运行内核与流量事实）与 `llm`（模型协议、加密供应商凭据与模型配置）同层互不可见，通过 `app/` 组合根注入 `LanguageModel`、默认模型及派生签名密钥；
+  - Tier 8 按正交职责平级拆分为 3 个仅服务人类站长后台的顶层模块：`system`（环境、主密钥热轮换、声明式全库重加密注册表、冷启动 Seed 与后台概览）、`access`（账号封禁与 IP 黑名单）、`agent-policy`（公开断路器策略与作者写作记忆）；
+  - `llm` / `media` / `comments` 各自自治持有 `credentials-*.ts`、配置 Action 与 `ui/admin-*.tsx`，由 `app/admin/(protected)/settings/*` 作为页面组合根拼装，并由 ESLint 物理拦截 `agent` 与公开路由接触任何凭据、主密钥及高敏 UI。
   - 新增 `modules/<能力>/` 时必须同步登记到 `eslint.config.mjs` 的 `moduleTiers`。
   - 同层模块禁止互引；下层禁止引用上层；跨模块和跨顶层目录统一使用 `@/` 路径导入。
 - **前后端隔离**：`modules/*/server/` 仅允许服务端调用；客户端组件只能通过 `server/actions/` 或 `app/api/` 路由与服务端通信（ESLint `serverOnly` 规则强拦截）。
-- **国际化与跨模块通信**：多语言词典与 SSR/CSR 解析入口统一放在 `lib/i18n/`（无业务依赖，`components/` 与所有 `modules/` 共用，ESLint 禁止在 UI 组件里用 `locale === 'zh'/'en'` 绕过词典）；跨模块浏览器事件收口于 `lib/writing-context-bridge.ts`（禁止裸写 `new CustomEvent('nimora:...')`）；前端主题/强调色/减弱动效存储键统一由 `lib/theme-storage.ts`、`lib/theme-accent.ts`、`lib/motion-preference.ts` 维护。
+- **国际化与跨模块通信**：多语言词典与无状态解析函数统一放在 `lib/i18n/`，服务端强类型请求语言解析（查 `site_preferences`）统一放在 Tier 2 `modules/preferences/server/locale.ts`（全仓非测试禁止裸 `database.execute()`，ESLint 禁止在 UI 组件里用 `locale === 'zh'/'en'` 绕过词典）；跨模块浏览器事件收口于 `lib/writing-context-bridge.ts`（禁止裸写 `new CustomEvent('nimora:...')`）；前端主题/强调色/减弱动效存储键统一由 `lib/theme-storage.ts`、`lib/theme-accent.ts`、`lib/motion-preference.ts` 维护。
 - **对称反馈、缓存失效与架构守门**：服务端后台 Action 统一走 `runAdminAction` 并使用 `.safeParse()` + `UserFacingError`（`lib/server/user-facing-error.ts`）保证不泄漏原始 `ZodError` JSON 或数据库异常；跨路由缓存失效统一收口在 `lib/server/revalidate.ts`；客户端写操作反馈与未保存离开保护分别收口于 `hooks/useActionFeedback.ts`（同步内联状态栏与 Sonner 原生叠卡通知）与 `hooks/useBeforeUnload.ts`，并由 `eslint.config.mjs` 与 `test/architecture-guards.test.ts` 全仓自动守门。
 
 ## 2. UI 组件存放与视觉规范

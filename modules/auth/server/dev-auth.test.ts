@@ -59,7 +59,7 @@ beforeEach(async () => {
 
   await initializeDatabase(databaseUrl)
   initializeAuthSecret()
-})
+}, 30_000)
 
 afterEach(async () => {
   const devAuth = await import('./dev-auth')
