@@ -516,7 +516,7 @@ export function PostEditor({
             ) : null
           }
         >
-          <div className={cn('max-w-160 pb-20', !isInline && !isAdminPreview && 'space-y-6')}>
+          <div className={cn('max-w-160', !isInline && 'pb-20', !isInline && !isAdminPreview && 'space-y-6')}>
             {!isInline && (
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <Button asChild variant="quiet" size="text" className="flex w-fit gap-0.5">
@@ -801,13 +801,7 @@ export function PostEditor({
       />
 
       {isInline ? (
-        <FloatingDock
-          label={t.posts.editorDockLabel}
-          visibility="all"
-          hideOnInputFocus={false}
-          hideOnScrollDown={false}
-          status={dockStatusSlot}
-        >
+        <FloatingDock label={t.posts.editorDockLabel} status={dockStatusSlot}>
           <div
             role="toolbar"
             aria-label={t.editor.toolbarLabel}
@@ -903,9 +897,6 @@ export function PostEditor({
       ) : (
         <FloatingDock
           label={t.posts.editorDockLabel}
-          visibility="all"
-          hideOnInputFocus={false}
-          hideOnScrollDown={false}
           status={!isAdminSource ? dockStatusSlot : undefined}
         >
           <FloatingDockSegment

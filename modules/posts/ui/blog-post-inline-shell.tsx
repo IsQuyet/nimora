@@ -40,7 +40,7 @@ type BlogPostInlineShellProps = {
   hasMissingMermaidCache?: boolean
   headings: MarkdownHeading[]
   articleSlot: ReactNode
-  /** 阅读态文末区块（站内关联与相邻翻页导航），进入就地编辑态时自动隐藏。 */
+  /** 文末区块（站内关联与相邻翻页导航），在阅读态与就地编辑态保持同构一致。 */
   footerSlot?: ReactNode
   /** 全端底部悬浮胶囊中的评论抽屉入口按钮。 */
   commentDockSlot?: ReactNode
@@ -272,12 +272,7 @@ export function BlogPostInlineShell({
             sentinelRef={headerRef}
           />
 
-          <FloatingDock
-            label={t.blog.pageDockLabel}
-            visibility="all"
-            hideOnScrollDown="mobile"
-            subtle
-          >
+          <FloatingDock label={t.blog.pageDockLabel}>
             {commentDockSlot}
             {commentDockSlot && <FloatingDockDivider />}
             <CopyLinkDockButton />
@@ -307,6 +302,7 @@ export function BlogPostInlineShell({
             showDiffGutter={showDiffGutter}
             initialBodyMinHeight={inlineState.bodyMinHeight}
             initialScrollY={inlineState.scrollY}
+            footerSlot={footerSlot}
             onEditorReady={handleEditorReady}
             onExitInline={handleExitInline}
           />

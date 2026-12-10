@@ -19,14 +19,6 @@ type FloatingDockProps = {
   visibility?: 'all' | 'mobile'
   /** 显式隐藏（如某个业务抽屉已展开或当前无需 Dock）。 */
   hidden?: boolean
-  /** 向下滚动阅读时自动收起，向上滚动、回到顶部或滚至文末时重新出现；`'mobile'` 表示仅在窄屏生效。 */
-  hideOnScrollDown?: boolean | 'mobile'
-  /** 页面内表单控件聚焦（软键盘可能弹出）时隐藏，避免遮挡输入。 */
-  hideOnInputFocus?: boolean
-  /** 任意 Dialog / Sheet 打开时自动退避。 */
-  hideWhenDialogOpen?: boolean
-  /** 桌面端静置时柔和降透明度，悬停或聚焦即恢复清晰（适合阅读态防抢戏）。 */
-  subtle?: boolean
   /**
    * 可选状态条插槽：
    * - 桌面端（`>= md`）无缝内嵌在同一悬浮胶囊行内；
@@ -34,6 +26,27 @@ type FloatingDockProps = {
    */
   status?: ReactNode
   className?: string
+}
+
+const MOBILE_MEDIA_QUERY = '(max-width: 52.499rem)'
+
+function getMobileViewportSnapshot(): boolean {
+  if (typeof window === 'undefined') return false
+  if (typeof window.matchMedia === 'function') {
+    return window.matchMedia(MOBILE_MEDIA_QUERY).matches
+  }
+  return window.innerWidth < 840
+}
+
+function subscribeMobileViewport(onChange: () => void): () => void {
+  if (typeof window === 'undefined') return () => {}
+  if (typeof window.matchMedia === 'function') {
+    const query = window.matchMedia(MOBILE_MEDIA_QUERY)
+    query.addEventListener('change', onChange)
+    return () => query.removeEventListener('change', onChange)
+  }
+  window.addEventListener('resize', onChange)
+  return () => window.removeEventListener('resize', onChange)
 }
 
 function isEditableElement(target: EventTarget | null): boolean {
@@ -67,26 +80,49 @@ function subscribeDialogState(onChange: () => void): () => void {
   return () => observer.disconnect()
 }
 
+function getEditableFocusSnapshot(): boolean {
+  if (typeof document === 'undefined') return false
+  return isEditableElement(document.activeElement)
+}
+
+function subscribeEditableFocus(onChange: () => void): () => void {
+  if (typeof document === 'undefined') return () => {}
+  document.addEventListener('focusin', onChange)
+  document.addEventListener('focusout', onChange)
+  return () => {
+    document.removeEventListener('focusin', onChange)
+    document.removeEventListener('focusout', onChange)
+  }
+}
+
 /**
- * 全站统一底部居中悬浮玻璃胶囊原语（以公开阅读态胶囊为统一视觉与行为母版）：
- * - 支持全端统一展示（`visibility="all"`）或仅窄屏展示（`visibility="mobile"`）；
- * - 统一内置弹窗/抽屉自动退避、软键盘输入退避、移动端下滑收起与滚至文末自动浮现。
+ * 全站统一底部居中悬浮玻璃胶囊原语（阅读、就地编辑、后台编辑与移动端历史对比共享唯一契约）：
+ * - 桌面端（`>= md`）：常驻清晰，不因滚动或正文输入聚焦而隐藏；
+ * - 移动端（`< md`）：向下滚动浏览自动收起（上滑/回顶/滚底浮现），聚焦任意输入框或正文编辑器时自动退避让位给软键盘与格式条；
+ * - 全端任意 Dialog / Sheet 打开时自动退避，跨 `md` 断点切换视口时即时重算状态。
  */
 export function FloatingDock({
   label,
   children,
   visibility = 'all',
   hidden = false,
-  hideOnScrollDown = 'mobile',
-  hideOnInputFocus = true,
-  hideWhenDialogOpen = true,
-  subtle = false,
   status,
   className,
 }: FloatingDockProps) {
   const [scrollHidden, setScrollHidden] = useState(false)
-  const [focusHidden, setFocusHidden] = useState(false)
   const lastYRef = useRef(0)
+
+  const isMobileViewport = useSyncExternalStore(
+    subscribeMobileViewport,
+    getMobileViewportSnapshot,
+    () => false,
+  )
+
+  const editableFocused = useSyncExternalStore(
+    subscribeEditableFocus,
+    getEditableFocusSnapshot,
+    () => false,
+  )
 
   const dialogOpen = useSyncExternalStore(
     subscribeDialogState,
@@ -95,20 +131,10 @@ export function FloatingDock({
   )
 
   useEffect(() => {
-    if (!hideOnScrollDown) return
-
-    const isMobileViewport = () =>
-      typeof window.matchMedia === 'function'
-        ? window.matchMedia('(max-width: 52.499rem)').matches
-        : window.innerWidth < 840
+    if (!isMobileViewport) return
 
     lastYRef.current = window.scrollY
     const handleScroll = () => {
-      if (hideOnScrollDown === 'mobile' && !isMobileViewport()) {
-        setScrollHidden(false)
-        lastYRef.current = window.scrollY
-        return
-      }
       const y = window.scrollY
       const nearBottom = window.innerHeight + y >= document.documentElement.scrollHeight - 72
       if (y < 48 || nearBottom) {
@@ -126,33 +152,25 @@ export function FloatingDock({
       }
     }
 
-    window.addEventListener('scroll', handleScroll, { passive: true })
-    return () => window.removeEventListener('scroll', handleScroll)
-  }, [hideOnScrollDown])
-
-  useEffect(() => {
-    if (!hideOnInputFocus) return
-
-    const handleFocusIn = (e: FocusEvent) => {
-      if (isEditableElement(e.target)) setFocusHidden(true)
-    }
     const handleFocusOut = () => {
-      setFocusHidden(isEditableElement(document.activeElement))
+      // 退出输入态（例如点击移动端格式条的「收起键盘」）时一并解除滚动收起，让 Dock 立刻归位。
+      if (!isEditableElement(document.activeElement)) {
+        setScrollHidden(false)
+      }
     }
 
-    document.addEventListener('focusin', handleFocusIn)
+    window.addEventListener('scroll', handleScroll, { passive: true })
     document.addEventListener('focusout', handleFocusOut)
     return () => {
-      document.removeEventListener('focusin', handleFocusIn)
+      window.removeEventListener('scroll', handleScroll)
       document.removeEventListener('focusout', handleFocusOut)
     }
-  }, [hideOnInputFocus])
+  }, [isMobileViewport])
 
   const suppressed =
     hidden ||
-    (Boolean(hideOnScrollDown) && scrollHidden) ||
-    (hideOnInputFocus && focusHidden) ||
-    (hideWhenDialogOpen && dialogOpen)
+    dialogOpen ||
+    (isMobileViewport && (scrollHidden || editableFocused))
 
   return (
     <div
@@ -168,7 +186,6 @@ export function FloatingDock({
         aria-label={label}
         className={cn(
           'pointer-events-none inline-flex max-w-full flex-col items-center gap-2 transition-opacity duration-200 md:flex-row md:gap-0.5 md:rounded-full md:border md:border-border md:bg-popover/90 md:p-1 md:shadow-lg md:backdrop-blur-md',
-          subtle && 'md:opacity-80 md:hover:opacity-100 md:focus-within:opacity-100',
           suppressed ? 'md:pointer-events-none' : 'md:pointer-events-auto',
           className,
         )}

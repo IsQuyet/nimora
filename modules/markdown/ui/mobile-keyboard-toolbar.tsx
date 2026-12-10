@@ -45,7 +45,7 @@ type MobileKeyboardToolbarProps = {
 
 /**
  * 移动端（`< md` / 触屏）键盘伴随单行格式与块操作栏：
- * - 基于 `window.visualViewport` 自动贴合软键盘顶部；无软键盘时自然浮于 `MobileDock` 上方不遮挡；
+ * - 基于 `window.visualViewport` 自动贴合软键盘顶部；无软键盘时直接贴底并适配安全区（此时 `FloatingDock` 已自动退避隐藏）；
  * - 替代与 iOS/Android 系统「拷贝/粘贴」菜单冲突的顶部选区浮层，并在左侧动态置顶表格/删块/问 AI 等上下文操作。
  */
 export function MobileKeyboardToolbar({
@@ -123,14 +123,14 @@ export function MobileKeyboardToolbar({
   const bottomStyle =
     keyboardOffset > 0
       ? { bottom: `${keyboardOffset}px` }
-      : { bottom: 'calc(env(safe-area-inset-bottom) + 4.5rem)' }
+      : { bottom: '0px', paddingBottom: 'calc(0.375rem + env(safe-area-inset-bottom))' }
 
   return (
     <div
       role="toolbar"
       aria-label={t.editor.mobileFormatToolbar}
       style={bottomStyle}
-      className="fixed inset-x-0 z-50 flex items-center gap-1 border-y border-border bg-popover/95 px-2 py-1.5 text-popover-foreground shadow-sm backdrop-blur-md md:hidden"
+      className="fixed inset-x-0 z-50 flex items-center gap-1 border-t border-border bg-popover/95 px-2 py-1.5 text-popover-foreground shadow-sm backdrop-blur-md md:hidden"
     >
       {linkOpen ? (
         <div className="flex flex-1 items-center gap-1.5">

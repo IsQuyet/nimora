@@ -166,7 +166,7 @@ export function HistoryMobileControls({
         </SheetContent>
       </Sheet>
 
-      <FloatingDock label={t.posts.historyDockLabel} visibility="mobile" hideOnScrollDown>
+      <FloatingDock label={t.posts.historyDockLabel} visibility="mobile">
         {workbenchNav && totalHunks > 0 && (
           <>
             <FloatingDockButton

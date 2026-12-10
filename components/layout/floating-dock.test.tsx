@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   FloatingDock,
@@ -9,17 +9,53 @@ import {
   FloatingDockStatus,
 } from './floating-dock'
 
+function createControllableMatchMedia(initialMobile: boolean) {
+  let matches = initialMobile
+  const listeners = new Set<() => void>()
+
+  const mediaQuery = {
+    get matches() {
+      return matches
+    },
+    media: '(max-width: 52.499rem)',
+    addEventListener: (_event: string, listener: () => void) => {
+      listeners.add(listener)
+    },
+    removeEventListener: (_event: string, listener: () => void) => {
+      listeners.delete(listener)
+    },
+  }
+
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    configurable: true,
+    value: vi.fn().mockReturnValue(mediaQuery),
+  })
+
+  return {
+    setMobile(next: boolean) {
+      matches = next
+      for (const listener of listeners) {
+        listener()
+      }
+    },
+  }
+}
+
 describe('FloatingDock', () => {
   afterEach(() => {
+    cleanup()
     document.body.innerHTML = ''
+    vi.restoreAllMocks()
   })
 
   it('renders dock buttons, segments, status indicator, and handles clicks', () => {
+    createControllableMatchMedia(false)
     const onToc = vi.fn()
     const onMode = vi.fn()
     const onStatus = vi.fn()
     render(
-      <FloatingDock label="Page actions" subtle>
+      <FloatingDock label="Page actions">
         <FloatingDockSegment
           label="View mode"
           value="source"
@@ -52,27 +88,79 @@ describe('FloatingDock', () => {
     expect(onStatus).toHaveBeenCalledTimes(1)
   })
 
-  it('supports mobile-only visibility and hides when an editable element receives focus', () => {
+  it('仅在移动端因输入聚焦自动退避，桌面端聚焦输入时保持常驻，且跨断点即时同步', () => {
+    const viewport = createControllableMatchMedia(true)
     render(
       <div>
-        <input aria-label="Search input" />
-        <FloatingDock label="Article tools" visibility="mobile">
+        <input aria-label="Editor input" />
+        <FloatingDock label="Article tools">
           <FloatingDockButton icon={<span>T</span>} label="Contents" />
         </FloatingDock>
       </div>,
     )
 
+    const input = screen.getByLabelText('Editor input')
     const wrapper = screen.getByRole('navigation', { name: 'Article tools' }).parentElement!
+    expect(wrapper.getAttribute('aria-hidden')).toBeNull()
+
+    // 移动端聚焦输入框：Dock 立即让位隐藏
+    act(() => {
+      input.focus()
+      fireEvent.focusIn(input)
+    })
+    expect(wrapper.getAttribute('aria-hidden')).toBe('true')
+
+    // 窗口拉宽切到桌面端（保持焦点仍在输入框内）：Dock 立即恢复常驻
+    act(() => {
+      viewport.setMobile(false)
+    })
+    expect(wrapper.getAttribute('aria-hidden')).toBeNull()
+
+    // 窗口再次拉窄切回移动端（焦点仍在输入框内）：Dock 立即重新退避
+    act(() => {
+      viewport.setMobile(true)
+    })
+    expect(wrapper.getAttribute('aria-hidden')).toBe('true')
+
+    // 移动端失焦：Dock 立刻归位
+    act(() => {
+      input.blur()
+      fireEvent.focusOut(input)
+    })
+    expect(wrapper.getAttribute('aria-hidden')).toBeNull()
+  })
+
+  it('移动端下滑收起、上滑浮现，且 visibility="mobile" 仅在移动端展示', () => {
+    createControllableMatchMedia(true)
+    Object.defineProperty(document.documentElement, 'scrollHeight', { value: 2400, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 700, configurable: true })
+    Object.defineProperty(window, 'scrollY', { value: 0, writable: true, configurable: true })
+
+    render(
+      <FloatingDock label="History tools" visibility="mobile">
+        <FloatingDockButton icon={<span>H</span>} label="History" />
+      </FloatingDock>,
+    )
+
+    const wrapper = screen.getByRole('navigation', { name: 'History tools' }).parentElement!
     expect(wrapper.className).toContain('md:hidden')
     expect(wrapper.getAttribute('aria-hidden')).toBeNull()
 
     act(() => {
-      fireEvent.focusIn(screen.getByLabelText('Search input'))
+      window.scrollY = 200
+      fireEvent.scroll(window)
     })
     expect(wrapper.getAttribute('aria-hidden')).toBe('true')
+
+    act(() => {
+      window.scrollY = 160
+      fireEvent.scroll(window)
+    })
+    expect(wrapper.getAttribute('aria-hidden')).toBeNull()
   })
 
   it('automatically hides when an open dialog/sheet appears in the DOM', () => {
+    createControllableMatchMedia(false)
     const { container } = render(
       <div>
         <div role="dialog" data-state="open">
