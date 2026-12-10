@@ -53,7 +53,7 @@ const masterSecretRestricted = {
 
 const crossModuleCredentialsRestricted = {
   regex: '^@/modules/[^/]+/server/credentials-[^/]+$',
-  message: '外部凭据核心文件 credentials-*.ts 仅允许本模块内部、system 重加密注册表或受保护后台页面导入。',
+  message: '外部凭据核心文件 credentials-*.ts 仅允许本模块内部或 app/admin/(protected)/** 受保护后台页面导入。',
 }
 
 const adminSensitiveUiRestricted = {
@@ -137,12 +137,9 @@ const boundaries = [
   restrictImports(['lib/**', 'components/**', 'hooks/**'], ['lib/server/**', 'components/ui/**'], [crossBoundary, outside([]), serverOnly]),
   ...moduleTiers.flatMap((tier, index) => tier.flatMap(name => {
     const direction = outside([name, ...moduleTiers.slice(0, index).flat()])
-    const extraServerPatterns = []
+    const extraServerPatterns = [crossModuleCredentialsRestricted, adminSensitiveUiRestricted]
     if (name !== 'auth' && name !== 'system') {
       extraServerPatterns.push(masterSecretRestricted)
-    }
-    if (name !== 'system') {
-      extraServerPatterns.push(crossModuleCredentialsRestricted, adminSensitiveUiRestricted)
     }
     if (name === 'agent') {
       extraServerPatterns.push(...agentZeroTrustPatterns)

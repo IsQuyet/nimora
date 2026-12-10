@@ -25,13 +25,14 @@ import {
   type ModelConnectionTestResult,
   type UpstreamModelDiscovery,
 } from './protocol'
-import { llmModels, llmProviders } from './schema'
+import {
+  buildLlmProviderSecretAad,
+  LLM_PROVIDER_SECRET_CONTEXT,
+  llmModels,
+  llmProviders,
+} from './schema'
 
-export const LLM_PROVIDER_SECRET_CONTEXT = 'llm:provider:v1'
-
-export function buildLlmProviderSecretAad(providerId: string): string {
-  return `provider:${providerId}`
-}
+export { buildLlmProviderSecretAad, LLM_PROVIDER_SECRET_CONTEXT }
 
 export type OpenAIProviderStepOptions = {
   openai: {

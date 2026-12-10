@@ -11,18 +11,18 @@ import {
 import {
   buildCommentWebhookSecretAad,
   COMMENT_WEBHOOK_SECRET_CONTEXT,
-} from '@/modules/comments/server/credentials-webhook'
-import { commentNotificationSettings } from '@/modules/comments/server/schema'
+  commentNotificationSettings,
+} from '@/modules/comments/server/schema'
 import {
   buildLlmProviderSecretAad,
   LLM_PROVIDER_SECRET_CONTEXT,
-} from '@/modules/llm/server/credentials-llm'
-import { llmProviders } from '@/modules/llm/server/schema'
+  llmProviders,
+} from '@/modules/llm/server/schema'
 import {
   buildMediaStorageSecretAad,
   MEDIA_STORAGE_SECRET_CONTEXT,
-} from '@/modules/media/server/credentials-storage'
-import { mediaStorageSettings } from '@/modules/media/server/schema'
+  mediaStorageSettings,
+} from '@/modules/media/server/schema'
 
 type DatabaseExecutor = Pick<AppDatabase, 'select' | 'update'>
 

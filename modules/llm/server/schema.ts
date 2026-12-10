@@ -2,6 +2,12 @@ import { sql } from 'drizzle-orm'
 import { boolean, index, integer, pgTable, text, uniqueIndex } from 'drizzle-orm/pg-core'
 import { LLM_PROTOCOLS, type LlmProtocol } from '../model'
 
+export const LLM_PROVIDER_SECRET_CONTEXT = 'llm:provider:v1'
+
+export function buildLlmProviderSecretAad(providerId: string): string {
+  return `provider:${providerId}`
+}
+
 export const llmProviders = pgTable('llm_providers', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),

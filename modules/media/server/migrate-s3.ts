@@ -1,4 +1,3 @@
-import 'server-only'
 import { asc, eq } from 'drizzle-orm'
 import type { AppDatabase } from '@/lib/server/database'
 import { mediaAssetSchema } from '../model'

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { join, relative, resolve } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { is } from 'drizzle-orm'
 import { getTableConfig, PgTable } from 'drizzle-orm/pg-core'
@@ -35,6 +35,55 @@ function isSourceFile(filePath: string): boolean {
 function isClientComponent(source: string): boolean {
   const head = source.trimStart()
   return head.startsWith("'use client'") || head.startsWith('"use client"')
+}
+
+function extractRuntimeModuleSpecifiers(source: string): string[] {
+  const specs: string[] = []
+  // 去掉注释避免误匹配注释中的示例代码
+  const cleaned = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+
+  // 1. 副作用导入：import 'server-only'
+  for (const match of cleaned.matchAll(/(?:^|[\n;])\s*import\s+['"]([^'"]+)['"]/g)) {
+    specs.push(match[1])
+  }
+  // 2. 非纯类型 import / export ... from '...'
+  for (const match of cleaned.matchAll(
+    /(?:^|[\n;])\s*(?:import|export)\s+(?!type\b)[\s\S]*?\bfrom\s+['"]([^'"]+)['"]/g,
+  )) {
+    specs.push(match[1])
+  }
+  // 3. 动态 import('...')
+  for (const match of cleaned.matchAll(/\bimport\(\s*['"]([^'"]+)['"]\s*\)/g)) {
+    specs.push(match[1])
+  }
+  return specs
+}
+
+function resolveLocalTsModule(fromFile: string, specifier: string): string | null {
+  let base: string | null = null
+  if (specifier.startsWith('@/')) {
+    base = join(ROOT, specifier.slice(2))
+  } else if (specifier.startsWith('./') || specifier.startsWith('../')) {
+    base = resolve(dirname(fromFile), specifier)
+  } else {
+    return null
+  }
+
+  const candidates = [
+    base,
+    `${base}.ts`,
+    `${base}.tsx`,
+    `${base}.mts`,
+    `${base}.js`,
+    join(base, 'index.ts'),
+    join(base, 'index.tsx'),
+  ]
+  for (const candidate of candidates) {
+    if (existsSync(candidate) && !candidate.endsWith('.d.ts')) {
+      return candidate
+    }
+  }
+  return null
 }
 
 /**
@@ -269,5 +318,39 @@ describe('全仓架构一致性守门（Architecture Fitness Tests）', () => {
       .map(toPosixRelative)
 
     expect(offenders).toEqual([])
+  })
+
+  it('所有独立 Node CLI 脚本（scripts/*.ts）的运行期依赖树禁止引入 server-only 或 Next Web 运行时模块', () => {
+    const scriptFiles = walkFiles(join(ROOT, 'scripts')).filter(isSourceFile)
+    expect(scriptFiles.length).toBeGreaterThanOrEqual(4)
+
+    const violations: string[] = []
+
+    for (const entryFile of scriptFiles) {
+      const visited = new Set<string>()
+      const queue: Array<{ file: string; chain: string[] }> = [
+        { file: entryFile, chain: [toPosixRelative(entryFile)] },
+      ]
+
+      while (queue.length > 0) {
+        const current = queue.shift()!
+        if (visited.has(current.file)) continue
+        visited.add(current.file)
+
+        const source = readFileSync(current.file, 'utf8')
+        for (const specifier of extractRuntimeModuleSpecifiers(source)) {
+          if (specifier === 'server-only' || specifier.startsWith('next/')) {
+            violations.push(`${current.chain.join(' -> ')} -> ${specifier}`)
+            continue
+          }
+          const resolved = resolveLocalTsModule(current.file, specifier)
+          if (resolved && !visited.has(resolved)) {
+            queue.push({ file: resolved, chain: [...current.chain, toPosixRelative(resolved)] })
+          }
+        }
+      }
+    }
+
+    expect(violations).toEqual([])
   })
 })

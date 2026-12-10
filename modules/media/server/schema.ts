@@ -27,6 +27,12 @@ export const mediaAssets = pgTable('media_assets', {
   check('media_assets_state_check', sql`${table.state} in (${sql.raw(mediaStateSchema.options.map(state => `'${state}'`).join(', '))})`),
 ])
 
+export const MEDIA_STORAGE_SECRET_CONTEXT = 'media:storage:v1'
+
+export function buildMediaStorageSecretAad(key: string): string {
+  return `storage:${key}`
+}
+
 export const mediaStorageSettings = pgTable('media_storage_settings', {
   key: text('key').primaryKey(),
   mode: text('mode', { enum: MEDIA_STORAGE_MODES }).$type<MediaStorageMode>().notNull(),

@@ -23,6 +23,12 @@ export const postComments = pgTable('post_comments', {
   index('post_comments_parent_idx').on(table.parentId, table.createdAt, table.id),
 ])
 
+export const COMMENT_WEBHOOK_SECRET_CONTEXT = 'comments:webhook:v1'
+
+export function buildCommentWebhookSecretAad(key: string): string {
+  return `comments:webhook:${key}`
+}
+
 export const commentNotificationSettings = pgTable('comment_notification_settings', {
   key: text('key').primaryKey(),
   enabled: boolean('enabled').notNull().default(false),
