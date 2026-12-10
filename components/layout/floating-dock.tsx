@@ -9,7 +9,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react'
-import { useIsDesktop } from '@/hooks/useViewport'
+import { useIsDesktop, useVirtualKeyboardOffset } from '@/hooks/useViewport'
 import { cn } from '@/lib/utils'
 
 type FloatingDockProps = {
@@ -27,14 +27,6 @@ type FloatingDockProps = {
    */
   status?: ReactNode
   className?: string
-}
-
-function isEditableElement(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false
-  if (target.closest('[data-floating-dock]')) return false
-  const tag = target.tagName
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true
-  return target.isContentEditable
 }
 
 function hasOpenDialog(): boolean {
@@ -60,64 +52,11 @@ function subscribeDialogState(onChange: () => void): () => void {
   return () => observer.disconnect()
 }
 
-let editableFocusSnapshot = false
-const editableFocusListeners = new Set<() => void>()
-let editableFocusListening = false
-
-function notifyEditableFocus(next: boolean) {
-  if (editableFocusSnapshot === next) return
-  editableFocusSnapshot = next
-  for (const listener of editableFocusListeners) {
-    listener()
-  }
-}
-
-function handleGlobalFocusIn(event: FocusEvent) {
-  notifyEditableFocus(isEditableElement(event.target))
-}
-
-function handleGlobalFocusOut(event: FocusEvent) {
-  // 浏览器触发 focusout 时 document.activeElement 往往仍指向旧元素，
-  // 因此优先依据标准 event.relatedTarget 立即判定新焦点，再在微任务里以最终 activeElement 兜底校对。
-  notifyEditableFocus(isEditableElement(event.relatedTarget))
-  queueMicrotask(() => {
-    if (typeof document === 'undefined' || !editableFocusListening) return
-    notifyEditableFocus(isEditableElement(document.activeElement))
-  })
-}
-
-function getEditableFocusSnapshot(): boolean {
-  if (typeof document === 'undefined') return false
-  if (!editableFocusListening) {
-    return isEditableElement(document.activeElement)
-  }
-  return editableFocusSnapshot
-}
-
-function subscribeEditableFocus(onChange: () => void): () => void {
-  if (typeof document === 'undefined') return () => {}
-  editableFocusListeners.add(onChange)
-  if (!editableFocusListening) {
-    editableFocusListening = true
-    editableFocusSnapshot = isEditableElement(document.activeElement)
-    document.addEventListener('focusin', handleGlobalFocusIn)
-    document.addEventListener('focusout', handleGlobalFocusOut)
-  }
-  return () => {
-    editableFocusListeners.delete(onChange)
-    if (editableFocusListeners.size === 0 && editableFocusListening) {
-      editableFocusListening = false
-      document.removeEventListener('focusin', handleGlobalFocusIn)
-      document.removeEventListener('focusout', handleGlobalFocusOut)
-    }
-  }
-}
-
 /**
  * 全站统一底部居中悬浮玻璃胶囊原语（阅读、就地编辑、后台编辑与移动端历史对比共享唯一契约）：
- * - 桌面端（`>= md`）：常驻清晰，不因滚动或正文输入聚焦而隐藏；
- * - 移动端（`< md`）：向下滚动浏览自动收起（上滑/回顶/滚底浮现），聚焦任意输入框或正文编辑器时自动退避让位给软键盘与格式条；
- * - 滚动收起与输入聚焦退避完全正交，互不改写对方状态；全端任意 Dialog / Sheet 打开时自动退避。
+ * - 桌面端（`>= md`）：常驻清晰，不因滚动或正文输入而隐藏；
+ * - 移动端（`< md`）：向下滚动浏览自动收起（上滑/回顶/滚底浮现）；屏幕软键盘弹起时退避，收起即恢复；
+ * - 全端任意 Dialog / Sheet 打开时自动退避。
  */
 export function FloatingDock({
   label,
@@ -131,12 +70,7 @@ export function FloatingDock({
   const lastYRef = useRef(0)
 
   const isMobileViewport = !useIsDesktop()
-
-  const editableFocused = useSyncExternalStore(
-    subscribeEditableFocus,
-    getEditableFocusSnapshot,
-    () => false,
-  )
+  const keyboardOpen = useVirtualKeyboardOffset() > 0
 
   const dialogOpen = useSyncExternalStore(
     subscribeDialogState,
@@ -175,7 +109,7 @@ export function FloatingDock({
   const suppressed =
     hidden ||
     dialogOpen ||
-    (isMobileViewport && (scrollHidden || editableFocused))
+    (isMobileViewport && (scrollHidden || keyboardOpen))
 
   return (
     <div

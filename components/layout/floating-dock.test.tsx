@@ -9,9 +9,17 @@ import {
   FloatingDockStatus,
 } from './floating-dock'
 
-function createControllableMatchMedia(initialMobile: boolean) {
+function createControllableViewport(initialMobile: boolean) {
   let isDesktop = !initialMobile
-  const listeners = new Set<() => void>()
+  let vvHeight = 800
+  const mediaListeners = new Set<() => void>()
+  const vvListeners = new Set<() => void>()
+
+  Object.defineProperty(window, 'innerHeight', {
+    writable: true,
+    configurable: true,
+    value: 800,
+  })
 
   const mediaQuery = {
     get matches() {
@@ -19,10 +27,10 @@ function createControllableMatchMedia(initialMobile: boolean) {
     },
     media: '(min-width: 52.5rem)',
     addEventListener: (_event: string, listener: () => void) => {
-      listeners.add(listener)
+      mediaListeners.add(listener)
     },
     removeEventListener: (_event: string, listener: () => void) => {
-      listeners.delete(listener)
+      mediaListeners.delete(listener)
     },
   }
 
@@ -32,12 +40,33 @@ function createControllableMatchMedia(initialMobile: boolean) {
     value: vi.fn().mockReturnValue(mediaQuery),
   })
 
+  const visualViewport = {
+    offsetTop: 0,
+    get height() {
+      return vvHeight
+    },
+    addEventListener: (_event: string, listener: () => void) => {
+      vvListeners.add(listener)
+    },
+    removeEventListener: (_event: string, listener: () => void) => {
+      vvListeners.delete(listener)
+    },
+  }
+
+  Object.defineProperty(window, 'visualViewport', {
+    writable: true,
+    configurable: true,
+    value: visualViewport,
+  })
+
   return {
     setMobile(next: boolean) {
       isDesktop = !next
-      for (const listener of listeners) {
-        listener()
-      }
+      for (const listener of mediaListeners) listener()
+    },
+    setKeyboardHeight(occludedPx: number) {
+      vvHeight = 800 - occludedPx
+      for (const listener of vvListeners) listener()
     },
   }
 }
@@ -50,7 +79,7 @@ describe('FloatingDock', () => {
   })
 
   it('renders dock buttons, segments, status indicator, and handles clicks', () => {
-    createControllableMatchMedia(false)
+    createControllableViewport(false)
     const onToc = vi.fn()
     const onMode = vi.fn()
     const onStatus = vi.fn()
@@ -88,8 +117,8 @@ describe('FloatingDock', () => {
     expect(onStatus).toHaveBeenCalledTimes(1)
   })
 
-  it('仅在移动端因输入聚焦自动退避，桌面端聚焦输入时保持常驻，且跨断点即时同步', async () => {
-    const viewport = createControllableMatchMedia(true)
+  it('移动端仅在真实软键盘弹起时退避，软键盘收起即使编辑器仍聚焦也立刻归位；忽略地址栏小幅波动', () => {
+    const viewport = createControllableViewport(true)
     render(
       <div>
         <input aria-label="Editor input" />
@@ -101,40 +130,49 @@ describe('FloatingDock', () => {
 
     const input = screen.getByLabelText('Editor input')
     const wrapper = screen.getByRole('navigation', { name: 'Article tools' }).parentElement!
-    expect(wrapper.getAttribute('aria-hidden')).toBeNull()
 
-    // 移动端聚焦输入框：Dock 立即让位隐藏
+    // 单纯聚焦输入框（无软键盘）不隐藏 Dock
     act(() => {
       input.focus()
       fireEvent.focusIn(input)
     })
+    expect(wrapper.getAttribute('aria-hidden')).toBeNull()
+
+    // 浏览器地址栏波动（50px < 80px 阈值）不误隐藏
+    act(() => {
+      viewport.setKeyboardHeight(50)
+    })
+    expect(wrapper.getAttribute('aria-hidden')).toBeNull()
+
+    // 真实软键盘弹起（300px）时退避
+    act(() => {
+      viewport.setKeyboardHeight(300)
+    })
     expect(wrapper.getAttribute('aria-hidden')).toBe('true')
 
-    // 窗口拉宽切到桌面端（保持焦点仍在输入框内）：Dock 立即恢复常驻
+    // 切到桌面端视口时立即恢复常驻
     act(() => {
       viewport.setMobile(false)
     })
     expect(wrapper.getAttribute('aria-hidden')).toBeNull()
 
-    // 窗口再次拉窄切回移动端（焦点仍在输入框内）：Dock 立即重新退避
+    // 切回移动端且软键盘仍弹起时保持退避
     act(() => {
       viewport.setMobile(true)
     })
     expect(wrapper.getAttribute('aria-hidden')).toBe('true')
 
-    // 移动端失焦：模拟真实浏览器时序（触发 focusout 瞬间 activeElement 尚未切离 input）
-    await act(async () => {
-      fireEvent.focusOut(input, { relatedTarget: null })
-      input.blur()
-      await Promise.resolve()
+    // 系统原生按钮收起软键盘（此时 input 仍保持 focus，不发 blur）：Dock 立刻归位，绝不卡死
+    act(() => {
+      viewport.setKeyboardHeight(0)
     })
+    expect(document.activeElement).toBe(input)
     expect(wrapper.getAttribute('aria-hidden')).toBeNull()
   })
 
-  it('移动端下滑收起、上滑浮现，且短暂焦点波动绝不破坏已收起状态', async () => {
-    createControllableMatchMedia(true)
+  it('移动端下滑收起、上滑浮现，且聚焦波动不干扰滚动收起状态', () => {
+    createControllableViewport(true)
     Object.defineProperty(document.documentElement, 'scrollHeight', { value: 2400, configurable: true })
-    Object.defineProperty(window, 'innerHeight', { value: 700, configurable: true })
     Object.defineProperty(window, 'scrollY', { value: 0, writable: true, configurable: true })
 
     render(
@@ -151,24 +189,20 @@ describe('FloatingDock', () => {
     expect(wrapper.className).toContain('md:hidden')
     expect(wrapper.getAttribute('aria-hidden')).toBeNull()
 
-    // 下滑收起 Dock
     act(() => {
       window.scrollY = 200
       fireEvent.scroll(window)
     })
     expect(wrapper.getAttribute('aria-hidden')).toBe('true')
 
-    // 模拟 iOS Safari 短暂聚焦/失焦：绝不能把本来下滑收起的 Dock 意外弹出来
-    await act(async () => {
+    act(() => {
       input.focus()
       fireEvent.focusIn(input)
-      fireEvent.focusOut(input, { relatedTarget: null })
       input.blur()
-      await Promise.resolve()
+      fireEvent.focusOut(input)
     })
     expect(wrapper.getAttribute('aria-hidden')).toBe('true')
 
-    // 主动上滑后正常浮现
     act(() => {
       window.scrollY = 160
       fireEvent.scroll(window)
@@ -177,7 +211,7 @@ describe('FloatingDock', () => {
   })
 
   it('automatically hides when an open dialog/sheet appears in the DOM', () => {
-    createControllableMatchMedia(false)
+    createControllableViewport(false)
     const { container } = render(
       <div>
         <div role="dialog" data-state="open">

@@ -23,6 +23,7 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { useVirtualKeyboardOffset } from '@/hooks/useViewport'
 import { useI18n } from '@/lib/i18n'
 import {
   getCurrentLiveWritingContext,
@@ -45,8 +46,8 @@ type MobileKeyboardToolbarProps = {
 
 /**
  * 移动端（`< md` / 触屏）键盘伴随单行格式与块操作栏：
- * - 基于 `window.visualViewport` 自动贴合软键盘顶部；无软键盘时直接贴底并适配安全区（此时 `FloatingDock` 已自动退避隐藏）；
- * - 替代与 iOS/Android 系统「拷贝/粘贴」菜单冲突的顶部选区浮层，并在左侧动态置顶表格/删块/问 AI 等上下文操作。
+ * - 仅在屏幕软键盘真正弹起（`keyboardOffset > 0`）且正文聚焦时紧贴键盘顶部显示；
+ * - 软键盘收起即随之消失，绝不滞留底边与 `FloatingDock` 抢位。
  */
 export function MobileKeyboardToolbar({
   editor,
@@ -55,13 +56,13 @@ export function MobileKeyboardToolbar({
   onWrapInlineMath,
 }: MobileKeyboardToolbarProps) {
   const { t } = useI18n()
-  const [keyboardOffset, setKeyboardOffset] = useState(0)
+  const keyboardOffset = useVirtualKeyboardOffset()
   const [linkOpen, setLinkOpen] = useState(false)
   const [linkHref, setLinkHref] = useState('')
   const [, setTick] = useState(0)
 
   useEffect(() => {
-    if (!focused) return
+    if (!focused || keyboardOffset === 0) return
     const bump = () => setTick(n => n + 1)
     editor.on('selectionUpdate', bump)
     editor.on('update', bump)
@@ -69,25 +70,9 @@ export function MobileKeyboardToolbar({
       editor.off('selectionUpdate', bump)
       editor.off('update', bump)
     }
-  }, [editor, focused])
+  }, [editor, focused, keyboardOffset])
 
-  useEffect(() => {
-    if (typeof window === 'undefined' || !window.visualViewport) return
-    const vv = window.visualViewport
-    const syncViewport = () => {
-      const occluded = Math.max(0, Math.round(window.innerHeight - (vv.offsetTop + vv.height)))
-      setKeyboardOffset(occluded > 40 ? occluded : 0)
-    }
-    syncViewport()
-    vv.addEventListener('resize', syncViewport)
-    vv.addEventListener('scroll', syncViewport)
-    return () => {
-      vv.removeEventListener('resize', syncViewport)
-      vv.removeEventListener('scroll', syncViewport)
-    }
-  }, [])
-
-  if (!focused || !editor.isEditable) return null
+  if (!focused || !editor.isEditable || keyboardOffset === 0) return null
 
   const { selection } = editor.state
   const inTable = editor.isActive('table')
@@ -120,16 +105,11 @@ export function MobileKeyboardToolbar({
     }
   }
 
-  const bottomStyle =
-    keyboardOffset > 0
-      ? { bottom: `${keyboardOffset}px` }
-      : { bottom: '0px', paddingBottom: 'calc(0.375rem + env(safe-area-inset-bottom))' }
-
   return (
     <div
       role="toolbar"
       aria-label={t.editor.mobileFormatToolbar}
-      style={bottomStyle}
+      style={{ bottom: `${keyboardOffset}px` }}
       className="fixed inset-x-0 z-50 flex items-center gap-1 border-t border-border bg-popover/95 px-2 py-1.5 text-popover-foreground shadow-sm backdrop-blur-md md:hidden"
     >
       {linkOpen ? (
