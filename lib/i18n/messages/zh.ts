@@ -27,6 +27,7 @@ export const zhMessages: Messages = {
     block: '限制访问',
     unblock: '解除限制',
     export: '导出',
+    adminRequired: '请先以管理员身份登录。',
     operationFailed: '操作失败，请稍后重试。',
   },
   nav: {

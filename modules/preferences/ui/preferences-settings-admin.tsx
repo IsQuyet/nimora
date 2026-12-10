@@ -17,7 +17,7 @@ import { useActionFeedback } from '@/hooks/useActionFeedback'
 import { useBeforeUnload } from '@/hooks/useBeforeUnload'
 import { LOCALE_META, SITE_LOCALE_PREFERENCES, SUPPORTED_LOCALES, useI18n, type LocalePreference } from '@/lib/i18n'
 import { applyAccentToDocument, normalizeAccentTheme, readLocalAccentOverride } from '@/lib/theme-accent'
-import type { SitePreferences } from '../site-model'
+import type { SitePreferences } from '../model'
 import { saveSitePreferencesAction } from '../server/actions/preferences'
 import { AccentPaletteControls } from './accent-palette-controls'
 

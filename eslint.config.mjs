@@ -5,7 +5,7 @@ import nextTs from 'eslint-config-next/typescript'
 import prettier from 'eslint-config-prettier/flat'
 
 // 模块按层排列，后面的层可以引用前面的层，同层之间互不引用。新增模块时在这里登记。
-const moduleTiers = [['auth', 'markdown'], ['media'], ['posts', 'gallery'], ['search', 'comments'], ['site'], ['agent'], ['system']]
+const moduleTiers = [['auth', 'markdown'], ['preferences'], ['media'], ['posts', 'gallery'], ['search', 'comments'], ['site'], ['agent'], ['system']]
 
 const moduleNames = moduleTiers.flat()
 const unlisted = readdirSync(new URL('./modules', import.meta.url), { withFileTypes: true })
@@ -53,9 +53,9 @@ const motionInUi = {
 // 同一条规则在多个配置块里后者覆盖前者，所以每类文件只落在一个块里，块内列全它要遵守的限制。
 const boundaries = [
   restrictImports(['app/**'], [], [crossBoundary]),
-  restrictImports(['lib/server/**', 'lib/i18n/server.ts'], [], [crossBoundary, outside([])]),
+  restrictImports(['lib/server/**'], [], [crossBoundary, outside([])]),
   restrictImports(['components/ui/**'], [], [crossBoundary, outside([]), serverOnly, motionInUi]),
-  restrictImports(['lib/**', 'components/**', 'hooks/**'], ['lib/server/**', 'lib/i18n/server.ts', 'components/ui/**'], [crossBoundary, outside([]), serverOnly]),
+  restrictImports(['lib/**', 'components/**', 'hooks/**'], ['lib/server/**', 'components/ui/**'], [crossBoundary, outside([]), serverOnly]),
   ...moduleTiers.flatMap((tier, index) => tier.flatMap(name => {
     const direction = outside([name, ...moduleTiers.slice(0, index).flat()])
     return [
@@ -95,6 +95,16 @@ const zodParseInActionsSelector = {
   selector: 'CallExpression[callee.type="MemberExpression"][callee.property.name="parse"][callee.object.name!=/^(JSON|Date|URL|Number|Int|BigInt)$/]',
   message: 'Server Action 中禁止直接调用 .parse()，请改用 .safeParse() 或显式 UserFacingError，避免 ZodError JSON 直漏前端。',
 }
+const rawDatabaseExecuteSelectors = [
+  {
+    selector: 'CallExpression[callee.type="MemberExpression"][callee.property.name="execute"][callee.object.name=/^(?:db|database|tx|transaction)$/i]',
+    message: '禁止调用裸 SQL database.execute() 绕过 Drizzle 强类型 Schema，请改用 Drizzle 类型安全查询。',
+  },
+  {
+    selector: 'CallExpression[callee.type="MemberExpression"][callee.property.name="execute"][arguments.0.type="TaggedTemplateExpression"][arguments.0.tag.name="sql"]',
+    message: '禁止调用裸 SQL .execute(sql`...`) 绕过 Drizzle 强类型 Schema，请改用 Drizzle 类型安全查询。',
+  },
+]
 
 // 与 boundaries 同理，按互斥文件块组合 no-restricted-syntax，确保每类文件只落在一个块内不互相覆盖。
 const syntaxGuards = [
@@ -122,21 +132,29 @@ const syntaxGuards = [
         nativeSelectSelector,
         browserDialogSelector,
         wildCustomEventSelector,
+        ...rawDatabaseExecuteSelectors,
       ],
+    },
+  },
+  {
+    files: ['lib/**'],
+    ignores: tests,
+    rules: {
+      'no-restricted-syntax': ['error', ...rawDatabaseExecuteSelectors],
     },
   },
   {
     files: ['modules/*/server/actions/**'],
     ignores: tests,
     rules: {
-      'no-restricted-syntax': ['error', ...paletteSelectors, zodParseInActionsSelector],
+      'no-restricted-syntax': ['error', ...paletteSelectors, zodParseInActionsSelector, ...rawDatabaseExecuteSelectors],
     },
   },
   {
     files: ['modules/**'],
     ignores: [...tests, 'modules/*/ui/**', 'modules/*/server/actions/**'],
     rules: {
-      'no-restricted-syntax': ['error', ...paletteSelectors],
+      'no-restricted-syntax': ['error', ...paletteSelectors, ...rawDatabaseExecuteSelectors],
     },
   },
 ]

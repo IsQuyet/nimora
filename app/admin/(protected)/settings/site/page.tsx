@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { getMessages } from '@/lib/i18n'
-import { getRequestLocale } from '@/lib/i18n/server'
+import { getRequestLocale } from '@/modules/preferences/server/locale'
 import { getAdminSiteAndHomeData } from '@/modules/site/server/site'
 import { HomeAdmin } from '@/modules/site/ui/home-admin'
 import { SiteAdmin } from '@/modules/site/ui/site-admin'

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { getMessages } from '@/lib/i18n'
-import { getRequestLocale } from '@/lib/i18n/server'
+import { getRequestLocale } from '@/modules/preferences/server/locale'
 import { getAdminAccessControlPageData } from '@/modules/system/server/access'
 import { AccessControlPanel } from '@/modules/system/ui/access-control-panel'
 

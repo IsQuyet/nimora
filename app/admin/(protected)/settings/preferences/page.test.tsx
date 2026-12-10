@@ -10,8 +10,8 @@ vi.mock('next/navigation', async importOriginal => ({
   ...(await importOriginal<typeof import('next/navigation')>()),
   useRouter: () => ({ replace: vi.fn(), refresh: refreshMock }),
 }))
-vi.mock('@/modules/site/server/site', () => ({ getAdminPreferencesPageData }))
-vi.mock('@/modules/site/server/actions/preferences', () => ({ saveSitePreferencesAction }))
+vi.mock('@/modules/preferences/server/locale', () => ({ getAdminPreferencesPageData }))
+vi.mock('@/modules/preferences/server/actions/preferences', () => ({ saveSitePreferencesAction }))
 
 beforeEach(() => {
   refreshMock.mockReset()

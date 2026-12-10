@@ -2,7 +2,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { type ManagedDatabase } from '@/lib/server/database'
 import { startSharedTestDatabase, type SharedTestDatabase } from '@/test/pglite-db'
-import { createSitePreferencesStore } from './preferences-store'
+import { createSitePreferencesStore } from './store'
 
 let shared: SharedTestDatabase
 let database: ManagedDatabase

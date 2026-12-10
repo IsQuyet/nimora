@@ -1,9 +1,9 @@
 // @vitest-environment node
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { closeDatabaseConnections, openDatabase } from '@/lib/server/database'
-import { sitePreferences } from '@/modules/site/server/schema'
 import { startSharedTestDatabase, type SharedTestDatabase } from '@/test/pglite-db'
-import { getRequestLocale, getRequestLocaleContext } from './server'
+import { getRequestLocale, getRequestLocaleContext } from './locale'
+import { sitePreferences } from './schema'
 
 const mockCookies = vi.hoisted(() => vi.fn())
 const mockHeaders = vi.hoisted(() => vi.fn())

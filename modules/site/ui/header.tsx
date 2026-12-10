@@ -2,12 +2,12 @@ import type { ReactNode } from 'react'
 import Link from 'next/link'
 import { NimoraBrandIcon } from '@/components/icons/brand-icons'
 import { AdminEntry } from '@/modules/auth/ui/admin-entry'
+import { PreferencesMenu } from '@/modules/preferences/ui/preferences-menu'
 import { SearchTrigger } from '@/modules/search/ui/search-command'
 import { routes } from '@/lib/routes'
 import type { AccentTheme } from '@/lib/theme-accent'
 import { DEFAULT_PROFILE } from '../data'
 import { NavigationDrawer, PinnedNavigation } from './site-navigation'
-import { PreferencesMenu } from './preferences-menu'
 
 export function Header({
   title = DEFAULT_PROFILE.name,

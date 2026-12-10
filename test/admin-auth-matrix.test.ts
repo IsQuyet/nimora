@@ -34,7 +34,7 @@ vi.mock('next/navigation', async importOriginal => ({
   }),
 }))
 
-vi.mock('@/lib/i18n/server', () => ({
+vi.mock('@/modules/preferences/server/locale', () => ({
   getRequestLocale: vi.fn(async () => 'en'),
 }))
 

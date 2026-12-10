@@ -2,7 +2,7 @@
 
 import { z } from 'zod'
 import { getMessages } from '@/lib/i18n'
-import { getRequestLocale } from '@/lib/i18n/server'
+import { getRequestLocale } from '@/modules/preferences/server/locale'
 import { withDatabase, type AppDatabase } from '@/lib/server/database'
 import { revalidateAgentSettingsMutation, revalidateSystemSecurityMutation } from '@/lib/server/revalidate'
 import { extractSafeErrorMessage, UserFacingError } from '@/lib/server/user-facing-error'
@@ -88,7 +88,7 @@ async function runSystemProviderMutation<Success extends { status: 'success' }>(
   return runAdminAction(
     withAdminProviderDatabase,
     {
-      unauthorizedMessage: t.comments.adminRequired,
+      unauthorizedMessage: t.common.adminRequired,
       errorLog,
       errorMessage: t.common.tryAgain,
     },
@@ -153,7 +153,7 @@ export async function fetchSystemProviderModelsAction(input: {
     return probeAgentProviderModels(database, parsed.data)
   })
   if (!result.authorized) {
-    return { ok: false, models: [], message: t.comments.adminRequired, signInRequired: true }
+    return { ok: false, models: [], message: t.common.adminRequired, signInRequired: true }
   }
   return result.value
 }
@@ -209,7 +209,7 @@ export async function testSystemModelAction(
     return testRegisteredAgentModel(database, parsedId.data)
   })
   if (!result.authorized) {
-    return { ok: false, message: t.comments.adminRequired, signInRequired: true }
+    return { ok: false, message: t.common.adminRequired, signInRequired: true }
   }
   return result.value
 }

@@ -4,7 +4,7 @@ import { I18nProvider, LOCALE_COOKIE_NAME } from '@/lib/i18n'
 import { REDUCED_MOTION_STORAGE_KEY } from '@/lib/motion-preference'
 import { ACCENT_STORAGE_KEY } from '@/lib/theme-accent'
 import { PreferencesMenu } from './preferences-menu'
-import { NavigationDrawer } from './site-navigation'
+import { NavigationDrawer } from '@/modules/site/ui/site-navigation'
 
 let currentTheme = 'system'
 const setTheme = vi.fn((next: string) => {

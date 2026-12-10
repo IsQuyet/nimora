@@ -14,7 +14,7 @@ import { extractMermaidBlocks, hashMermaidSource } from '@/modules/markdown/merm
 import { MarkdownProse } from '@/modules/markdown/ui/prose'
 import { getBlogPost, getBlogPostMermaidSvgs } from '@/modules/posts/server/public'
 import { BlogPostInlineShell } from '@/modules/posts/ui/blog-post-inline-shell'
-import { getRequestLocale } from '@/lib/i18n/server'
+import { getRequestLocale } from '@/modules/preferences/server/locale'
 import { routes } from '@/lib/routes'
 import { getSiteShell } from '@/modules/site/server/site'
 

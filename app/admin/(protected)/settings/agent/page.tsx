@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { getMessages } from '@/lib/i18n'
-import { getRequestLocale } from '@/lib/i18n/server'
+import { getRequestLocale } from '@/modules/preferences/server/locale'
 import { getAdminAgentSettingsPageData } from '@/modules/agent/server/agent'
 import { AgentSettingsAdmin } from '@/modules/agent/ui/agent-settings-admin'
 

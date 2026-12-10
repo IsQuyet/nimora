@@ -1,7 +1,7 @@
 'use server'
 
 import { getMessages } from '@/lib/i18n'
-import { getRequestLocale } from '@/lib/i18n/server'
+import { getRequestLocale } from '@/modules/preferences/server/locale'
 import { withDatabase, type AppDatabase } from '@/lib/server/database'
 import { revalidateUserControlMutation } from '@/lib/server/revalidate'
 import { extractSafeErrorMessage } from '@/lib/server/user-facing-error'
@@ -28,7 +28,7 @@ export async function blockIpAction(input: {
   return runAdminAction(
     withAdminAccessDatabase,
     {
-      unauthorizedMessage: t.comments.adminRequired,
+      unauthorizedMessage: t.common.adminRequired,
       errorLog: '[system:access] Failed to block IP:',
       errorMessage: t.common.tryAgain,
     },
@@ -62,7 +62,7 @@ export async function unblockIpAction(ip: string): Promise<AccessControlActionRe
   return runAdminAction(
     withAdminAccessDatabase,
     {
-      unauthorizedMessage: t.comments.adminRequired,
+      unauthorizedMessage: t.common.adminRequired,
       errorLog: '[system:access] Failed to unblock IP:',
       errorMessage: t.common.tryAgain,
     },

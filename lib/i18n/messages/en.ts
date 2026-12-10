@@ -25,6 +25,7 @@ export const enMessages = {
     block: 'Block',
     unblock: 'Unblock',
     export: 'Export',
+    adminRequired: 'Sign in as admin first.',
     operationFailed: 'Operation failed. Please try again.',
   },
   nav: {

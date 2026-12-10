@@ -2,7 +2,7 @@
 
 import { z } from 'zod'
 import { getMessages } from '@/lib/i18n'
-import { getRequestLocale } from '@/lib/i18n/server'
+import { getRequestLocale } from '@/modules/preferences/server/locale'
 import { withDatabase } from '@/lib/server/database'
 import { revalidateCommentWebhookMutation } from '@/lib/server/revalidate'
 import { withAdmin } from '@/modules/auth/server/admin'
@@ -50,7 +50,7 @@ export async function saveCommentWebhookSettingsAction(
   })
 
   if (!authorized.authorized) {
-    return { status: 'error', message: t.comments.adminRequired, signInRequired: true }
+    return { status: 'error', message: t.common.adminRequired, signInRequired: true }
   }
   return authorized.value
 }
@@ -67,7 +67,7 @@ export async function testCommentWebhookAction(
     return withDatabase(database => testCommentWebhook(database, parsed.data))
   })
   if (!authorized.authorized) {
-    return { ok: false, message: t.comments.adminRequired, signInRequired: true }
+    return { ok: false, message: t.common.adminRequired, signInRequired: true }
   }
   return authorized.value
 }

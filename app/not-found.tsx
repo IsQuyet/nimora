@@ -3,7 +3,7 @@ import { ArrowLeftIcon, BookOpenIcon } from 'lucide-react'
 import { Canvas } from '@/components/layout/canvas'
 import { Button } from '@/components/ui/button'
 import { getMessages } from '@/lib/i18n'
-import { getRequestLocale } from '@/lib/i18n/server'
+import { getRequestLocale } from '@/modules/preferences/server/locale'
 import { routes } from '@/lib/routes'
 
 export default async function NotFoundPage() {

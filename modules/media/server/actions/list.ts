@@ -2,7 +2,7 @@
 
 import { desc, eq } from 'drizzle-orm'
 import { getMessages } from '@/lib/i18n'
-import { getRequestLocale } from '@/lib/i18n/server'
+import { getRequestLocale } from '@/modules/preferences/server/locale'
 import { withDatabase, type AppDatabase } from '@/lib/server/database'
 import { withAdmin } from '@/modules/auth/server/admin'
 import { runAdminAction } from '@/modules/auth/server/admin-action'
@@ -29,7 +29,7 @@ export async function listReadyMediaAction(): Promise<ListReadyMediaResult> {
   return runAdminAction(
     withAdminMediaDatabase,
     {
-      unauthorizedMessage: t.comments.adminRequired,
+      unauthorizedMessage: t.common.adminRequired,
       errorLog: '[media:list] Failed to list ready media assets:',
       errorMessage: t.common.tryAgain,
     },

@@ -2,7 +2,7 @@
 
 import { z } from 'zod'
 import { getMessages } from '@/lib/i18n'
-import { getRequestLocale } from '@/lib/i18n/server'
+import { getRequestLocale } from '@/modules/preferences/server/locale'
 import { withDatabase, type AppDatabase } from '@/lib/server/database'
 import { revalidateAgentSettingsMutation } from '@/lib/server/revalidate'
 import { extractSafeErrorMessage, UserFacingError } from '@/lib/server/user-facing-error'
@@ -50,7 +50,7 @@ async function runAgentMutation<Success extends { status: 'success' }>(
   return runAdminAction(
     withAdminAgentDatabase,
     {
-      unauthorizedMessage: t.comments.adminRequired,
+      unauthorizedMessage: t.common.adminRequired,
       errorLog,
       errorMessage: t.common.tryAgain,
     },

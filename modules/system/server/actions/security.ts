@@ -1,7 +1,7 @@
 'use server'
 
 import { getMessages } from '@/lib/i18n'
-import { getRequestLocale } from '@/lib/i18n/server'
+import { getRequestLocale } from '@/modules/preferences/server/locale'
 import { withDatabase, type AppDatabase } from '@/lib/server/database'
 import { revalidateSystemSecurityMutation } from '@/lib/server/revalidate'
 import { extractSafeErrorMessage } from '@/lib/server/user-facing-error'
@@ -22,7 +22,7 @@ export async function rotateLocalAuthSecretAction(): Promise<RotateLocalAuthSecr
   return runAdminAction(
     withAdminSystemDatabase,
     {
-      unauthorizedMessage: t.comments.adminRequired,
+      unauthorizedMessage: t.common.adminRequired,
       errorLog: '[system:security] Failed to rotate local AUTH_SECRET:',
       errorMessage: t.common.tryAgain,
     },

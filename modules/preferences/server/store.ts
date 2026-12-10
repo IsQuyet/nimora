@@ -1,12 +1,13 @@
 import { eq } from 'drizzle-orm'
 import { normalizeLocalePreference } from '@/lib/i18n/locales'
 import type { AppDatabase } from '@/lib/server/database'
+import { UserFacingError } from '@/lib/server/user-facing-error'
 import { normalizeAccentTheme } from '@/lib/theme-accent'
 import {
   DEFAULT_SITE_PREFERENCES,
   sitePreferencesSchema,
   type SitePreferences,
-} from '../site-model'
+} from '../model'
 import { sitePreferences } from './schema'
 
 export const SITE_PREFERENCES_KEY = 'default'
@@ -38,7 +39,11 @@ export function createSitePreferencesStore(database: AppDatabase): SitePreferenc
   }
 
   async function savePreferences(rawInput: SitePreferences): Promise<SitePreferences> {
-    const parsed = sitePreferencesSchema.parse(rawInput)
+    const parsedResult = sitePreferencesSchema.safeParse(rawInput)
+    if (!parsedResult.success) {
+      throw new UserFacingError(parsedResult.error.issues[0]?.message ?? '请检查站点偏好设置后再试。')
+    }
+    const parsed = parsedResult.data
     const accent = normalizeAccentTheme(parsed.accent)
     const now = new Date().toISOString()
 

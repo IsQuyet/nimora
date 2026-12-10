@@ -6,11 +6,12 @@ import { routes } from '@/lib/routes'
 import { withDatabase } from '@/lib/server/database'
 import { isDatabaseConfigured } from '@/lib/server/platform'
 import { withAdmin } from '@/modules/auth/server/admin'
+import { DEFAULT_SITE_PREFERENCES, type SitePreferences } from '@/modules/preferences/model'
+import { createSitePreferencesStore } from '@/modules/preferences/server/store'
 import { DEFAULT_PROFILE, DEFAULT_SITE } from '../data'
 import type { AdminHomeData } from '../home-model'
-import { DEFAULT_SITE_PREFERENCES, type SiteConfig, type SiteInfo, type SitePreferences } from '../site-model'
+import type { SiteConfig, SiteInfo } from '../site-model'
 import { createHomeStore } from './home-store'
-import { createSitePreferencesStore } from './preferences-store'
 import { createSiteStore, type SiteStore } from './site-store'
 
 export type SiteShellData = {
@@ -24,12 +25,6 @@ export const getCachedSiteConfig = cache(async (): Promise<SiteConfig | null> =>
   await connection()
   if (!isDatabaseConfigured()) return null
   return withDatabase(database => createSiteStore(database).getConfig())
-})
-
-export const getCachedSitePreferences = cache(async (): Promise<SitePreferences> => {
-  await connection()
-  if (!isDatabaseConfigured()) return DEFAULT_SITE_PREFERENCES
-  return withDatabase(database => createSitePreferencesStore(database).getPreferences())
 })
 
 export const getSiteShell = cache(async (): Promise<SiteShellData> => {
@@ -75,14 +70,6 @@ export async function getAdminSiteAndHomeData(): Promise<{
       const homeData = await createHomeStore(database).getAdminHomepage()
       return { siteConfig, homeData }
     }),
-  )
-  if (!result.authorized) redirect(routes.login)
-  return result.value
-}
-
-export async function getAdminPreferencesPageData(): Promise<SitePreferences> {
-  const result = await withAdmin(() =>
-    withDatabase(database => createSitePreferencesStore(database).getPreferences()),
   )
   if (!result.authorized) redirect(routes.login)
   return result.value

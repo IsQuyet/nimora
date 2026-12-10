@@ -2,7 +2,7 @@
 
 import { after } from 'next/server'
 import { getMessages } from '@/lib/i18n'
-import { getRequestLocale } from '@/lib/i18n/server'
+import { getRequestLocale } from '@/modules/preferences/server/locale'
 import { withDatabase } from '@/lib/server/database'
 import { revalidateCommentMutation } from '@/lib/server/revalidate'
 import { withAdmin } from '@/modules/auth/server/admin'

@@ -15,7 +15,7 @@ import { restoreRevisionAction } from '@/modules/posts/server/actions/history'
 import { RestoreForm } from '@/modules/posts/ui/restore-form'
 import { REVISION_DETAILS_ANCHOR, routes } from '@/lib/routes'
 import { getMessages, LOCALE_META, type Locale } from '@/lib/i18n'
-import { getRequestLocale } from '@/lib/i18n/server'
+import { getRequestLocale } from '@/modules/preferences/server/locale'
 import { cn } from '@/lib/utils'
 
 export async function generateMetadata(): Promise<Metadata> {

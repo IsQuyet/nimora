@@ -114,7 +114,7 @@ describe('全仓架构一致性守门（Architecture Fitness Tests）', () => {
     vi.doMock('@/modules/auth/server/admin', () => ({
       withAdmin: async <T,>(op: () => Promise<T> | T) => ({ authorized: true as const, value: await op() }),
     }))
-    vi.doMock('@/lib/i18n/server', () => ({
+    vi.doMock('@/modules/preferences/server/locale', () => ({
       getRequestLocale: async () => 'zh' as const,
     }))
     vi.doMock('@/lib/server/database', () => ({
@@ -166,7 +166,7 @@ describe('全仓架构一致性守门（Architecture Fitness Tests）', () => {
     }
 
     vi.doUnmock('@/modules/auth/server/admin')
-    vi.doUnmock('@/lib/i18n/server')
+    vi.doUnmock('@/modules/preferences/server/locale')
     vi.doUnmock('@/lib/server/database')
     vi.doUnmock('next/cache')
   })

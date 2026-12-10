@@ -1,7 +1,7 @@
 'use server'
 
 import { getMessages } from '@/lib/i18n'
-import { getRequestLocale } from '@/lib/i18n/server'
+import { getRequestLocale } from '@/modules/preferences/server/locale'
 import { withDatabase, type AppDatabase } from '@/lib/server/database'
 import { revalidateStorageSettingsMutation } from '@/lib/server/revalidate'
 import { extractSafeErrorMessage } from '@/lib/server/user-facing-error'
@@ -29,7 +29,7 @@ export async function saveMediaStorageSettingsAction(
   return runAdminAction(
     withAdminMediaConfigDatabase,
     {
-      unauthorizedMessage: t.comments.adminRequired,
+      unauthorizedMessage: t.common.adminRequired,
       errorLog: '[media:storage] Failed to save media storage settings:',
       errorMessage: t.common.tryAgain,
     },
@@ -60,7 +60,7 @@ export async function testMediaStorageConnectionAction(
     withDatabase(database => testMediaStorageConnection(database, input)),
   )
   if (!result.authorized) {
-    return { ok: false, message: t.comments.adminRequired, signInRequired: true }
+    return { ok: false, message: t.common.adminRequired, signInRequired: true }
   }
   return result.value
 }

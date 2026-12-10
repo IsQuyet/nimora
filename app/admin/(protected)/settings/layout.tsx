@@ -6,7 +6,7 @@ import { PageHeader } from '@/components/layout/page-header'
 import { SettingsNav } from '@/components/layout/settings-nav'
 import { Button } from '@/components/ui/button'
 import { getMessages } from '@/lib/i18n'
-import { getRequestLocale } from '@/lib/i18n/server'
+import { getRequestLocale } from '@/modules/preferences/server/locale'
 import { routes } from '@/lib/routes'
 import { requireAdminSession } from '@/modules/auth/server/auth'
 
