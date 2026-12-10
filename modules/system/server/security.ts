@@ -1,5 +1,5 @@
 import 'server-only'
-import { withDatabase, type AppDatabase } from '@/lib/server/database'
+import type { AppDatabase } from '@/lib/server/database'
 import { isDatabaseConfigured, resolvePlatformEnvironment } from '@/lib/server/platform'
 import { getAuthOptions, resetAuthInstance } from '@/modules/auth/server/auth'
 import { getAuthSecretSource, hasEncryptionSecret } from '@/modules/auth/server/master-secret'
@@ -23,10 +23,6 @@ export async function getSystemSecurityData(database: AppDatabase): Promise<Syst
     authSecretSource: getAuthSecretSource(),
     encryptionReady: hasEncryptionSecret(),
   }
-}
-
-export async function loadSystemSecurityData(): Promise<SystemSecurityData> {
-  return withDatabase(database => getSystemSecurityData(database))
 }
 
 export async function rotateLocalAuthSecret(database: AppDatabase) {

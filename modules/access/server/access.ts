@@ -11,8 +11,13 @@ import type { AccessControlPageData } from '../model'
 export async function getAccessControlData(database: AppDatabase): Promise<AccessControlPageData> {
   // 顺序读取以兼容 PGlite 单连接串行约束
   const users = await createUserControlStore(database).listUsers()
-  const topPublicIps = await listTopPublicIps(database)
+  const rawTopPublicIps = await listTopPublicIps(database)
   const blockedIps = await listBlockedIps(database)
+  const blockedSet = new Set(blockedIps.map(item => item.ip))
+  const topPublicIps = rawTopPublicIps.map(item => ({
+    ...item,
+    blocked: blockedSet.has(item.clientIp),
+  }))
   return {
     users,
     topPublicIps,

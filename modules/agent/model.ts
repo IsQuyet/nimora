@@ -374,11 +374,14 @@ export type AgentModelOption = {
   publicEnabled?: boolean
 }
 
-export type AgentPublicIpUsageSummary = {
+export type AgentPublicIpUsageFact = {
   clientIp: string
   requestCount: number
   tokenCount: number
   lastSeenAt: string
+}
+
+export type AgentPublicIpUsageSummary = AgentPublicIpUsageFact & {
   blocked: boolean
 }
 

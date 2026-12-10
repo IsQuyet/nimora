@@ -67,8 +67,8 @@ const agentZeroTrustPatterns = [
     message: '智能体模块禁止直接引用底层加密原语 secret-box。',
   },
   {
-    regex: '^@/modules/auth/server/(master-secret|secret-crypto|users)$',
-    message: '智能体模块禁止直接接触主密钥、加解密原语或账号风控管理模块。',
+    regex: '^@/modules/auth/server/(master-secret|secret-crypto|users|ip-controls)$',
+    message: '智能体模块禁止直接接触主密钥、加解密原语或账号/IP 风控模块。',
   },
   {
     regex: '^@/modules/comments(/|$)',

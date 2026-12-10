@@ -1,7 +1,6 @@
 import { desc, eq, sql } from 'drizzle-orm'
 import type { AppDatabase } from '@/lib/server/database'
-import { listBlockedIps } from '@/modules/auth/server/ip-controls'
-import type { AgentPublicIpUsageSummary, AgentRunSummary } from '../model'
+import type { AgentPublicIpUsageFact, AgentRunSummary } from '../model'
 import { agentGlobalUsageDaily, agentPublicIpUsageDaily, agentRuns } from './schema'
 
 export function getUtcUsageDateKey(date = new Date()): string {
@@ -149,7 +148,7 @@ export async function resetTodayGlobalPublicUsage(
 export async function listTopPublicIps(
   database: AppDatabase,
   options?: { now?: Date; limit?: number },
-): Promise<AgentPublicIpUsageSummary[]> {
+): Promise<AgentPublicIpUsageFact[]> {
   const usageDate = getUtcUsageDateKey(options?.now ?? new Date())
   const limit = Math.min(Math.max(options?.limit ?? 20, 1), 100)
   const rows = await database
@@ -159,15 +158,11 @@ export async function listTopPublicIps(
     .orderBy(desc(agentPublicIpUsageDaily.tokenCount), desc(agentPublicIpUsageDaily.requestCount))
     .limit(limit)
 
-  const blockedRows = await listBlockedIps(database)
-  const blockedSet = new Set(blockedRows.map(item => item.ip))
-
   return rows.map(row => ({
     clientIp: row.clientIp,
     requestCount: row.requestCount,
     tokenCount: row.tokenCount,
     lastSeenAt: row.lastSeenAt,
-    blocked: blockedSet.has(row.clientIp),
   }))
 }
 

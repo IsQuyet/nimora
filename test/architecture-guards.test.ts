@@ -192,6 +192,7 @@ describe('全仓架构一致性守门（Architecture Fitness Tests）', () => {
       '@/modules/auth/server/master-secret',
       '@/modules/auth/server/secret-crypto',
       '@/modules/auth/server/users',
+      '@/modules/auth/server/ip-controls',
       '@/modules/media/server/credentials-storage',
       '@/modules/comments/server/credentials-webhook',
       '@/modules/llm/',

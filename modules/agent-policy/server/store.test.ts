@@ -125,7 +125,7 @@ describe('公开 AI 断路器与独立写作记忆（agent-policy）', () => {
     expect(afterTrip).toMatchObject({ ok: false, reason: 'disabled', status: 503 })
 
     const topIps = await listTopPublicIps(db, { now: t0 })
-    expect(topIps[0]).toMatchObject({ clientIp: '203.0.113.10', requestCount: 2, blocked: false })
+    expect(topIps[0]).toMatchObject({ clientIp: '203.0.113.10', requestCount: 2 })
 
     const reenabled = await resetTodayPublicUsage(db, { reenable: true, now: t0 })
     expect(reenabled.publicChatEnabled).toBe(true)
