@@ -180,9 +180,11 @@ test('历史分页有界读取，只展示选中正文并保护访问', async ({
   await page.getByRole('link', { name: 'Next page' }).click()
   await expect(page.getByRole('list', { name: 'Revisions' }).locator(':scope > li')).toHaveCount(7)
   await expect(page.getByRole('article', { name: 'Selected revision' })).toContainText('BODY_0')
-  expect((await page.request.get(`/admin/posts/${draft.id}/history?page=0`)).status()).toBe(404)
   const other = await withWritingStore(runtime, writer => createTestDraft(writer, { title: 'Other', description: '', body: '# Other' }))
-  expect((await page.request.get(`/admin/posts/${draft.id}/history?revisionId=${other.revisionId}`)).status()).toBe(404)
+  await page.goto(`/admin/posts/${draft.id}/history?page=0`)
+  await expect(page.getByRole('heading', { name: 'Page not found', exact: true })).toBeVisible()
+  await page.goto(`/admin/posts/${draft.id}/history?revisionId=${other.revisionId}`)
+  await expect(page.getByRole('heading', { name: 'Page not found', exact: true })).toBeVisible()
   const anonymous = await browser.newContext()
   try {
     const visitor = await anonymous.newPage()

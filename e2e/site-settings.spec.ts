@@ -5,7 +5,7 @@ test('管理员通过 /admin/settings/site 修改站点资料并导出 JSON 后�
   await login()
   await page.goto('/admin/settings/site')
   await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible()
-  await expect(page.getByText('Runtime & storage status', { exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Runtime & storage status', exact: true })).toBeVisible()
 
   await page.getByLabel('Site name', { exact: true }).fill('Quyet Notes')
   await page.getByLabel('Site description', { exact: true }).fill('Minimal personal space.')
@@ -52,7 +52,7 @@ test('管理员通过 /admin/settings/site 修改站点资料并导出 JSON 后�
     await expect(home.locator('header')).toContainText('Quyet')
     await expect(home.getByRole('heading', { name: 'Quyet', level: 1 })).toBeVisible()
     await expect(home.getByText('Software Engineer', { exact: true })).toBeVisible()
-    await expect(home.getByRole('link', { name: 'GitHub', exact: true })).toBeVisible()
+    await expect(home.getByRole('main').getByRole('link', { name: 'GitHub', exact: true })).toBeVisible()
     await expect(home.getByRole('link', { name: 'quyet@example.com', exact: true })).toBeVisible()
     await expect(home.getByRole('main').getByRole('link', { name: /Nimora/ })).toBeVisible()
     await expect(home.getByRole('heading', { name: 'Nimora', level: 3 })).toBeVisible()

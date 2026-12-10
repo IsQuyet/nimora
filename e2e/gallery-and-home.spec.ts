@@ -16,11 +16,13 @@ test('画廊从草稿到公开灯箱与详情页，以及首页独立策展控�
   await page.goto('/admin/media')
   await expect(page.getByRole('heading', { name: 'Media & Gallery', level: 1 })).toBeVisible()
 
+  const galleryRegion = page.getByRole('region', { name: 'Gallery management', exact: true })
+
   // 上传第一张图片并先存为草稿，验证匿名访问隔离。
   const uploadFirst = page.waitForResponse(
     response => response.url().endsWith('/api/admin/media') && response.request().method() === 'POST',
   )
-  await page.getByLabel('Upload new image', { exact: true }).setInputFiles({
+  await galleryRegion.getByLabel('Upload new image', { exact: true }).setInputFiles({
     name: 'harbor.png',
     mimeType: 'image/png',
     buffer: pngOne,
@@ -55,7 +57,7 @@ test('画廊从草稿到公开灯箱与详情页，以及首页独立策展控�
   const uploadSecond = page.waitForResponse(
     response => response.url().endsWith('/api/admin/media') && response.request().method() === 'POST',
   )
-  await page.getByLabel('Upload new image', { exact: true }).setInputFiles({
+  await galleryRegion.getByLabel('Upload new image', { exact: true }).setInputFiles({
     name: 'tram.png',
     mimeType: 'image/png',
     buffer: pngTwo,
@@ -106,8 +108,10 @@ test('画廊从草稿到公开灯箱与详情页，以及首页独立策展控�
   await page.goto('/admin/settings/homepage')
   await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible()
 
-  await page.getByLabel('Selection mode', { exact: true }).nth(1).selectOption('manual')
-  await page.getByLabel('Choose gallery entry to add', { exact: true }).selectOption({ label: 'Harbor Dawn' })
+  await page.getByLabel('Selection mode', { exact: true }).nth(1).click()
+  await page.getByRole('option', { name: 'Manual curated list only', exact: true }).click()
+  await page.getByRole('combobox', { name: 'Choose gallery entry to add', exact: true }).click()
+  await page.getByRole('option', { name: 'Harbor Dawn', exact: true }).click()
   await page.getByRole('button', { name: 'Add entry', exact: true }).nth(1).click()
 
   const experienceSection = page.locator('section', { has: page.getByRole('heading', { name: 'experience' }) })
@@ -121,8 +125,8 @@ test('画廊从草稿到公开灯箱与详情页，以及首页独立策展控�
     const homePage = await homeReader.newPage()
     await homePage.goto(`${runtime.origin}/`)
     const featuredGallery = homePage.getByRole('list', { name: 'Featured gallery' })
-    await expect(featuredGallery.getByRole('link', { name: /^Harbor Dawn/ })).toBeVisible()
-    await expect(featuredGallery.getByRole('link', { name: /^Night Tram/ })).toHaveCount(0)
+    await expect(featuredGallery.getByRole('button', { name: 'Preview Harbor Dawn', exact: true })).toBeVisible()
+    await expect(featuredGallery.getByRole('button', { name: 'Preview Night Tram', exact: true })).toHaveCount(0)
     await expect(homePage.getByRole('heading', { name: 'Work experience' })).toHaveCount(0)
 
     await featuredGallery.getByRole('button', { name: 'Preview Harbor Dawn', exact: true }).click()

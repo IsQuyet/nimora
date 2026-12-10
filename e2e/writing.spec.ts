@@ -117,7 +117,13 @@ test('手机宽度下 Markdown 编辑、离开和明确发布保持原有写作�
   expect(local).toMatchObject({ format: 'nim-recovery/v2', content: { title: '', body: '正文尚未有标题' }, remote: null, pending: null })
   expect(await snapshot(runtime, id)).toEqual(emptyServer)
   expect(writes).toHaveLength(0)
-  expect((await page.request.get(`/blog/${id}`)).status()).toBe(404)
+  const unsubmitted = await context.newPage()
+  try {
+    await unsubmitted.goto(`${runtime.origin}/blog/${id}`)
+    await expect(unsubmitted.getByRole('heading', { name: 'Page not found', exact: true })).toBeVisible()
+  } finally {
+    await unsubmitted.close()
+  }
   expect((await page.request.get(`/admin/posts/${id}/export`)).status()).toBe(404)
 
   await page.getByRole('button', { name: 'Metadata', exact: true }).click()
@@ -336,6 +342,7 @@ test('自有 Chrome 进程真实重启后，磁盘中的未提交副本仍可恢
     const reopened = reopenedContext.pages()[0] ?? await reopenedContext.newPage()
     await signIn(reopened, runtime.origin)
     await reopened.goto('/admin/posts/new')
+    await newDraftId(reopened)
     const retained = (await copies(reopened)).find(copy => copy.sessionId === before.sessionId)
     assert.ok(retained)
     expect(retained).toMatchObject({ postId: id, content: before.content, remote: null, pending: null })
