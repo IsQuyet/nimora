@@ -9,10 +9,10 @@ import {
   stageRotatedAuthSecretFile,
 } from '@/modules/auth/server/master-secret'
 import {
-  COMMENT_WEBHOOK_SECRET_AAD,
+  buildCommentWebhookSecretAad,
   COMMENT_WEBHOOK_SECRET_CONTEXT,
-  commentNotificationSettings,
-} from '@/modules/comments/server/schema'
+} from '@/modules/comments/server/credentials-webhook'
+import { commentNotificationSettings } from '@/modules/comments/server/schema'
 import {
   buildLlmProviderSecretAad,
   LLM_PROVIDER_SECRET_CONTEXT,
@@ -75,7 +75,7 @@ export const SECRET_REENCRYPTION_REGISTRY: readonly SecretColumnSpec[] = [
     ciphertextColumn: commentNotificationSettings.encryptedWebhookUrl,
     buildUpdateSet: (encryptedWebhookUrl, updatedAt) => ({ encryptedWebhookUrl, updatedAt }),
     context: COMMENT_WEBHOOK_SECRET_CONTEXT,
-    buildAad: key => (key === 'default' ? COMMENT_WEBHOOK_SECRET_AAD : `comments:webhook:${key}`),
+    buildAad: buildCommentWebhookSecretAad,
   },
 ] as const
 

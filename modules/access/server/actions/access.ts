@@ -47,10 +47,10 @@ export async function setUserControlStatusAction(
           note: parsed.data.note,
         })
         if (result.status === 'missing') {
-          return { status: 'error' as const, message: 'User not found.' }
+          return { status: 'error' as const, message: t.accessControl.userNotFound }
         }
         if (result.status === 'forbidden') {
-          return { status: 'error' as const, message: 'The site admin account cannot be blocked.' }
+          return { status: 'error' as const, message: t.accessControl.adminCannotBeBlocked }
         }
         if (result.status !== 'success') {
           return { status: 'error' as const, message: t.common.operationFailed }
@@ -84,7 +84,7 @@ export async function blockIpAction(input: {
       try {
         const parsed = ipBlockInputSchema.safeParse(input)
         if (!parsed.success) {
-          return { status: 'error' as const, message: '请输入合法的 IPv4 或 IPv6 地址。' }
+          return { status: 'error' as const, message: t.accessControl.invalidIpAddress }
         }
         await blockIp(database, parsed.data.ip, parsed.data.reason)
         const data = await getAccessControlData(database)
@@ -92,7 +92,7 @@ export async function blockIpAction(input: {
         return {
           status: 'success' as const,
           data,
-          message: `已将 ${parsed.data.ip.trim()} 加入黑名单。`,
+          message: t.accessControl.blockedIpFeedback(parsed.data.ip.trim()),
         }
       } catch (error) {
         const safeMessage = extractSafeErrorMessage(error)
@@ -126,7 +126,7 @@ export async function unblockIpAction(ip: string): Promise<AccessControlActionRe
         return {
           status: 'success' as const,
           data,
-          message: `已将 ${trimmed} 移出黑名单。`,
+          message: t.accessControl.unblockedIpFeedback(trimmed),
         }
       } catch (error) {
         const safeMessage = extractSafeErrorMessage(error)

@@ -16,6 +16,7 @@ import {
   type LlmModelOption,
   type LlmProtocol,
   type LlmProviderPublic,
+  type LlmProviderSummary,
 } from '../model'
 import {
   createProtocolLanguageModel,
@@ -78,6 +79,18 @@ export async function listProviders(database: AppDatabase): Promise<LlmProviderP
     .from(llmProviders)
     .orderBy(asc(llmProviders.createdAt), asc(llmProviders.id))
   return rows.map(toPublicProvider)
+}
+
+/** 返回最小供应商摘要（仅 id/name/enabled），供非凭据策略页判断所属供应商是否启用。 */
+export async function listProviderSummaries(database: AppDatabase): Promise<LlmProviderSummary[]> {
+  return database
+    .select({
+      id: llmProviders.id,
+      name: llmProviders.name,
+      enabled: llmProviders.enabled,
+    })
+    .from(llmProviders)
+    .orderBy(asc(llmProviders.createdAt), asc(llmProviders.id))
 }
 
 export async function listModelConfigs(database: AppDatabase): Promise<LlmModelConfig[]> {

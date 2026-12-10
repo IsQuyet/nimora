@@ -12,23 +12,23 @@ import { Switch } from '@/components/ui/switch'
 import { useActionFeedback, type FeedbackNotice } from '@/hooks/useActionFeedback'
 import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
-import type { LlmModelConfig, LlmProviderPublic } from '../model'
+import type { LlmModelConfig, LlmProviderSummary } from '../model'
 import {
   setDefaultLlmModelAction,
   updateLlmModelAvailabilityAction,
-} from '../server/actions/providers'
+} from '../server/actions/model-policy'
 
 export function AdminLlmModelsPolicy({
   initialProviders,
   initialModels,
 }: {
-  initialProviders: LlmProviderPublic[]
+  initialProviders: LlmProviderSummary[]
   initialModels: LlmModelConfig[]
 }) {
   const router = useRouter()
   const { t } = useI18n()
   const { notify: reportFeedback } = useActionFeedback()
-  const [providers, setProviders] = useState<LlmProviderPublic[]>(initialProviders)
+  const [providers, setProviders] = useState<LlmProviderSummary[]>(initialProviders)
   const [models, setModels] = useState<LlmModelConfig[]>(initialModels)
   const [busyKey, setBusyKey] = useState<string | null>(null)
 

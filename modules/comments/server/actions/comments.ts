@@ -3,9 +3,10 @@
 import { after } from 'next/server'
 import { getMessages } from '@/lib/i18n'
 import { getRequestLocale } from '@/modules/preferences/server/locale'
-import { withDatabase } from '@/lib/server/database'
+import { withDatabase, type AppDatabase } from '@/lib/server/database'
 import { revalidateCommentMutation } from '@/lib/server/revalidate'
 import { withAdmin } from '@/modules/auth/server/admin'
+import { runAdminAction } from '@/modules/auth/server/admin-action'
 import { getAdminSession } from '@/modules/auth/server/auth'
 import { withAuthUser } from '@/modules/auth/server/user'
 import {
@@ -233,19 +234,30 @@ export async function deleteCommentAction(input: {
   return result.value
 }
 
+function withAdminCommentDatabase<T>(operation: (database: AppDatabase) => Promise<T> | T) {
+  return withAdmin(() => withDatabase(operation))
+}
+
 export async function moderateCommentAction(input: {
   id: string
   status: CommentStatus
   postId?: string
 }): Promise<CommentActionResult> {
-  const messages = getMessages(await getRequestLocale()).comments
-  const result = await withAdmin(async () => {
-    const parsed = moderateCommentInputSchema.safeParse({ id: input?.id, status: input?.status })
-    if (!parsed.success) {
-      return { status: 'error' as const, message: messages.notFound }
-    }
-    const adminSession = await getAdminSession()
-    return withDatabase(async database => {
+  const t = getMessages(await getRequestLocale())
+  const messages = t.comments
+  return runAdminAction(
+    withAdminCommentDatabase,
+    {
+      unauthorizedMessage: messages.adminRequired,
+      errorLog: '[comments:moderate] Failed to moderate comment:',
+      errorMessage: t.common.tryAgain,
+    },
+    async database => {
+      const parsed = moderateCommentInputSchema.safeParse({ id: input?.id, status: input?.status })
+      if (!parsed.success) {
+        return { status: 'error' as const, message: messages.notFound }
+      }
+      const adminSession = await getAdminSession()
       const store = createCommentStore(database)
       const outcome = await store.moderateComment({ id: parsed.data.id, status: parsed.data.status })
       if (outcome.status !== 'updated') {
@@ -268,26 +280,28 @@ export async function moderateCommentAction(input: {
               ? messages.moderatedHidden
               : messages.moderatedPending,
       }
-    })
-  })
-
-  if (!result.authorized) {
-    return { status: 'error', message: messages.adminRequired, signInRequired: true }
-  }
-  return result.value
+    },
+  )
 }
 
 export async function adminModerateCommentListAction(input: {
   id: string
   status: CommentStatus
 }): Promise<ModerateCommentActionResult> {
-  const messages = getMessages(await getRequestLocale()).comments
-  const result = await withAdmin(async () => {
-    const parsed = moderateCommentInputSchema.safeParse(input)
-    if (!parsed.success) {
-      return { status: 'error' as const, message: messages.notFound }
-    }
-    return withDatabase(async database => {
+  const t = getMessages(await getRequestLocale())
+  const messages = t.comments
+  return runAdminAction(
+    withAdminCommentDatabase,
+    {
+      unauthorizedMessage: messages.adminRequired,
+      errorLog: '[comments:admin-moderate] Failed to moderate comment:',
+      errorMessage: t.common.tryAgain,
+    },
+    async database => {
+      const parsed = moderateCommentInputSchema.safeParse(input)
+      if (!parsed.success) {
+        return { status: 'error' as const, message: messages.notFound }
+      }
       const store = createCommentStore(database)
       const outcome = await store.moderateComment({ id: parsed.data.id, status: parsed.data.status })
       if (outcome.status !== 'updated') {
@@ -305,24 +319,26 @@ export async function adminModerateCommentListAction(input: {
               ? messages.moderatedHidden
               : messages.moderatedPending,
       }
-    })
-  })
-
-  if (!result.authorized) {
-    return { status: 'error', message: messages.adminRequired, signInRequired: true }
-  }
-  return result.value
+    },
+  )
 }
 
 export async function adminDeleteCommentListAction(id: string): Promise<ModerateCommentActionResult> {
-  const messages = getMessages(await getRequestLocale()).comments
-  const result = await withAdmin(async () => {
-    const idParsed = moderateCommentInputSchema.shape.id.safeParse(id)
-    if (!idParsed.success) {
-      return { status: 'error' as const, message: messages.notFound }
-    }
-    const adminSession = await getAdminSession()
-    return withDatabase(async database => {
+  const t = getMessages(await getRequestLocale())
+  const messages = t.comments
+  return runAdminAction(
+    withAdminCommentDatabase,
+    {
+      unauthorizedMessage: messages.adminRequired,
+      errorLog: '[comments:admin-delete] Failed to delete comment:',
+      errorMessage: t.common.tryAgain,
+    },
+    async database => {
+      const idParsed = moderateCommentInputSchema.shape.id.safeParse(id)
+      if (!idParsed.success) {
+        return { status: 'error' as const, message: messages.notFound }
+      }
+      const adminSession = await getAdminSession()
       const store = createCommentStore(database)
       const outcome = await store.deleteComment({
         id: idParsed.data,
@@ -335,11 +351,6 @@ export async function adminDeleteCommentListAction(id: string): Promise<Moderate
       revalidateCommentPaths(outcome.postId)
       const items = await store.listForAdmin()
       return { status: 'success' as const, items, message: messages.deletedMessage }
-    })
-  })
-
-  if (!result.authorized) {
-    return { status: 'error', message: messages.adminRequired, signInRequired: true }
-  }
-  return result.value
+    },
+  )
 }

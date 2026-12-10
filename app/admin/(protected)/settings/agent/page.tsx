@@ -6,7 +6,7 @@ import { withDatabase } from '@/lib/server/database'
 import { getAgentPolicySettingsData } from '@/modules/agent-policy/server/store'
 import { AgentPolicyAdmin } from '@/modules/agent-policy/ui/agent-policy-admin'
 import { withAdmin } from '@/modules/auth/server/admin'
-import { listModelConfigs, listProviders } from '@/modules/llm/server/runtime'
+import { listModelConfigs, listProviderSummaries } from '@/modules/llm/server/runtime'
 import { AdminLlmModelsPolicy } from '@/modules/llm/ui/admin-llm-models-policy'
 import { getRequestLocale } from '@/modules/preferences/server/locale'
 
@@ -19,7 +19,7 @@ export default async function AdminSettingsAgentPage() {
   const authorized = await withAdmin(() =>
     withDatabase(async database => {
       // 顺序读取以兼容 PGlite 单连接串行约束
-      const providers = await listProviders(database)
+      const providers = await listProviderSummaries(database)
       const models = await listModelConfigs(database)
       const policyData = await getAgentPolicySettingsData(database)
       return { providers, models, policyData }

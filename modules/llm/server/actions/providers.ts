@@ -25,9 +25,7 @@ import {
   probeLlmProviderModels,
   saveLlmModel,
   saveLlmProvider,
-  setDefaultLlmModel,
   testRegisteredLlmModel,
-  updateLlmModelAvailability,
 } from '../credentials-llm'
 import type { ModelConnectionTestResult, UpstreamModelDiscovery } from '../protocol'
 
@@ -39,12 +37,6 @@ const fetchProviderModelsSchema = z.object({
   baseUrl: z.string().trim().max(500).optional(),
   apiKey: z.string().trim().max(500).optional(),
 })
-
-const modelAvailabilitySchema = z.object({
-  id: z.string().uuid(),
-  enabled: z.boolean(),
-  publicEnabled: z.boolean(),
-}).strict()
 
 function withAdminLlmDatabase<T>(operation: (database: AppDatabase) => Promise<T> | T) {
   return withAdmin(() => withDatabase(operation))
@@ -199,32 +191,6 @@ export async function deleteLlmModelAction(
     await deleteLlmModel(database, parsedId.data)
     const state = await loadLlmState(database)
     return { status: 'success' as const, ...state, message: t.agentSettings.modelRemoved }
-  })
-}
-
-export async function updateLlmModelAvailabilityAction(input: {
-  id: string
-  enabled: boolean
-  publicEnabled: boolean
-}): Promise<SaveLlmModelResult> {
-  const t = getMessages(await getRequestLocale())
-  return runLlmMutation('[llm:models] Failed to update AI model availability:', async database => {
-    const parsed = modelAvailabilitySchema.safeParse(input)
-    if (!parsed.success) throw new UserFacingError(t.common.operationFailed)
-    const model = await updateLlmModelAvailability(database, parsed.data)
-    const state = await loadLlmState(database)
-    return { status: 'success' as const, model, ...state }
-  })
-}
-
-export async function setDefaultLlmModelAction(modelId: string): Promise<LlmProviderMutationResult> {
-  const t = getMessages(await getRequestLocale())
-  return runLlmMutation('[llm:models] Failed to update default AI model:', async database => {
-    const parsedId = uuidParamSchema.safeParse(modelId)
-    if (!parsedId.success) throw new UserFacingError(t.common.operationFailed)
-    await setDefaultLlmModel(database, parsedId.data)
-    const state = await loadLlmState(database)
-    return { status: 'success' as const, ...state, message: t.agentSettings.defaultModelSet }
   })
 }
 

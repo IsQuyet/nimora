@@ -17,13 +17,12 @@ import { CommentsAdmin } from '@/modules/comments/ui/comments-admin'
 export const metadata: Metadata = { title: 'Comments' }
 
 export default async function AdminCommentsPage() {
-  const [result, locale] = await Promise.all([
-    withAdmin(() =>
-      withDatabase(database => createCommentStore(database).listForAdmin()),
-    ),
-    getRequestLocale(),
-  ])
+  // 顺序读取以兼容 PGlite 单连接串行约束
+  const result = await withAdmin(() =>
+    withDatabase(database => createCommentStore(database).listForAdmin()),
+  )
   if (!result.authorized) redirect(routes.login)
+  const locale = await getRequestLocale()
   const messages = getMessages(locale)
   const t = messages.commentsAdmin
 

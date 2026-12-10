@@ -20,22 +20,20 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function AdminSettingsSystemPage() {
-  const [authorized, locale] = await Promise.all([
-    withAdmin(() =>
-      withDatabase(async database => {
-        // 顺序读取以兼容 PGlite 单连接串行约束
-        const security = await getSystemSecurityData(database)
-        const providers = await listProviders(database)
-        const models = await listModelConfigs(database)
-        const storageSettings = await getMediaStorageSettingsView(database)
-        const webhookSettings = await getCommentWebhookSettingsView(database)
-        return { security, providers, models, storageSettings, webhookSettings }
-      }),
-    ),
-    getRequestLocale(),
-  ])
+  // 顺序读取以兼容 PGlite 单连接串行约束（getRequestLocale 亦可能查库）
+  const authorized = await withAdmin(() =>
+    withDatabase(async database => {
+      const security = await getSystemSecurityData(database)
+      const providers = await listProviders(database)
+      const models = await listModelConfigs(database)
+      const storageSettings = await getMediaStorageSettingsView(database)
+      const webhookSettings = await getCommentWebhookSettingsView(database)
+      return { security, providers, models, storageSettings, webhookSettings }
+    }),
+  )
   if (!authorized.authorized) redirect(routes.login)
 
+  const locale = await getRequestLocale()
   const t = getMessages(locale)
   const { security, providers, models, storageSettings, webhookSettings } = authorized.value
 

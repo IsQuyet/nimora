@@ -45,6 +45,13 @@ export const llmModelInputSchema = z.object({
 
 export type LlmModelInput = z.infer<typeof llmModelInputSchema>
 
+/** 仅用于模型策略页等非凭据界面的最小供应商摘要（不包含 Base URL 与 API Key 掩码）。 */
+export type LlmProviderSummary = {
+  id: string
+  name: string
+  enabled: boolean
+}
+
 export type LlmProviderPublic = {
   id: string
   name: string

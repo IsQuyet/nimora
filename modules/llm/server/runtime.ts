@@ -4,6 +4,7 @@ export {
   countEnabledPublicModels,
   listEnabledModelOptions,
   listModelConfigs,
+  listProviderSummaries,
   listProviders,
   resolveConfiguredModelTarget,
   type OpenAIProviderStepOptions,

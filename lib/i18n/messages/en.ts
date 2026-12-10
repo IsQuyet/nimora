@@ -1297,6 +1297,11 @@ export const enMessages = {
     unblockIpBtn: 'Unblock',
     noBlockedIps: 'No blocked IPs.',
     ipBlockedBadge: 'Blocked',
+    userNotFound: 'User not found.',
+    adminCannotBeBlocked: 'The site admin account cannot be blocked.',
+    invalidIpAddress: 'Please enter a valid IPv4 or IPv6 address.',
+    blockedIpFeedback: (ip: string) => `Blocked ${ip}.`,
+    unblockedIpFeedback: (ip: string) => `Unblocked ${ip}.`,
   },
 }
 
@@ -2255,5 +2260,10 @@ export type Messages = {
     unblockIpBtn: string
     noBlockedIps: string
     ipBlockedBadge: string
+    userNotFound: string
+    adminCannotBeBlocked: string
+    invalidIpAddress: string
+    blockedIpFeedback: (ip: string) => string
+    unblockedIpFeedback: (ip: string) => string
   }
 }

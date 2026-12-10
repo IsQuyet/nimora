@@ -114,6 +114,22 @@ const boundaries = [
         regex: '^@/modules/agent-policy/(ui|server/actions)(/|$)',
         message: '公开路由禁止引用 agent-policy 后台策略界面或写操作 Action。',
       },
+      {
+        regex: '^@/modules/llm/server/actions(/|$)',
+        message: '公开路由禁止引用 LLM 后台写操作或模型策略 Action。',
+      },
+      {
+        regex: '^@/modules/media/server/actions/storage$',
+        message: '公开路由禁止引用对象存储凭据配置 Action。',
+      },
+      {
+        regex: '^@/modules/comments/server/actions/webhook$',
+        message: '公开路由禁止引用评论 Webhook 凭据配置 Action。',
+      },
+      {
+        regex: '^@/modules/auth/server/secret-crypto$',
+        message: '公开路由禁止直接引用加解密原语 secret-crypto。',
+      },
     ],
   ),
   restrictImports(['lib/server/**'], [], [crossBoundary, outside([])]),

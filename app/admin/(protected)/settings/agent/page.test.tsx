@@ -5,7 +5,7 @@ import AdminSettingsAgentPage from './page'
 const mocks = vi.hoisted(() => ({
   withAdmin: vi.fn(),
   withDatabase: vi.fn(),
-  listProviders: vi.fn(),
+  listProviderSummaries: vi.fn(),
   listModelConfigs: vi.fn(),
   getAgentPolicySettingsData: vi.fn(),
 }))
@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/lib/server/database', () => ({ withDatabase: mocks.withDatabase }))
 vi.mock('@/modules/auth/server/admin', () => ({ withAdmin: mocks.withAdmin }))
 vi.mock('@/modules/llm/server/runtime', () => ({
-  listProviders: mocks.listProviders,
+  listProviderSummaries: mocks.listProviderSummaries,
   listModelConfigs: mocks.listModelConfigs,
 }))
 vi.mock('@/modules/agent-policy/server/store', () => ({
@@ -34,17 +34,11 @@ beforeEach(() => {
     value: await op(),
   }))
   mocks.withDatabase.mockImplementation(async (op: (db: unknown) => Promise<unknown>) => op({}))
-  mocks.listProviders.mockResolvedValue([
+  mocks.listProviderSummaries.mockResolvedValue([
     {
       id: 'prov-1',
       name: 'OpenAI',
-      protocol: 'openai-responses',
-      baseUrl: '',
-      hasApiKey: true,
-      apiKeyMask: 'sk-•••',
       enabled: true,
-      createdAt: '2026-01-01T00:00:00.000Z',
-      updatedAt: '2026-01-01T00:00:00.000Z',
     },
   ])
   mocks.listModelConfigs.mockResolvedValue([

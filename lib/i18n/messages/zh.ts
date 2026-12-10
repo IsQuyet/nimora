@@ -1266,5 +1266,10 @@ export const zhMessages: Messages = {
     unblockIpBtn: '解封',
     noBlockedIps: '当前没有被拉黑的 IP。',
     ipBlockedBadge: '已拉黑',
+    userNotFound: '找不到该用户。',
+    adminCannotBeBlocked: '不能限制站长管理员账号。',
+    invalidIpAddress: '请输入合法的 IPv4 或 IPv6 地址。',
+    blockedIpFeedback: (ip: string) => `已将 ${ip} 加入黑名单。`,
+    unblockedIpFeedback: (ip: string) => `已将 ${ip} 移出黑名单。`,
   },
 }

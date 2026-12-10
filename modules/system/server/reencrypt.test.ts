@@ -16,7 +16,7 @@ import {
 import { decryptStoredSecret } from '@/modules/auth/server/secret-crypto'
 import { commentNotificationSettings } from '@/modules/comments/server/schema'
 import {
-  COMMENT_WEBHOOK_SECRET_AAD,
+  buildCommentWebhookSecretAad,
   COMMENT_WEBHOOK_SECRET_CONTEXT,
   saveCommentWebhookSettings,
 } from '@/modules/comments/server/credentials-webhook'
@@ -126,7 +126,7 @@ describe('AUTH_SECRET 密钥轮换与自托管文件原地热轮换（system/ree
     expect(wRow.encryptedWebhookUrl.startsWith('v2:')).toBe(true)
     expect(
       decryptStoredSecret(wRow.encryptedWebhookUrl, COMMENT_WEBHOOK_SECRET_CONTEXT, NEW_SECRET, {
-        aad: COMMENT_WEBHOOK_SECRET_AAD,
+        aad: buildCommentWebhookSecretAad('default'),
       }),
     ).toBe('https://hooks.example.com/nimora-comments')
   })
@@ -235,7 +235,7 @@ describe('AUTH_SECRET 密钥轮换与自托管文件原地热轮换（system/ree
     const [wRow] = await db.select().from(commentNotificationSettings)
     expect(
       decryptStoredSecret(wRow.encryptedWebhookUrl, COMMENT_WEBHOOK_SECRET_CONTEXT, oldSecret, {
-        aad: COMMENT_WEBHOOK_SECRET_AAD,
+        aad: buildCommentWebhookSecretAad('default'),
       }),
     ).toBe('https://hooks.example.com/ok')
   })

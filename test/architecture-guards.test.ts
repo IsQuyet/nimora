@@ -250,23 +250,23 @@ describe('全仓架构一致性守门（Architecture Fitness Tests）', () => {
     expect(missing).toEqual([])
   })
 
-  it('三类加密凭据与所有顶层治理模块的后台写 Action 均统一经 runAdminAction 收口', () => {
-    const requiredRunAdminActionFiles = [
-      'modules/llm/server/actions/providers.ts',
-      'modules/media/server/actions/storage.ts',
-      'modules/comments/server/actions/webhook.ts',
-      'modules/access/server/actions/access.ts',
-      'modules/agent-policy/server/actions/policy.ts',
-      'modules/system/server/actions/security.ts',
-      'modules/preferences/server/actions/preferences.ts',
-    ]
-
-    const offenders = requiredRunAdminActionFiles.filter(rel => {
-      const full = join(ROOT, rel)
-      if (!existsSync(full)) return true
-      const source = readFileSync(full, 'utf8')
-      return !source.includes('runAdminAction(')
+  it('全仓所有模块后台 Server Action 文件均统一经 runAdminAction 收口（动态扫描，零漏网）', () => {
+    const actionFiles = walkFiles(join(ROOT, 'modules')).filter(file => {
+      if (!isSourceFile(file)) return false
+      const rel = toPosixRelative(file)
+      if (!rel.includes('/server/actions/')) return false
+      const head = readFileSync(file, 'utf8').trimStart()
+      return head.startsWith("'use server'") || head.startsWith('"use server"')
     })
+
+    expect(actionFiles.length).toBeGreaterThanOrEqual(15)
+
+    const offenders = actionFiles
+      .filter(file => {
+        const source = readFileSync(file, 'utf8')
+        return !/\brunAdminAction\s*[<(]/.test(source)
+      })
+      .map(toPosixRelative)
 
     expect(offenders).toEqual([])
   })

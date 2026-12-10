@@ -11,16 +11,17 @@ import {
   hasEncryptionSecret,
 } from '@/modules/auth/server/secret-crypto'
 import type { CommentWebhookSettingsInput, CommentWebhookSettingsView } from '../model'
-import {
-  COMMENT_WEBHOOK_SECRET_AAD,
-  COMMENT_WEBHOOK_SECRET_CONTEXT,
-  commentNotificationSettings,
-} from './schema'
+import { commentNotificationSettings } from './schema'
 
 const COMMENT_WEBHOOK_KEY = 'default'
 const WEBHOOK_TIMEOUT_MS = 5_000
 
-export { COMMENT_WEBHOOK_SECRET_AAD, COMMENT_WEBHOOK_SECRET_CONTEXT }
+export const COMMENT_WEBHOOK_SECRET_CONTEXT = 'comments:webhook:v1'
+
+export function buildCommentWebhookSecretAad(key: string): string {
+  return `comments:webhook:${key}`
+}
+
 export type { CommentWebhookSettingsInput, CommentWebhookSettingsView }
 
 export type PendingCommentNotificationPayload = {
@@ -89,7 +90,7 @@ export async function saveCommentWebhookSettings(
       validated.url.toString(),
       COMMENT_WEBHOOK_SECRET_CONTEXT,
       masterSecret,
-      { aad: COMMENT_WEBHOOK_SECRET_AAD },
+      { aad: buildCommentWebhookSecretAad(COMMENT_WEBHOOK_KEY) },
     )
     webhookUrlMask = maskWebhookUrl(validated.url.toString())
   }
@@ -141,7 +142,7 @@ async function resolveActiveWebhookUrl(
     row.encryptedWebhookUrl,
     COMMENT_WEBHOOK_SECRET_CONTEXT,
     options.masterSecret,
-    { aad: COMMENT_WEBHOOK_SECRET_AAD },
+    { aad: buildCommentWebhookSecretAad(row.key) },
   )
   const validated = validateOutboundEndpointUrl(decrypted)
   if (!validated.ok) return null
