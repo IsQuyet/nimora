@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { randomUUID } from 'node:crypto'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -12,7 +12,7 @@ import { createMediaStore } from '@/modules/media/server/store'
 import { prepareMediaUpload } from '@/modules/media/server/upload'
 import { createWritingStore } from '@/modules/posts/server/writing-store'
 import { createTestImage } from '@/test/media-fixtures'
-import { createTestDraft, publishTestDraft } from '@/test/post-commands'
+import { createTestDraft, publishTestDraft, saveTestDraft } from '@/test/post-commands'
 import { deleteSiteAdminMedia, isSiteMediaPublished, listSiteAdminMedia } from './media-admin'
 
 let shared: SharedTestDatabase
@@ -60,6 +60,7 @@ describe('跨模块媒体引用、公开判断与删除守卫', () => {
     const galleryDraftImg = await uploadAsset('gallery-draft.png')
     const galleryPubImg = await uploadAsset('gallery-pub.png')
     const postPubImg = await uploadAsset('post-pub.png')
+    const historicalPostImg = await uploadAsset('post-historical.png')
 
     const gallery = createGalleryStore(database)
     const draftItem = await gallery.save({
@@ -85,9 +86,15 @@ describe('跨模块媒体引用、公开判断与删除守卫', () => {
     const post = await createTestDraft(writer, {
       title: 'Post with image',
       description: '',
+      body: `![post](/media/${postPubImg.id})\n\n![old](/media/${historicalPostImg.id})`,
+    })
+    const published = await publishTestDraft(writer, post)
+    const edited = await saveTestDraft(writer, { ...post, revisionId: published.revisionId }, {
+      title: 'Post with image',
+      description: '',
       body: `![post](/media/${postPubImg.id})`,
     })
-    await publishTestDraft(writer, post)
+    await publishTestDraft(writer, edited)
 
     expect(await isSiteMediaPublished(database, unused.id)).toBe(false)
     expect(await isSiteMediaPublished(database, galleryDraftImg.id)).toBe(false)
@@ -98,11 +105,31 @@ describe('跨模块媒体引用、公开判断与删除守卫', () => {
     const byId = new Map(items.map(item => [item.asset.id, item]))
     expect(byId.get(galleryDraftImg.id)?.galleryReferences).toHaveLength(1)
     expect(byId.get(galleryPubImg.id)?.galleryReferences).toHaveLength(1)
-    expect(byId.get(postPubImg.id)?.postReferences).toHaveLength(1)
+    expect(byId.get(postPubImg.id)?.postReferences).toEqual([{
+      postId: post.id,
+      title: 'Post with image',
+      inDraft: true,
+      inPublished: true,
+      publicationCount: 2,
+    }])
+    expect(byId.get(historicalPostImg.id)?.postReferences).toEqual([{
+      postId: post.id,
+      title: 'Post with image',
+      inDraft: false,
+      inPublished: false,
+      publicationCount: 1,
+    }])
 
+    expect(await deleteSiteAdminMedia(database, storage, 'not-a-uuid')).toMatchObject({ status: 'invalid' })
+    expect(await deleteSiteAdminMedia(database, storage, randomUUID())).toEqual({ status: 'missing' })
     expect(await deleteSiteAdminMedia(database, storage, galleryDraftImg.id)).toMatchObject({ status: 'referenced' })
     expect(await deleteSiteAdminMedia(database, storage, galleryPubImg.id)).toMatchObject({ status: 'referenced' })
     expect(await deleteSiteAdminMedia(database, storage, postPubImg.id)).toMatchObject({ status: 'referenced' })
+    expect(await deleteSiteAdminMedia(database, storage, historicalPostImg.id)).toMatchObject({ status: 'referenced' })
+
+    const unusedFile = join(directory, 'media', `${unused.id}.webp`)
+    expect(existsSync(unusedFile)).toBe(true)
     expect(await deleteSiteAdminMedia(database, storage, unused.id)).toEqual({ status: 'success', id: unused.id })
+    expect(existsSync(unusedFile)).toBe(false)
   })
 })

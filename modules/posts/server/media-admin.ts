@@ -1,11 +1,7 @@
 import { eq, like, or } from 'drizzle-orm'
 import type { AppDatabase } from '@/lib/server/database'
 import { MEDIA_PATH_PREFIX } from '@/lib/routes'
-import { mediaIdSchema, type MediaAsset } from '@/modules/media/model'
 import { extractMediaReferences } from '@/modules/media/server/references'
-import { mediaAssets } from '@/modules/media/server/schema'
-import type { MediaStorage } from '@/modules/media/server/storage'
-import { createMediaStore } from '@/modules/media/server/store'
 import type { AdminMediaItem, AdminMediaReference } from '../media'
 import { postDrafts, postPublicationMedia, postPublications, postPublished, postRevisions } from './schema'
 
@@ -127,50 +123,4 @@ export async function findPostMediaBlocker(database: Pick<AppDatabase, 'select'>
   }
 
   return null
-}
-
-export async function listAdminMedia(database: AppDatabase, storage: MediaStorage): Promise<AdminMediaItem[]> {
-  return database.transaction(async transaction => {
-    const txDb = transaction as unknown as AppDatabase
-    const assets = await createMediaStore(txDb, storage).list()
-    if (assets.length === 0) return []
-
-    const byMedia = await listPostMediaReferences(transaction)
-
-    return assets.map(asset => {
-      const refs = Array.from(byMedia.get(asset.id)?.values() ?? []).sort((left, right) => {
-        if (left.inPublished !== right.inPublished) return left.inPublished ? -1 : 1
-        if (left.inDraft !== right.inDraft) return left.inDraft ? -1 : 1
-        return left.title.localeCompare(right.title)
-      })
-      return { asset, references: refs }
-    })
-  })
-}
-
-export async function deleteAdminMedia(
-  database: AppDatabase,
-  storage: MediaStorage,
-  candidateId: unknown,
-): Promise<DeleteMediaResult> {
-  const parsed = mediaIdSchema.safeParse(candidateId)
-  if (!parsed.success) return { status: 'invalid', message: 'Invalid media ID.' }
-  const id = parsed.data
-
-  const removed = await database.transaction(async (transaction): Promise<{ status: 'deleted'; asset: MediaAsset } | Exclude<DeleteMediaResult, { status: 'success' }>> => {
-    const [locked] = await transaction.select().from(mediaAssets).where(eq(mediaAssets.id, id)).for('update')
-    if (!locked) return { status: 'missing' }
-    const asset = await createMediaStore(transaction as unknown as AppDatabase, storage).get(id)
-    if (!asset) return { status: 'missing' }
-
-    const blocker = await findPostMediaBlocker(transaction, id)
-    if (blocker) return { status: 'referenced', message: blocker }
-
-    await transaction.delete(mediaAssets).where(eq(mediaAssets.id, id))
-    return { status: 'deleted', asset }
-  })
-
-  if (removed.status !== 'deleted') return removed
-  await storage.remove(removed.asset)
-  return { status: 'success', id }
 }
