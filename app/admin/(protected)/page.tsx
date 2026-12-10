@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { getMessages } from '@/lib/i18n'
 import { getRequestLocale } from '@/lib/i18n/server'
 import { routes } from '@/lib/routes'
-import { getAdminOverviewData } from '@/modules/agent/server/overview'
+import { getAdminOverviewData } from '@/modules/system/server/overview'
 import { AdminOverviewPanels, type OverviewSummaryCard } from '@/modules/site/ui/admin-overview-panels'
 
 export default async function AdminOverviewPage() {

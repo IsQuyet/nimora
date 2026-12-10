@@ -8,6 +8,7 @@ import {
   revalidateMediaMutation,
   revalidatePostMutation,
   revalidateSiteConfigMutation,
+  revalidateSystemSecurityMutation,
   revalidateUserControlMutation,
 } from './revalidate'
 
@@ -49,8 +50,15 @@ describe('lib/server/revalidate 领域缓存失效映射', () => {
     vi.mocked(revalidatePath).mockClear()
     revalidateUserControlMutation()
     expect(vi.mocked(revalidatePath).mock.calls).toEqual([
-      ['/admin/settings/agent'],
+      ['/admin/settings/site'],
       ['/admin/comments'],
+    ])
+
+    vi.mocked(revalidatePath).mockClear()
+    revalidateSystemSecurityMutation()
+    expect(vi.mocked(revalidatePath).mock.calls).toEqual([
+      ['/admin/settings/site'],
+      ['/admin'],
     ])
 
     vi.mocked(revalidatePath).mockClear()

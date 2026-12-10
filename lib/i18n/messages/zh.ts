@@ -464,19 +464,6 @@ export const zhMessages: Messages = {
     unblockIpBtn: '解封',
     noBlockedIps: '当前没有被拉黑的 IP。',
     ipBlockedBadge: '已拉黑',
-    keyRotationHeading: '加密凭据与 AUTH_SECRET 密钥轮换',
-    keyRotationDesc:
-      'AI 供应商 API Key、S3/R2 Secret Access Key 与新评论 Webhook URL 均以 AES-256-GCM 密文存入 PostgreSQL。轮换 AUTH_SECRET 时请将旧密钥暂存于 AUTH_SECRET_PREVIOUS，执行重加密清零历史密文后再移除旧密钥。',
-    keyRotationSummary: (kid: string, current: number, total: number, legacy: number, fallback: number) =>
-      `当前主密钥指纹 ${kid} · 已对齐最新密文 ${current}/${total} · 待重加密历史密文 ${legacy} · 已配置回退密钥 ${fallback} 个`,
-    keyRotationActionBtn: '使用当前主密钥重加密全部凭据',
-    keyRotationRunningBtn: '正在重加密…',
-    keyRotationToolApprovalNote: (dedicated: boolean) =>
-      dedicated
-        ? '草稿审批签名已启用独立 TOOL_APPROVAL_SECRET，轮换 AUTH_SECRET 不会中断正在进行的审批；所有用户会话 Cookie 会随 AUTH_SECRET 轮换失效，重新登录即可。'
-        : '未单独配置 TOOL_APPROVAL_SECRET，草稿审批 HMAC 默认跟随 AUTH_SECRET：轮换 AUTH_SECRET 会使已有登录会话与尚未提交的审批卡片失效（已保存草稿不受影响），也可通过环境变量单独指定 TOOL_APPROVAL_SECRET 解耦。',
-    signedInUsers: '已登录用户权限',
-    noSignedInUsers: '暂无已登录用户记录。',
     recentRuns: '最近运行记录',
     noRunsYet: '暂无运行记录。',
     deleteProviderTitle: (name: string) => `确认删除供应商 ${name}？`,
@@ -522,14 +509,6 @@ export const zhMessages: Messages = {
     setDefault: '设为默认',
     removeBtn: '移除',
     noModelsYet: '尚未配置任何模型。',
-    adminBadge: '管理员',
-    blockedBadge: '已限制',
-    blockUserBtn: '限制',
-    unblockUserBtn: '解除限制',
-    blockUserTitle: (name: string) => `确认限制用户 ${name}？`,
-    blockUserDesc: '被限制后该账号将无法发表评论，也无法使用站内公开智能体。',
-    blockedUserFeedback: (name: string) => `已限制用户 ${name}。`,
-    unblockedUserFeedback: (name: string) => `已解除用户 ${name} 限制。`,
     runsModel: '模型',
     runsSteps: '步数',
     runsTokens: 'Tokens（输入 / 输出）',
@@ -1209,5 +1188,37 @@ export const zhMessages: Messages = {
     clearConfirmTitle: '确认清除 Webhook 通知配置？',
     clearConfirmDesc: '清除后将立即停用新评论 Webhook 推送并删除已加密保存的地址，后续需要时可重新填写。',
     clearConfirmAction: '确认清除',
+  },
+  systemSecurity: {
+    heading: '站点主密钥与账号权限',
+    description: '管理主密钥 AUTH_SECRET 的托管与轮换方式，以及已登录 GitHub 账号的全站访问限制。',
+    secretSourceLabel: '主密钥托管方式',
+    secretSourceFile: '本地数据目录托管（.data/auth-secret）',
+    secretSourceEnv: '环境变量托管（AUTH_SECRET）',
+    secretSourceUnset: '尚未初始化',
+    secretFileHint:
+      '自托管免配置模式下无需操作环境变量或重启服务，点击即可原子更换本地主密钥、重加密已保存凭据并退出当前会话。',
+    secretEnvHint:
+      '当前由环境变量托管。如需平滑更换，请将旧密钥填入 AUTH_SECRET_PREVIOUS 并更新 AUTH_SECRET 后重启或重新部署，初始化阶段会自动完成凭据迁移。',
+    rotateLocalKeyBtn: '轮换本地主密钥',
+    rotatingLocalKeyBtn: '正在轮换…',
+    rotateConfirmTitle: '确认原地轮换本地 AUTH_SECRET？',
+    rotateConfirmDesc:
+      '系统会生成新主密钥并将已保存的 AI、对象存储与评论 Webhook 凭据全部重加密；当前登录会话会立即失效并跳转重新登录。',
+    rotateConfirmAction: '确认轮换并重登',
+    rotateSuccessFeedback: (reencrypted: number) =>
+      reencrypted > 0
+        ? `已轮换本地主密钥并重加密 ${reencrypted} 条凭据，请重新登录。`
+        : '已轮换本地主密钥，请重新登录。',
+    signedInUsersHeading: '已登录账号权限',
+    noSignedInUsers: '暂无已登录账号记录。',
+    adminBadge: '管理员',
+    blockedBadge: '已限制',
+    blockUserBtn: '限制',
+    unblockUserBtn: '解除限制',
+    blockUserTitle: (name: string) => `确认限制用户 ${name}？`,
+    blockUserDesc: '被限制后该账号将无法发表评论，也无法使用站内公开智能体。',
+    blockedUserFeedback: (name: string) => `已限制用户 ${name}。`,
+    unblockedUserFeedback: (name: string) => `已解除用户 ${name} 限制。`,
   },
 }

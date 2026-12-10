@@ -22,7 +22,6 @@
     "prepare": "node scripts/git-hooks/install.mjs",
     "db:import": "tsx scripts/import-posts.ts",
     "db:post-file": "tsx scripts/post-file.ts",
-    "db:reencrypt": "tsx scripts/reencrypt-secrets.ts",
     "media:migrate-s3": "tsx scripts/migrate-media-to-s3.ts",
     "db:generate": "drizzle-kit generate"
   },

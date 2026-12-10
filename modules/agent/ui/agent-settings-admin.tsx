@@ -6,7 +6,6 @@ import {
   AlertTriangleIcon,
   DownloadIcon,
   ExternalLinkIcon,
-  KeyRoundIcon,
   Loader2Icon,
   PencilIcon,
   PlugZapIcon,
@@ -47,8 +46,6 @@ import { useActionFeedback, type FeedbackNotice } from '@/hooks/useActionFeedbac
 import { useBeforeUnload } from '@/hooks/useBeforeUnload'
 import { useI18n } from '@/lib/i18n'
 import { notifyAgentSettingsUpdated } from '@/lib/writing-context-bridge'
-import type { ManagedUserSummary } from '@/modules/auth/model'
-import { setUserControlStatusAction } from '@/modules/auth/server/actions/users'
 import {
   AGENT_PROTOCOLS,
   AGENT_WRITING_MEMORY_MAX_CHARS,
@@ -63,7 +60,6 @@ import {
   deleteAgentModelAction,
   deleteAgentProviderAction,
   importAgentModelsAction,
-  reencryptStoredSecretsAction,
   resetTodayPublicUsageAction,
   saveAgentModelAction,
   saveAgentProviderAction,
@@ -232,15 +228,12 @@ const DEFAULT_QUOTA_FORM: AgentQuotaPolicyInput = {
 
 export function AgentSettingsAdmin({
   initial,
-  initialUsers = [],
 }: {
   initial: AgentSettingsData
-  initialUsers?: ManagedUserSummary[]
 }) {
   const router = useRouter()
   const { t, formatDateTime } = useI18n()
   const [data, setData] = useState<AgentSettingsData>(initial)
-  const [users, setUsers] = useState<ManagedUserSummary[]>(initialUsers)
   const [quotaDraft, setQuotaDraft] = useState<AgentQuotaPolicyInput>(() =>
     initial.quotaPolicy
       ? {
@@ -264,7 +257,6 @@ export function AgentSettingsAdmin({
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const [pendingDeleteProvider, setPendingDeleteProvider] = useState<AgentProviderPublic | null>(null)
   const [pendingDeleteModel, setPendingDeleteModel] = useState<AgentModelConfig | null>(null)
-  const [pendingBlockUser, setPendingBlockUser] = useState<ManagedUserSummary | null>(null)
   const [manualProviderId, setManualProviderId] = useState<string>(() => initial.providers[0]?.id ?? '')
   const [manualModelId, setManualModelId] = useState('')
   const [manualLabel, setManualLabel] = useState('')
@@ -732,53 +724,6 @@ export function AgentSettingsAdmin({
       reportUnexpectedError()
     } finally {
       setBusyKey(null)
-    }
-  }
-
-  async function handleReencryptSecrets() {
-    setBusyKey('reencrypt-secrets')
-    setFeedback(null)
-    try {
-      const result = await reencryptStoredSecretsAction()
-      if (result.status === 'error') {
-        setFeedback({ status: 'error', message: result.message, signInRequired: result.signInRequired })
-        return
-      }
-      syncSettings(result.settings, result.message)
-    } catch {
-      reportUnexpectedError()
-    } finally {
-      setBusyKey(null)
-    }
-  }
-
-  async function handleToggleUserBlock(target: ManagedUserSummary) {
-    setBusyKey(`user-${target.id}`)
-    setFeedback(null)
-    try {
-      const nextStatus = target.status === 'blocked' ? 'active' : 'blocked'
-      const result = await setUserControlStatusAction({
-        userId: target.id,
-        status: nextStatus,
-      })
-      if (result.status === 'error') {
-        setFeedback({ status: 'error', message: result.message, signInRequired: result.signInRequired })
-        return
-      }
-      setUsers(current => current.map(item => (item.id === result.user.id ? result.user : item)))
-      setFeedback({
-        status: 'success',
-        message:
-          nextStatus === 'blocked'
-            ? t.agentSettings.blockedUserFeedback(target.name)
-            : t.agentSettings.unblockedUserFeedback(target.name),
-      })
-      router.refresh()
-    } catch {
-      reportUnexpectedError()
-    } finally {
-      setBusyKey(null)
-      setPendingBlockUser(null)
     }
   }
 
@@ -1677,104 +1622,6 @@ export function AgentSettingsAdmin({
         </div>
       </section>
 
-      {/* 已登录用户权限控制 */}
-      <section className="space-y-3">
-        <h2 className="font-medium">{t.agentSettings.signedInUsers}</h2>
-        {users.length > 0 ? (
-          <ul className="divide-y rounded-2xl border">
-            {users.map(item => (
-              <li key={item.id} className="flex flex-wrap items-center justify-between gap-4 px-5 py-3.5 text-sm">
-                <div className="min-w-0 space-y-0.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium">{item.name}</span>
-                    {item.isAdmin && (
-                      <span className="rounded bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">
-                        {t.agentSettings.adminBadge}
-                      </span>
-                    )}
-                    {item.status === 'blocked' && (
-                      <span className="rounded border border-destructive/40 bg-destructive/5 px-2 py-0.5 text-xs font-medium text-destructive">
-                        {t.agentSettings.blockedBadge}
-                      </span>
-                    )}
-                  </div>
-                  <p className="truncate text-sm text-muted-foreground">
-                    {item.githubAccountId ? `GitHub #${item.githubAccountId}` : item.id}
-                  </p>
-                </div>
-
-                {!item.isAdmin && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={item.status === 'blocked' ? 'outline' : 'ghost'}
-                    disabled={busyKey === `user-${item.id}`}
-                    onClick={() =>
-                      item.status === 'blocked'
-                        ? void handleToggleUserBlock(item)
-                        : setPendingBlockUser(item)
-                    }
-                  >
-                    {item.status === 'blocked' ? <ShieldCheckIcon /> : <ShieldBanIcon />}
-                    {item.status === 'blocked' ? t.agentSettings.unblockUserBtn : t.agentSettings.blockUserBtn}
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="rounded-xl border bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
-            {t.agentSettings.noSignedInUsers}
-          </p>
-        )}
-      </section>
-
-      {/* 加密凭据与 AUTH_SECRET 密钥轮换 */}
-      {data.secretRotation && (
-        <section className="space-y-3">
-          <div className="space-y-1">
-            <h2 className="font-medium">{t.agentSettings.keyRotationHeading}</h2>
-            <p className="text-sm text-muted-foreground">{t.agentSettings.keyRotationDesc}</p>
-          </div>
-          <div className="space-y-3 rounded-2xl border p-5 text-sm">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-xs text-muted-foreground sm:text-sm">
-                {t.agentSettings.keyRotationSummary(
-                  data.secretRotation.primaryKeyId ?? '—',
-                  data.secretRotation.currentSecrets,
-                  data.secretRotation.totalSecrets,
-                  data.secretRotation.legacySecrets,
-                  data.secretRotation.fallbackKeyCount,
-                )}
-              </p>
-              <Button
-                type="button"
-                size="sm"
-                variant={data.secretRotation.legacySecrets > 0 ? 'default' : 'outline'}
-                disabled={
-                  !data.secretRotation.encryptionReady ||
-                  data.secretRotation.totalSecrets === 0 ||
-                  busyKey === 'reencrypt-secrets'
-                }
-                onClick={() => void handleReencryptSecrets()}
-              >
-                {busyKey === 'reencrypt-secrets' ? (
-                  <Loader2Icon className="animate-spin" aria-hidden="true" />
-                ) : (
-                  <KeyRoundIcon aria-hidden="true" />
-                )}
-                {busyKey === 'reencrypt-secrets'
-                  ? t.agentSettings.keyRotationRunningBtn
-                  : t.agentSettings.keyRotationActionBtn}
-              </Button>
-            </div>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              {t.agentSettings.keyRotationToolApprovalNote(data.secretRotation.hasDedicatedToolApprovalSecret)}
-            </p>
-          </div>
-        </section>
-      )}
-
       {/* 运行记录 */}
       <section className="space-y-3">
         <h2 className="font-medium">{t.agentSettings.recentRuns}</h2>
@@ -1869,36 +1716,6 @@ export function AgentSettingsAdmin({
               }}
             >
               {t.agentSettings.removeBtn}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      <AlertDialog
-        open={pendingBlockUser !== null}
-        onOpenChange={open => {
-          if (!open) setPendingBlockUser(null)
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {pendingBlockUser ? t.agentSettings.blockUserTitle(pendingBlockUser.name) : ''}
-            </AlertDialogTitle>
-            <AlertDialogDescription>{t.agentSettings.blockUserDesc}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              disabled={pendingBlockUser === null || busyKey !== null}
-              onClick={() => {
-                if (pendingBlockUser) {
-                  void handleToggleUserBlock(pendingBlockUser)
-                }
-              }}
-            >
-              {t.agentSettings.blockUserBtn}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

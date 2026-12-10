@@ -32,10 +32,10 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:-nimora}:${POSTGRES_PASSWORD:-nimora}@postgres:5432/${POSTGRES_DB:-nimora}
       DATA_DIR: /app/.data
       AUTH_SECRET: ${AUTH_SECRET:-}
+      AUTH_SECRET_PREVIOUS: ${AUTH_SECRET_PREVIOUS:-}
       GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
       GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
       ADMIN_GITHUB_ID: ${ADMIN_GITHUB_ID:-}
-      TOOL_APPROVAL_SECRET: ${TOOL_APPROVAL_SECRET:-}
     volumes:
       - nimora_data:/app/.data
 

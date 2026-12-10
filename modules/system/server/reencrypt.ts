@@ -1,20 +1,24 @@
-import 'server-only'
 import { and, eq } from 'drizzle-orm'
 import type { AppDatabase } from '@/lib/server/database'
 import { decryptSecret, encryptSecret, inspectSecretCiphertext } from '@/lib/server/secret-box'
+import { UserFacingError } from '@/lib/server/user-facing-error'
+import { agentProviders } from '@/modules/agent/server/schema'
 import {
   getAuthSecret,
   getFallbackAuthSecrets,
-  getPrimaryAuthKeyId,
+  stageRotatedAuthSecretFile,
 } from '@/modules/auth/server/secret'
-import { commentNotificationSettings } from '@/modules/comments/server/schema'
-import { COMMENT_WEBHOOK_SECRET_AAD, COMMENT_WEBHOOK_SECRET_CONTEXT } from '@/modules/comments/server/webhook'
+import {
+  COMMENT_WEBHOOK_SECRET_AAD,
+  COMMENT_WEBHOOK_SECRET_CONTEXT,
+  commentNotificationSettings,
+} from '@/modules/comments/server/schema'
 import { mediaStorageSettings } from '@/modules/media/server/schema'
-import type { SecretRotationSummary } from '../model'
-import { agentProviders } from './schema'
 
 const AGENT_PROVIDER_SECRET_CONTEXT = 'agent:provider:v1'
 const MEDIA_STORAGE_SECRET_CONTEXT = 'media:storage:v1'
+
+type DatabaseExecutor = Pick<AppDatabase, 'select' | 'update'>
 
 export type SecretReencryptionFailure = {
   table: 'agent_providers' | 'media_storage_settings' | 'comment_notification_settings'
@@ -28,7 +32,6 @@ export type ReencryptSecretsResult = {
   skipped: number
   failed: number
   failures: SecretReencryptionFailure[]
-  summary: SecretRotationSummary
 }
 
 type EncryptedRecordDescriptor = {
@@ -40,7 +43,7 @@ type EncryptedRecordDescriptor = {
   update: (nextCiphertext: string, nowIso: string) => Promise<void>
 }
 
-async function collectEncryptedRecords(database: AppDatabase): Promise<EncryptedRecordDescriptor[]> {
+async function collectEncryptedRecords(database: DatabaseExecutor): Promise<EncryptedRecordDescriptor[]> {
   const descriptors: EncryptedRecordDescriptor[] = []
 
   const providers = await database.select().from(agentProviders)
@@ -110,47 +113,12 @@ async function collectEncryptedRecords(database: AppDatabase): Promise<Encrypted
   return descriptors
 }
 
-export async function getSecretRotationSummary(
-  database: AppDatabase,
-  options: {
-    masterSecret?: string | null
-    fallbackMasterSecrets?: readonly string[]
-  } = {},
-): Promise<SecretRotationSummary> {
-  const masterSecret = options.masterSecret !== undefined ? options.masterSecret : getAuthSecret()
-  const fallbackKeys = options.fallbackMasterSecrets ?? getFallbackAuthSecrets()
-  const records = await collectEncryptedRecords(database)
-
-  let currentSecrets = 0
-  let legacySecrets = 0
-  for (const record of records) {
-    const inspected = inspectSecretCiphertext(record.ciphertext, masterSecret)
-    if (inspected.isPrimaryCurrent) {
-      currentSecrets += 1
-    } else {
-      legacySecrets += 1
-    }
-  }
-
-  return {
-    encryptionReady: Boolean(masterSecret),
-    primaryKeyId: getPrimaryAuthKeyId(masterSecret),
-    fallbackKeyCount: fallbackKeys.length,
-    totalSecrets: records.length,
-    currentSecrets,
-    legacySecrets,
-    hasDedicatedToolApprovalSecret: Boolean(process.env.TOOL_APPROVAL_SECRET?.trim()),
-  }
-}
-
 /**
- * 密钥轮换重加密闭环：
  * 扫描全库 3 张加密凭据表（AI 供应商 API Key、S3/R2 Secret Access Key、评论 Webhook URL），
- * 将所有 `v1` 历史密文或非当前主 `AUTH_SECRET`（旧 `kid`）加密的记录使用回退密钥解密，
- * 并用当前主 `AUTH_SECRET` 重新加密为 `v2 + AAD` 落盘。
+ * 将旧 `AUTH_SECRET`（不同 `kid`）加密的记录用回退密钥解密，并重新加密为当前主密钥密文。
  */
 export async function reencryptAllStoredSecrets(
-  database: AppDatabase,
+  database: DatabaseExecutor,
   options: {
     masterSecret?: string | null
     fallbackMasterSecrets?: readonly string[]
@@ -195,17 +163,46 @@ export async function reencryptAllStoredSecrets(
     }
   }
 
-  const summary = await getSecretRotationSummary(database, {
-    masterSecret,
-    fallbackMasterSecrets,
-  })
-
   return {
     total: records.length,
     reencrypted,
     skipped,
     failed: failures.length,
     failures,
-    summary,
+  }
+}
+
+/**
+ * 自托管文件托管模式原地热轮换：
+ * 在数据库事务内重加密全库凭据后原子替换 `.data/auth-secret`，并重建内存中的 Better Auth 实例。
+ */
+export async function rotateLocalAuthSecretFile(
+  database: AppDatabase,
+  options: {
+    nextSecret?: string
+    resetAuth?: () => void
+  } = {},
+): Promise<ReencryptSecretsResult> {
+  const staged = stageRotatedAuthSecretFile(options.nextSecret)
+  try {
+    const result = await database.transaction(async transaction => {
+      const outcome = await reencryptAllStoredSecrets(transaction, {
+        masterSecret: staged.nextSecret,
+        fallbackMasterSecrets: [staged.oldSecret],
+        force: true,
+      })
+      if (outcome.failed > 0) {
+        throw new UserFacingError(
+          `部分历史凭据无法使用当前主密钥解密（失败 ${outcome.failed} 条），已回滚本次密钥轮换。`,
+        )
+      }
+      return outcome
+    })
+    staged.commit()
+    options.resetAuth?.()
+    return result
+  } catch (error) {
+    staged.discard()
+    throw error
   }
 }

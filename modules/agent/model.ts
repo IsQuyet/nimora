@@ -501,16 +501,6 @@ export type AgentQuotaStatus = {
   resetsAt: string
 }
 
-export type SecretRotationSummary = {
-  encryptionReady: boolean
-  primaryKeyId: string | null
-  fallbackKeyCount: number
-  totalSecrets: number
-  currentSecrets: number
-  legacySecrets: number
-  hasDedicatedToolApprovalSecret: boolean
-}
-
 export type AgentSettingsData = {
   encryptionReady: boolean
   providers: AgentProviderPublic[]
@@ -524,6 +514,5 @@ export type AgentSettingsData = {
   }
   topPublicIps?: AgentPublicIpUsageSummary[]
   blockedIps?: AgentBlockedIpSummary[]
-  secretRotation?: SecretRotationSummary
   writingMemory?: string
 }

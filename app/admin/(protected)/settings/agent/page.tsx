@@ -11,5 +11,5 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function AdminSettingsAgentPage() {
   const initial = await getAdminAgentSettingsPageData()
-  return <AgentSettingsAdmin initial={initial} initialUsers={initial.users ?? []} />
+  return <AgentSettingsAdmin initial={initial} />
 }

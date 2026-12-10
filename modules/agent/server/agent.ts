@@ -6,9 +6,7 @@ import { LOCALE_META, type Locale } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import { getSharedDatabase, type AppDatabase } from '@/lib/server/database'
 import { withAdmin } from '@/modules/auth/server/admin'
-import type { ManagedUserSummary } from '@/modules/auth/model'
 import { getAuthSecret } from '@/modules/auth/server/secret'
-import { createUserControlStore } from '@/modules/auth/server/users'
 import type { MediaStorage } from '@/modules/media/server/storage'
 import { extractMarkdownToc, formatTocLines } from '../body-slice'
 import {
@@ -184,24 +182,14 @@ export function buildPublicSiteInstructions(contextPostId?: string | null, local
   return lines.join('\n')
 }
 
-export function resolveToolApprovalSecret(environment: NodeJS.ProcessEnv = process.env): string | undefined {
-  const dedicated = environment.TOOL_APPROVAL_SECRET?.trim()
-  if (dedicated) return dedicated
+export function resolveToolApprovalSecret(): string | undefined {
   const authSecret = getAuthSecret()
   if (!authSecret) return undefined
   return createHmac('sha256', authSecret).update('nimora:agent-approval:v1').digest('base64url')
 }
 
-export async function getAdminAgentSettingsPageData(): Promise<
-  Awaited<ReturnType<typeof getAgentSettingsData>> & { users?: ManagedUserSummary[] }
-> {
-  const result = await withAdmin(async () => {
-    const database = await getSharedDatabase()
-    // PGlite 共享连接需串行查询以避免驱动并发警告
-    const settings = await getAgentSettingsData(database)
-    const users = await createUserControlStore(database).listUsers()
-    return { ...settings, users }
-  })
+export async function getAdminAgentSettingsPageData() {
+  const result = await withAdmin(() => getSharedDatabase().then(database => getAgentSettingsData(database)))
   if (!result.authorized) redirect(routes.login)
   return result.value
 }

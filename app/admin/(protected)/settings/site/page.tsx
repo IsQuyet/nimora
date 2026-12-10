@@ -6,6 +6,8 @@ import { getCommentWebhookSettingsView } from '@/modules/comments/server/webhook
 import { CommentWebhookSettings } from '@/modules/comments/ui/comment-webhook-settings'
 import { getAdminSiteData } from '@/modules/site/server/site'
 import { SiteAdmin } from '@/modules/site/ui/site-admin'
+import { getSystemSecurityData } from '@/modules/system/server/security'
+import { SystemSecurityPanel } from '@/modules/system/ui/system-security-panel'
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getRequestLocale()
@@ -14,10 +16,15 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function AdminSettingsSitePage() {
   const { config, environment } = await getAdminSiteData()
-  const webhookSettings = await withDatabase(database => getCommentWebhookSettingsView(database))
+  const { webhookSettings, systemSecurity } = await withDatabase(async database => {
+    const webhookSettings = await getCommentWebhookSettingsView(database)
+    const systemSecurity = await getSystemSecurityData(database)
+    return { webhookSettings, systemSecurity }
+  })
   return (
     <>
       <SiteAdmin initial={config} environment={environment} />
+      <SystemSecurityPanel initial={systemSecurity} />
       <CommentWebhookSettings initial={webhookSettings} />
     </>
   )

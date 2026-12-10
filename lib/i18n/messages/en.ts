@@ -468,19 +468,6 @@ export const enMessages = {
     unblockIpBtn: 'Unblock',
     noBlockedIps: 'No blocked IPs.',
     ipBlockedBadge: 'Blocked',
-    keyRotationHeading: 'Encrypted Secrets & AUTH_SECRET Rotation',
-    keyRotationDesc:
-      'AI provider keys, S3/R2 secret access keys, and comment webhook URLs are stored as AES-256-GCM ciphertexts. To rotate AUTH_SECRET safely: place the previous key in AUTH_SECRET_PREVIOUS, run re-encryption until legacy count reaches 0, then remove AUTH_SECRET_PREVIOUS.',
-    keyRotationSummary: (kid: string, current: number, total: number, legacy: number, fallback: number) =>
-      `Primary key ID ${kid} · Current v2 ${current}/${total} · Legacy needing re-encryption ${legacy} · Fallback keys configured ${fallback}`,
-    keyRotationActionBtn: 'Re-encrypt all secrets with primary AUTH_SECRET',
-    keyRotationRunningBtn: 'Re-encrypting…',
-    keyRotationToolApprovalNote: (dedicated: boolean) =>
-      dedicated
-        ? 'Dedicated TOOL_APPROVAL_SECRET is configured, so rotating AUTH_SECRET will not invalidate pending draft approvals. Existing login sessions will sign out and require re-authentication.'
-        : 'TOOL_APPROVAL_SECRET is not set separately (falls back to AUTH_SECRET). Rotating AUTH_SECRET invalidates active sessions and pending draft-approval cards (saved drafts are unaffected); set TOOL_APPROVAL_SECRET to decouple them.',
-    signedInUsers: 'Signed-in users',
-    noSignedInUsers: 'No signed-in users yet.',
     recentRuns: 'Recent runs',
     noRunsYet: 'No runs yet.',
     deleteProviderTitle: (name: string) => `Delete provider ${name}?`,
@@ -526,14 +513,6 @@ export const enMessages = {
     setDefault: 'Set default',
     removeBtn: 'Remove',
     noModelsYet: 'No models configured yet.',
-    adminBadge: 'Admin',
-    blockedBadge: 'Blocked',
-    blockUserBtn: 'Block',
-    unblockUserBtn: 'Unblock',
-    blockUserTitle: (name: string) => `Restrict ${name}?`,
-    blockUserDesc: 'Restricted accounts cannot post comments or use the public AI assistant.',
-    blockedUserFeedback: (name: string) => `Blocked ${name}.`,
-    unblockedUserFeedback: (name: string) => `Unblocked ${name}.`,
     runsModel: 'Model',
     runsSteps: 'Steps',
     runsTokens: 'Tokens (in / out)',
@@ -1237,6 +1216,39 @@ export const enMessages = {
       'This disables new-comment webhook notifications and deletes the encrypted webhook URL immediately.',
     clearConfirmAction: 'Clear configuration',
   },
+  systemSecurity: {
+    heading: 'Master Key & Account Access',
+    description:
+      'Manages how AUTH_SECRET is stored and rotated, plus site-wide restrictions for signed-in GitHub accounts.',
+    secretSourceLabel: 'Master key source',
+    secretSourceFile: 'Local data file (.data/auth-secret)',
+    secretSourceEnv: 'Environment variable (AUTH_SECRET)',
+    secretSourceUnset: 'Not initialized',
+    secretFileHint:
+      'In self-hosted file mode, rotating generates a fresh 256-bit key in place, re-encrypts saved credentials atomically, and signs you out to re-authenticate.',
+    secretEnvHint:
+      'Managed by environment variables. To rotate smoothly, place the previous secret in AUTH_SECRET_PREVIOUS, update AUTH_SECRET, and redeploy/restart so setup updates stored secrets automatically.',
+    rotateLocalKeyBtn: 'Rotate local master key',
+    rotatingLocalKeyBtn: 'Rotating…',
+    rotateConfirmTitle: 'Rotate local AUTH_SECRET?',
+    rotateConfirmDesc:
+      'A new master key will re-encrypt stored AI, object storage, and webhook credentials, invalidate current login sessions, and return you to sign in again.',
+    rotateConfirmAction: 'Rotate & sign out',
+    rotateSuccessFeedback: (reencrypted: number) =>
+      reencrypted > 0
+        ? `Rotated local master key and re-encrypted ${reencrypted} stored credentials. Please sign in again.`
+        : 'Rotated local master key. Please sign in again.',
+    signedInUsersHeading: 'Signed-in accounts',
+    noSignedInUsers: 'No signed-in accounts yet.',
+    adminBadge: 'Admin',
+    blockedBadge: 'Blocked',
+    blockUserBtn: 'Block',
+    unblockUserBtn: 'Unblock',
+    blockUserTitle: (name: string) => `Restrict ${name}?`,
+    blockUserDesc: 'Restricted accounts cannot post comments or use the public AI assistant.',
+    blockedUserFeedback: (name: string) => `Blocked ${name}.`,
+    unblockedUserFeedback: (name: string) => `Unblocked ${name}.`,
+  },
 }
 
 export type Messages = {
@@ -1574,14 +1586,6 @@ export type Messages = {
     unblockIpBtn: string
     noBlockedIps: string
     ipBlockedBadge: string
-    keyRotationHeading: string
-    keyRotationDesc: string
-    keyRotationSummary: (kid: string, current: number, total: number, legacy: number, fallback: number) => string
-    keyRotationActionBtn: string
-    keyRotationRunningBtn: string
-    keyRotationToolApprovalNote: (dedicated: boolean) => string
-    signedInUsers: string
-    noSignedInUsers: string
     recentRuns: string
     noRunsYet: string
     deleteProviderTitle: (name: string) => string
@@ -1627,14 +1631,6 @@ export type Messages = {
     setDefault: string
     removeBtn: string
     noModelsYet: string
-    adminBadge: string
-    blockedBadge: string
-    blockUserBtn: string
-    unblockUserBtn: string
-    blockUserTitle: (name: string) => string
-    blockUserDesc: string
-    blockedUserFeedback: (name: string) => string
-    unblockedUserFeedback: (name: string) => string
     runsModel: string
     runsSteps: string
     runsTokens: string
@@ -2141,5 +2137,31 @@ export type Messages = {
     clearConfirmTitle: string
     clearConfirmDesc: string
     clearConfirmAction: string
+  }
+  systemSecurity: {
+    heading: string
+    description: string
+    secretSourceLabel: string
+    secretSourceFile: string
+    secretSourceEnv: string
+    secretSourceUnset: string
+    secretFileHint: string
+    secretEnvHint: string
+    rotateLocalKeyBtn: string
+    rotatingLocalKeyBtn: string
+    rotateConfirmTitle: string
+    rotateConfirmDesc: string
+    rotateConfirmAction: string
+    rotateSuccessFeedback: (reencrypted: number) => string
+    signedInUsersHeading: string
+    noSignedInUsers: string
+    adminBadge: string
+    blockedBadge: string
+    blockUserBtn: string
+    unblockUserBtn: string
+    blockUserTitle: (name: string) => string
+    blockUserDesc: string
+    blockedUserFeedback: (name: string) => string
+    unblockedUserFeedback: (name: string) => string
   }
 }

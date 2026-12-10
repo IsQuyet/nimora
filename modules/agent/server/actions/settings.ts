@@ -36,7 +36,6 @@ import {
   saveAgentWritingMemory,
   unblockPublicIp,
 } from '../quota-store'
-import { reencryptAllStoredSecrets } from '../reencrypt'
 
 type ActionError = { status: 'error'; message: string; signInRequired?: boolean }
 
@@ -244,26 +243,6 @@ export async function resetTodayPublicUsageAction(options?: {
       message: options?.reenable
         ? '已重置今日全站计数并重新合闸开启公开 AI 助手。'
         : '已重置今日全站公开 AI 计数。',
-    }
-  })
-}
-
-export async function reencryptStoredSecretsAction(): Promise<AgentSettingsActionResult> {
-  return runAgentMutation('[agent:settings] Failed to re-encrypt stored secrets:', async database => {
-    const result = await reencryptAllStoredSecrets(database)
-    const settings = await getAgentSettingsData(database)
-    if (result.failed > 0) {
-      throw new UserFacingError(
-        `已重加密 ${result.reencrypted} 条，但有 ${result.failed} 条密文解密失败（请确认 AUTH_SECRET_PREVIOUS 包含对应的历史主密钥）。`,
-      )
-    }
-    return {
-      status: 'success' as const,
-      settings,
-      message:
-        result.reencrypted > 0
-          ? `已使用当前主密钥完成 ${result.reencrypted} 条加密凭据的重加密（全部升级至 v2 + AAD）。`
-          : '全库加密凭据均已使用当前主密钥（v2 + AAD），无需重加密。',
     }
   })
 }
