@@ -14,7 +14,7 @@ import { getRequestLocaleContext } from '@/lib/i18n/server'
 import { buildReducedMotionInitScript } from '@/lib/motion-preference'
 import { getSiteUrl } from '@/lib/server/site-config'
 import { buildAccentInitScript, normalizeAccentTheme } from '@/lib/theme-accent'
-import { buildThemeStorageMigrationScript, THEME_STORAGE_KEY } from '@/lib/theme-storage'
+import { THEME_STORAGE_KEY } from '@/lib/theme-storage'
 import { getPublicAgentRuntimeStatus } from '@/modules/agent/server/runtime-status'
 import { SiteAgentDrawer } from '@/modules/agent/ui/site-agent-drawer'
 import { getSiteShell } from '@/modules/site/server/site'
@@ -108,7 +108,7 @@ export default async function RootLayout({
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `${buildThemeStorageMigrationScript()}${buildAccentInitScript(siteAccent)}${buildReducedMotionInitScript()}`,
+            __html: `${buildAccentInitScript(siteAccent)}${buildReducedMotionInitScript()}`,
           }}
         />
       </head>
