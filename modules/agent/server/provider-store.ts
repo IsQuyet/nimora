@@ -453,6 +453,36 @@ export async function importAgentModelsForProvider(
   return listModelConfigs(database)
 }
 
+export async function updateAgentModelAvailability(
+  database: AppDatabase,
+  input: { id: string; enabled: boolean; publicEnabled: boolean },
+): Promise<AgentModelConfig> {
+  const [existing] = await database
+    .select()
+    .from(agentModels)
+    .where(eq(agentModels.id, input.id))
+    .limit(1)
+  if (!existing) {
+    throw new UserFacingError('找不到指定的模型配置。')
+  }
+
+  const nextEnabled = existing.isDefault ? true : input.enabled
+  await database
+    .update(agentModels)
+    .set({
+      enabled: nextEnabled,
+      publicEnabled: nextEnabled ? input.publicEnabled : false,
+    })
+    .where(eq(agentModels.id, input.id))
+
+  const all = await listModelConfigs(database)
+  const updated = all.find(item => item.id === input.id)
+  if (!updated) {
+    throw new UserFacingError('更新模型状态失败。')
+  }
+  return updated
+}
+
 export async function setDefaultAgentModel(database: AppDatabase, id: string): Promise<boolean> {
   return database.transaction(async transaction => {
     const [target] = await transaction

@@ -170,4 +170,34 @@ describe('全仓架构一致性守门（Architecture Fitness Tests）', () => {
     vi.doUnmock('@/lib/server/database')
     vi.doUnmock('next/cache')
   })
+
+  it('Agent 工具与智能体前端 UI 禁止直接接触加密密钥原语、外部凭据模块或 system 顶层模块', () => {
+    const forbiddenPatterns = [
+      '@/lib/server/secret-box',
+      '@/modules/auth/server/secret',
+      '@/modules/media/server/storage-settings',
+      '@/modules/comments/server/webhook',
+      '@/modules/system/',
+      'decryptStoredSecret',
+      'encryptStoredSecret',
+    ]
+
+    const targetFiles = [
+      join(ROOT, 'modules/agent/server/tools.ts'),
+      ...walkFiles(join(ROOT, 'modules/agent/ui')).filter(isSourceFile),
+    ]
+
+    const offenders: Array<{ file: string; pattern: string }> = []
+    for (const file of targetFiles) {
+      if (!existsSync(file)) continue
+      const source = readFileSync(file, 'utf8')
+      for (const pattern of forbiddenPatterns) {
+        if (source.includes(pattern)) {
+          offenders.push({ file: toPosixRelative(file), pattern })
+        }
+      }
+    }
+
+    expect(offenders).toEqual([])
+  })
 })

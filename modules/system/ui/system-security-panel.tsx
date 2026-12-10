@@ -28,7 +28,7 @@ export function SystemSecurityPanel({ initial }: { initial: SystemSecurityData }
   const router = useRouter()
   const { t } = useI18n()
   const { notify: reportFeedback } = useActionFeedback()
-  const [users, setUsers] = useState<ManagedUserSummary[]>(initial.users)
+  const [users, setUsers] = useState<ManagedUserSummary[]>(initial.users ?? [])
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const [confirmRotateOpen, setConfirmRotateOpen] = useState(false)
   const [pendingBlockUser, setPendingBlockUser] = useState<ManagedUserSummary | null>(null)

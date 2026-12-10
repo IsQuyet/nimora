@@ -28,6 +28,7 @@ import {
   saveAgentModel,
   saveAgentProvider,
   setDefaultAgentModel,
+  updateAgentModelAvailability,
 } from '../provider-store'
 import {
   blockPublicIp,
@@ -163,6 +164,27 @@ export async function importAgentModelsAction(input: {
 export async function saveAgentModelAction(input: AgentModelInput): Promise<SaveAgentModelResult> {
   return runAgentMutation('[agent:settings] Failed to save AI model config:', async database => {
     const model = await saveAgentModel(database, input)
+    const settings = await getAgentSettingsData(database)
+    return { status: 'success' as const, model, settings }
+  })
+}
+
+const modelAvailabilitySchema = z.object({
+  id: z.string().uuid(),
+  enabled: z.boolean(),
+  publicEnabled: z.boolean(),
+}).strict()
+
+export async function updateAgentModelAvailabilityAction(input: {
+  id: string
+  enabled: boolean
+  publicEnabled: boolean
+}): Promise<SaveAgentModelResult> {
+  const t = getMessages(await getRequestLocale())
+  return runAgentMutation('[agent:settings] Failed to update AI model availability:', async database => {
+    const parsed = modelAvailabilitySchema.safeParse(input)
+    if (!parsed.success) throw new UserFacingError(t.common.operationFailed)
+    const model = await updateAgentModelAvailability(database, parsed.data)
     const settings = await getAgentSettingsData(database)
     return { status: 'success' as const, model, settings }
   })

@@ -1,0 +1,92 @@
+'use server'
+
+import { getMessages } from '@/lib/i18n'
+import { getRequestLocale } from '@/lib/i18n/server'
+import { withDatabase, type AppDatabase } from '@/lib/server/database'
+import { revalidateUserControlMutation } from '@/lib/server/revalidate'
+import { extractSafeErrorMessage } from '@/lib/server/user-facing-error'
+import { ipBlockInputSchema } from '@/modules/auth/model'
+import { withAdmin } from '@/modules/auth/server/admin'
+import { runAdminAction, type AdminActionError } from '@/modules/auth/server/admin-action'
+import { blockIp, unblockIp } from '@/modules/auth/server/ip-controls'
+import type { AccessControlPageData } from '../../model'
+import { getAccessControlData } from '../access'
+
+function withAdminAccessDatabase<T>(operation: (database: AppDatabase) => Promise<T> | T) {
+  return withAdmin(() => withDatabase(operation))
+}
+
+export type AccessControlActionResult =
+  | { status: 'success'; data: AccessControlPageData; message: string }
+  | AdminActionError
+
+export async function blockIpAction(input: {
+  ip: string
+  reason?: string
+}): Promise<AccessControlActionResult> {
+  const t = getMessages(await getRequestLocale())
+  return runAdminAction(
+    withAdminAccessDatabase,
+    {
+      unauthorizedMessage: t.comments.adminRequired,
+      errorLog: '[system:access] Failed to block IP:',
+      errorMessage: t.common.tryAgain,
+    },
+    async database => {
+      try {
+        const parsed = ipBlockInputSchema.safeParse(input)
+        if (!parsed.success) {
+          return { status: 'error' as const, message: '请输入合法的 IPv4 或 IPv6 地址。' }
+        }
+        await blockIp(database, parsed.data.ip, parsed.data.reason)
+        const data = await getAccessControlData(database)
+        revalidateUserControlMutation()
+        return {
+          status: 'success' as const,
+          data,
+          message: `已将 ${parsed.data.ip.trim()} 加入黑名单。`,
+        }
+      } catch (error) {
+        const safeMessage = extractSafeErrorMessage(error)
+        if (safeMessage) {
+          return { status: 'error' as const, message: safeMessage }
+        }
+        throw error
+      }
+    },
+  )
+}
+
+export async function unblockIpAction(ip: string): Promise<AccessControlActionResult> {
+  const t = getMessages(await getRequestLocale())
+  return runAdminAction(
+    withAdminAccessDatabase,
+    {
+      unauthorizedMessage: t.comments.adminRequired,
+      errorLog: '[system:access] Failed to unblock IP:',
+      errorMessage: t.common.tryAgain,
+    },
+    async database => {
+      try {
+        const trimmed = typeof ip === 'string' ? ip.trim() : ''
+        if (!trimmed) {
+          return { status: 'error' as const, message: t.common.operationFailed }
+        }
+        await unblockIp(database, trimmed)
+        const data = await getAccessControlData(database)
+        revalidateUserControlMutation()
+        return {
+          status: 'success' as const,
+          data,
+          message: `已将 ${trimmed} 移出黑名单。`,
+        }
+      } catch (error) {
+        const safeMessage = extractSafeErrorMessage(error)
+        if (safeMessage) {
+          return { status: 'error' as const, message: safeMessage }
+        }
+        throw error
+      }
+    },
+  )
+}

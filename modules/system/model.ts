@@ -1,4 +1,15 @@
-import type { AuthSecretSource, ManagedUserSummary } from '@/modules/auth/model'
+import type {
+  AgentModelConfig,
+  AgentProviderPublic,
+  AgentPublicIpUsageSummary,
+} from '@/modules/agent/model'
+import type {
+  AuthSecretSource,
+  BlockedIpSummary,
+  ManagedUserSummary,
+} from '@/modules/auth/model'
+import type { CommentWebhookSettingsView } from '@/modules/comments/model'
+import type { MediaStorageSettingsView } from '@/modules/media/model'
 
 export type SystemSecurityData = {
   deployMode: 'self-hosted' | 'serverless'
@@ -9,5 +20,15 @@ export type SystemSecurityData = {
   authConfigured: boolean
   authSecretSource: AuthSecretSource
   encryptionReady: boolean
+  providers?: AgentProviderPublic[]
+  models?: AgentModelConfig[]
+  storageSettings?: MediaStorageSettingsView
+  webhookSettings?: CommentWebhookSettingsView
+  users?: ManagedUserSummary[]
+}
+
+export type AccessControlPageData = {
   users: ManagedUserSummary[]
+  topPublicIps: AgentPublicIpUsageSummary[]
+  blockedIps: BlockedIpSummary[]
 }
