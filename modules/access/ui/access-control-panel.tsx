@@ -256,7 +256,7 @@ export function AccessControlPanel({ initial }: { initial: AccessControlPageData
         </div>
 
         <Card className="gap-4 text-sm">
-          <div className="flex flex-col gap-2 sm:flex-row">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-[12rem_minmax(0,1fr)_auto]">
             <Input
               aria-label={t.accessControl.ipColumn}
               placeholder={t.accessControl.ipBlacklistPlaceholder}
@@ -271,7 +271,6 @@ export function AccessControlPanel({ initial }: { initial: AccessControlPageData
             />
             <Button
               type="button"
-              size="sm"
               variant="outline"
               disabled={!blockIpInput.trim() || busyKey !== null}
               onClick={() => void handleBlockIp(blockIpInput, blockIpReasonInput)}

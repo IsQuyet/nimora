@@ -1228,6 +1228,11 @@ export const enMessages = {
     testBtn: 'Test webhook',
     clearBtn: 'Clear',
     saveBtn: 'Save notification settings',
+    configureBtn: 'Configure webhook',
+    dialogTitle: 'Configure comment webhook notification',
+    statusEnabled: (mask: string) => `Enabled · ${mask}`,
+    statusDisabled: (mask: string) => `Paused · ${mask}`,
+    statusUnconfigured: 'Not configured · No outbound requests sent',
     savedFeedback: 'Comment webhook settings saved.',
     clearedFeedback: 'Comment webhook configuration cleared.',
     clearConfirmTitle: 'Clear comment webhook configuration?',
@@ -1269,6 +1274,9 @@ export const enMessages = {
     infraHeading: 'Object storage & notifications',
     infraDesc:
       'Manage media/gallery storage backend credentials (S3 / Cloudflare R2) and encrypted new-comment webhooks.',
+    storageSectionHeading: 'Media storage',
+    storageSectionDesc:
+      'Manage the storage backend for post and gallery images (local disk or S3 / Cloudflare R2); credentials are encrypted at rest.',
     storageCardTitle: 'Media & gallery storage',
     configureStorageBtn: 'Configure storage',
     storageDialogTitle: 'Configure object storage',
@@ -2214,6 +2222,11 @@ export type Messages = {
     testBtn: string
     clearBtn: string
     saveBtn: string
+    configureBtn: string
+    dialogTitle: string
+    statusEnabled: (mask: string) => string
+    statusDisabled: (mask: string) => string
+    statusUnconfigured: string
     savedFeedback: string
     clearedFeedback: string
     clearConfirmTitle: string
@@ -2245,6 +2258,8 @@ export type Messages = {
     testingModelBtn: string
     infraHeading: string
     infraDesc: string
+    storageSectionHeading: string
+    storageSectionDesc: string
     storageCardTitle: string
     configureStorageBtn: string
     storageDialogTitle: string

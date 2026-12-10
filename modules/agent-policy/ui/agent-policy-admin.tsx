@@ -242,8 +242,8 @@ export function AgentPolicyAdmin({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div className="space-y-1.5">
+          <div className="grid grid-cols-12 gap-3 sm:gap-4">
+            <div className="col-span-6 space-y-1.5 sm:col-span-4">
               <Label htmlFor="quota-daily-requests">{t.agentSettings.dailyRequests}</Label>
               <Input
                 id="quota-daily-requests"
@@ -260,7 +260,24 @@ export function AgentPolicyAdmin({
               />
             </div>
 
-            <div className="space-y-1.5">
+            <div className="col-span-6 space-y-1.5 sm:col-span-4">
+              <Label htmlFor="quota-max-steps">{t.agentSettings.maxSteps}</Label>
+              <Input
+                id="quota-max-steps"
+                type="number"
+                min={1}
+                max={AGENT_MAX_STEPS_GUARD}
+                value={policyForm.maxStepsPerRun}
+                onChange={event =>
+                  setPolicyForm(current => ({
+                    ...current,
+                    maxStepsPerRun: Number(event.target.value) || 1,
+                  }))
+                }
+              />
+            </div>
+
+            <div className="col-span-12 space-y-1.5 sm:col-span-4">
               <Label htmlFor="quota-daily-tokens">{t.agentSettings.dailyTokens}</Label>
               <Input
                 id="quota-daily-tokens"
@@ -273,23 +290,6 @@ export function AgentPolicyAdmin({
                   setPolicyForm(current => ({
                     ...current,
                     dailyTokenLimit: Number(event.target.value) || 1000,
-                  }))
-                }
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="quota-max-steps">{t.agentSettings.maxSteps}</Label>
-              <Input
-                id="quota-max-steps"
-                type="number"
-                min={1}
-                max={AGENT_MAX_STEPS_GUARD}
-                value={policyForm.maxStepsPerRun}
-                onChange={event =>
-                  setPolicyForm(current => ({
-                    ...current,
-                    maxStepsPerRun: Number(event.target.value) || 1,
                   }))
                 }
               />

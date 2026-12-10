@@ -835,7 +835,7 @@ export function AdminLlmProviders({
                       )
                     }
                   >
-                    <SelectTrigger id="custom-provider-protocol">
+                    <SelectTrigger id="custom-provider-protocol" className="w-full">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -1040,7 +1040,7 @@ export function AdminLlmProviders({
           if (!open) setManualModelDialog(null)
         }}
       >
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{t.systemSecurity.manualAddModelTitle}</DialogTitle>
           </DialogHeader>
@@ -1057,7 +1057,7 @@ export function AdminLlmProviders({
                     )
                   }
                 >
-                  <SelectTrigger id="manual-model-provider">
+                  <SelectTrigger id="manual-model-provider" className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -1070,32 +1070,34 @@ export function AdminLlmProviders({
                 </Select>
               </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="manual-model-id">{t.agentSettings.modelIdLabel}</Label>
-                <Input
-                  id="manual-model-id"
-                  placeholder="gpt-5 / claude-sonnet-4-5 / gemini-2.5-pro"
-                  value={manualModelDialog.modelId}
-                  onChange={event =>
-                    setManualModelDialog(current =>
-                      current ? { ...current, modelId: event.target.value } : null,
-                    )
-                  }
-                />
-              </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="manual-model-id">{t.agentSettings.modelIdLabel}</Label>
+                  <Input
+                    id="manual-model-id"
+                    placeholder="gpt-5 / claude-sonnet-4-5 / gemini-2.5-pro"
+                    value={manualModelDialog.modelId}
+                    onChange={event =>
+                      setManualModelDialog(current =>
+                        current ? { ...current, modelId: event.target.value } : null,
+                      )
+                    }
+                  />
+                </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="manual-model-label">{t.agentSettings.displayLabel}</Label>
-                <Input
-                  id="manual-model-label"
-                  placeholder={t.agentSettings.optionalPlaceholder}
-                  value={manualModelDialog.label}
-                  onChange={event =>
-                    setManualModelDialog(current =>
-                      current ? { ...current, label: event.target.value } : null,
-                    )
-                  }
-                />
+                <div className="space-y-1.5">
+                  <Label htmlFor="manual-model-label">{t.agentSettings.displayLabel}</Label>
+                  <Input
+                    id="manual-model-label"
+                    placeholder={t.agentSettings.optionalPlaceholder}
+                    value={manualModelDialog.label}
+                    onChange={event =>
+                      setManualModelDialog(current =>
+                        current ? { ...current, label: event.target.value } : null,
+                      )
+                    }
+                  />
+                </div>
               </div>
 
               <div className="flex items-center gap-2">

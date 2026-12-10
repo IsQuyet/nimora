@@ -120,14 +120,17 @@ describe('后台 Settings → System 页面（组合根）', () => {
     await expect(AdminSettingsSystemPage()).rejects.toThrow('NEXT_REDIRECT:/login')
   })
 
-  it('集中组合系统底座、AI 供应商与单模型探活、对象存储弹窗与评论 Webhook', async () => {
+  it('按顺序组合系统底座、媒体存储弹窗、AI 供应商与单模型探活以及评论 Webhook 弹窗', async () => {
     render(await AdminSettingsSystemPage())
     expect(screen.getByRole('heading', { name: 'Runtime & storage status' })).toBeDefined()
     expect(screen.getByRole('heading', { name: 'Master Key & Encryption' })).toBeDefined()
     expect(screen.getByRole('button', { name: 'Rotate local master key' })).toBeDefined()
-    expect(screen.getByRole('heading', { name: 'AI providers & model registration' })).toBeDefined()
+    const storageHeading = screen.getByRole('heading', { name: 'Media storage' })
+    const aiHeading = screen.getByRole('heading', { name: 'AI providers & model registration' })
+    const webhookHeading = screen.getByRole('heading', { name: 'New Comment Webhook Notification (Optional)' })
+    expect(storageHeading.compareDocumentPosition(aiHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(aiHeading.compareDocumentPosition(webhookHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Official providers' })).toBeDefined()
-    expect(screen.getByRole('heading', { name: 'Object storage & notifications' })).toBeDefined()
 
     fireEvent.click(screen.getByRole('button', { name: 'Test' }))
     await waitFor(() => {
@@ -137,6 +140,10 @@ describe('后台 Settings → System 页面（组合根）', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Configure storage' }))
     expect(screen.getByRole('dialog')).toBeDefined()
     expect(screen.getByLabelText('Bucket')).toBeDefined()
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Configure webhook' }))
+    expect(screen.getByLabelText('Webhook URL (write-only)')).toBeDefined()
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
 
     fireEvent.click(screen.getByRole('button', { name: 'Add provider' }))

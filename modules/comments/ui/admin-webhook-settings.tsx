@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { BellIcon, Loader2Icon, SaveIcon, SendIcon, Trash2Icon } from 'lucide-react'
+import { BellIcon, Loader2Icon, SaveIcon, SendIcon, Settings2Icon, Trash2Icon } from 'lucide-react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -13,6 +13,13 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
@@ -29,6 +36,7 @@ export function CommentWebhookSettings({
 }) {
   const { t } = useI18n()
   const [settings, setSettings] = useState<CommentWebhookSettingsView>(initial)
+  const [dialogOpen, setDialogOpen] = useState(false)
   const [enabled, setEnabled] = useState(initial.enabled)
   const [webhookUrl, setWebhookUrl] = useState('')
   const [busy, setBusy] = useState<'save' | 'test' | 'clear' | null>(null)
@@ -39,7 +47,13 @@ export function CommentWebhookSettings({
     if (next) notify(next)
   }
 
-  useBeforeUnload(enabled !== settings.enabled || webhookUrl.trim().length > 0)
+  useBeforeUnload(dialogOpen && (enabled !== settings.enabled || webhookUrl.trim().length > 0))
+
+  function openDialog() {
+    setEnabled(settings.enabled)
+    setWebhookUrl('')
+    setDialogOpen(true)
+  }
 
   async function handleSave() {
     setBusy('save')
@@ -53,6 +67,7 @@ export function CommentWebhookSettings({
         setSettings(result.settings)
         setEnabled(result.settings.enabled)
         setWebhookUrl('')
+        setDialogOpen(false)
         setFeedback({
           status: 'success',
           message: t.commentWebhook.savedFeedback,
@@ -78,6 +93,7 @@ export function CommentWebhookSettings({
         setSettings(result.settings)
         setEnabled(false)
         setWebhookUrl('')
+        setDialogOpen(false)
         setFeedback({
           status: 'success',
           message: t.commentWebhook.clearedFeedback,
@@ -103,97 +119,127 @@ export function CommentWebhookSettings({
     }
   }
 
+  const statusSummary = !settings.hasWebhookUrl
+    ? t.commentWebhook.statusUnconfigured
+    : settings.enabled
+      ? t.commentWebhook.statusEnabled(settings.webhookUrlMask)
+      : t.commentWebhook.statusDisabled(settings.webhookUrlMask)
+
   return (
     <section
       aria-labelledby="comment-webhook-heading"
-      className="mt-10 space-y-4 border-t pt-8"
+      className="space-y-4 border-t pt-8"
     >
       <div className="space-y-1">
-        <h2 id="comment-webhook-heading" className="flex items-center gap-2 text-lg font-medium">
-          <BellIcon className="size-4 text-muted-foreground" aria-hidden="true" />
-          <span>{t.commentWebhook.heading}</span>
+        <h2 id="comment-webhook-heading" className="text-lg font-medium">
+          {t.commentWebhook.heading}
         </h2>
         <p className="text-sm text-muted-foreground">
           {t.commentWebhook.description}
         </p>
       </div>
 
-      <div className="space-y-4 rounded-2xl border p-5">
-        <div className="flex items-center gap-2.5">
-          <Switch
-            id="comment-webhook-enabled"
-            checked={enabled}
-            onCheckedChange={checked => {
-              setEnabled(checked)
-              setFeedback(null)
-            }}
-          />
-          <Label htmlFor="comment-webhook-enabled" className="cursor-pointer font-normal">
-            {t.commentWebhook.enableLabel}
-          </Label>
-        </div>
-
-        <div className="space-y-1.5">
-          <Label htmlFor="comment-webhook-url">
-            {t.commentWebhook.urlLabel}
-          </Label>
-          <Input
-            id="comment-webhook-url"
-            type="url"
-            placeholder={
-              settings.hasWebhookUrl
-                ? settings.webhookUrlMask
-                : 'https://hooks.example.com/services/...'
-            }
-            value={webhookUrl}
-            onChange={event => {
-              setWebhookUrl(event.target.value)
-              setFeedback(null)
-            }}
-          />
-          {settings.hasWebhookUrl && (
-            <p className="text-xs text-muted-foreground">
-              {t.commentWebhook.storedMaskHint(settings.webhookUrlMask)}
-            </p>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={busy !== null || (!webhookUrl.trim() && !settings.hasWebhookUrl)}
-              onClick={() => void handleTest()}
-            >
-              {busy === 'test' ? <Loader2Icon className="animate-spin" /> : <SendIcon />}
-              {t.commentWebhook.testBtn}
-            </Button>
-            {settings.hasWebhookUrl && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={busy !== null}
-                onClick={() => setConfirmClearOpen(true)}
-              >
-                <Trash2Icon />
-                {t.commentWebhook.clearBtn}
-              </Button>
-            )}
+      <Card className="gap-3 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="min-w-0 space-y-1">
+            <div className="flex items-center gap-2 font-medium">
+              <BellIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <span className="truncate">{t.commentWebhook.heading}</span>
+            </div>
+            <p className="truncate text-xs text-muted-foreground">{statusSummary}</p>
           </div>
-          <Button
-            type="button"
-            size="sm"
-            disabled={busy !== null || !settings.encryptionReady}
-            onClick={() => void handleSave()}
-          >
-            {busy === 'save' ? <Loader2Icon className="animate-spin" /> : <SaveIcon />}
-            {t.commentWebhook.saveBtn}
+
+          <Button type="button" size="sm" variant="outline" onClick={openDialog}>
+            <Settings2Icon />
+            {t.commentWebhook.configureBtn}
           </Button>
         </div>
-      </div>
+      </Card>
+
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{t.commentWebhook.dialogTitle}</DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-5 py-1 text-sm">
+            <div className="flex items-center justify-between gap-4">
+              <Label htmlFor="comment-webhook-enabled" className="cursor-pointer font-normal">
+                {t.commentWebhook.enableLabel}
+              </Label>
+              <Switch
+                id="comment-webhook-enabled"
+                checked={enabled}
+                onCheckedChange={checked => {
+                  setEnabled(checked)
+                  setFeedback(null)
+                }}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="comment-webhook-url">
+                {t.commentWebhook.urlLabel}
+              </Label>
+              <Input
+                id="comment-webhook-url"
+                type="url"
+                placeholder={
+                  settings.hasWebhookUrl
+                    ? settings.webhookUrlMask
+                    : 'https://hooks.example.com/services/...'
+                }
+                value={webhookUrl}
+                onChange={event => {
+                  setWebhookUrl(event.target.value)
+                  setFeedback(null)
+                }}
+              />
+              {settings.hasWebhookUrl && (
+                <p className="text-xs text-muted-foreground">
+                  {t.commentWebhook.storedMaskHint(settings.webhookUrlMask)}
+                </p>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={busy !== null || (!webhookUrl.trim() && !settings.hasWebhookUrl)}
+                  onClick={() => void handleTest()}
+                >
+                  {busy === 'test' ? <Loader2Icon className="animate-spin" /> : <SendIcon />}
+                  {t.commentWebhook.testBtn}
+                </Button>
+                {settings.hasWebhookUrl && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={busy !== null}
+                    onClick={() => setConfirmClearOpen(true)}
+                  >
+                    <Trash2Icon />
+                    {t.commentWebhook.clearBtn}
+                  </Button>
+                )}
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                disabled={busy !== null || !settings.encryptionReady}
+                onClick={() => void handleSave()}
+              >
+                {busy === 'save' ? <Loader2Icon className="animate-spin" /> : <SaveIcon />}
+                {t.commentWebhook.saveBtn}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <AlertDialog open={confirmClearOpen} onOpenChange={setConfirmClearOpen}>
         <AlertDialogContent>

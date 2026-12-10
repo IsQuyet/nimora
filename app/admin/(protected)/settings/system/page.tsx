@@ -41,23 +41,24 @@ export default async function AdminSettingsSystemPage() {
     <div className="space-y-8">
       <SystemSecurityPanel initial={security} />
 
+      <section aria-labelledby="system-storage-heading" className="space-y-4 border-t pt-8">
+        <div className="space-y-1">
+          <h2 id="system-storage-heading" className="text-lg font-medium">
+            {t.systemSecurity.storageSectionHeading}
+          </h2>
+          <p className="text-sm text-muted-foreground">{t.systemSecurity.storageSectionDesc}</p>
+        </div>
+
+        <AdminStorageSettings initial={storageSettings} />
+      </section>
+
       <AdminLlmProviders
         encryptionReady={security.encryptionReady}
         initialProviders={providers}
         initialModels={models}
       />
 
-      <section aria-labelledby="system-infra-heading" className="space-y-6 border-t pt-8">
-        <div className="space-y-1">
-          <h2 id="system-infra-heading" className="text-lg font-medium">
-            {t.systemSecurity.infraHeading}
-          </h2>
-          <p className="text-sm text-muted-foreground">{t.systemSecurity.infraDesc}</p>
-        </div>
-
-        <AdminStorageSettings initial={storageSettings} />
-        <CommentWebhookSettings initial={webhookSettings} />
-      </section>
+      <CommentWebhookSettings initial={webhookSettings} />
     </div>
   )
 }

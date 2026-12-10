@@ -177,8 +177,8 @@ export function StorageSettingsForm({
         </div>
 
         {mode === 's3' && (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className="space-y-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
+            <div className="space-y-2 sm:col-span-8">
               <Label htmlFor="storage-bucket">{t.mediaAdmin.storageBucketLabel}</Label>
               <Input
                 id="storage-bucket"
@@ -188,7 +188,7 @@ export function StorageSettingsForm({
               />
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-2 sm:col-span-4">
               <Label htmlFor="storage-region">{t.mediaAdmin.storageRegionLabel}</Label>
               <Input
                 id="storage-region"
@@ -198,7 +198,7 @@ export function StorageSettingsForm({
               />
             </div>
 
-            <div className="space-y-2 md:col-span-2">
+            <div className="space-y-2 sm:col-span-12">
               <Label htmlFor="storage-endpoint">{t.mediaAdmin.storageEndpointLabel}</Label>
               <Input
                 id="storage-endpoint"
@@ -208,7 +208,7 @@ export function StorageSettingsForm({
               />
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-2 sm:col-span-6">
               <Label htmlFor="storage-access-key">{t.mediaAdmin.storageAccessKeyLabel}</Label>
               <Input
                 id="storage-access-key"
@@ -218,7 +218,7 @@ export function StorageSettingsForm({
               />
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-2 sm:col-span-6">
               <Label htmlFor="storage-secret-key">{t.mediaAdmin.storageSecretKeyLabel}</Label>
               <Input
                 id="storage-secret-key"
@@ -230,7 +230,7 @@ export function StorageSettingsForm({
               />
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-2 sm:col-span-5">
               <Label htmlFor="storage-prefix">{t.mediaAdmin.storageKeyPrefixLabel}</Label>
               <Input
                 id="storage-prefix"
@@ -240,7 +240,7 @@ export function StorageSettingsForm({
               />
             </div>
 
-            <div className="flex items-end pb-2">
+            <div className="flex items-center sm:col-span-7 sm:items-end sm:pb-2">
               <div className="flex items-center gap-2">
                 <Checkbox
                   id="storage-force-path-style"

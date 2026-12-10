@@ -73,8 +73,13 @@ export function PreferencesSettingsAdmin({ initial }: { initial: SitePreferences
           <p className="text-sm text-muted-foreground">{t.siteSettings.preferencesDesc}</p>
         </div>
 
-        <div className="space-y-2">
-          <Label htmlFor="pref-default-locale">{t.siteSettings.defaultLocaleLabel}</Label>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1">
+            <Label htmlFor="pref-default-locale" className="font-medium">
+              {t.siteSettings.defaultLocaleLabel}
+            </Label>
+            <p className="text-sm text-muted-foreground">{t.siteSettings.defaultLocaleHint}</p>
+          </div>
           <Select
             value={preferences.defaultLocale}
             onValueChange={nextValue => {
@@ -85,7 +90,7 @@ export function PreferencesSettingsAdmin({ initial }: { initial: SitePreferences
               }))
             }}
           >
-            <SelectTrigger id="pref-default-locale" className="w-full sm:max-w-xs">
+            <SelectTrigger id="pref-default-locale" className="w-full shrink-0 sm:w-56">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -97,24 +102,23 @@ export function PreferencesSettingsAdmin({ initial }: { initial: SitePreferences
               ))}
             </SelectContent>
           </Select>
-          <p className="text-sm text-muted-foreground">{t.siteSettings.defaultLocaleHint}</p>
         </div>
 
-        <div className="flex items-start gap-3 border-t pt-5">
-          <Switch
-            id="pref-editor-diff-gutter"
-            checked={preferences.editorDiffGutter}
-            onCheckedChange={checked =>
-              setPreferences(current => ({ ...current, editorDiffGutter: checked }))
-            }
-            className="mt-0.5"
-          />
+        <div className="flex items-start justify-between gap-4 border-t pt-5">
           <div className="space-y-1">
             <Label htmlFor="pref-editor-diff-gutter" className="cursor-pointer font-medium">
               {t.siteSettings.editorDiffGutterLabel}
             </Label>
             <p className="text-sm text-muted-foreground">{t.siteSettings.editorDiffGutterHint}</p>
           </div>
+          <Switch
+            id="pref-editor-diff-gutter"
+            checked={preferences.editorDiffGutter}
+            onCheckedChange={checked =>
+              setPreferences(current => ({ ...current, editorDiffGutter: checked }))
+            }
+            className="mt-0.5 shrink-0"
+          />
         </div>
 
         <div className="space-y-3 border-t pt-5">
