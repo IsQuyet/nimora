@@ -10,13 +10,16 @@ import {
   hasEncryptionSecret,
 } from '@/modules/auth/server/secret'
 import type { CommentWebhookSettingsInput, CommentWebhookSettingsView } from '../model'
-import { commentNotificationSettings } from './schema'
+import {
+  COMMENT_WEBHOOK_SECRET_AAD,
+  COMMENT_WEBHOOK_SECRET_CONTEXT,
+  commentNotificationSettings,
+} from './schema'
 
 const COMMENT_WEBHOOK_KEY = 'default'
-export const COMMENT_WEBHOOK_SECRET_CONTEXT = 'comments:webhook:v1'
-export const COMMENT_WEBHOOK_SECRET_AAD = 'comments:webhook:default'
 const WEBHOOK_TIMEOUT_MS = 5_000
 
+export { COMMENT_WEBHOOK_SECRET_AAD, COMMENT_WEBHOOK_SECRET_CONTEXT }
 export type { CommentWebhookSettingsInput, CommentWebhookSettingsView }
 
 export type PendingCommentNotificationPayload = {

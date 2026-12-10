@@ -1,19 +1,29 @@
 import { randomBytes } from 'node:crypto'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { getAuthSecretPath } from '@/lib/server/data-paths'
 import { resolvePlatformEnvironment } from '@/lib/server/platform'
 import { UserFacingError } from '@/lib/server/user-facing-error'
 import {
-  computeSecretKeyId,
   decryptSecret,
   encryptSecret,
-  inspectSecretCiphertext,
   maskSecret,
-  type SecretCiphertextInspection,
 } from '@/lib/server/secret-box'
+import type { AuthSecretSource } from '../model'
 
-export { maskSecret, type SecretCiphertextInspection }
+export { maskSecret, type AuthSecretSource }
+
+export function generateAuthSecretValue(): string {
+  return randomBytes(32).toString('base64url')
+}
+
+export function getAuthSecretSource(): AuthSecretSource {
+  if (process.env.AUTH_SECRET?.trim()) return 'env'
+  if (resolvePlatformEnvironment().hasPersistentDisk && existsSync(getAuthSecretPath())) {
+    return 'file'
+  }
+  return 'unset'
+}
 
 export function getAuthSecret() {
   const configured = process.env.AUTH_SECRET?.trim()
@@ -37,13 +47,53 @@ export function initializeAuthSecret() {
 
   const filename = getAuthSecretPath()
   mkdirSync(dirname(filename), { recursive: true, mode: 0o700 })
-  const secret = randomBytes(32).toString('base64url')
+  const secret = generateAuthSecretValue()
 
   try {
     // 独占创建，不覆盖已有文件，避免两个启动进程互相更换密钥。
     writeFileSync(filename, `${secret}\n`, { flag: 'wx', mode: 0o600, flush: true })
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'EEXIST' || !getAuthSecret()) throw error
+  }
+}
+
+export type StagedAuthSecretRotation = {
+  oldSecret: string
+  nextSecret: string
+  stagedPath: string
+  commit: () => void
+  discard: () => void
+}
+
+/**
+ * 为自托管文件托管模式准备原子密钥轮换：先写入同目录临时文件，待数据库事务提交后再 `rename` 替换。
+ */
+export function stageRotatedAuthSecretFile(
+  nextSecret: string = generateAuthSecretValue(),
+): StagedAuthSecretRotation {
+  if (!resolvePlatformEnvironment().hasPersistentDisk || process.env.AUTH_SECRET?.trim()) {
+    throw new UserFacingError('当前环境使用环境变量托管 AUTH_SECRET，请通过环境变量更新后重启或重新部署。')
+  }
+  const oldSecret = getAuthSecret()
+  if (!oldSecret) {
+    throw new UserFacingError('本地主密钥尚未初始化，无法执行轮换。')
+  }
+
+  const filename = getAuthSecretPath()
+  mkdirSync(dirname(filename), { recursive: true, mode: 0o700 })
+  const stagedPath = `${filename}.next-${randomBytes(6).toString('hex')}`
+  writeFileSync(stagedPath, `${nextSecret}\n`, { flag: 'wx', mode: 0o600, flush: true })
+
+  return {
+    oldSecret,
+    nextSecret,
+    stagedPath,
+    commit: () => {
+      renameSync(stagedPath, filename)
+    },
+    discard: () => {
+      rmSync(stagedPath, { force: true })
+    },
   }
 }
 
@@ -74,18 +124,7 @@ export function encryptStoredSecret(
   return encryptSecret(plaintext, masterSecret, context, options)
 }
 
-export function getPrimaryAuthKeyId(masterSecret: string | null = getAuthSecret()): string | null {
-  return masterSecret ? computeSecretKeyId(masterSecret) : null
-}
-
-export function inspectStoredSecretStatus(
-  ciphertext: string,
-  masterSecret: string | null = getAuthSecret(),
-): SecretCiphertextInspection {
-  return inspectSecretCiphertext(ciphertext, masterSecret)
-}
-
-/** 解密数据库里保存的第三方凭据（支持 v1 历史密文、v2 AAD 绑定及 AUTH_SECRET_PREVIOUS 密钥轮换回退）。 */
+/** 解密数据库里保存的第三方凭据（支持 v2 AAD 绑定及 AUTH_SECRET_PREVIOUS 密钥轮换回退）。 */
 export function decryptStoredSecret(
   ciphertext: string,
   context: string,

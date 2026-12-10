@@ -3,7 +3,12 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getAuthSecret, initializeAuthSecret } from './secret'
+import {
+  getAuthSecret,
+  getAuthSecretSource,
+  initializeAuthSecret,
+  stageRotatedAuthSecretFile,
+} from './secret'
 import { getAuthSecretPath } from '@/lib/server/data-paths'
 
 let directory: string
@@ -54,7 +59,29 @@ describe('会话密钥的初始化与持久保存', () => {
 
   it('优先使用 AUTH_SECRET 环境变量而不读取或创建本地密钥文件', () => {
     vi.stubEnv('AUTH_SECRET', '  env-secret-value-for-serverless  ')
+    expect(getAuthSecretSource()).toBe('env')
     expect(getAuthSecret()).toBe('env-secret-value-for-serverless')
     expect(existsSync(getAuthSecretPath())).toBe(false)
+    expect(() => stageRotatedAuthSecretFile()).toThrow('环境变量托管')
+  })
+
+  it('文件模式下支持原子预备与提交轮换本地密钥，取消时不影响原密钥', () => {
+    expect(getAuthSecretSource()).toBe('unset')
+    initializeAuthSecret()
+    expect(getAuthSecretSource()).toBe('file')
+    const initial = getAuthSecret()!
+
+    const aborted = stageRotatedAuthSecretFile()
+    expect(aborted.oldSecret).toBe(initial)
+    expect(aborted.nextSecret).not.toBe(initial)
+    expect(existsSync(aborted.stagedPath)).toBe(true)
+    aborted.discard()
+    expect(existsSync(aborted.stagedPath)).toBe(false)
+    expect(getAuthSecret()).toBe(initial)
+
+    const committed = stageRotatedAuthSecretFile()
+    committed.commit()
+    expect(existsSync(committed.stagedPath)).toBe(false)
+    expect(getAuthSecret()).toBe(committed.nextSecret)
   })
 })

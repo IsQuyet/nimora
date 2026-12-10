@@ -17,7 +17,17 @@ import { getAuthSecret } from './secret'
 
 const SESSION_MAX_AGE = 24 * 60 * 60
 let auth: ReturnType<typeof createAuthInstance> | undefined
+let authSecret: string | undefined
 let pendingAuth: Promise<ReturnType<typeof createAuthInstance> | null> | undefined
+let pendingAuthSecret: string | undefined
+
+/** 本地密钥热轮换后清除缓存的 Better Auth 单例，使后续请求立即切换至新主密钥。 */
+export function resetAuthInstance() {
+  auth = undefined
+  authSecret = undefined
+  pendingAuth = undefined
+  pendingAuthSecret = undefined
+}
 
 async function resolveUserFlags(database: AppDatabase, userId: string, adminId: string) {
   const [[adminAccount], [control]] = await Promise.all([
@@ -138,17 +148,31 @@ export function getAuthOptions(): BetterAuthOptions | null {
 
 export async function getAuth() {
   const options = buildBetterAuthOptions()
-  if (!options) return null
-  if (auth) return auth
+  if (!options) {
+    resetAuthInstance()
+    return null
+  }
+  const nextSecret = typeof options.secret === 'string' ? options.secret : undefined
+  if (auth && authSecret === nextSecret) return auth
 
-  if (!pendingAuth) {
+  if (auth && authSecret !== nextSecret) {
+    auth = undefined
+    authSecret = undefined
+  }
+  if (!pendingAuth || pendingAuthSecret !== nextSecret) {
+    pendingAuthSecret = nextSecret
     pendingAuth = getSharedDatabase()
       .then(database => {
-        auth = createAuthInstance(database, options)
-        return auth
+        const instance = createAuthInstance(database, options)
+        auth = instance
+        authSecret = nextSecret
+        return instance
       })
       .finally(() => {
-        pendingAuth = undefined
+        if (pendingAuthSecret === nextSecret) {
+          pendingAuth = undefined
+          pendingAuthSecret = undefined
+        }
       })
   }
   return pendingAuth

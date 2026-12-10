@@ -10,7 +10,7 @@ import { PGlite } from '@electric-sql/pglite'
 import { PGLiteSocketServer } from '@electric-sql/pglite-socket'
 import { eq, sql, type SQL } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getAuthSecret, initializeAuthSecret } from './secret'
+import { getAuthSecret, initializeAuthSecret, stageRotatedAuthSecretFile } from './secret'
 import { getAuthSecretPath } from '@/lib/server/data-paths'
 import { closeDatabaseConnections, initializeDatabase, openDatabase, type AppDatabase, type ManagedDatabase } from '@/lib/server/database'
 import { session as sessions } from './schema'
@@ -503,5 +503,17 @@ describe('管理员认证与数据库会话', () => {
     })
     expect(response.ok).toBe(false)
     expect(await queryRows(database, sql`SELECT * FROM "user"`)).toEqual([])
+  })
+
+  it('同进程轮换本地密钥文件后自动重建认证实例并使旧会话失效', async () => {
+    await finishSignIn(await beginSignIn())
+    expect(await app.getAdminSession()).not.toBeNull()
+
+    const staged = stageRotatedAuthSecretFile()
+    staged.commit()
+    app.resetAuthInstance()
+
+    expect(getAuthSecret()).toBe(staged.nextSecret)
+    expect(await app.getAdminSession()).toBeNull()
   })
 })

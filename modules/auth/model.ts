@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 export const USER_CONTROL_STATUSES = ['active', 'blocked'] as const
 export type UserControlStatus = (typeof USER_CONTROL_STATUSES)[number]
+export type AuthSecretSource = 'env' | 'file' | 'unset'
 
 export const userControlInputSchema = z.object({
   userId: z.string().trim().min(1),
