@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MarkdownHeading } from '../headings'
-import { TableOfContents, TableOfContentsDrawer } from './toc'
+import { TableOfContents } from './toc'
 
 const headings: MarkdownHeading[] = [
   { id: 'intro', text: 'Introduction', depth: 2 },
@@ -31,7 +31,7 @@ describe('TableOfContents', () => {
   })
 
   it('无标题时不渲染目录', () => {
-    const { container } = render(<TableOfContents headings={[]} variant="sidebar" />)
+    const { container } = render(<TableOfContents headings={[]} />)
     expect(container.firstChild).toBeNull()
   })
 
@@ -51,7 +51,7 @@ describe('TableOfContents', () => {
       }))
     }
 
-    render(<TableOfContents headings={headings} variant="sidebar" />)
+    render(<TableOfContents headings={headings} />)
     const nav = screen.getByRole('navigation', { name: 'On this page' })
     const links = within(nav).getAllByRole('link')
     expect(links.map(link => [link.textContent, link.getAttribute('href')])).toEqual([
@@ -72,20 +72,6 @@ describe('TableOfContents', () => {
     expect(links[1].getAttribute('aria-current')).toBe('location')
   })
 
-  it('窄屏折叠目录默认收起，展开并选中章节后自动收起', () => {
-    render(<TableOfContents headings={headings} variant="inline" />)
-    const details = document.querySelector('details')!
-    expect(details.open).toBe(false)
-
-    fireEvent.click(screen.getByText('On this page'))
-    expect(details.open).toBe(true)
-
-    const summaryLink = screen.getByRole('link', { name: 'Summary' })
-    fireEvent.click(summaryLink)
-    expect(details.open).toBe(false)
-    expect(summaryLink.getAttribute('aria-current')).toBe('location')
-  })
-
   it('忽略隐藏（0x0）的标题节点以免源码模式误判当前章节', () => {
     for (const heading of headings) {
       vi.spyOn(document.getElementById(heading.id)!, 'getBoundingClientRect').mockImplementation(() => ({
@@ -101,30 +87,11 @@ describe('TableOfContents', () => {
       }))
     }
 
-    render(<TableOfContents headings={headings} variant="sidebar" />)
+    render(<TableOfContents headings={headings} />)
     const nav = screen.getByRole('navigation', { name: 'On this page' })
     const links = within(nav).getAllByRole('link')
     // 所有隐藏节点都被跳过后，目录回退到首个章节而不是误落到最后一个
     expect(links[0].getAttribute('aria-current')).toBe('location')
     expect(links[2].getAttribute('aria-current')).toBeNull()
-  })
-
-  it('右侧目录抽屉点击章节后自动收起并滚动定位', () => {
-    const scrollSpy = vi.fn()
-    document.getElementById('summary')!.scrollIntoView = scrollSpy
-    const onOpenChange = vi.fn()
-
-    render(
-      <TableOfContentsDrawer
-        headings={headings}
-        open={true}
-        onOpenChange={onOpenChange}
-      />,
-    )
-
-    const summaryLink = screen.getByRole('link', { name: 'Summary' })
-    fireEvent.click(summaryLink)
-    expect(onOpenChange).toHaveBeenCalledWith(false)
-    expect(scrollSpy).toHaveBeenCalledTimes(1)
   })
 })

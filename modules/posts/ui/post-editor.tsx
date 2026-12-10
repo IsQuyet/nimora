@@ -510,7 +510,7 @@ export function PostEditor({
               />
             ) : headings.length > 0 ? (
               <div className="hidden md:block md:min-h-0 md:overflow-y-auto md:pb-6">
-                <TableOfContents headings={headings} variant="sidebar" />
+                <TableOfContents headings={headings} />
               </div>
             ) : null
           }
@@ -723,12 +723,6 @@ export function PostEditor({
                 )
               )}
             </header>
-
-            {isAdminPreview && headings.length > 0 && (
-              <div className="mb-6 md:hidden">
-                <TableOfContents headings={headings} variant="inline" />
-              </div>
-            )}
 
             <div
               ref={bodyContainerRef}

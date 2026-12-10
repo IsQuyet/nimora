@@ -1,20 +1,12 @@
 'use client'
 
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ChevronDownIcon } from 'lucide-react'
-import {
-  Sheet,
-  SheetContent,
-  SheetTitle,
-  SheetTrigger,
-} from '@/components/ui/sheet'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { useI18n } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import type { MarkdownHeading } from '../headings'
 
 type TableOfContentsProps = {
   headings: MarkdownHeading[]
-  variant: 'sidebar' | 'inline'
 }
 
 // 目标标题使用 scroll-margin-top: var(--anchor-top)（5rem）。触发线略低于它，确保点击跳转后立即高亮。
@@ -151,37 +143,12 @@ export function useActiveHeadingId(
   return [headings.length === 0 ? null : activeId, setActiveId]
 }
 
-/** 文章目录：宽屏停靠在阅读辅栏随滚动高亮当前章节，窄屏折叠在正文上方。 */
-export function TableOfContents({ headings, variant }: TableOfContentsProps) {
+/** 桌面端右侧文章目录：停靠在阅读辅栏随滚动高亮当前章节；移动端统一由 StickyPostHeader 吸顶栏按需展开。 */
+export function TableOfContents({ headings }: TableOfContentsProps) {
   const { t } = useI18n()
   const [activeId, setActiveId] = useActiveHeadingId(headings)
-  const detailsRef = useRef<HTMLDetailsElement>(null)
 
   if (headings.length === 0) return null
-
-  if (variant === 'inline') {
-    return (
-      <details
-        ref={detailsRef}
-        className="group rounded-lg border border-border px-4 py-3"
-      >
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-medium text-foreground outline-offset-4 outline-ring focus-visible:outline-2 [&::-webkit-details-marker]:hidden">
-          <span>{t.blog.tableOfContents}</span>
-          <ChevronDownIcon className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
-        </summary>
-        <nav aria-label={t.blog.tableOfContents} className="mt-3">
-          <HeadingList
-            headings={headings}
-            activeId={activeId}
-            onSelect={id => {
-              setActiveId(id)
-              if (detailsRef.current) detailsRef.current.open = false
-            }}
-          />
-        </nav>
-      </details>
-    )
-  }
 
   return (
     <nav aria-label={t.blog.tableOfContents}>
@@ -192,62 +159,5 @@ export function TableOfContents({ headings, variant }: TableOfContentsProps) {
         onSelect={id => setActiveId(id)}
       />
     </nav>
-  )
-}
-
-type TableOfContentsDrawerProps = {
-  headings: MarkdownHeading[]
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  trigger?: ReactNode
-}
-
-/**
- * 移动端右侧文章目录抽屉：由 Dock 或吸顶章节栏按需打开，选中章节后自动收起并滚动定位。
- */
-export function TableOfContentsDrawer({
-  headings,
-  open,
-  onOpenChange,
-  trigger,
-}: TableOfContentsDrawerProps) {
-  const { t } = useI18n()
-  const [activeId, setActiveId] = useActiveHeadingId(headings)
-
-  if (headings.length === 0) return null
-
-  return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      {trigger && <SheetTrigger asChild>{trigger}</SheetTrigger>}
-      <SheetContent
-        side="right"
-        aria-describedby={undefined}
-        className="w-[min(86vw,22rem)] gap-0 p-0"
-      >
-        <div className="border-b border-border px-4 py-3.5 pr-12">
-          <SheetTitle className="text-sm font-medium">
-            {t.blog.tableOfContents}
-          </SheetTitle>
-        </div>
-        <nav
-          aria-label={t.blog.tableOfContents}
-          className="flex-1 overflow-y-auto px-4 py-4"
-        >
-          <HeadingList
-            headings={headings}
-            activeId={activeId}
-            onSelect={id => {
-              setActiveId(id)
-              onOpenChange(false)
-              window.requestAnimationFrame(() => {
-                document
-                  .getElementById(id)
-                  ?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
-              })
-            }}
-          />
-        </nav>
-      </SheetContent>
-    </Sheet>
   )
 }
