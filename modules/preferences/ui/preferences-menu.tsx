@@ -79,11 +79,12 @@ export function PreferencesMenu({
         aria-label={t.nav.preferences}
         className="gap-4 overflow-y-auto px-5 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
       >
-        <div aria-hidden="true" className="mx-auto h-1 w-9 shrink-0 rounded-full bg-muted" />
-        <SheetTitle className="flex items-center gap-2 border-b border-border/60 px-0 pb-3 text-base font-medium">
-          <SettingsIcon className="size-4 text-muted-foreground" aria-hidden="true" />
-          <span>{t.nav.preferences}</span>
-        </SheetTitle>
+        <div className="border-b border-border/60 pb-3 pr-10">
+          <SheetTitle className="flex h-9 items-center gap-2 px-0 text-base font-medium">
+            <SettingsIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+            <span>{t.nav.preferences}</span>
+          </SheetTitle>
+        </div>
         <SheetDescription className="sr-only">{t.nav.preferences}</SheetDescription>
         {open && <PreferencesPanel defaultAccent={defaultAccent} />}
       </SheetContent>
