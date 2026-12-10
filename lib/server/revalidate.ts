@@ -40,7 +40,7 @@ export function revalidatePostMutation(options: {
     safeRevalidatePath(routes.blog)
     safeRevalidatePath(routes.post(options.postId))
     safeRevalidatePath(routes.search)
-    safeRevalidatePath(routes.admin.settingsHomepage)
+    safeRevalidatePath(routes.admin.settingsSite)
     safeRevalidatePath(routes.admin.comments)
     safeRevalidatePath(routes.sitemap)
   }
@@ -57,7 +57,7 @@ export function revalidateGalleryMutation(id?: string) {
   safeRevalidatePath(routes.search)
   safeRevalidatePath(routes.admin.home)
   safeRevalidatePath(routes.admin.media)
-  safeRevalidatePath(routes.admin.settingsHomepage)
+  safeRevalidatePath(routes.admin.settingsSite)
   safeRevalidatePath(routes.sitemap)
 }
 
@@ -69,7 +69,7 @@ export function revalidateMediaMutation() {
 export function revalidateStorageSettingsMutation() {
   safeRevalidatePath(routes.admin.home)
   safeRevalidatePath(routes.admin.media)
-  safeRevalidatePath(routes.admin.settingsStorage)
+  safeRevalidatePath(routes.admin.settingsSystem)
 }
 
 export function revalidateCommentMutation(postId: string) {
@@ -79,12 +79,12 @@ export function revalidateCommentMutation(postId: string) {
 }
 
 export function revalidateCommentWebhookMutation() {
-  safeRevalidatePath(routes.admin.settingsSite)
+  safeRevalidatePath(routes.admin.settingsSystem)
   safeRevalidatePath(routes.admin.comments)
 }
 
 export function revalidateUserControlMutation() {
-  safeRevalidatePath(routes.admin.settingsSystem)
+  safeRevalidatePath(routes.admin.settingsAccess)
   safeRevalidatePath(routes.admin.comments)
 }
 
@@ -96,7 +96,7 @@ export function revalidateSystemSecurityMutation() {
 export function revalidateHomeConfigMutation() {
   safeRevalidatePath(routes.home)
   safeRevalidatePath(routes.admin.home)
-  safeRevalidatePath(routes.admin.settingsHomepage)
+  safeRevalidatePath(routes.admin.settingsSite)
 }
 
 export function revalidateSiteConfigMutation() {

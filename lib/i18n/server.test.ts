@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { closeDatabaseConnections, openDatabase } from '@/lib/server/database'
-import { siteSettings } from '@/modules/site/server/schema'
+import { sitePreferences } from '@/modules/site/server/schema'
 import { startSharedTestDatabase, type SharedTestDatabase } from '@/test/pglite-db'
 import { getRequestLocale, getRequestLocaleContext } from './server'
 
@@ -46,13 +46,15 @@ afterAll(async () => {
 })
 
 describe('服务端请求语言解析（与站点默认语言同步）', () => {
-  it('无参调用 getRequestLocale 时会自动读取数据库中的 site.defaultLocale，避免与 layout 语言撕裂', async () => {
+  it('无参调用 getRequestLocale 时会自动读取数据库中的 site_preferences.defaultLocale，避免与 layout 语言撕裂', async () => {
     const db = await openDatabase(filename)
     try {
-      await db.insert(siteSettings).values({
-        key: 'site',
-        schemaVersion: 1,
-        value: { defaultLocale: 'zh' },
+      await db.insert(sitePreferences).values({
+        key: 'default',
+        defaultLocale: 'zh',
+        editorDiffGutter: true,
+        accentMode: 'neutral',
+        accentHue: null,
         updatedAt: '2026-12-01T00:00:00.000Z',
       })
     } finally {
@@ -69,10 +71,12 @@ describe('服务端请求语言解析（与站点默认语言同步）', () => {
   it('显式语言 cookie 优先于站点默认语言设置', async () => {
     const db = await openDatabase(filename)
     try {
-      await db.insert(siteSettings).values({
-        key: 'site',
-        schemaVersion: 1,
-        value: { defaultLocale: 'zh' },
+      await db.insert(sitePreferences).values({
+        key: 'default',
+        defaultLocale: 'zh',
+        editorDiffGutter: true,
+        accentMode: 'neutral',
+        accentHue: null,
         updatedAt: '2026-12-01T00:00:00.000Z',
       })
     } finally {

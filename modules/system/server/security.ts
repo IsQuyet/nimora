@@ -7,7 +7,6 @@ import { listModelConfigs, listProviders } from '@/modules/agent/server/provider
 import { withAdmin } from '@/modules/auth/server/admin'
 import { getAuthOptions, resetAuthInstance } from '@/modules/auth/server/auth'
 import { getAuthSecretSource, hasEncryptionSecret } from '@/modules/auth/server/secret'
-import { createUserControlStore } from '@/modules/auth/server/users'
 import { getCommentWebhookSettingsView } from '@/modules/comments/server/webhook'
 import { hasConfiguredMediaStorage } from '@/modules/media/server/storage'
 import { getMediaStorageSettingsView } from '@/modules/media/server/storage-settings'
@@ -23,7 +22,6 @@ export async function getSystemSecurityData(database: AppDatabase): Promise<Syst
   const models = await listModelConfigs(database)
   const storageSettings = await getMediaStorageSettingsView(database)
   const webhookSettings = await getCommentWebhookSettingsView(database)
-  const users = await createUserControlStore(database).listUsers()
 
   return {
     deployMode: platform.deployMode,
@@ -38,7 +36,6 @@ export async function getSystemSecurityData(database: AppDatabase): Promise<Syst
     models,
     storageSettings,
     webhookSettings,
-    users,
   }
 }
 

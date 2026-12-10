@@ -1,0 +1,15 @@
+import type { Metadata } from 'next'
+import { getMessages } from '@/lib/i18n'
+import { getRequestLocale } from '@/lib/i18n/server'
+import { getAdminAccessControlPageData } from '@/modules/system/server/access'
+import { AccessControlPanel } from '@/modules/system/ui/access-control-panel'
+
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getRequestLocale()
+  return { title: getMessages(locale).siteSettings.accessPageTitle }
+}
+
+export default async function AdminSettingsAccessPage() {
+  const initial = await getAdminAccessControlPageData()
+  return <AccessControlPanel initial={initial} />
+}

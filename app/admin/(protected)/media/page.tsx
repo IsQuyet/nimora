@@ -37,7 +37,7 @@ export default async function AdminMediaPage() {
             <AlertDescription className="text-muted-foreground">
               <p>
                 {t.mediaAdmin.storageMissingPrefix}{' '}
-                <Link href={routes.admin.settingsStorage} className="font-medium text-foreground underline underline-offset-4">
+                <Link href={routes.admin.settingsSystem} className="font-medium text-foreground underline underline-offset-4">
                   {t.mediaAdmin.storageMissingLink}
                 </Link>{' '}
                 {t.mediaAdmin.storageMissingSuffix}

@@ -34,7 +34,7 @@ describe('lib/server/revalidate 领域缓存失效映射', () => {
     vi.mocked(revalidatePath).mockClear()
     revalidatePostMutation({ postId: 'p-1', published: true })
     expect(vi.mocked(revalidatePath).mock.calls).toContainEqual(['/search'])
-    expect(vi.mocked(revalidatePath).mock.calls).toContainEqual(['/admin/settings/homepage'])
+    expect(vi.mocked(revalidatePath).mock.calls).toContainEqual(['/admin/settings/site'])
     expect(vi.mocked(revalidatePath).mock.calls).toContainEqual(['/admin/comments'])
     expect(vi.mocked(revalidatePath).mock.calls).toContainEqual(['/sitemap.xml'])
   })
@@ -50,7 +50,7 @@ describe('lib/server/revalidate 领域缓存失效映射', () => {
     vi.mocked(revalidatePath).mockClear()
     revalidateUserControlMutation()
     expect(vi.mocked(revalidatePath).mock.calls).toEqual([
-      ['/admin/settings/system'],
+      ['/admin/settings/access'],
       ['/admin/comments'],
     ])
 

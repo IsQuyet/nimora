@@ -44,9 +44,6 @@ export function nextCopyEntryId(
 export type SiteInfo = {
   name: string
   description: string
-  defaultLocale?: LocalePreference
-  editorDiffGutter?: boolean
-  accent?: AccentTheme
 }
 
 export type SitePreferences = {
@@ -145,9 +142,6 @@ const entryIdSchema = z
 export const siteInfoSchema = z.object({
   name: z.string().trim().min(1, { error: 'Enter a site name.' }).max(120),
   description: z.string().trim().max(320).default(''),
-  defaultLocale: z.enum(SITE_LOCALE_PREFERENCES).optional(),
-  editorDiffGutter: z.boolean().optional(),
-  accent: accentThemeSchema.optional(),
 }).strict()
 
 export const socialLinkSchema = z.object({

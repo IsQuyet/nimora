@@ -14,7 +14,11 @@ const draft = {
 
 beforeEach(() => {
   mocks.getAdminDraftWithPublished.mockReset().mockResolvedValue({ draft, published: null, mermaidSvgs: {} })
-  mocks.getSiteShell.mockReset().mockResolvedValue({ site: { name: 'Nimora', description: '' }, profileName: 'Nimora' })
+  mocks.getSiteShell.mockReset().mockResolvedValue({
+    site: { name: 'Nimora', description: '' },
+    profileName: 'Nimora',
+    preferences: { defaultLocale: 'auto', editorDiffGutter: true, accent: { mode: 'neutral' } },
+  })
   mocks.editor.mockReset().mockReturnValue(null)
 })
 

@@ -5,7 +5,7 @@ import { SystemSecurityPanel } from './system-security-panel'
 const replaceMock = vi.hoisted(() => vi.fn())
 const refreshMock = vi.hoisted(() => vi.fn())
 const rotateLocalAuthSecretAction = vi.hoisted(() => vi.fn())
-const setUserControlStatusAction = vi.hoisted(() => vi.fn())
+const testSystemModelAction = vi.hoisted(() => vi.fn())
 
 vi.mock('next/navigation', async importOriginal => ({
   ...(await importOriginal<typeof import('next/navigation')>()),
@@ -16,8 +16,14 @@ vi.mock('../server/actions/security', () => ({
   rotateLocalAuthSecretAction,
 }))
 
-vi.mock('@/modules/auth/server/actions/users', () => ({
-  setUserControlStatusAction,
+vi.mock('../server/actions/providers', () => ({
+  saveSystemProviderAction: vi.fn(),
+  deleteSystemProviderAction: vi.fn(),
+  fetchSystemProviderModelsAction: vi.fn(),
+  importSystemModelsAction: vi.fn(),
+  saveSystemModelAction: vi.fn(),
+  deleteSystemModelAction: vi.fn(),
+  testSystemModelAction,
 }))
 
 beforeEach(() => {
@@ -28,23 +34,13 @@ beforeEach(() => {
     reencrypted: 2,
     message: 'Rotated local master key and re-encrypted 2 stored credentials. Please sign in again.',
   })
-  setUserControlStatusAction.mockReset().mockResolvedValue({
-    status: 'success',
-    user: {
-      id: 'user-2',
-      name: 'Alice',
-      image: null,
-      githubAccountId: '456789',
-      isAdmin: false,
-      status: 'blocked',
-      note: '',
-      createdAt: '2026-01-01T00:00:00.000Z',
-      updatedAt: '2026-01-02T00:00:00.000Z',
-    },
+  testSystemModelAction.mockReset().mockResolvedValue({
+    ok: true,
+    message: 'Connection OK (42ms).',
   })
 })
 
-describe('系统安全与账号权限面板（SystemSecurityPanel）', () => {
+describe('系统与凭据综合面板（SystemSecurityPanel）', () => {
   it('自托管文件模式下展示本地轮换按钮，确认后执行热轮换并跳转登录页', async () => {
     render(
       <SystemSecurityPanel
@@ -57,7 +53,6 @@ describe('系统安全与账号权限面板（SystemSecurityPanel）', () => {
           authConfigured: true,
           authSecretSource: 'file',
           encryptionReady: true,
-          users: [],
         }}
       />,
     )
@@ -73,7 +68,7 @@ describe('系统安全与账号权限面板（SystemSecurityPanel）', () => {
     })
   })
 
-  it('环境变量模式下隐藏本地轮换按钮，并支持限制普通已登录账号', async () => {
+  it('支持单模型独立连通性测试与弹窗式对象存储配置', async () => {
     render(
       <SystemSecurityPanel
         initial={{
@@ -85,30 +80,52 @@ describe('系统安全与账号权限面板（SystemSecurityPanel）', () => {
           authConfigured: true,
           authSecretSource: 'env',
           encryptionReady: true,
-          users: [
+          providers: [
             {
-              id: 'user-1',
-              name: 'Owner',
-              image: null,
-              githubAccountId: '123456',
-              isAdmin: true,
-              status: 'active',
-              note: '',
-              createdAt: '2026-01-01T00:00:00.000Z',
-              updatedAt: '2026-01-01T00:00:00.000Z',
-            },
-            {
-              id: 'user-2',
-              name: 'Alice',
-              image: null,
-              githubAccountId: '456789',
-              isAdmin: false,
-              status: 'active',
-              note: '',
+              id: 'prov-1',
+              name: 'OpenAI',
+              protocol: 'openai-responses',
+              baseUrl: '',
+              hasApiKey: true,
+              apiKeyMask: 'sk-•••',
+              enabled: true,
+              statelessStore: false,
               createdAt: '2026-01-01T00:00:00.000Z',
               updatedAt: '2026-01-01T00:00:00.000Z',
             },
           ],
+          models: [
+            {
+              id: 'mod-1',
+              providerId: 'prov-1',
+              providerName: 'OpenAI',
+              protocol: 'openai-responses',
+              modelId: 'gpt-5',
+              label: 'GPT-5',
+              isReasoning: false,
+              isDefault: true,
+              enabled: true,
+              publicEnabled: false,
+              sortOrder: 0,
+              createdAt: '2026-01-01T00:00:00.000Z',
+            },
+          ],
+          storageSettings: {
+            deployMode: 'serverless',
+            hasPersistentDisk: false,
+            encryptionReady: true,
+            mode: 's3',
+            activeMode: 's3',
+            bucket: 'nimora-media',
+            region: 'auto',
+            endpoint: 'https://r2.example.com',
+            accessKeyId: 'AKIA...',
+            hasSecretAccessKey: true,
+            secretAccessKeyMask: '••••',
+            keyPrefix: 'media',
+            forcePathStyle: false,
+            updatedAt: null,
+          },
         }}
       />,
     )
@@ -116,16 +133,13 @@ describe('系统安全与账号权限面板（SystemSecurityPanel）', () => {
     expect(screen.getByText('Environment variable (AUTH_SECRET)')).toBeDefined()
     expect(screen.queryByRole('button', { name: 'Rotate local master key' })).toBeNull()
 
-    const blockButtons = screen.getAllByRole('button', { name: 'Block' })
-    expect(blockButtons).toHaveLength(1)
-    fireEvent.click(blockButtons[0])
-    fireEvent.click(screen.getByRole('button', { name: 'Block' }))
-
+    fireEvent.click(screen.getByRole('button', { name: 'Test' }))
     await waitFor(() => {
-      expect(setUserControlStatusAction).toHaveBeenCalledWith({
-        userId: 'user-2',
-        status: 'blocked',
-      })
+      expect(testSystemModelAction).toHaveBeenCalledWith('mod-1')
     })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Configure storage' }))
+    expect(screen.getByRole('dialog')).toBeDefined()
+    expect(screen.getByLabelText('Bucket')).toBeDefined()
   })
 })

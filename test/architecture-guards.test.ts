@@ -124,21 +124,21 @@ describe('全仓架构一致性守门（Architecture Fitness Tests）', () => {
       revalidatePath: vi.fn(),
     }))
 
-    const { deleteAgentProviderAction, saveAgentProviderAction } = await import(
-      '@/modules/agent/server/actions/settings'
+    const { deleteSystemProviderAction, saveSystemProviderAction } = await import(
+      '@/modules/system/server/actions/providers'
     )
     const { saveMediaStorageSettingsAction } = await import(
       '@/modules/media/server/actions/storage'
     )
 
-    const badUuidResult = await deleteAgentProviderAction('not-a-valid-uuid')
+    const badUuidResult = await deleteSystemProviderAction('not-a-valid-uuid')
     expect(badUuidResult.status).toBe('error')
     if (badUuidResult.status === 'error') {
       expect(badUuidResult.message).not.toContain('syntax for type uuid')
       expect(badUuidResult.message.trim().startsWith('[')).toBe(false)
     }
 
-    const badProviderResult = await saveAgentProviderAction({
+    const badProviderResult = await saveSystemProviderAction({
       name: '',
       protocol: 'openai-chat',
       baseUrl: '',

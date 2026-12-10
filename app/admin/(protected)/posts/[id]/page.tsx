@@ -18,7 +18,7 @@ type EditDraftPageProps = {
 
 export default async function EditDraftPage({ params }: EditDraftPageProps) {
   const { id } = await params
-  const [bundle, { site }] = await Promise.all([getAdminDraftWithPublished(id), getSiteShell()])
+  const [bundle, { preferences }] = await Promise.all([getAdminDraftWithPublished(id), getSiteShell()])
   if (!bundle) notFound()
 
   return (
@@ -30,7 +30,7 @@ export default async function EditDraftPage({ params }: EditDraftPageProps) {
           initial={bundle.draft}
           publishedContent={bundle.published}
           initialMermaidSvgs={bundle.mermaidSvgs}
-          showDiffGutter={site.editorDiffGutter !== false}
+          showDiffGutter={preferences.editorDiffGutter !== false}
         />
       </main>
     </Canvas>

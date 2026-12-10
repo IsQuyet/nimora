@@ -1,0 +1,1199 @@
+'use client'
+
+import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import {
+  CheckSquareIcon,
+  ExternalLinkIcon,
+  FlaskConicalIcon,
+  Loader2Icon,
+  PencilIcon,
+  PlusIcon,
+  RefreshCwIcon,
+  SaveIcon,
+  Trash2Icon,
+} from 'lucide-react'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Switch } from '@/components/ui/switch'
+import { useActionFeedback, type FeedbackNotice } from '@/hooks/useActionFeedback'
+import { useI18n } from '@/lib/i18n'
+import {
+  AGENT_PROTOCOLS,
+  type AgentModelConfig,
+  type AgentProtocol,
+  type AgentProviderPublic,
+} from '@/modules/agent/model'
+import {
+  deleteSystemModelAction,
+  deleteSystemProviderAction,
+  fetchSystemProviderModelsAction,
+  importSystemModelsAction,
+  saveSystemModelAction,
+  saveSystemProviderAction,
+  testSystemModelAction,
+} from '../server/actions/providers'
+
+const OFFICIAL_SLOTS = [
+  {
+    key: 'openai',
+    name: 'OpenAI',
+    protocol: 'openai-responses',
+    keyPlaceholder: 'sk-...',
+    consoleUrl: 'https://platform.openai.com/api-keys',
+  },
+  {
+    key: 'anthropic',
+    name: 'Anthropic',
+    protocol: 'anthropic',
+    keyPlaceholder: 'sk-ant-...',
+    consoleUrl: 'https://console.anthropic.com/settings/keys',
+  },
+  {
+    key: 'google',
+    name: 'Google',
+    protocol: 'google',
+    keyPlaceholder: 'AIza...',
+    consoleUrl: 'https://aistudio.google.com/apikey',
+  },
+] as const
+
+type OfficialSlotKey = (typeof OFFICIAL_SLOTS)[number]['key']
+
+const PROTOCOL_LABELS: Record<AgentProtocol, string> = {
+  'openai-chat': 'OpenAI Chat Completions',
+  'openai-responses': 'OpenAI Responses',
+  anthropic: 'Anthropic Messages',
+  google: 'Google Generative AI',
+}
+
+const PROTOCOL_KEY_PLACEHOLDERS: Record<AgentProtocol, string> = {
+  'openai-chat': 'sk-...',
+  'openai-responses': 'sk-...',
+  anthropic: 'sk-ant-...',
+  google: 'AIza...',
+}
+
+const PROTOCOL_URL_PLACEHOLDERS: Record<AgentProtocol, string> = {
+  'openai-chat': 'https://.../v1',
+  'openai-responses': 'https://.../v1',
+  anthropic: 'https://.../v1',
+  google: 'https://.../v1beta',
+}
+
+type OfficialDraft = {
+  apiKey: string
+  enabled: boolean
+}
+
+type CustomProviderDraft = {
+  id?: string
+  name: string
+  protocol: AgentProtocol
+  baseUrl: string
+  apiKey: string
+  enabled: boolean
+}
+
+type FetchDialogState = {
+  providerId: string
+  providerName: string
+  models: string[]
+  selected: string[]
+}
+
+function buildOfficialDrafts(providers: AgentProviderPublic[]): Record<OfficialSlotKey, OfficialDraft> {
+  const result = {} as Record<OfficialSlotKey, OfficialDraft>
+  for (const slot of OFFICIAL_SLOTS) {
+    const existing = providers.find(
+      provider => provider.name.toLowerCase() === slot.name.toLowerCase() && !provider.baseUrl,
+    )
+    result[slot.key] = {
+      apiKey: '',
+      enabled: existing ? existing.enabled : true,
+    }
+  }
+  return result
+}
+
+export function SystemAiProviders({
+  encryptionReady,
+  initialProviders,
+  initialModels,
+}: {
+  encryptionReady: boolean
+  initialProviders: AgentProviderPublic[]
+  initialModels: AgentModelConfig[]
+}) {
+  const router = useRouter()
+  const { t } = useI18n()
+  const { notify: reportFeedback } = useActionFeedback()
+  const [providers, setProviders] = useState<AgentProviderPublic[]>(initialProviders)
+  const [models, setModels] = useState<AgentModelConfig[]>(initialModels)
+  const [officialDrafts, setOfficialDrafts] = useState<Record<OfficialSlotKey, OfficialDraft>>(() =>
+    buildOfficialDrafts(initialProviders),
+  )
+  const [busyKey, setBusyKey] = useState<string | null>(null)
+  const [customDialogDraft, setCustomDialogDraft] = useState<CustomProviderDraft | null>(null)
+  const [fetchDialog, setFetchDialog] = useState<FetchDialogState | null>(null)
+  const [manualModelDialog, setManualModelDialog] = useState<{
+    providerId: string
+    modelId: string
+    label: string
+    isReasoning: boolean
+  } | null>(null)
+  const [pendingDeleteProvider, setPendingDeleteProvider] = useState<AgentProviderPublic | null>(null)
+  const [pendingDeleteModel, setPendingDeleteModel] = useState<AgentModelConfig | null>(null)
+
+  function setFeedback(next: FeedbackNotice | null) {
+    if (next) reportFeedback(next)
+  }
+
+  function applyProviderState(nextProviders: AgentProviderPublic[], nextModels: AgentModelConfig[]) {
+    setProviders(nextProviders)
+    setModels(nextModels)
+    setOfficialDrafts(buildOfficialDrafts(nextProviders))
+  }
+
+  function findOfficialProvider(slot: (typeof OFFICIAL_SLOTS)[number]) {
+    return providers.find(
+      provider => provider.name.toLowerCase() === slot.name.toLowerCase() && !provider.baseUrl,
+    )
+  }
+
+  const officialIds = new Set(
+    OFFICIAL_SLOTS.map(slot => findOfficialProvider(slot)?.id).filter(
+      (id): id is string => Boolean(id),
+    ),
+  )
+  const customProviders = providers.filter(provider => !officialIds.has(provider.id))
+
+  async function saveOfficialProvider(
+    slot: (typeof OFFICIAL_SLOTS)[number],
+  ): Promise<AgentProviderPublic | null> {
+    const existing = findOfficialProvider(slot)
+    const draft = officialDrafts[slot.key]
+    const trimmedKey = draft.apiKey.trim()
+    const result = await saveSystemProviderAction({
+      id: existing?.id,
+      name: slot.name,
+      protocol: slot.protocol,
+      baseUrl: '',
+      apiKey: trimmedKey || undefined,
+      enabled: draft.enabled,
+      statelessStore: false,
+    })
+    if (result.status === 'error') {
+      setFeedback({ status: 'error', message: result.message, signInRequired: result.signInRequired })
+      return null
+    }
+    applyProviderState(result.providers, result.models)
+    return result.provider
+  }
+
+  async function handleSaveOfficial(slot: (typeof OFFICIAL_SLOTS)[number]) {
+    setBusyKey(`official-save-${slot.key}`)
+    setFeedback(null)
+    try {
+      const saved = await saveOfficialProvider(slot)
+      if (!saved) return
+      setFeedback({ status: 'success', message: t.agentSettings.savedNamedFeedback(slot.name) })
+      router.refresh()
+    } catch {
+      setFeedback({ status: 'error', message: t.agentSettings.unexpectedActionError })
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  async function handleFetchOfficial(slot: (typeof OFFICIAL_SLOTS)[number]) {
+    setBusyKey(`official-fetch-${slot.key}`)
+    setFeedback(null)
+    try {
+      let existing = findOfficialProvider(slot)
+      if (!existing || officialDrafts[slot.key].apiKey.trim()) {
+        const saved = await saveOfficialProvider(slot)
+        if (!saved) return
+        existing = saved
+      }
+      const discovery = await fetchSystemProviderModelsAction({
+        providerId: existing.id,
+        protocol: slot.protocol,
+        baseUrl: '',
+      })
+      if (!discovery.ok) {
+        setFeedback({
+          status: 'error',
+          message: discovery.message,
+          signInRequired: discovery.signInRequired,
+        })
+        return
+      }
+      setFetchDialog({
+        providerId: existing.id,
+        providerName: slot.name,
+        models: discovery.models,
+        selected: discovery.models.slice(0, 6),
+      })
+      setFeedback({ status: 'success', message: discovery.message })
+    } catch {
+      setFeedback({ status: 'error', message: t.agentSettings.unexpectedActionError })
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  function openNewCustomDialog() {
+    setCustomDialogDraft({
+      name: '',
+      protocol: 'openai-chat',
+      baseUrl: '',
+      apiKey: '',
+      enabled: true,
+    })
+  }
+
+  function openEditCustomDialog(provider: AgentProviderPublic) {
+    setCustomDialogDraft({
+      id: provider.id,
+      name: provider.name,
+      protocol: provider.protocol,
+      baseUrl: provider.baseUrl,
+      apiKey: '',
+      enabled: provider.enabled,
+    })
+  }
+
+  async function saveCustomProvider(): Promise<AgentProviderPublic | null> {
+    if (!customDialogDraft) return null
+    const result = await saveSystemProviderAction({
+      id: customDialogDraft.id,
+      name: customDialogDraft.name,
+      protocol: customDialogDraft.protocol,
+      baseUrl: customDialogDraft.baseUrl,
+      apiKey: customDialogDraft.apiKey.trim() || undefined,
+      enabled: customDialogDraft.enabled,
+      statelessStore: false,
+    })
+    if (result.status === 'error') {
+      setFeedback({ status: 'error', message: result.message, signInRequired: result.signInRequired })
+      return null
+    }
+    applyProviderState(result.providers, result.models)
+    return result.provider
+  }
+
+  async function handleSaveCustomProvider() {
+    if (!customDialogDraft) return
+    setBusyKey('custom-save')
+    setFeedback(null)
+    try {
+      const saved = await saveCustomProvider()
+      if (!saved) return
+      setCustomDialogDraft(null)
+      setFeedback({ status: 'success', message: t.agentSettings.providerSaved })
+      router.refresh()
+    } catch {
+      setFeedback({ status: 'error', message: t.agentSettings.unexpectedActionError })
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  async function handleFetchCustomProvider() {
+    if (!customDialogDraft) return
+    setBusyKey('custom-fetch')
+    setFeedback(null)
+    try {
+      const saved = await saveCustomProvider()
+      if (!saved) return
+      const discovery = await fetchSystemProviderModelsAction({
+        providerId: saved.id,
+        protocol: saved.protocol,
+        baseUrl: saved.baseUrl,
+      })
+      if (!discovery.ok) {
+        setFeedback({
+          status: 'error',
+          message: discovery.message,
+          signInRequired: discovery.signInRequired,
+        })
+        return
+      }
+      setCustomDialogDraft(null)
+      setFetchDialog({
+        providerId: saved.id,
+        providerName: saved.name,
+        models: discovery.models,
+        selected: discovery.models.slice(0, 6),
+      })
+      setFeedback({ status: 'success', message: discovery.message })
+    } catch {
+      setFeedback({ status: 'error', message: t.agentSettings.unexpectedActionError })
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  async function handleImportModels() {
+    if (!fetchDialog || fetchDialog.selected.length === 0) return
+    setBusyKey('import-models')
+    setFeedback(null)
+    try {
+      const result = await importSystemModelsAction({
+        providerId: fetchDialog.providerId,
+        modelIds: fetchDialog.selected,
+      })
+      if (result.status === 'error') {
+        setFeedback({ status: 'error', message: result.message, signInRequired: result.signInRequired })
+        return
+      }
+      applyProviderState(result.providers, result.models)
+      setFetchDialog(null)
+      setFeedback({ status: 'success', message: result.message ?? t.agentSettings.modelsImported })
+      router.refresh()
+    } catch {
+      setFeedback({ status: 'error', message: t.agentSettings.unexpectedActionError })
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  async function handleDeleteProvider(provider: AgentProviderPublic) {
+    setPendingDeleteProvider(null)
+    setBusyKey(`delete-provider-${provider.id}`)
+    setFeedback(null)
+    try {
+      const result = await deleteSystemProviderAction(provider.id)
+      if (result.status === 'error') {
+        setFeedback({ status: 'error', message: result.message, signInRequired: result.signInRequired })
+        return
+      }
+      applyProviderState(result.providers, result.models)
+      setFeedback({ status: 'success', message: result.message ?? t.agentSettings.providerDeleted })
+      router.refresh()
+    } catch {
+      setFeedback({ status: 'error', message: t.agentSettings.unexpectedActionError })
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  async function handleSaveManualModel() {
+    if (!manualModelDialog || !manualModelDialog.providerId || !manualModelDialog.modelId.trim()) return
+    const targetId = manualModelDialog.modelId.trim()
+    setBusyKey('add-manual-model')
+    setFeedback(null)
+    try {
+      const result = await saveSystemModelAction({
+        providerId: manualModelDialog.providerId,
+        modelId: targetId,
+        label: manualModelDialog.label.trim() || targetId,
+        isReasoning: manualModelDialog.isReasoning,
+        isDefault: models.length === 0,
+        enabled: true,
+        publicEnabled: false,
+        sortOrder: models.length,
+      })
+      if (result.status === 'error') {
+        setFeedback({ status: 'error', message: result.message, signInRequired: result.signInRequired })
+        return
+      }
+      applyProviderState(result.providers, result.models)
+      setManualModelDialog(null)
+      setFeedback({ status: 'success', message: t.agentSettings.addedModelFeedback(targetId) })
+      router.refresh()
+    } catch {
+      setFeedback({ status: 'error', message: t.agentSettings.unexpectedActionError })
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  async function handleToggleReasoning(model: AgentModelConfig, isReasoning: boolean) {
+    setBusyKey(`reasoning-${model.id}`)
+    setFeedback(null)
+    try {
+      const result = await saveSystemModelAction({
+        id: model.id,
+        providerId: model.providerId,
+        modelId: model.modelId,
+        label: model.label,
+        isReasoning,
+        isDefault: model.isDefault,
+        enabled: model.enabled,
+        publicEnabled: model.publicEnabled,
+        sortOrder: model.sortOrder,
+      })
+      if (result.status === 'error') {
+        setFeedback({ status: 'error', message: result.message, signInRequired: result.signInRequired })
+        return
+      }
+      applyProviderState(result.providers, result.models)
+      setFeedback({ status: 'success', message: t.agentSettings.savedNamedFeedback(model.label || model.modelId) })
+      router.refresh()
+    } catch {
+      setFeedback({ status: 'error', message: t.agentSettings.unexpectedActionError })
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  async function handleTestModel(model: AgentModelConfig) {
+    setBusyKey(`test-model-${model.id}`)
+    setFeedback(null)
+    try {
+      const result = await testSystemModelAction(model.id)
+      setFeedback({
+        status: result.ok ? 'success' : 'error',
+        message: result.message,
+        signInRequired: result.signInRequired,
+      })
+    } catch {
+      setFeedback({ status: 'error', message: t.agentSettings.unexpectedActionError })
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  async function handleDeleteModel(model: AgentModelConfig) {
+    setPendingDeleteModel(null)
+    setBusyKey(`delete-model-${model.id}`)
+    setFeedback(null)
+    try {
+      const result = await deleteSystemModelAction(model.id)
+      if (result.status === 'error') {
+        setFeedback({ status: 'error', message: result.message, signInRequired: result.signInRequired })
+        return
+      }
+      applyProviderState(result.providers, result.models)
+      setFeedback({ status: 'success', message: result.message ?? t.agentSettings.modelRemoved })
+      router.refresh()
+    } catch {
+      setFeedback({ status: 'error', message: t.agentSettings.unexpectedActionError })
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  return (
+    <section aria-labelledby="system-ai-providers-heading" className="space-y-6 border-t pt-8">
+      <div className="space-y-1">
+        <h2 id="system-ai-providers-heading" className="text-lg font-medium">
+          {t.systemSecurity.aiProvidersHeading}
+        </h2>
+        <p className="text-sm text-muted-foreground">{t.systemSecurity.aiProvidersDesc}</p>
+      </div>
+
+      {!encryptionReady && (
+        <Alert variant="destructive">
+          <AlertDescription>{t.agentSettings.encryptionMissing}</AlertDescription>
+        </Alert>
+      )}
+
+      <div className="space-y-3">
+        <h3 className="text-sm font-medium">{t.agentSettings.officialProviders}</h3>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          {OFFICIAL_SLOTS.map(slot => {
+            const existing = findOfficialProvider(slot)
+            const draft = officialDrafts[slot.key]
+            const busy =
+              busyKey === `official-save-${slot.key}` || busyKey === `official-fetch-${slot.key}`
+
+            return (
+              <Card key={slot.key} className="gap-4 text-sm">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium">{slot.name}</span>
+                      {existing?.hasApiKey && (
+                        <Badge variant="secondary" className="font-normal">
+                          {t.agentSettings.configuredBadge}
+                        </Badge>
+                      )}
+                      {existing && !existing.enabled && (
+                        <Badge variant="outline" className="font-normal text-muted-foreground">
+                          {t.agentSettings.disabledBadge}
+                        </Badge>
+                      )}
+                    </div>
+                    <a
+                      href={slot.consoleUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label={`Get ${slot.name} API key`}
+                      className="inline-flex items-center gap-1 text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
+                    >
+                      <span>{t.agentSettings.apiKeysLink}</span>
+                      <ExternalLinkIcon className="size-3" />
+                    </a>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <Switch
+                      id={`official-enabled-${slot.key}`}
+                      checked={draft.enabled}
+                      disabled={busy || busyKey !== null}
+                      onCheckedChange={checked =>
+                        setOfficialDrafts(current => ({
+                          ...current,
+                          [slot.key]: { ...current[slot.key], enabled: checked },
+                        }))
+                      }
+                    />
+                    <Label
+                      htmlFor={`official-enabled-${slot.key}`}
+                      className="cursor-pointer text-xs font-normal"
+                    >
+                      {t.agentSettings.enabledLabel}
+                    </Label>
+                  </div>
+                </div>
+
+                <Input
+                  type="password"
+                  autoComplete="new-password"
+                  aria-label={`${slot.name} API key`}
+                  placeholder={existing?.hasApiKey ? existing.apiKeyMask : slot.keyPlaceholder}
+                  value={draft.apiKey}
+                  onChange={event =>
+                    setOfficialDrafts(current => ({
+                      ...current,
+                      [slot.key]: { ...current[slot.key], apiKey: event.target.value },
+                    }))
+                  }
+                />
+
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={busy || busyKey !== null || !encryptionReady}
+                    onClick={() => void handleFetchOfficial(slot)}
+                  >
+                    {busyKey === `official-fetch-${slot.key}` ? (
+                      <Loader2Icon className="animate-spin" />
+                    ) : (
+                      <RefreshCwIcon />
+                    )}
+                    {t.agentSettings.fetchModels}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={busy || busyKey !== null || !encryptionReady}
+                    onClick={() => void handleSaveOfficial(slot)}
+                  >
+                    {busyKey === `official-save-${slot.key}` ? (
+                      <Loader2Icon className="animate-spin" />
+                    ) : (
+                      <SaveIcon />
+                    )}
+                    {t.agentSettings.saveProviderBtn}
+                  </Button>
+                </div>
+              </Card>
+            )
+          })}
+        </div>
+      </div>
+
+      <div className="space-y-3">
+        <div className="flex items-center justify-between gap-4">
+          <h3 className="text-sm font-medium">{t.agentSettings.thirdPartyProviders}</h3>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={!encryptionReady}
+            onClick={openNewCustomDialog}
+          >
+            <PlusIcon />
+            {t.agentSettings.addProvider}
+          </Button>
+        </div>
+
+        {customProviders.length > 0 && (
+          <ul className="divide-y rounded-2xl border">
+            {customProviders.map(provider => (
+              <li
+                key={provider.id}
+                className="flex flex-wrap items-center justify-between gap-4 px-5 py-3.5 text-sm"
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium">{provider.name}</span>
+                    <Badge variant="outline" className="font-normal">
+                      {PROTOCOL_LABELS[provider.protocol]}
+                    </Badge>
+                    {!provider.enabled && (
+                      <Badge variant="outline" className="font-normal text-muted-foreground">
+                        {t.agentSettings.disabledBadge}
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {provider.baseUrl || t.agentSettings.defaultEndpoint}
+                    {provider.hasApiKey ? ` · ${provider.apiKeyMask}` : ''}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-1">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={busyKey !== null}
+                    onClick={() => openEditCustomDialog(provider)}
+                  >
+                    <PencilIcon />
+                    {t.systemSecurity.editProviderBtn}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-label={t.agentSettings.deleteProviderTitle(provider.name)}
+                    disabled={busyKey !== null}
+                    onClick={() => setPendingDeleteProvider(provider)}
+                  >
+                    <Trash2Icon />
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div className="space-y-3">
+        <div className="flex items-center justify-between gap-4">
+          <h3 className="text-sm font-medium">{t.agentSettings.models}</h3>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={providers.length === 0 || busyKey !== null}
+            onClick={() =>
+              setManualModelDialog({
+                providerId: providers[0]?.id ?? '',
+                modelId: '',
+                label: '',
+                isReasoning: false,
+              })
+            }
+          >
+            <PlusIcon />
+            {t.systemSecurity.manualAddModelBtn}
+          </Button>
+        </div>
+
+        {models.length === 0 ? (
+          <Card className="text-sm text-muted-foreground">{t.agentSettings.noModelsYet}</Card>
+        ) : (
+          <ul className="divide-y rounded-2xl border">
+            {models.map(model => (
+              <li
+                key={model.id}
+                className="flex flex-wrap items-center justify-between gap-4 px-5 py-3.5 text-sm"
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium">{model.label || model.modelId}</span>
+                    <code className="text-xs text-muted-foreground">{model.modelId}</code>
+                    {model.isDefault && (
+                      <Badge variant="secondary" className="font-normal">
+                        {t.agentSettings.defaultBadge}
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {model.providerName} · {PROTOCOL_LABELS[model.protocol]}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex items-center gap-2">
+                    <Checkbox
+                      id={`sys-model-reasoning-${model.id}`}
+                      checked={model.isReasoning}
+                      disabled={busyKey !== null}
+                      onCheckedChange={checked =>
+                        void handleToggleReasoning(model, checked === true)
+                      }
+                    />
+                    <Label
+                      htmlFor={`sys-model-reasoning-${model.id}`}
+                      className="cursor-pointer font-normal"
+                    >
+                      {t.agentSettings.reasoningLabel}
+                    </Label>
+                  </div>
+
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={busyKey !== null}
+                    onClick={() => void handleTestModel(model)}
+                  >
+                    {busyKey === `test-model-${model.id}` ? (
+                      <Loader2Icon className="animate-spin" />
+                    ) : (
+                      <FlaskConicalIcon />
+                    )}
+                    {busyKey === `test-model-${model.id}`
+                      ? t.systemSecurity.testingModelBtn
+                      : t.systemSecurity.testModelBtn}
+                  </Button>
+
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    disabled={busyKey !== null}
+                    onClick={() => setPendingDeleteModel(model)}
+                  >
+                    <Trash2Icon />
+                    {t.agentSettings.removeBtn}
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {/* 第三方供应商创建/编辑弹窗（不含无状态开关，默认 false） */}
+      <Dialog
+        open={customDialogDraft !== null}
+        onOpenChange={open => {
+          if (!open) setCustomDialogDraft(null)
+        }}
+      >
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>
+              {customDialogDraft?.id
+                ? t.agentSettings.editProviderTitle(customDialogDraft.name || '')
+                : t.agentSettings.addThirdPartyProvider}
+            </DialogTitle>
+          </DialogHeader>
+
+          {customDialogDraft && (
+            <div className="space-y-4 py-1 text-sm">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="custom-provider-name">{t.agentSettings.providerName}</Label>
+                  <Input
+                    id="custom-provider-name"
+                    placeholder="DeepSeek / SiliconFlow / OpenRouter"
+                    value={customDialogDraft.name}
+                    onChange={event =>
+                      setCustomDialogDraft(current =>
+                        current ? { ...current, name: event.target.value } : null,
+                      )
+                    }
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="custom-provider-protocol">{t.agentSettings.protocol}</Label>
+                  <Select
+                    value={customDialogDraft.protocol}
+                    onValueChange={value =>
+                      setCustomDialogDraft(current =>
+                        current ? { ...current, protocol: value as AgentProtocol } : null,
+                      )
+                    }
+                  >
+                    <SelectTrigger id="custom-provider-protocol">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {AGENT_PROTOCOLS.map(protocol => (
+                        <SelectItem key={protocol} value={protocol}>
+                          {PROTOCOL_LABELS[protocol]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label htmlFor="custom-provider-base-url">{t.agentSettings.baseUrl}</Label>
+                  <Input
+                    id="custom-provider-base-url"
+                    placeholder={PROTOCOL_URL_PLACEHOLDERS[customDialogDraft.protocol]}
+                    value={customDialogDraft.baseUrl}
+                    onChange={event =>
+                      setCustomDialogDraft(current =>
+                        current ? { ...current, baseUrl: event.target.value } : null,
+                      )
+                    }
+                  />
+                </div>
+
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label htmlFor="provider-api-key">{t.agentSettings.apiKeyLabel}</Label>
+                  <Input
+                    id="provider-api-key"
+                    type="password"
+                    autoComplete="new-password"
+                    placeholder={
+                      customDialogDraft.id
+                        ? providers.find(item => item.id === customDialogDraft.id)?.apiKeyMask ||
+                          PROTOCOL_KEY_PLACEHOLDERS[customDialogDraft.protocol]
+                        : PROTOCOL_KEY_PLACEHOLDERS[customDialogDraft.protocol]
+                    }
+                    value={customDialogDraft.apiKey}
+                    onChange={event =>
+                      setCustomDialogDraft(current =>
+                        current ? { ...current, apiKey: event.target.value } : null,
+                      )
+                    }
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Switch
+                  id="custom-provider-enabled"
+                  checked={customDialogDraft.enabled}
+                  onCheckedChange={checked =>
+                    setCustomDialogDraft(current =>
+                      current ? { ...current, enabled: checked } : null,
+                    )
+                  }
+                />
+                <Label htmlFor="custom-provider-enabled" className="cursor-pointer font-normal">
+                  {t.agentSettings.enabledLabel}
+                </Label>
+              </div>
+            </div>
+          )}
+
+          <DialogFooter className="gap-2 sm:justify-between">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busyKey !== null || !encryptionReady}
+              onClick={() => void handleFetchCustomProvider()}
+            >
+              {busyKey === 'custom-fetch' ? (
+                <Loader2Icon className="animate-spin" />
+              ) : (
+                <RefreshCwIcon />
+              )}
+              {t.agentSettings.fetchModels}
+            </Button>
+
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setCustomDialogDraft(null)}
+              >
+                {t.common.cancel}
+              </Button>
+              <Button
+                type="button"
+                disabled={busyKey !== null || !encryptionReady}
+                onClick={() => void handleSaveCustomProvider()}
+              >
+                {busyKey === 'custom-save' ? (
+                  <Loader2Icon className="animate-spin" />
+                ) : (
+                  <SaveIcon />
+                )}
+                {t.agentSettings.saveProviderFull}
+              </Button>
+            </div>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 上游模型拉取与批量导入弹窗 */}
+      <Dialog
+        open={fetchDialog !== null}
+        onOpenChange={open => {
+          if (!open) setFetchDialog(null)
+        }}
+      >
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>
+              {fetchDialog ? t.systemSecurity.fetchModelsDialogTitle(fetchDialog.providerName) : ''}
+            </DialogTitle>
+          </DialogHeader>
+
+          {fetchDialog && (
+            <div className="space-y-3 py-1 text-sm">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted-foreground">
+                  {t.agentSettings.discoveredModelsCount(fetchDialog.models.length)}
+                </span>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() =>
+                      setFetchDialog(current =>
+                        current ? { ...current, selected: [...current.models] } : null,
+                      )
+                    }
+                  >
+                    <CheckSquareIcon />
+                    {fetchDialog.models.length}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() =>
+                      setFetchDialog(current => (current ? { ...current, selected: [] } : null))
+                    }
+                  >
+                    {t.agentSettings.close}
+                  </Button>
+                </div>
+              </div>
+
+              <div className="max-h-72 space-y-1.5 overflow-y-auto rounded-xl border p-3">
+                {fetchDialog.models.map(modelId => {
+                  const checked = fetchDialog.selected.includes(modelId)
+                  return (
+                    <label
+                      key={modelId}
+                      className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1 hover:bg-muted/50"
+                    >
+                      <Checkbox
+                        checked={checked}
+                        onCheckedChange={nextChecked =>
+                          setFetchDialog(current => {
+                            if (!current) return null
+                            const nextSelected = nextChecked
+                              ? [...new Set([...current.selected, modelId])]
+                              : current.selected.filter(id => id !== modelId)
+                            return { ...current, selected: nextSelected }
+                          })
+                        }
+                      />
+                      <span className="truncate font-mono text-xs">{modelId}</span>
+                    </label>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setFetchDialog(null)}>
+              {t.common.cancel}
+            </Button>
+            <Button
+              type="button"
+              disabled={!fetchDialog || fetchDialog.selected.length === 0 || busyKey !== null}
+              onClick={() => void handleImportModels()}
+            >
+              {busyKey === 'import-models'
+                ? t.agentSettings.importingModels
+                : t.agentSettings.importSelectedCount(fetchDialog?.selected.length ?? 0)}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 手动添加模型弹窗 */}
+      <Dialog
+        open={manualModelDialog !== null}
+        onOpenChange={open => {
+          if (!open) setManualModelDialog(null)
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t.systemSecurity.manualAddModelTitle}</DialogTitle>
+          </DialogHeader>
+
+          {manualModelDialog && (
+            <div className="space-y-4 py-1 text-sm">
+              <div className="space-y-1.5">
+                <Label htmlFor="manual-model-provider">{t.agentSettings.providerLabel}</Label>
+                <Select
+                  value={manualModelDialog.providerId}
+                  onValueChange={value =>
+                    setManualModelDialog(current =>
+                      current ? { ...current, providerId: value } : null,
+                    )
+                  }
+                >
+                  <SelectTrigger id="manual-model-provider">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {providers.map(provider => (
+                      <SelectItem key={provider.id} value={provider.id}>
+                        {provider.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="manual-model-id">{t.agentSettings.modelIdLabel}</Label>
+                <Input
+                  id="manual-model-id"
+                  placeholder="gpt-5 / claude-sonnet-4-5 / gemini-2.5-pro"
+                  value={manualModelDialog.modelId}
+                  onChange={event =>
+                    setManualModelDialog(current =>
+                      current ? { ...current, modelId: event.target.value } : null,
+                    )
+                  }
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="manual-model-label">{t.agentSettings.displayLabel}</Label>
+                <Input
+                  id="manual-model-label"
+                  placeholder={t.agentSettings.optionalPlaceholder}
+                  value={manualModelDialog.label}
+                  onChange={event =>
+                    setManualModelDialog(current =>
+                      current ? { ...current, label: event.target.value } : null,
+                    )
+                  }
+                />
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id="manual-model-reasoning"
+                  checked={manualModelDialog.isReasoning}
+                  onCheckedChange={checked =>
+                    setManualModelDialog(current =>
+                      current ? { ...current, isReasoning: checked === true } : null,
+                    )
+                  }
+                />
+                <Label htmlFor="manual-model-reasoning" className="cursor-pointer font-normal">
+                  {t.agentSettings.reasoningLabel}
+                </Label>
+              </div>
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setManualModelDialog(null)}>
+              {t.common.cancel}
+            </Button>
+            <Button
+              type="button"
+              disabled={!manualModelDialog?.providerId || !manualModelDialog?.modelId.trim() || busyKey !== null}
+              onClick={() => void handleSaveManualModel()}
+            >
+              {busyKey === 'add-manual-model' ? (
+                <Loader2Icon className="animate-spin" />
+              ) : (
+                <PlusIcon />
+              )}
+              {t.agentSettings.addBtn}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog
+        open={pendingDeleteProvider !== null}
+        onOpenChange={open => {
+          if (!open) setPendingDeleteProvider(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {pendingDeleteProvider
+                ? t.agentSettings.deleteProviderTitle(pendingDeleteProvider.name)
+                : ''}
+            </AlertDialogTitle>
+            <AlertDialogDescription>{t.agentSettings.deleteProviderDesc}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => {
+                if (pendingDeleteProvider) void handleDeleteProvider(pendingDeleteProvider)
+              }}
+            >
+              {t.agentSettings.removeBtn}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={pendingDeleteModel !== null}
+        onOpenChange={open => {
+          if (!open) setPendingDeleteModel(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {pendingDeleteModel
+                ? t.agentSettings.deleteModelTitle(pendingDeleteModel.label || pendingDeleteModel.modelId)
+                : ''}
+            </AlertDialogTitle>
+            <AlertDialogDescription>{t.agentSettings.deleteModelDesc}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => {
+                if (pendingDeleteModel) void handleDeleteModel(pendingDeleteModel)
+              }}
+            >
+              {t.agentSettings.removeBtn}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </section>
+  )
+}

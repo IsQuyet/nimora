@@ -90,7 +90,7 @@ export function createFileMediaStorage(root: string): MediaStorage {
 
 export class UnconfiguredMediaStorageError extends Error {
   constructor() {
-    super('无持久化本地磁盘环境下需先在 /admin/settings/storage 配置 S3 / Cloudflare R2 对象存储。')
+    super('无持久化本地磁盘环境下需先在 /admin/settings/system 配置 S3 / Cloudflare R2 对象存储。')
   }
 }
 

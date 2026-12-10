@@ -6,9 +6,9 @@ import { usePathname } from 'next/navigation'
 import {
   BotIcon,
   GlobeIcon,
-  HardDriveIcon,
-  LayoutTemplateIcon,
+  ShieldAlertIcon,
   ShieldCheckIcon,
+  SlidersHorizontalIcon,
   type LucideIcon,
 } from 'lucide-react'
 import { ADMIN_SETTINGS_LINKS, isAdminSectionActive } from '@/lib/admin-navigation'
@@ -18,14 +18,14 @@ import { cn } from '@/lib/utils'
 
 const iconByHref: Record<string, LucideIcon> = {
   [routes.admin.settingsSite]: GlobeIcon,
-  [routes.admin.settingsHomepage]: LayoutTemplateIcon,
-  [routes.admin.settingsStorage]: HardDriveIcon,
+  [routes.admin.settingsPreferences]: SlidersHorizontalIcon,
   [routes.admin.settingsAgent]: BotIcon,
+  [routes.admin.settingsAccess]: ShieldAlertIcon,
   [routes.admin.settingsSystem]: ShieldCheckIcon,
 }
 
 /**
- * 设置中心二级分段导航（Site / Homepage / Storage / Agent）。
+ * 设置中心二级分段导航（Site / Preferences / Agent / Access / System）。
  */
 export function SettingsNav() {
   const pathname = usePathname()
@@ -33,9 +33,9 @@ export function SettingsNav() {
 
   const labelByHref: Record<string, string> = {
     [routes.admin.settingsSite]: t.admin.settingsSite,
-    [routes.admin.settingsHomepage]: t.admin.settingsHomepage,
-    [routes.admin.settingsStorage]: t.admin.settingsStorage,
+    [routes.admin.settingsPreferences]: t.admin.settingsPreferences,
     [routes.admin.settingsAgent]: t.admin.settingsAgent,
+    [routes.admin.settingsAccess]: t.admin.settingsAccess,
     [routes.admin.settingsSystem]: t.admin.settingsSystem,
   }
 

@@ -61,12 +61,12 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode
 }>) {
-  const [{ site, profileName }, agentRuntime] = await Promise.all([
+  const [{ profileName, preferences }, agentRuntime] = await Promise.all([
     getSiteShell(),
     getPublicAgentRuntimeStatus(),
   ])
-  const { locale, preference } = await getRequestLocaleContext(site.defaultLocale ?? 'auto')
-  const siteAccent = normalizeAccentTheme(site.accent)
+  const { locale, preference } = await getRequestLocaleContext(preferences.defaultLocale ?? 'auto')
+  const siteAccent = normalizeAccentTheme(preferences.accent)
 
   const shell = (
     <>

@@ -1,10 +1,8 @@
 import type { Metadata } from 'next'
 import { getMessages } from '@/lib/i18n'
 import { getRequestLocale } from '@/lib/i18n/server'
-import { withDatabase } from '@/lib/server/database'
-import { getCommentWebhookSettingsView } from '@/modules/comments/server/webhook'
-import { CommentWebhookSettings } from '@/modules/comments/ui/comment-webhook-settings'
-import { getAdminSiteData } from '@/modules/site/server/site'
+import { getAdminSiteAndHomeData } from '@/modules/site/server/site'
+import { HomeAdmin } from '@/modules/site/ui/home-admin'
 import { SiteAdmin } from '@/modules/site/ui/site-admin'
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -13,12 +11,13 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function AdminSettingsSitePage() {
-  const config = await getAdminSiteData()
-  const webhookSettings = await withDatabase(database => getCommentWebhookSettingsView(database))
+  const { siteConfig, homeData } = await getAdminSiteAndHomeData()
   return (
-    <>
-      <SiteAdmin initial={config} />
-      <CommentWebhookSettings initial={webhookSettings} />
-    </>
+    <div className="space-y-12">
+      <SiteAdmin initial={siteConfig} />
+      <div className="border-t pt-10">
+        <HomeAdmin initial={homeData} />
+      </div>
+    </div>
   )
 }

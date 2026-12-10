@@ -1,15 +1,8 @@
 'use client'
 
-import { useRef, useState, type ChangeEvent, type CSSProperties } from 'react'
+import { useRef, useState, type ChangeEvent } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowDownIcon, ArrowUpIcon, CopyIcon, DownloadIcon, Loader2Icon, PlusIcon, SaveIcon, Trash2Icon, UploadIcon } from 'lucide-react'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { ArrowDownIcon, ArrowUpIcon, CopyIcon, DownloadIcon, Loader2Icon, PencilIcon, PlusIcon, SaveIcon, Trash2Icon, UploadIcon } from 'lucide-react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,14 +14,12 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
-import { Switch } from '@/components/ui/switch'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { useActionFeedback } from '@/hooks/useActionFeedback'
 import { useBeforeUnload } from '@/hooks/useBeforeUnload'
-import { LOCALE_META, SITE_LOCALE_PREFERENCES, SUPPORTED_LOCALES, useI18n, type LocalePreference } from '@/lib/i18n'
-import { applyAccentToDocument, normalizeAccentTheme, readLocalAccentOverride } from '@/lib/theme-accent'
+import { useI18n } from '@/lib/i18n'
 import {
   nextCopyEntryId,
   serializeSiteConfigBundle,
@@ -38,7 +29,7 @@ import {
   type WorkExperienceEntry,
 } from '../site-model'
 import { importSiteConfigAction, saveSiteConfigAction } from '../server/actions/site'
-import { AccentPaletteControls } from './accent-palette-controls'
+import { ExperienceEntryDialog, ProjectEntryDialog } from './site-entry-dialogs'
 
 function moveItem<T>(list: T[], index: number, direction: -1 | 1): T[] {
   const target = index + direction
@@ -68,6 +59,16 @@ export function SiteAdmin({
   const [saving, setSaving] = useState(false)
   const [importing, setImporting] = useState(false)
   const [pendingImportSource, setPendingImportSource] = useState<string | null>(null)
+  const [projectDialogState, setProjectDialogState] = useState<{
+    mode: 'add' | 'edit'
+    index?: number
+    initial: ProjectEntry
+  } | null>(null)
+  const [experienceDialogState, setExperienceDialogState] = useState<{
+    mode: 'add' | 'edit'
+    index?: number
+    initial: WorkExperienceEntry
+  } | null>(null)
   const { notify: reportFeedback } = useActionFeedback()
   const isDirty = JSON.stringify(config) !== savedSnapshot
 
@@ -114,18 +115,42 @@ export function SiteAdmin({
     reportFeedback({ status: 'success', message: t.siteSettings.duplicatedSocialLinkFeedback })
   }
 
-  function addProject() {
-    updateConfig(current => {
-      const existing = collectEntryIds(current)
-      const entry: ProjectEntry = {
+  function openAddProjectDialog() {
+    const existing = collectEntryIds(config)
+    setProjectDialogState({
+      mode: 'add',
+      initial: {
         id: nextSlugId('project', existing),
         name: '',
         description: '',
         link: '',
         video: '',
-      }
-      return { ...current, projects: [...current.projects, entry] }
+      },
     })
+  }
+
+  function openEditProjectDialog(index: number) {
+    const target = config.projects[index]
+    if (!target) return
+    setProjectDialogState({
+      mode: 'edit',
+      index,
+      initial: { ...target },
+    })
+  }
+
+  function applyProjectDialog(entry: ProjectEntry) {
+    if (!projectDialogState) return
+    if (projectDialogState.mode === 'add') {
+      updateConfig(current => ({ ...current, projects: [...current.projects, entry] }))
+    } else if (typeof projectDialogState.index === 'number') {
+      const targetIndex = projectDialogState.index
+      updateConfig(current => ({
+        ...current,
+        projects: current.projects.map((item, idx) => (idx === targetIndex ? entry : item)),
+      }))
+    }
+    setProjectDialogState(null)
   }
 
   function duplicateProject(index: number) {
@@ -146,19 +171,46 @@ export function SiteAdmin({
     reportFeedback({ status: 'success', message: t.siteSettings.duplicatedProjectFeedback(previewId) })
   }
 
-  function addExperience() {
-    updateConfig(current => {
-      const existing = collectEntryIds(current)
-      const entry: WorkExperienceEntry = {
+  function openAddExperienceDialog() {
+    const existing = collectEntryIds(config)
+    setExperienceDialogState({
+      mode: 'add',
+      initial: {
         id: nextSlugId('experience', existing),
         company: '',
         title: '',
         start: '',
         end: 'Present',
         link: '',
-      }
-      return { ...current, workExperience: [...current.workExperience, entry] }
+      },
     })
+  }
+
+  function openEditExperienceDialog(index: number) {
+    const target = config.workExperience[index]
+    if (!target) return
+    setExperienceDialogState({
+      mode: 'edit',
+      index,
+      initial: { ...target },
+    })
+  }
+
+  function applyExperienceDialog(entry: WorkExperienceEntry) {
+    if (!experienceDialogState) return
+    if (experienceDialogState.mode === 'add') {
+      updateConfig(current => ({
+        ...current,
+        workExperience: [...current.workExperience, entry],
+      }))
+    } else if (typeof experienceDialogState.index === 'number') {
+      const targetIndex = experienceDialogState.index
+      updateConfig(current => ({
+        ...current,
+        workExperience: current.workExperience.map((item, idx) => (idx === targetIndex ? entry : item)),
+      }))
+    }
+    setExperienceDialogState(null)
   }
 
   function duplicateExperience(index: number) {
@@ -188,9 +240,6 @@ export function SiteAdmin({
         setConfig(result.config)
         setSavedSnapshot(JSON.stringify(result.config))
         reportFeedback({ status: 'success', message: t.siteSettings.savedFeedback })
-        if (readLocalAccentOverride() === null) {
-          applyAccentToDocument(normalizeAccentTheme(result.config.site.accent))
-        }
         router.refresh()
       } else {
         reportFeedback({
@@ -323,94 +372,6 @@ export function SiteAdmin({
                 }))
               }
             />
-          </div>
-          <div className="space-y-2 md:col-span-2">
-            <Label htmlFor="site-default-locale">{t.siteSettings.defaultLocaleLabel}</Label>
-            <Select
-              value={config.site.defaultLocale ?? 'auto'}
-              onValueChange={nextValue => {
-                const value = nextValue as LocalePreference
-                updateConfig(current => ({
-                  ...current,
-                  site: {
-                    ...current.site,
-                    defaultLocale: SITE_LOCALE_PREFERENCES.includes(value) ? value : 'auto',
-                  },
-                }))
-              }}
-            >
-              <SelectTrigger id="site-default-locale" className="w-full max-w-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="auto">
-                  {t.nav.localeAuto}
-                </SelectItem>
-                {SUPPORTED_LOCALES.map(code => (
-                  <SelectItem key={code} value={code}>
-                    {LOCALE_META[code].nativeLabel}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <p className="text-sm text-muted-foreground">{t.siteSettings.defaultLocaleHint}</p>
-          </div>
-          <div className="flex items-start gap-3 md:col-span-2 pt-1">
-            <Switch
-              id="site-editor-diff-gutter"
-              checked={config.site.editorDiffGutter !== false}
-              onCheckedChange={checked => {
-                updateConfig(current => ({
-                  ...current,
-                  site: { ...current.site, editorDiffGutter: checked },
-                }))
-              }}
-              className="mt-0.5"
-            />
-            <div className="space-y-1">
-              <Label htmlFor="site-editor-diff-gutter" className="cursor-pointer font-medium">
-                {t.siteSettings.editorDiffGutterLabel}
-              </Label>
-              <p className="text-sm text-muted-foreground">{t.siteSettings.editorDiffGutterHint}</p>
-            </div>
-          </div>
-          <div className="space-y-3 border-t pt-4 md:col-span-2">
-            <div className="space-y-1">
-              <Label className="font-medium">{t.siteSettings.defaultAccentLabel}</Label>
-              <p className="text-sm text-muted-foreground">{t.siteSettings.defaultAccentHint}</p>
-            </div>
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-              <AccentPaletteControls
-                value={normalizeAccentTheme(config.site.accent)}
-                onChange={nextAccent =>
-                  updateConfig(current => ({
-                    ...current,
-                    site: { ...current.site, accent: nextAccent },
-                  }))
-                }
-              />
-              {(() => {
-                const previewAccent = normalizeAccentTheme(config.site.accent)
-                const previewStyle =
-                  previewAccent.mode === 'hue'
-                    ? ({ '--accent-hue': String(previewAccent.hue) } as CSSProperties)
-                    : undefined
-                return (
-                  <div
-                    data-accent={previewAccent.mode}
-                    style={previewStyle}
-                    className="flex shrink-0 items-center gap-3 rounded-xl border bg-background px-3.5 py-2.5"
-                  >
-                    <span className="inline-flex h-7 items-center rounded-full bg-primary px-3 text-xs font-medium text-primary-foreground">
-                      {t.siteSettings.defaultAccentPreviewBtn}
-                    </span>
-                    <span className="border-l-2 border-primary pl-2 text-xs font-medium text-foreground">
-                      {t.siteSettings.defaultAccentPreviewActive}
-                    </span>
-                  </div>
-                )
-              })()}
-            </div>
           </div>
         </div>
       </section>
@@ -603,7 +564,7 @@ export function SiteAdmin({
               {t.siteSettings.projectsDesc}
             </p>
           </div>
-          <Button type="button" size="sm" variant="outline" onClick={addProject}>
+          <Button type="button" size="sm" variant="outline" onClick={openAddProjectDialog}>
             <PlusIcon />
             {t.siteSettings.addProjectBtn}
           </Button>
@@ -612,147 +573,87 @@ export function SiteAdmin({
         {config.projects.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t.siteSettings.noProjects}</p>
         ) : (
-          <ul className="space-y-4">
+          <ul className="divide-y rounded-xl border">
             {config.projects.map((project, index) => (
-              <li key={index} className="space-y-3 rounded-xl border p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-medium">{t.siteSettings.projectNumber(index + 1)}</span>
-                  <div className="flex items-center gap-1">
-                    <Button
-                      type="button"
-                      size="icon-sm"
-                      variant="ghost"
-                      aria-label={t.siteSettings.moveProjectUp}
-                      title={t.siteSettings.moveProjectUp}
-                      disabled={index === 0}
-                      onClick={() =>
-                        updateConfig(current => ({
-                          ...current,
-                          projects: moveItem(current.projects, index, -1),
-                        }))
-                      }
-                    >
-                      <ArrowUpIcon />
-                    </Button>
-                    <Button
-                      type="button"
-                      size="icon-sm"
-                      variant="ghost"
-                      aria-label={t.siteSettings.moveProjectDown}
-                      title={t.siteSettings.moveProjectDown}
-                      disabled={index === config.projects.length - 1}
-                      onClick={() =>
-                        updateConfig(current => ({
-                          ...current,
-                          projects: moveItem(current.projects, index, 1),
-                        }))
-                      }
-                    >
-                      <ArrowDownIcon />
-                    </Button>
-                    <Button
-                      type="button"
-                      size="icon-sm"
-                      variant="ghost"
-                      aria-label={t.siteSettings.duplicateProject}
-                      title={t.siteSettings.duplicateProject}
-                      onClick={() => duplicateProject(index)}
-                    >
-                      <CopyIcon />
-                    </Button>
-                    <Button
-                      type="button"
-                      size="icon-sm"
-                      variant="ghost"
-                      aria-label={t.siteSettings.removeProject}
-                      title={t.siteSettings.removeProject}
-                      onClick={() =>
-                        updateConfig(current => ({
-                          ...current,
-                          projects: current.projects.filter((_, idx) => idx !== index),
-                        }))
-                      }
-                    >
-                      <Trash2Icon />
-                    </Button>
+              <li key={project.id || index} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium">{project.name || project.id || t.siteSettings.projectNumber(index + 1)}</span>
+                    <span className="text-xs text-muted-foreground">{project.id}</span>
                   </div>
+                  {(project.description || project.link) && (
+                    <p className="truncate text-xs text-muted-foreground">
+                      {[project.description, project.link].filter(Boolean).join(' · ')}
+                    </p>
+                  )}
                 </div>
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                  <div className="space-y-1">
-                    <Label htmlFor={`project-id-${index}`}>{t.siteSettings.fieldId}</Label>
-                    <Input
-                      id={`project-id-${index}`}
-                      value={project.id}
-                      onChange={event =>
-                        updateConfig(current => ({
-                          ...current,
-                          projects: current.projects.map((item, idx) =>
-                            idx === index ? { ...item, id: event.target.value } : item,
-                          ),
-                        }))
-                      }
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor={`project-name-${index}`}>{t.siteSettings.fieldName}</Label>
-                    <Input
-                      id={`project-name-${index}`}
-                      value={project.name}
-                      onChange={event =>
-                        updateConfig(current => ({
-                          ...current,
-                          projects: current.projects.map((item, idx) =>
-                            idx === index ? { ...item, name: event.target.value } : item,
-                          ),
-                        }))
-                      }
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor={`project-link-${index}`}>{t.siteSettings.fieldLink}</Label>
-                    <Input
-                      id={`project-link-${index}`}
-                      value={project.link}
-                      onChange={event =>
-                        updateConfig(current => ({
-                          ...current,
-                          projects: current.projects.map((item, idx) =>
-                            idx === index ? { ...item, link: event.target.value } : item,
-                          ),
-                        }))
-                      }
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor={`project-video-${index}`}>{t.siteSettings.fieldPreviewVideo}</Label>
-                    <Input
-                      id={`project-video-${index}`}
-                      value={project.video}
-                      onChange={event =>
-                        updateConfig(current => ({
-                          ...current,
-                          projects: current.projects.map((item, idx) =>
-                            idx === index ? { ...item, video: event.target.value } : item,
-                          ),
-                        }))
-                      }
-                    />
-                  </div>
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor={`project-desc-${index}`}>{t.siteSettings.fieldDescription}</Label>
-                  <Input
-                    id={`project-desc-${index}`}
-                    value={project.description}
-                    onChange={event =>
+                <div className="flex items-center gap-1">
+                  <Button
+                    type="button"
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-label={t.siteSettings.moveProjectUp}
+                    title={t.siteSettings.moveProjectUp}
+                    disabled={index === 0}
+                    onClick={() =>
                       updateConfig(current => ({
                         ...current,
-                        projects: current.projects.map((item, idx) =>
-                          idx === index ? { ...item, description: event.target.value } : item,
-                        ),
+                        projects: moveItem(current.projects, index, -1),
                       }))
                     }
-                  />
+                  >
+                    <ArrowUpIcon />
+                  </Button>
+                  <Button
+                    type="button"
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-label={t.siteSettings.moveProjectDown}
+                    title={t.siteSettings.moveProjectDown}
+                    disabled={index === config.projects.length - 1}
+                    onClick={() =>
+                      updateConfig(current => ({
+                        ...current,
+                        projects: moveItem(current.projects, index, 1),
+                      }))
+                    }
+                  >
+                    <ArrowDownIcon />
+                  </Button>
+                  <Button
+                    type="button"
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-label={t.siteSettings.duplicateProject}
+                    title={t.siteSettings.duplicateProject}
+                    onClick={() => duplicateProject(index)}
+                  >
+                    <CopyIcon />
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => openEditProjectDialog(index)}
+                  >
+                    <PencilIcon />
+                    {t.siteSettings.editProjectBtn}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-label={t.siteSettings.removeProject}
+                    title={t.siteSettings.removeProject}
+                    onClick={() =>
+                      updateConfig(current => ({
+                        ...current,
+                        projects: current.projects.filter((_, idx) => idx !== index),
+                      }))
+                    }
+                  >
+                    <Trash2Icon />
+                  </Button>
                 </div>
               </li>
             ))}
@@ -768,7 +669,7 @@ export function SiteAdmin({
               {t.siteSettings.experienceDesc}
             </p>
           </div>
-          <Button type="button" size="sm" variant="outline" onClick={addExperience}>
+          <Button type="button" size="sm" variant="outline" onClick={openAddExperienceDialog}>
             <PlusIcon />
             {t.siteSettings.addExperienceBtn}
           </Button>
@@ -777,168 +678,117 @@ export function SiteAdmin({
         {config.workExperience.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t.siteSettings.noExperience}</p>
         ) : (
-          <ul className="space-y-4">
+          <ul className="divide-y rounded-xl border">
             {config.workExperience.map((job, index) => (
-              <li key={index} className="space-y-3 rounded-xl border p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-medium">{t.siteSettings.experienceNumber(index + 1)}</span>
-                  <div className="flex items-center gap-1">
-                    <Button
-                      type="button"
-                      size="icon-sm"
-                      variant="ghost"
-                      aria-label={t.siteSettings.moveExperienceUp}
-                      title={t.siteSettings.moveExperienceUp}
-                      disabled={index === 0}
-                      onClick={() =>
-                        updateConfig(current => ({
-                          ...current,
-                          workExperience: moveItem(current.workExperience, index, -1),
-                        }))
-                      }
-                    >
-                      <ArrowUpIcon />
-                    </Button>
-                    <Button
-                      type="button"
-                      size="icon-sm"
-                      variant="ghost"
-                      aria-label={t.siteSettings.moveExperienceDown}
-                      title={t.siteSettings.moveExperienceDown}
-                      disabled={index === config.workExperience.length - 1}
-                      onClick={() =>
-                        updateConfig(current => ({
-                          ...current,
-                          workExperience: moveItem(current.workExperience, index, 1),
-                        }))
-                      }
-                    >
-                      <ArrowDownIcon />
-                    </Button>
-                    <Button
-                      type="button"
-                      size="icon-sm"
-                      variant="ghost"
-                      aria-label={t.siteSettings.duplicateExperience}
-                      title={t.siteSettings.duplicateExperience}
-                      onClick={() => duplicateExperience(index)}
-                    >
-                      <CopyIcon />
-                    </Button>
-                    <Button
-                      type="button"
-                      size="icon-sm"
-                      variant="ghost"
-                      aria-label={t.siteSettings.removeExperience}
-                      title={t.siteSettings.removeExperience}
-                      onClick={() =>
-                        updateConfig(current => ({
-                          ...current,
-                          workExperience: current.workExperience.filter((_, idx) => idx !== index),
-                        }))
-                      }
-                    >
-                      <Trash2Icon />
-                    </Button>
+              <li key={job.id || index} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium">
+                      {[job.company, job.title].filter(Boolean).join(' · ') || job.id || t.siteSettings.experienceNumber(index + 1)}
+                    </span>
+                    <span className="text-xs text-muted-foreground">{job.id}</span>
                   </div>
+                  {(job.start || job.end || job.link) && (
+                    <p className="truncate text-xs text-muted-foreground">
+                      {[`${job.start}${job.end ? ` – ${job.end}` : ''}`.trim(), job.link].filter(Boolean).join(' · ')}
+                    </p>
+                  )}
                 </div>
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                  <div className="space-y-1">
-                    <Label htmlFor={`exp-id-${index}`}>{t.siteSettings.fieldId}</Label>
-                    <Input
-                      id={`exp-id-${index}`}
-                      value={job.id}
-                      onChange={event =>
-                        updateConfig(current => ({
-                          ...current,
-                          workExperience: current.workExperience.map((item, idx) =>
-                            idx === index ? { ...item, id: event.target.value } : item,
-                          ),
-                        }))
-                      }
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor={`exp-company-${index}`}>{t.siteSettings.fieldCompany}</Label>
-                    <Input
-                      id={`exp-company-${index}`}
-                      value={job.company}
-                      onChange={event =>
-                        updateConfig(current => ({
-                          ...current,
-                          workExperience: current.workExperience.map((item, idx) =>
-                            idx === index ? { ...item, company: event.target.value } : item,
-                          ),
-                        }))
-                      }
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor={`exp-title-${index}`}>{t.siteSettings.fieldTitle}</Label>
-                    <Input
-                      id={`exp-title-${index}`}
-                      value={job.title}
-                      onChange={event =>
-                        updateConfig(current => ({
-                          ...current,
-                          workExperience: current.workExperience.map((item, idx) =>
-                            idx === index ? { ...item, title: event.target.value } : item,
-                          ),
-                        }))
-                      }
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor={`exp-start-${index}`}>{t.siteSettings.fieldStart}</Label>
-                    <Input
-                      id={`exp-start-${index}`}
-                      value={job.start}
-                      onChange={event =>
-                        updateConfig(current => ({
-                          ...current,
-                          workExperience: current.workExperience.map((item, idx) =>
-                            idx === index ? { ...item, start: event.target.value } : item,
-                          ),
-                        }))
-                      }
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor={`exp-end-${index}`}>{t.siteSettings.fieldEnd}</Label>
-                    <Input
-                      id={`exp-end-${index}`}
-                      value={job.end}
-                      onChange={event =>
-                        updateConfig(current => ({
-                          ...current,
-                          workExperience: current.workExperience.map((item, idx) =>
-                            idx === index ? { ...item, end: event.target.value } : item,
-                          ),
-                        }))
-                      }
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor={`exp-link-${index}`}>{t.siteSettings.fieldLink}</Label>
-                    <Input
-                      id={`exp-link-${index}`}
-                      value={job.link}
-                      onChange={event =>
-                        updateConfig(current => ({
-                          ...current,
-                          workExperience: current.workExperience.map((item, idx) =>
-                            idx === index ? { ...item, link: event.target.value } : item,
-                          ),
-                        }))
-                      }
-                    />
-                  </div>
+                <div className="flex items-center gap-1">
+                  <Button
+                    type="button"
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-label={t.siteSettings.moveExperienceUp}
+                    title={t.siteSettings.moveExperienceUp}
+                    disabled={index === 0}
+                    onClick={() =>
+                      updateConfig(current => ({
+                        ...current,
+                        workExperience: moveItem(current.workExperience, index, -1),
+                      }))
+                    }
+                  >
+                    <ArrowUpIcon />
+                  </Button>
+                  <Button
+                    type="button"
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-label={t.siteSettings.moveExperienceDown}
+                    title={t.siteSettings.moveExperienceDown}
+                    disabled={index === config.workExperience.length - 1}
+                    onClick={() =>
+                      updateConfig(current => ({
+                        ...current,
+                        workExperience: moveItem(current.workExperience, index, 1),
+                      }))
+                    }
+                  >
+                    <ArrowDownIcon />
+                  </Button>
+                  <Button
+                    type="button"
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-label={t.siteSettings.duplicateExperience}
+                    title={t.siteSettings.duplicateExperience}
+                    onClick={() => duplicateExperience(index)}
+                  >
+                    <CopyIcon />
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => openEditExperienceDialog(index)}
+                  >
+                    <PencilIcon />
+                    {t.siteSettings.editExperienceBtn}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-label={t.siteSettings.removeExperience}
+                    title={t.siteSettings.removeExperience}
+                    onClick={() =>
+                      updateConfig(current => ({
+                        ...current,
+                        workExperience: current.workExperience.filter((_, idx) => idx !== index),
+                      }))
+                    }
+                  >
+                    <Trash2Icon />
+                  </Button>
                 </div>
               </li>
             ))}
           </ul>
         )}
       </section>
+
+      {projectDialogState && (
+        <ProjectEntryDialog
+          key={`${projectDialogState.mode}-${projectDialogState.index ?? 'new'}-${projectDialogState.initial.id}`}
+          open
+          mode={projectDialogState.mode}
+          initial={projectDialogState.initial}
+          onClose={() => setProjectDialogState(null)}
+          onApply={applyProjectDialog}
+        />
+      )}
+
+      {experienceDialogState && (
+        <ExperienceEntryDialog
+          key={`${experienceDialogState.mode}-${experienceDialogState.index ?? 'new'}-${experienceDialogState.initial.id}`}
+          open
+          mode={experienceDialogState.mode}
+          initial={experienceDialogState.initial}
+          onClose={() => setExperienceDialogState(null)}
+          onApply={applyExperienceDialog}
+        />
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-4 border-t pt-6">
         <p className="text-sm text-muted-foreground">

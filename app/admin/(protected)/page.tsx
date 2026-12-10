@@ -39,7 +39,7 @@ export default async function AdminOverviewPage() {
     },
     {
       id: 'storage',
-      href: routes.admin.settingsStorage,
+      href: routes.admin.settingsSystem,
       label: t.admin.overviewStorageTitle,
       value:
         storageSettings.activeMode === 's3'

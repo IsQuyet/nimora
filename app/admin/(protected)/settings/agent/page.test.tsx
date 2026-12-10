@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import AdminSettingsAgentPage from './page'
 
@@ -12,47 +12,57 @@ vi.mock('next/navigation', async importOriginal => ({
 beforeEach(() => {
   getAdminAgentSettingsPageData.mockReset().mockResolvedValue({
     encryptionReady: true,
-    providers: [],
-    models: [],
+    providers: [
+      {
+        id: 'prov-1',
+        name: 'OpenAI',
+        protocol: 'openai-responses',
+        baseUrl: '',
+        hasApiKey: true,
+        apiKeyMask: 'sk-•••',
+        enabled: true,
+        statelessStore: false,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      },
+    ],
+    models: [
+      {
+        id: 'mod-1',
+        providerId: 'prov-1',
+        providerName: 'OpenAI',
+        protocol: 'openai-responses',
+        modelId: 'gpt-5',
+        label: 'GPT-5',
+        isReasoning: true,
+        isDefault: true,
+        enabled: true,
+        publicEnabled: false,
+        sortOrder: 0,
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    ],
     recentRuns: [],
   })
 })
 
-describe('后台 Settings → Agent 管理页', () => {
+describe('后台 Settings → Agent 管理页（无密钥策略域）', () => {
   it('未登录时由鉴权守卫抛出重定向', async () => {
     const denied = new Error('Redirect to sign-in')
     getAdminAgentSettingsPageData.mockRejectedValue(denied)
     await expect(AdminSettingsAgentPage()).rejects.toBe(denied)
   })
 
-  it('渲染三个官方供应商入口、第三方供应商、模型清单与运行记录区域', async () => {
+  it('渲染模型启用开关、写作规范、公开断路器策略与运行记录，不暴露供应商密钥表单', async () => {
     render(await AdminSettingsAgentPage())
-    expect(screen.getByRole('heading', { name: 'Official providers' })).toBeDefined()
-    expect(screen.getByText('OpenAI')).toBeDefined()
-    expect(screen.getByText('Anthropic')).toBeDefined()
-    expect(screen.getByText('Google')).toBeDefined()
-    expect(screen.getByRole('link', { name: 'Get OpenAI API key' }).getAttribute('href')).toBe(
-      'https://platform.openai.com/api-keys',
-    )
-    expect(screen.getByRole('link', { name: 'Get Anthropic API key' }).getAttribute('href')).toBe(
-      'https://console.anthropic.com/settings/keys',
-    )
-    expect(screen.getByRole('link', { name: 'Get Google API key' }).getAttribute('href')).toBe(
-      'https://aistudio.google.com/apikey',
-    )
-    expect(screen.getByRole('heading', { name: 'Third-party providers' })).toBeDefined()
-    expect(screen.getByRole('heading', { name: 'Models' })).toBeDefined()
+    expect(screen.getByRole('heading', { name: 'Model availability & public scope' })).toBeDefined()
+    expect(screen.getByText('GPT-5')).toBeDefined()
+    expect(screen.getByRole('heading', { name: 'Author writing guidelines / memory' })).toBeDefined()
+    expect(screen.getByRole('heading', { name: 'Public AI & Circuit Breaker' })).toBeDefined()
     expect(screen.getByRole('heading', { name: 'Recent runs' })).toBeDefined()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add provider' }))
-    expect(screen.getByLabelText('Provider name')).toBeDefined()
-    expect(screen.getByLabelText('Base URL')).toBeDefined()
-    expect(screen.getByPlaceholderText('https://.../v1')).toBeDefined()
-
-    const protocolTrigger = screen.getByRole('combobox', { name: 'Protocol' })
-    fireEvent.keyDown(protocolTrigger, { key: 'ArrowDown' })
-    fireEvent.click(screen.getByRole('option', { name: 'Google Generative AI' }))
-    expect(screen.getByPlaceholderText('https://.../v1beta')).toBeDefined()
-    expect(screen.getAllByPlaceholderText('AIza...').some(el => el.id === 'provider-api-key')).toBe(true)
+    expect(screen.queryByRole('heading', { name: 'Official providers' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Add provider' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Public AI IP blacklist' })).toBeNull()
   })
 })

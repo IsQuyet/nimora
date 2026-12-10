@@ -40,7 +40,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
   const { id } = await params
   const post = await getBlogPost(id)
   if (!post) notFound()
-  const [headings, initialComments, mermaidSvgs, , { site }] = await Promise.all([
+  const [headings, initialComments, mermaidSvgs, , { preferences }] = await Promise.all([
     Promise.resolve(extractMarkdownHeadings(post.body)),
     getPublishedCommentsForPost(post.id),
     getBlogPostMermaidSvgs(post.id),
@@ -59,7 +59,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
           <BlogPostInlineShell
             postId={post.id}
             publishedAt={post.publishedAt}
-            showDiffGutter={site.editorDiffGutter !== false}
+            showDiffGutter={preferences.editorDiffGutter !== false}
             hasMissingMermaidCache={hasMissingMermaidCache}
             publishedContent={{
               title: post.title,

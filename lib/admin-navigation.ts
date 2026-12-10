@@ -8,9 +8,9 @@ export type AdminSectionLink = {
 
 export const ADMIN_SETTINGS_LINKS: readonly AdminSectionLink[] = [
   { href: routes.admin.settingsSite, label: 'Site' },
-  { href: routes.admin.settingsHomepage, label: 'Homepage' },
-  { href: routes.admin.settingsStorage, label: 'Storage' },
+  { href: routes.admin.settingsPreferences, label: 'Preferences' },
   { href: routes.admin.settingsAgent, label: 'Agent' },
+  { href: routes.admin.settingsAccess, label: 'Access' },
   { href: routes.admin.settingsSystem, label: 'System' },
 ]
 

@@ -24,7 +24,6 @@ export type SystemSecurityData = {
   models?: AgentModelConfig[]
   storageSettings?: MediaStorageSettingsView
   webhookSettings?: CommentWebhookSettingsView
-  users?: ManagedUserSummary[]
 }
 
 export type AccessControlPageData = {

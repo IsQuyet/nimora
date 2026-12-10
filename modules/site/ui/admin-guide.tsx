@@ -22,7 +22,7 @@ export function AdminGuide({ siteOrigin }: { siteOrigin: string }) {
           </li>
           <li>
             {t.guide.section1Item2Prefix}{' '}
-            <Link href={routes.admin.settingsHomepage} className="text-foreground underline underline-offset-4">
+            <Link href={routes.admin.settingsSite} className="text-foreground underline underline-offset-4">
               {t.guide.section1Item2Link}
             </Link>
             .
@@ -46,7 +46,7 @@ export function AdminGuide({ siteOrigin }: { siteOrigin: string }) {
         <ul className="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
           <li>
             {t.guide.section2Item1Prefix}{' '}
-            <Link href={routes.admin.settingsStorage} className="text-foreground underline underline-offset-4">
+            <Link href={routes.admin.settingsSystem} className="text-foreground underline underline-offset-4">
               {t.guide.section2Item1Link}
             </Link>
             {t.guide.section2Item1Mid} <code className="text-foreground">AUTH_SECRET</code> {t.guide.section2Item1Suffix}
@@ -66,7 +66,7 @@ export function AdminGuide({ siteOrigin }: { siteOrigin: string }) {
         <ul className="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
           <li>
             {t.guide.section3Item1Prefix}{' '}
-            <Link href={routes.admin.settingsAgent} className="text-foreground underline underline-offset-4">
+            <Link href={routes.admin.settingsSystem} className="text-foreground underline underline-offset-4">
               {t.guide.section3Item1Link}
             </Link>
             .

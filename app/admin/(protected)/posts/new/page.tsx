@@ -24,12 +24,12 @@ export default async function NewDraftPage({ searchParams }: {
   if (!identity.success) notFound()
   if (!identity.data) redirect(routes.admin.newDraft(randomUUID()))
   const id = identity.data
-  const [initial, { site }] = await Promise.all([getAdminDraft(id), getSiteShell()])
+  const [initial, { preferences }] = await Promise.all([getAdminDraft(id), getSiteShell()])
 
   return (
     <Canvas>
       <main>
-        <PostEditor key={id} postId={id} initial={initial} showDiffGutter={site.editorDiffGutter !== false} />
+        <PostEditor key={id} postId={id} initial={initial} showDiffGutter={preferences.editorDiffGutter !== false} />
       </main>
     </Canvas>
   )

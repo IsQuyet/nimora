@@ -17,7 +17,15 @@ import {
   testMediaStorageConnectionAction,
 } from '../server/actions/storage'
 
-export function StorageSettingsForm({ initial }: { initial: MediaStorageSettingsView }) {
+export function StorageSettingsForm({
+  initial,
+  inDialog = false,
+  onSaved,
+}: {
+  initial: MediaStorageSettingsView
+  inDialog?: boolean
+  onSaved?: (settings: MediaStorageSettingsView) => void
+}) {
   const router = useRouter()
   const { t, formatDateTime } = useI18n()
   const [settings, setSettings] = useState<MediaStorageSettingsView>(initial)
@@ -88,6 +96,7 @@ export function StorageSettingsForm({ initial }: { initial: MediaStorageSettings
       }
       setSettings(result.settings)
       setSecretAccessKey('')
+      onSaved?.(result.settings)
       reportFeedback({
         status: 'success',
         message:
@@ -133,7 +142,7 @@ export function StorageSettingsForm({ initial }: { initial: MediaStorageSettings
         </Alert>
       )}
 
-      <section className="space-y-5 rounded-2xl border p-5">
+      <section className={inDialog ? 'space-y-5' : 'space-y-5 rounded-2xl border p-5'}>
         <div className="space-y-2">
           <Label>{t.mediaAdmin.storageBackendLabel}</Label>
           <div className="flex flex-wrap gap-2">

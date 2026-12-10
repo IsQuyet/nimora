@@ -13,7 +13,11 @@ beforeEach(() => {
   vi.clearAllMocks()
   mocks.requireAdminSession.mockResolvedValue({})
   mocks.getAdminDraft.mockResolvedValue(null)
-  mocks.getSiteShell.mockResolvedValue({ site: { name: 'Nimora', description: '' }, profileName: 'Nimora' })
+  mocks.getSiteShell.mockResolvedValue({
+    site: { name: 'Nimora', description: '' },
+    profileName: 'Nimora',
+    preferences: { defaultLocale: 'auto', editorDiffGutter: true, accent: { mode: 'neutral' } },
+  })
   mocks.editor.mockReturnValue(null)
 })
 

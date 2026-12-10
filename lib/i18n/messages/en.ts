@@ -106,9 +106,9 @@ export const enMessages = {
     signOutCompleteFailed: 'Could not complete sign-out. Please try again.',
     settingsNav: 'Settings sections',
     settingsSite: 'Site',
-    settingsHomepage: 'Homepage',
-    settingsStorage: 'Storage',
+    settingsPreferences: 'Preferences',
     settingsAgent: 'Agent',
+    settingsAccess: 'Access',
     settingsSystem: 'System',
     settingsTitle: 'Settings',
   },
@@ -347,11 +347,16 @@ export const enMessages = {
     inlineQuickFactCheck: 'Critique',
   },
   siteSettings: {
-    pageTitle: 'Site settings',
-    homepagePageTitle: 'Homepage settings',
-    storagePageTitle: 'Storage settings',
+    pageTitle: 'Site & homepage',
+    preferencesPageTitle: 'Preferences',
     agentPageTitle: 'Agent settings',
-    systemPageTitle: 'System settings',
+    accessPageTitle: 'Access & risk control',
+    systemPageTitle: 'System & credentials',
+    preferencesHeading: 'Site preferences',
+    preferencesDesc:
+      'Configure site-wide default language, accent color, and editor defaults. These preferences contain no credentials.',
+    savePreferencesBtn: 'Save preferences',
+    preferencesSavedFeedback: 'Preferences saved.',
     defaultLocaleLabel: 'Default site language',
     defaultLocaleHint: 'Used when visitors have not explicitly chosen a language.',
     editorDiffGutterLabel: 'Editor diff gutter markers',
@@ -394,8 +399,11 @@ export const enMessages = {
     removeSocialLink: 'Remove social link',
     duplicatedSocialLinkFeedback: 'Social link duplicated. Save settings to apply.',
     projectsHeading: 'Selected projects',
-    projectsDesc: 'Manage project entries stored in the database. Order and section visibility can still be curated in Homepage.',
+    projectsDesc: 'Manage project entries stored in the database; arrange visibility and order in Homepage Curation below.',
     addProjectBtn: 'Add project',
+    addProjectTitle: 'Add project',
+    editProjectBtn: 'Edit',
+    editProjectTitle: 'Edit project',
     noProjects: 'No projects configured.',
     projectNumber: (n: number) => `Project #${n}`,
     moveProjectUp: 'Move project up',
@@ -411,6 +419,10 @@ export const enMessages = {
     experienceHeading: 'Work experience',
     experienceDesc: 'Manage work experience entries stored in the database.',
     addExperienceBtn: 'Add experience',
+    addExperienceTitle: 'Add experience',
+    editExperienceBtn: 'Edit',
+    editExperienceTitle: 'Edit work experience',
+    doneBtn: 'Apply',
     noExperience: 'No work experience configured.',
     experienceNumber: (n: number) => `Experience #${n}`,
     moveExperienceUp: 'Move experience up',
@@ -521,6 +533,10 @@ export const enMessages = {
     writingMemorySaved: 'Author writing guidelines saved.',
     writingMemoryPrivateNote:
       'Physically isolated: available only to the admin writing assistant; public routes never read this field.',
+    modelsPolicyHeading: 'Model availability & public scope',
+    modelsReadOnlyHint:
+      'Provider credentials, base URLs, upstream model discovery, reasoning mode, and live connection tests live under System → AI Providers.',
+    noProvidersHint: 'Register AI providers and models under System before enabling them here.',
   },
   posts: {
     deleteLocalCopyTitle: 'Discard local recovery copy?',
@@ -923,7 +939,7 @@ export const enMessages = {
     pageDesc:
       'Upload images, curate public gallery entries, copy Markdown references, and clean up unreferenced media assets.',
     storageMissingPrefix: 'Object storage is not configured for this serverless deployment.',
-    storageMissingLink: 'Configure S3 / R2 in Settings → Storage',
+    storageMissingLink: 'Configure S3 / R2 in Settings → System',
     storageMissingSuffix: 'before uploading images.',
     gallerySectionLabel: 'Gallery management',
     galleryHeading: 'Gallery',
@@ -1078,7 +1094,7 @@ export const enMessages = {
     section1Item1Prefix: 'Update site title, bio, social links, projects, and work experience in',
     section1Item1Link: 'Settings → Site',
     section1Item2Prefix: 'Arrange homepage section order and visibility in',
-    section1Item2Link: 'Settings → Homepage',
+    section1Item2Link: 'Settings → Site & homepage',
     section1Item3Prefix: 'Edit or delete the seeded sample entries in',
     section1Item3LinkPosts: 'Posts',
     section1Item3And: 'and',
@@ -1086,7 +1102,7 @@ export const enMessages = {
     section1Item3Suffix: '; deleted seed items will not return on future restarts.',
     section2Title: '2. Object storage (S3 / Cloudflare R2)',
     section2Item1Prefix: 'Configure storage under',
-    section2Item1Link: 'Settings → Storage',
+    section2Item1Link: 'Settings → System',
     section2Item1Mid: '. Credentials are encrypted with',
     section2Item1Suffix: 'and stored in PostgreSQL.',
     section2Item2Prefix: 'For Cloudflare R2, use',
@@ -1096,7 +1112,7 @@ export const enMessages = {
       'Uploaded images are validated and converted to WebP before storage; keep uploads under 4.5 MB on serverless deployments (10 MB on self-hosted).',
     section3Title: '3. AI writing assistant',
     section3Item1Prefix: 'Configure OpenAI, Anthropic, Google, or any custom third-party provider in',
-    section3Item1Link: 'Settings → Agent',
+    section3Item1Link: 'Settings → System',
     section3Item2Prefix: 'OpenAI-compatible and Anthropic endpoints expect',
     section3Item2Mid: '; Google Generative AI endpoints expect',
     section3Item3:
@@ -1206,9 +1222,9 @@ export const enMessages = {
     clearConfirmAction: 'Clear configuration',
   },
   systemSecurity: {
-    heading: 'Master Key & Account Access',
+    heading: 'Master Key & Encryption',
     description:
-      'Manages how AUTH_SECRET is stored and rotated, plus site-wide restrictions for signed-in GitHub accounts.',
+      'Manages how AUTH_SECRET is stored and rotated across saved credentials.',
     secretSourceLabel: 'Master key source',
     secretSourceFile: 'Local data file (.data/auth-secret)',
     secretSourceEnv: 'Environment variable (AUTH_SECRET)',
@@ -1227,16 +1243,21 @@ export const enMessages = {
       reencrypted > 0
         ? `Rotated local master key and re-encrypted ${reencrypted} stored credentials. Please sign in again.`
         : 'Rotated local master key. Please sign in again.',
-    signedInUsersHeading: 'Signed-in accounts',
-    noSignedInUsers: 'No signed-in accounts yet.',
-    adminBadge: 'Admin',
-    blockedBadge: 'Blocked',
-    blockUserBtn: 'Block',
-    unblockUserBtn: 'Unblock',
-    blockUserTitle: (name: string) => `Restrict ${name}?`,
-    blockUserDesc: 'Restricted accounts cannot post comments or use the public AI assistant.',
-    blockedUserFeedback: (name: string) => `Blocked ${name}.`,
-    unblockedUserFeedback: (name: string) => `Unblocked ${name}.`,
+    aiProvidersHeading: 'AI providers & model registration',
+    aiProvidersDesc:
+      'Configure API keys, compatible endpoints, upstream /models discovery, reasoning flags, and live single-model connection tests.',
+    fetchModelsDialogTitle: (name: string) => `Fetch models · ${name}`,
+    manualAddModelBtn: 'Add model manually',
+    manualAddModelTitle: 'Register model ID manually',
+    editProviderBtn: 'Configure',
+    testModelBtn: 'Test',
+    testingModelBtn: 'Testing…',
+    infraHeading: 'Object storage & notifications',
+    infraDesc:
+      'Manage media/gallery storage backend credentials (S3 / Cloudflare R2) and encrypted new-comment webhooks.',
+    storageCardTitle: 'Media & gallery storage',
+    configureStorageBtn: 'Configure storage',
+    storageDialogTitle: 'Configure object storage',
     runtimeStatusHeading: 'Runtime & storage status',
     localDiskLabel: 'Local disk',
     localDiskPersistent: 'Persistent',
@@ -1250,6 +1271,33 @@ export const enMessages = {
     adminOAuthLabel: 'Admin OAuth',
     adminOAuthConfigured: 'Configured',
     adminOAuthDisabled: 'Disabled',
+  },
+  accessControl: {
+    usersHeading: 'Signed-in accounts',
+    usersDesc: 'Restrict site-wide commenting and public AI access for signed-in GitHub accounts.',
+    noUsers: 'No signed-in accounts yet.',
+    adminBadge: 'Admin',
+    blockedBadge: 'Blocked',
+    blockUserBtn: 'Block',
+    unblockUserBtn: 'Unblock',
+    blockUserTitle: (name: string) => `Restrict ${name}?`,
+    blockUserDesc: 'Restricted accounts cannot post comments or use the public AI assistant.',
+    blockedUserFeedback: (name: string) => `Blocked ${name}.`,
+    unblockedUserFeedback: (name: string) => `Unblocked ${name}.`,
+    topIpsHeading: 'Top public AI client IPs today (audit)',
+    noTopIpsYet: 'No public AI traffic recorded today.',
+    ipColumn: 'Client IP',
+    requestsColumn: 'Requests',
+    tokensColumn: 'Tokens',
+    lastSeenColumn: 'Last seen',
+    ipBlacklistHeading: 'Site-wide IP blacklist',
+    ipBlacklistDesc: 'Requests from listed IPv4/IPv6 addresses are denied across public AI endpoints.',
+    ipBlacklistPlaceholder: 'e.g. 203.0.113.42 or 2001:db8::1',
+    ipBlacklistReasonPlaceholder: 'Reason (optional)',
+    blockIpBtn: 'Block IP',
+    unblockIpBtn: 'Unblock',
+    noBlockedIps: 'No blocked IPs.',
+    ipBlockedBadge: 'Blocked',
   },
 }
 
@@ -1470,10 +1518,14 @@ export type Messages = {
   }
   siteSettings: {
     pageTitle: string
-    homepagePageTitle: string
-    storagePageTitle: string
+    preferencesPageTitle: string
     agentPageTitle: string
+    accessPageTitle: string
     systemPageTitle: string
+    preferencesHeading: string
+    preferencesDesc: string
+    savePreferencesBtn: string
+    preferencesSavedFeedback: string
     defaultLocaleLabel: string
     defaultLocaleHint: string
     editorDiffGutterLabel: string
@@ -1517,6 +1569,9 @@ export type Messages = {
     projectsHeading: string
     projectsDesc: string
     addProjectBtn: string
+    addProjectTitle: string
+    editProjectBtn: string
+    editProjectTitle: string
     noProjects: string
     projectNumber: (n: number) => string
     moveProjectUp: string
@@ -1532,6 +1587,10 @@ export type Messages = {
     experienceHeading: string
     experienceDesc: string
     addExperienceBtn: string
+    addExperienceTitle: string
+    editExperienceBtn: string
+    editExperienceTitle: string
+    doneBtn: string
     noExperience: string
     experienceNumber: (n: number) => string
     moveExperienceUp: string
@@ -1637,6 +1696,9 @@ export type Messages = {
     writingMemorySavingBtn: string
     writingMemorySaved: string
     writingMemoryPrivateNote: string
+    modelsPolicyHeading: string
+    modelsReadOnlyHint: string
+    noProvidersHint: string
   }
   posts: {
     deleteLocalCopyTitle: string
@@ -2143,16 +2205,19 @@ export type Messages = {
     rotateConfirmDesc: string
     rotateConfirmAction: string
     rotateSuccessFeedback: (reencrypted: number) => string
-    signedInUsersHeading: string
-    noSignedInUsers: string
-    adminBadge: string
-    blockedBadge: string
-    blockUserBtn: string
-    unblockUserBtn: string
-    blockUserTitle: (name: string) => string
-    blockUserDesc: string
-    blockedUserFeedback: (name: string) => string
-    unblockedUserFeedback: (name: string) => string
+    aiProvidersHeading: string
+    aiProvidersDesc: string
+    fetchModelsDialogTitle: (name: string) => string
+    manualAddModelBtn: string
+    manualAddModelTitle: string
+    editProviderBtn: string
+    testModelBtn: string
+    testingModelBtn: string
+    infraHeading: string
+    infraDesc: string
+    storageCardTitle: string
+    configureStorageBtn: string
+    storageDialogTitle: string
     runtimeStatusHeading: string
     localDiskLabel: string
     localDiskPersistent: string
@@ -2166,5 +2231,32 @@ export type Messages = {
     adminOAuthLabel: string
     adminOAuthConfigured: string
     adminOAuthDisabled: string
+  }
+  accessControl: {
+    usersHeading: string
+    usersDesc: string
+    noUsers: string
+    adminBadge: string
+    blockedBadge: string
+    blockUserBtn: string
+    unblockUserBtn: string
+    blockUserTitle: (name: string) => string
+    blockUserDesc: string
+    blockedUserFeedback: (name: string) => string
+    unblockedUserFeedback: (name: string) => string
+    topIpsHeading: string
+    noTopIpsYet: string
+    ipColumn: string
+    requestsColumn: string
+    tokensColumn: string
+    lastSeenColumn: string
+    ipBlacklistHeading: string
+    ipBlacklistDesc: string
+    ipBlacklistPlaceholder: string
+    ipBlacklistReasonPlaceholder: string
+    blockIpBtn: string
+    unblockIpBtn: string
+    noBlockedIps: string
+    ipBlockedBadge: string
   }
 }
