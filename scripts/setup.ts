@@ -1,5 +1,5 @@
 import { loadEnvConfig } from '@next/env'
-import { describeDatabaseTarget, getDatabaseTarget } from '../lib/server/data-paths'
+import { describeDatabaseTarget, getDatabaseTarget, isPostgresUrl } from '../lib/server/data-paths'
 import { initializeDatabase, withDatabase, withSetupAdvisoryLock } from '../lib/server/database'
 import { isDatabaseConfigured, resolvePlatformEnvironment } from '../lib/server/platform'
 import { getFallbackAuthSecrets, initializeAuthSecret } from '../modules/auth/server/master-secret'
@@ -52,5 +52,11 @@ async function setup() {
 
 setup().catch(error => {
   console.error('[setup] Database initialization failed:', error)
+  const target = getDatabaseTarget()
+  if (!isPostgresUrl(target)) {
+    console.error(
+      `[setup] Local PGlite data may have been interrupted during a previous shutdown. Inspect or remove "${target}" and re-run setup.`,
+    )
+  }
   process.exitCode = 1
 })

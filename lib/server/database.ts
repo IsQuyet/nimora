@@ -17,9 +17,11 @@ export type ManagedDatabase = AppDatabase & {
 }
 
 const SHARED_CONNECTIONS_KEY = Symbol.for('nimora.database.sharedConnections')
+const SHUTDOWN_HOOKS_KEY = Symbol.for('nimora.database.shutdownHooks')
 
 type GlobalWithSharedConnections = typeof globalThis & {
   [SHARED_CONNECTIONS_KEY]?: Map<string, Promise<ManagedDatabase>>
+  [SHUTDOWN_HOOKS_KEY]?: boolean
 }
 
 // Next.js dev/Turbopack 会为 Route Handler 与 RSC 编译多个模块块；挂在 globalThis 上确保整个进程只持有同一个 PGlite / Pool 实例，避免多实例读写不同步。
@@ -133,7 +135,29 @@ export async function openDatabase(target = getDatabaseTarget()): Promise<Manage
   return createConnection(target)
 }
 
+function ensureShutdownHooks() {
+  const globalStore = globalThis as GlobalWithSharedConnections
+  if (globalStore[SHUTDOWN_HOOKS_KEY]) return
+  globalStore[SHUTDOWN_HOOKS_KEY] = true
+
+  const handleSignal = (signal: NodeJS.Signals) => {
+    const hadOtherListeners = process.listenerCount(signal) > 0
+    void closeDatabaseConnections().finally(() => {
+      if (!hadOtherListeners) {
+        process.exit(signal === 'SIGINT' ? 130 : 143)
+      }
+    })
+  }
+
+  process.once('SIGINT', () => handleSignal('SIGINT'))
+  process.once('SIGTERM', () => handleSignal('SIGTERM'))
+  process.once('beforeExit', () => {
+    void closeDatabaseConnections()
+  })
+}
+
 export async function getSharedDatabase(target = getDatabaseTarget()): Promise<ManagedDatabase> {
+  ensureShutdownHooks()
   let pending = sharedConnections.get(target)
   if (!pending) {
     pending = createConnection(target).catch(error => {
