@@ -27,7 +27,7 @@ Nimora 的架构只围绕三条原则展开：
 ```mermaid
 flowchart TB
   L0["Layer 0：lib / components / hooks（纯无状态原语，零业务与零 DB）"]
-  T1["Tier 1：auth（会话·主密钥·风控表） ｜ markdown（编辑与渲染）"]
+  T1["Tier 1：auth（会话·主密钥·用户权限表） ｜ markdown（编辑与渲染）"]
   T2["Tier 2：preferences（全站偏好与强类型语言解析）"]
   T3["Tier 3：media（图片处理·存储引擎·S3/R2 凭据）"]
   T4["Tier 4：posts（文章与修订） ｜ gallery（画廊作品）"]
@@ -35,7 +35,7 @@ flowchart TB
   T6["Tier 6：site（站点资料·首页策展·公开导航）"]
   T7A["Tier 7a：agent（纯对话运行内核与流量事实）"]
   T7B["Tier 7b：llm（模型协议·供应商加密凭据·可用模型）"]
-  T8["Tier 8：system（底座·热轮换·Seed·概览） ｜ access（账号/IP 风控） ｜ agent-policy（公开熔断·写作记忆）"]
+  T8["Tier 8：system（底座·热轮换·Seed·概览） ｜ access（已登录账号权限） ｜ agent-policy（公开熔断·写作记忆）"]
   APP["app/：Next.js 路由入口与唯一页面组合根"]
 
   L0 --> T1 --> T2 --> T3 --> T4 --> T5 --> T6
@@ -48,7 +48,7 @@ flowchart TB
 
 这套分层里有三个刻意为之的设计取舍：
 
-- **`app/` 是唯一的页面组合根**：比如 `/admin/settings/system` 页面需要同时展示运行环境与主密钥轮换、AI 供应商接入、对象存储配置和评论 Webhook。我们没有把这 4 块代码塞进 `modules/system/`，而是让 `llm`、`media`、`comments` 各自自治持有自己的数据表、凭据逻辑、Server Action 和管理表单，再由受保护的 `app/admin/(protected)/settings/system/page.tsx` 并排拼装。以后新增第 4 类外部集成（如邮件通知）时，只需新增独立域并挂载到组合根，对 `system` 零侵入。
+- **`app/` 是唯一的页面组合根**：比如 `/admin/settings/system` 页面需要同时展示运行环境与主密钥轮换、媒体存储配置、AI 供应商接入和评论 Webhook。我们没有把这 4 块代码塞进 `modules/system/`，而是让 `llm`、`media`、`comments` 各自自治持有自己的数据表、凭据逻辑、Server Action 和管理表单，再由受保护的 `app/admin/(protected)/settings/system/page.tsx` 并排拼装。以后新增第 4 类外部集成（如邮件通知）时，只需新增独立域并挂载到组合根，对 `system` 零侵入。
 - **全仓零裸 SQL 绕层**：请求级语言解析（`getRequestLocale`）需要读取数据库里的默认站点语言，因此我们将 `site_preferences` 与服务端语言解析整体收口到 **Tier 2 `preferences`**，用 Drizzle 强类型查询替代绕层 SQL，`lib/i18n/` 回归纯粹的词典与无状态函数。
 - **公开站点模块保持纯粹**：跨文章和画廊的媒体引用审计独立为 **Tier 5 `media-library`**，全库冷启动初始化（`bootstrap-seed`）与仪表盘概览归入 **Tier 8 `system`**，让 **Tier 6 `site`** 彻底摆脱对底层存储与后台聚合的耦合。
 
@@ -62,9 +62,9 @@ Nimora 在依赖图和运行时两个层面做了物理隔离：
 | --- | --- | --- |
 | **模型凭据隔离** | **Tier 7 `agent` 与 `llm` 同层互不可见** | `modules/agent/` 无法导入供应商表、API Key 解密或模型管理代码；运行时由 `app/api/**` 从 `llm` 解析出脱敏 `LanguageModel` 实例再注入给 `agent`。 |
 | **主密钥隔离** | `auth` 拆分为 `master-secret.ts` 与 `secret-crypto.ts` | 主密钥原文仅限 `auth`、`system` 与启动脚本访问；`agent` 写草稿所需的工具审批签名密钥，由上层路由通过 `deriveScopedSigningKey()` 单向派生后注入，智能体全程碰不到 `AUTH_SECRET`。 |
-| **人类治理隔离** | **Tier 8 正交拆分为 `system` / `access` / `agent-policy`** | `agent` 只保留对话内核与流量计数事实表；公开对话总开关、日请求/Token 熔断阈值、作者写作记忆全归 `agent-policy`，账号与 IP 黑名单全归 `access`，`agent` 内零后台管理写 Action、零 `process.env` 读取。 |
+| **人类治理隔离** | **Tier 8 正交拆分为 `system` / `access` / `agent-policy`** | `agent` 只保留对话内核与流量计数事实表；公开对话总开关、日请求/Token 熔断阈值、作者写作记忆全归 `agent-policy`，已登录账号限制全归 `access`，`agent` 内零后台管理写 Action、零 `process.env` 读取。 |
 | **写操作隔离** | 管理员写作工具走 HMAC 人工审批 + 乐观锁 | 写作助手只能保存草稿或局部增量改稿（`save_post_draft` / `patch_post_draft`），绝无公开发布权限；每次写草稿前暂停等待作者在界面确认，并校验 `revisionId` 与编辑器内容基线指纹防止并发覆盖。 |
-| **访客防刷保护** | 公开助手只读工具 + 全站预算熔断断路器 | 公开访客助手仅暴露已发布文章、已发布画廊、站内搜索与公开站点资料工具；每一步推理实时增量累加全站与来源 IP 的 Token 消耗，触顶瞬间自动跳闸停服并中止当前多步执行。 |
+| **访客防刷保护** | 公开助手只读工具 + 全站预算熔断断路器 | 公开访客助手仅暴露已发布文章、已发布画廊、站内搜索与公开站点资料工具；每一步推理实时增量累加全站 Token 消耗，触顶瞬间自动跳闸停服并中止当前多步执行（网络层 IP 限流交由反代或平台防火墙处理，不在应用层堆砌 IP 黑名单）。 |
 
 > [!TIP]
 > 在评论审核页 `/admin/comments` 里，管理员可以一键封禁评论作者，而封禁逻辑属于顶层 Tier 8 `access`。为了让 Tier 5 `comments` 不反向依赖上层、也不必在 `auth` 留破例，我们利用 Next.js App Router 支持将 Server Action 作为 prop 传递的特性，直接由 `app/admin/(protected)/comments/page.tsx` 组合根注入封禁回调，实现全仓零破例。
