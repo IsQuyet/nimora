@@ -47,3 +47,35 @@ export type BlockedIpSummary = {
   reason: string
   createdAt: string
 }
+
+export const CLIENT_IP_PROXY_MODES = ['off', 'standard', 'header'] as const
+export type ClientIpProxyMode = (typeof CLIENT_IP_PROXY_MODES)[number]
+
+export const CLIENT_IP_PROXY_HEADER_PATTERN = /^[a-z0-9-]+$/
+
+export type ClientIpProxySettings = {
+  mode: ClientIpProxyMode
+  customHeader: string
+  updatedAt: string
+}
+
+export const DEFAULT_CLIENT_IP_PROXY_SETTINGS: ClientIpProxySettings = {
+  mode: 'off',
+  customHeader: '',
+  updatedAt: '',
+}
+
+export const clientIpProxyInputSchema = z.object({
+  mode: z.enum(CLIENT_IP_PROXY_MODES),
+  customHeader: z.string().trim().toLowerCase().max(64).default(''),
+}).strict().superRefine((value, ctx) => {
+  if (value.mode === 'header') {
+    if (!value.customHeader || !CLIENT_IP_PROXY_HEADER_PATTERN.test(value.customHeader)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['customHeader'],
+        message: 'invalid_header',
+      })
+    }
+  }
+})

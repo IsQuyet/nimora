@@ -2,9 +2,10 @@ import 'server-only'
 import { redirect } from 'next/navigation'
 import { routes } from '@/lib/routes'
 import { withDatabase, type AppDatabase } from '@/lib/server/database'
+import { resolvePlatformEnvironment } from '@/lib/server/platform'
 import { listTopPublicIps } from '@/modules/agent/server/usage-store'
 import { withAdmin } from '@/modules/auth/server/admin'
-import { listBlockedIps } from '@/modules/auth/server/ip-controls'
+import { getClientIpProxySettings, listBlockedIps } from '@/modules/auth/server/ip-controls'
 import { createUserControlStore } from '@/modules/auth/server/users'
 import type { AccessControlPageData } from '../model'
 
@@ -13,6 +14,7 @@ export async function getAccessControlData(database: AppDatabase): Promise<Acces
   const users = await createUserControlStore(database).listUsers()
   const rawTopPublicIps = await listTopPublicIps(database)
   const blockedIps = await listBlockedIps(database)
+  const proxySettings = await getClientIpProxySettings(database)
   const blockedSet = new Set(blockedIps.map(item => item.ip))
   const topPublicIps = rawTopPublicIps.map(item => ({
     ...item,
@@ -22,6 +24,8 @@ export async function getAccessControlData(database: AppDatabase): Promise<Acces
     users,
     topPublicIps,
     blockedIps,
+    proxySettings,
+    platformManagedIp: resolvePlatformEnvironment().providerLabel === 'vercel',
   }
 }
 

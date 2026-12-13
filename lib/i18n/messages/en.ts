@@ -1325,6 +1325,21 @@ export const enMessages = {
     invalidIpAddress: 'Please enter a valid IPv4 or IPv6 address.',
     blockedIpFeedback: (ip: string) => `Blocked ${ip}.`,
     unblockedIpFeedback: (ip: string) => `Unblocked ${ip}.`,
+    proxyHeading: 'Client IP detection (reverse proxy)',
+    proxyDesc:
+      'Choose how visitor IPs are extracted for public AI audit logs and the IP blacklist. Only enable proxy headers behind a trusted proxy.',
+    proxyPlatformManagedBadge: 'Platform managed',
+    proxyPlatformManagedHint:
+      'Running on Vercel — platform-injected client IP headers are trusted automatically with no manual setup.',
+    proxyModeLabel: 'Detection mode',
+    proxyModeOff: 'Off (ignore proxy headers)',
+    proxyModeStandard: 'Standard proxy (X-Real-IP / X-Forwarded-For)',
+    proxyModeHeader: 'Custom trusted header',
+    proxyHeaderLabel: 'Trusted header name',
+    proxyHeaderPlaceholder: 'e.g. cf-connecting-ip',
+    proxySaveBtn: 'Save policy',
+    proxySettingsSaved: 'Client IP proxy policy saved.',
+    invalidProxyHeader: 'Enter a valid HTTP header name (letters, digits, and hyphens only).',
   },
 }
 
@@ -2308,5 +2323,18 @@ export type Messages = {
     invalidIpAddress: string
     blockedIpFeedback: (ip: string) => string
     unblockedIpFeedback: (ip: string) => string
+    proxyHeading: string
+    proxyDesc: string
+    proxyPlatformManagedBadge: string
+    proxyPlatformManagedHint: string
+    proxyModeLabel: string
+    proxyModeOff: string
+    proxyModeStandard: string
+    proxyModeHeader: string
+    proxyHeaderLabel: string
+    proxyHeaderPlaceholder: string
+    proxySaveBtn: string
+    proxySettingsSaved: string
+    invalidProxyHeader: string
   }
 }

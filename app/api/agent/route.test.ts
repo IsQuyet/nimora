@@ -15,7 +15,7 @@ import {
 } from '@/modules/agent-policy/server/store'
 import { createPublicAgentTools } from '@/modules/agent/server/tools'
 import { getAuthSession } from '@/modules/auth/server/auth'
-import { blockIp } from '@/modules/auth/server/ip-controls'
+import { blockIp, saveClientIpProxySettings } from '@/modules/auth/server/ip-controls'
 import { user } from '@/modules/auth/server/schema'
 import { createPostStore } from '@/modules/posts/server/store'
 import { createWritingStore } from '@/modules/posts/server/writing-store'
@@ -48,7 +48,12 @@ beforeEach(async () => {
   vi.stubEnv('DATABASE_URL', filename)
   vi.stubEnv('SITE_URL', origin)
   vi.stubEnv('AUTH_SECRET', masterSecret)
-  vi.stubEnv('TRUST_PROXY', '1')
+  const db = await openDatabase(filename)
+  try {
+    await saveClientIpProxySettings(db, { mode: 'standard' })
+  } finally {
+    await db.close()
+  }
 })
 
 afterEach(async () => {

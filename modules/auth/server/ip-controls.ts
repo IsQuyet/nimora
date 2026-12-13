@@ -1,8 +1,17 @@
 import { desc, eq } from 'drizzle-orm'
+import { resolveTrustedClientIp } from '@/lib/server/client-ip'
 import type { AppDatabase } from '@/lib/server/database'
 import { UserFacingError } from '@/lib/server/user-facing-error'
-import type { BlockedIpSummary } from '../model'
-import { ipControls } from './schema'
+import {
+  clientIpProxyInputSchema,
+  DEFAULT_CLIENT_IP_PROXY_SETTINGS,
+  type BlockedIpSummary,
+  type ClientIpProxyMode,
+  type ClientIpProxySettings,
+} from '../model'
+import { ipControls, ipProxySettings } from './schema'
+
+const IP_PROXY_SETTINGS_KEY = 'default'
 
 export async function isIpBlocked(database: AppDatabase, clientIp: string): Promise<boolean> {
   const normalized = clientIp.trim().toLowerCase()
@@ -55,4 +64,65 @@ export async function unblockIp(database: AppDatabase, ip: string): Promise<bool
     .where(eq(ipControls.ip, normalized))
     .returning({ ip: ipControls.ip })
   return deleted.length > 0
+}
+
+export async function getClientIpProxySettings(
+  database: AppDatabase,
+): Promise<ClientIpProxySettings> {
+  const [row] = await database
+    .select()
+    .from(ipProxySettings)
+    .where(eq(ipProxySettings.key, IP_PROXY_SETTINGS_KEY))
+    .limit(1)
+  if (!row) return { ...DEFAULT_CLIENT_IP_PROXY_SETTINGS }
+  return {
+    mode: row.mode,
+    customHeader: row.customHeader,
+    updatedAt: row.updatedAt,
+  }
+}
+
+export async function saveClientIpProxySettings(
+  database: AppDatabase,
+  input: { mode: ClientIpProxyMode; customHeader?: string },
+): Promise<ClientIpProxySettings> {
+  const parsed = clientIpProxyInputSchema.safeParse(input)
+  if (!parsed.success) {
+    throw new UserFacingError('请输入合法的 HTTP 请求头名称（仅支持字母、数字与连字符）。')
+  }
+  const customHeader = parsed.data.mode === 'header' ? parsed.data.customHeader : ''
+  const now = new Date().toISOString()
+  const [saved] = await database
+    .insert(ipProxySettings)
+    .values({
+      key: IP_PROXY_SETTINGS_KEY,
+      mode: parsed.data.mode,
+      customHeader,
+      updatedAt: now,
+    })
+    .onConflictDoUpdate({
+      target: ipProxySettings.key,
+      set: {
+        mode: parsed.data.mode,
+        customHeader,
+        updatedAt: now,
+      },
+    })
+    .returning()
+  return {
+    mode: saved.mode,
+    customHeader: saved.customHeader,
+    updatedAt: saved.updatedAt,
+  }
+}
+
+export async function resolveRequestClientIp(
+  database: AppDatabase,
+  request: Request,
+): Promise<string> {
+  if (process.env.VERCEL === '1') {
+    return resolveTrustedClientIp(request)
+  }
+  const settings = await getClientIpProxySettings(database)
+  return resolveTrustedClientIp(request, settings)
 }

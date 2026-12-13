@@ -1,12 +1,11 @@
 import { NextResponse } from 'next/server'
 import { connection } from 'next/server'
-import { resolveTrustedClientIp } from '@/lib/server/client-ip'
 import { getSharedDatabase } from '@/lib/server/database'
 import { isDatabaseConfigured } from '@/lib/server/platform'
 import { jsonError } from '@/lib/server/request-guards'
 import { getPublicAgentQuotaStatus } from '@/modules/agent-policy/server/store'
 import { getAuthSession } from '@/modules/auth/server/auth'
-import { isIpBlocked } from '@/modules/auth/server/ip-controls'
+import { isIpBlocked, resolveRequestClientIp } from '@/modules/auth/server/ip-controls'
 import { listEnabledModelOptions } from '@/modules/llm/server/runtime'
 
 export const runtime = 'nodejs'
@@ -18,7 +17,7 @@ export async function GET(request: Request) {
   }
 
   const database = await getSharedDatabase()
-  const clientIp = resolveTrustedClientIp(request)
+  const clientIp = await resolveRequestClientIp(database, request)
   const ipBlocked = await isIpBlocked(database, clientIp)
   if (ipBlocked) {
     return jsonError('Your IP has been restricted from using AI chat.', 403)

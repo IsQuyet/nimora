@@ -3,7 +3,6 @@ import { createAgentUIStreamResponse, createIdGenerator } from 'ai'
 import { connection } from 'next/server'
 import { unstable_rethrow } from 'next/navigation'
 import { getRequestLocale } from '@/modules/preferences/server/locale'
-import { resolveTrustedClientIp } from '@/lib/server/client-ip'
 import { getSharedDatabase } from '@/lib/server/database'
 import { isDatabaseConfigured } from '@/lib/server/platform'
 import { hasAllowedOrigin, jsonError } from '@/lib/server/request-guards'
@@ -24,7 +23,7 @@ import {
   recordIncrementalPublicTokens,
 } from '@/modules/agent-policy/server/store'
 import { getAuthSession } from '@/modules/auth/server/auth'
-import { isIpBlocked } from '@/modules/auth/server/ip-controls'
+import { isIpBlocked, resolveRequestClientIp } from '@/modules/auth/server/ip-controls'
 import { resolveConfiguredModelTarget } from '@/modules/llm/server/runtime'
 import { createPostStore } from '@/modules/posts/server/store'
 
@@ -42,7 +41,7 @@ export async function POST(request: Request) {
     }
 
     const database = await getSharedDatabase()
-    const clientIp = resolveTrustedClientIp(request)
+    const clientIp = await resolveRequestClientIp(database, request)
 
     if (await isIpBlocked(database, clientIp)) {
       return Response.json(

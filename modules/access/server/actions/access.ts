@@ -4,10 +4,16 @@ import { getMessages } from '@/lib/i18n'
 import { withDatabase, type AppDatabase } from '@/lib/server/database'
 import { revalidateUserControlMutation } from '@/lib/server/revalidate'
 import { extractSafeErrorMessage } from '@/lib/server/user-facing-error'
-import { ipBlockInputSchema, userControlInputSchema, type ManagedUserSummary } from '@/modules/auth/model'
+import {
+  clientIpProxyInputSchema,
+  ipBlockInputSchema,
+  userControlInputSchema,
+  type ClientIpProxyMode,
+  type ManagedUserSummary,
+} from '@/modules/auth/model'
 import { withAdmin } from '@/modules/auth/server/admin'
 import { runAdminAction, type AdminActionError } from '@/modules/auth/server/admin-action'
-import { blockIp, unblockIp } from '@/modules/auth/server/ip-controls'
+import { blockIp, saveClientIpProxySettings, unblockIp } from '@/modules/auth/server/ip-controls'
 import { createUserControlStore } from '@/modules/auth/server/users'
 import { getRequestLocale } from '@/modules/preferences/server/locale'
 import type { AccessControlPageData } from '../../model'
@@ -127,6 +133,43 @@ export async function unblockIpAction(ip: string): Promise<AccessControlActionRe
           status: 'success' as const,
           data,
           message: t.accessControl.unblockedIpFeedback(trimmed),
+        }
+      } catch (error) {
+        const safeMessage = extractSafeErrorMessage(error)
+        if (safeMessage) {
+          return { status: 'error' as const, message: safeMessage }
+        }
+        throw error
+      }
+    },
+  )
+}
+
+export async function saveClientIpProxySettingsAction(input: {
+  mode: ClientIpProxyMode
+  customHeader?: string
+}): Promise<AccessControlActionResult> {
+  const t = getMessages(await getRequestLocale())
+  return runAdminAction(
+    withAdminAccessDatabase,
+    {
+      unauthorizedMessage: t.common.adminRequired,
+      errorLog: '[access:proxy] Failed to save client IP proxy settings:',
+      errorMessage: t.common.tryAgain,
+    },
+    async database => {
+      try {
+        const parsed = clientIpProxyInputSchema.safeParse(input)
+        if (!parsed.success) {
+          return { status: 'error' as const, message: t.accessControl.invalidProxyHeader }
+        }
+        await saveClientIpProxySettings(database, parsed.data)
+        const data = await getAccessControlData(database)
+        revalidateUserControlMutation()
+        return {
+          status: 'success' as const,
+          data,
+          message: t.accessControl.proxySettingsSaved,
         }
       } catch (error) {
         const safeMessage = extractSafeErrorMessage(error)

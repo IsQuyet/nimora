@@ -60,3 +60,10 @@ export const ipControls = pgTable('ip_controls', {
   reason: text('reason').notNull().default(''),
   createdAt: text('created_at').notNull(),
 })
+
+export const ipProxySettings = pgTable('ip_proxy_settings', {
+  key: text('key').primaryKey(),
+  mode: text('mode', { enum: ['off', 'standard', 'header'] }).notNull().default('off'),
+  customHeader: text('custom_header').notNull().default(''),
+  updatedAt: text('updated_at').notNull(),
+})
