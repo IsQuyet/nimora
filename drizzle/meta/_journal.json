@@ -5,36 +5,15 @@
     {
       "idx": 0,
       "version": "7",
-      "when": 1796897134703,
+      "when": 1797181206436,
       "tag": "0000_initial_postgresql",
       "breakpoints": true
     },
     {
       "idx": 1,
       "version": "7",
-      "when": 1796897137211,
+      "when": 1797181209078,
       "tag": "0001_immutable_history_triggers",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1796915364656,
-      "tag": "0002_post_publication_links",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "7",
-      "when": 1797167885092,
-      "tag": "0003_ip_proxy_settings",
-      "breakpoints": true
-    },
-    {
-      "idx": 4,
-      "version": "7",
-      "when": 1797180798159,
-      "tag": "0004_drop_ip_tables",
       "breakpoints": true
     }
   ]

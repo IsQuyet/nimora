@@ -1,5 +1,5 @@
 {
-  "id": "475fcc4b-42d2-4867-866b-f4de5e8f12ab",
+  "id": "7823b831-0a86-4ea4-afd6-b403836d70ff",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -388,81 +388,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.agent_public_ip_usage_daily": {
-      "name": "agent_public_ip_usage_daily",
-      "schema": "",
-      "columns": {
-        "usage_date": {
-          "name": "usage_date",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "client_ip": {
-          "name": "client_ip",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "request_count": {
-          "name": "request_count",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "token_count": {
-          "name": "token_count",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "last_seen_at": {
-          "name": "last_seen_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "agent_public_ip_usage_date_tokens_idx": {
-          "name": "agent_public_ip_usage_date_tokens_idx",
-          "columns": [
-            {
-              "expression": "usage_date",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "token_count",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {
-        "agent_public_ip_usage_daily_pk": {
-          "name": "agent_public_ip_usage_daily_pk",
-          "columns": [
-            "usage_date",
-            "client_ip"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.agent_runs": {
       "name": "agent_runs",
       "schema": "",
@@ -729,38 +654,6 @@
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.ip_controls": {
-      "name": "ip_controls",
-      "schema": "",
-      "columns": {
-        "ip": {
-          "name": "ip",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
@@ -1941,6 +1834,84 @@
           "columns": [
             "post_id",
             "source_hash"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.post_publication_links": {
+      "name": "post_publication_links",
+      "schema": "",
+      "columns": {
+        "post_id": {
+          "name": "post_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "publication_id": {
+          "name": "publication_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target_post_id": {
+          "name": "target_post_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "post_publication_links_target_post_id_idx": {
+          "name": "post_publication_links_target_post_id_idx",
+          "columns": [
+            {
+              "expression": "target_post_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "post_publication_links_post_id_publication_id_post_publications_post_id_id_fk": {
+          "name": "post_publication_links_post_id_publication_id_post_publications_post_id_id_fk",
+          "tableFrom": "post_publication_links",
+          "tableTo": "post_publications",
+          "columnsFrom": [
+            "post_id",
+            "publication_id"
+          ],
+          "columnsTo": [
+            "post_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "post_publication_links_pk": {
+          "name": "post_publication_links_pk",
+          "columns": [
+            "post_id",
+            "publication_id",
+            "target_post_id"
           ]
         }
       },
