@@ -5,15 +5,9 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import {
-  BookOpenIcon,
   FilePlusIcon,
-  FilesIcon,
-  FileUpIcon,
-  ImageIcon,
   LayoutDashboardIcon,
   LogOutIcon,
-  MessageSquareIcon,
-  SettingsIcon,
   UserRoundIcon,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -30,10 +24,14 @@ import { routes } from '@/lib/routes'
 import { authClient } from '../client'
 import { isAdminViewer, isBlockedViewer, type ViewerSessionShape } from '../model'
 import { signOut } from './sign-out'
+import { UserAvatar } from './user-avatar'
 
 /**
- * 页头的管理入口。未登录时是通向管理页的链接，登录后是完整管理菜单。
- * 登录状态在浏览器里读取，页面的服务器输出对所有访客相同。入口是否显示不决定权限，权限由服务器检查。
+ * 公开站页头的账号与后台切换入口。
+ * - 未登录：简洁图标链接至 /login。
+ * - 普通成员：展示真实 GitHub 头像、昵称、状态与退出登录。
+ * - 管理员：展示真实 GitHub 头像、身份与轻量切入入口（进入管理后台 / 新建草稿 / 退出登录）；
+ *   完整后台工作区导航由独立后台壳 `AdminHeader` 承担。
  */
 export function AdminEntry() {
   const router = useRouter()
@@ -55,6 +53,12 @@ export function AdminEntry() {
 
   const isAdmin = isAdminViewer(viewer)
   const blocked = isBlockedViewer(viewer)
+  const displayName = viewer.user?.name || (isAdmin ? t.common.adminLabel : 'Member')
+  const roleSubtitle = isAdmin
+    ? t.admin.adminRoleLabel
+    : blocked
+      ? t.admin.accountRestricted
+      : t.admin.signedInWithGithub
 
   async function handleSignOut() {
     if (!(await signOut())) {
@@ -67,111 +71,46 @@ export function AdminEntry() {
     router.refresh()
   }
 
-  if (!isAdmin) {
-    return (
-      <DropdownMenu onOpenChange={() => setFailed(false)}>
-        <DropdownMenuTrigger asChild>
-          <Button variant="secondary" size="icon" aria-label={t.admin.accountMenu}>
-            <UserRoundIcon />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent className="min-w-52">
-          <DropdownMenuLabel className="flex flex-col gap-0.5">
-            <span className="truncate">{viewer.user?.name || 'Member'}</span>
-            <span className="text-xs font-normal text-muted-foreground">
-              {blocked ? t.admin.accountRestricted : t.admin.signedInWithGithub}
-            </span>
-          </DropdownMenuLabel>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            onSelect={event => {
-              event.preventDefault()
-              void handleSignOut()
-            }}
-          >
-            <LogOutIcon />
-            {t.common.signOut}
-          </DropdownMenuItem>
-          {failed && (
-            <p role="alert" className="max-w-56 px-2.5 py-1.5 text-sm text-destructive">
-              {t.admin.signOutFailed}
-            </p>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
-    )
-  }
-
   return (
     <DropdownMenu onOpenChange={() => setFailed(false)}>
       <DropdownMenuTrigger asChild>
-        <Button variant="secondary" size="icon" aria-label={t.admin.adminMenu}>
-          <UserRoundIcon />
+        <Button
+          variant="ghost"
+          size="icon"
+          className="rounded-full p-0"
+          aria-label={isAdmin ? t.admin.adminMenu : t.admin.accountMenu}
+        >
+          <UserAvatar name={viewer.user?.name} image={viewer.user?.image} size="md" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="min-w-52">
-        <DropdownMenuLabel>{t.admin.overview}</DropdownMenuLabel>
-        <DropdownMenuItem asChild>
-          <Link href={routes.admin.home} aria-current={pathname === routes.admin.home ? 'page' : undefined}>
-            <LayoutDashboardIcon />
-            {t.admin.overview}
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link
-            href={routes.admin.posts}
-            aria-current={
-              pathname === routes.admin.posts ||
-              (pathname.startsWith(`${routes.admin.posts}/`) && pathname !== routes.admin.newPost)
-                ? 'page'
-                : undefined
-            }
-          >
-            <FilesIcon />
-            {t.admin.posts}
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link href={routes.admin.newPost} aria-current={pathname === routes.admin.newPost ? 'page' : undefined}>
-            <FilePlusIcon />
-            {t.admin.newDraft}
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link href={routes.admin.import} aria-current={pathname === routes.admin.import ? 'page' : undefined}>
-            <FileUpIcon />
-            {t.admin.importMarkdown}
-          </Link>
-        </DropdownMenuItem>
+      <DropdownMenuContent align="end" className="min-w-56">
+        <DropdownMenuLabel className="flex items-center gap-2.5 py-2">
+          <UserAvatar name={viewer.user?.name} image={viewer.user?.image} size="sm" />
+          <div className="flex min-w-0 flex-col">
+            <span className="truncate text-sm font-medium text-foreground">{displayName}</span>
+            <span className="truncate text-xs font-normal text-muted-foreground">
+              {roleSubtitle}
+            </span>
+          </div>
+        </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
-          <Link href={routes.admin.media} aria-current={pathname === routes.admin.media ? 'page' : undefined}>
-            <ImageIcon />
-            {t.admin.mediaAndGallery}
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link href={routes.admin.comments} aria-current={pathname === routes.admin.comments ? 'page' : undefined}>
-            <MessageSquareIcon />
-            {t.admin.comments}
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link
-            href={routes.admin.settingsSite}
-            aria-current={pathname.startsWith(routes.admin.settings) ? 'page' : undefined}
-          >
-            <SettingsIcon />
-            {t.admin.settings}
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link href={routes.admin.guide} aria-current={pathname === routes.admin.guide ? 'page' : undefined}>
-            <BookOpenIcon />
-            {t.admin.guide}
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
+        {isAdmin && (
+          <>
+            <DropdownMenuItem asChild>
+              <Link href={routes.admin.home}>
+                <LayoutDashboardIcon />
+                {t.admin.enterAdmin}
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link href={routes.admin.newPost}>
+                <FilePlusIcon />
+                {t.admin.newDraft}
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+          </>
+        )}
         <DropdownMenuItem
           onSelect={event => {
             event.preventDefault()

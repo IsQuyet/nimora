@@ -21,55 +21,68 @@ vi.mock('next/navigation', () => ({
 
 beforeEach(() => {
   mocks.useSession.mockReset().mockReturnValue({
-    data: { session: { id: 's1' }, user: { id: 'u1', name: 'Admin' }, isAdmin: true, blocked: false },
+    data: {
+      session: { id: 's1' },
+      user: { id: 'u1', name: 'Owner', image: 'https://avatars.githubusercontent.com/u/1?v=4' },
+      isAdmin: true,
+      blocked: false,
+    },
     refetch: vi.fn(),
   })
-  mocks.usePathname.mockReset().mockReturnValue('/admin')
+  mocks.usePathname.mockReset().mockReturnValue('/')
 })
 
-describe('页头头像管理入口 AdminEntry', () => {
+describe('公开页头账号入口 AdminEntry', () => {
   it('未登录时渲染通向 /login 的按钮', () => {
     mocks.useSession.mockReturnValue({ data: null, refetch: vi.fn() })
     render(<AdminEntry />)
     expect(screen.getByRole('link', { name: 'Admin' }).getAttribute('href')).toBe('/login')
   })
 
-  it('登录后展开头像菜单包含总览、文章、媒体与设置中心入口', () => {
+  it('管理员在前台展示真实 GitHub 头像并只提供轻量后台切换入口（不塞入全套后台菜单）', () => {
     render(<AdminEntry />)
     const trigger = screen.getByRole('button', { name: 'Admin menu' })
+    const avatarImg = trigger.querySelector('img')
+    expect(avatarImg?.getAttribute('src')).toBe('https://avatars.githubusercontent.com/u/1?v=4')
+
     fireEvent.keyDown(trigger, { key: 'Enter' })
 
-    const expectedLinks: Array<[string, string]> = [
-      ['Overview', '/admin'],
-      ['Posts', '/admin/posts'],
-      ['New draft', '/admin/posts/new'],
-      ['Import Markdown', '/admin/import'],
-      ['Media & Gallery', '/admin/media'],
-      ['Comments', '/admin/comments'],
-      ['Settings', '/admin/settings/site'],
-      ['Guide', '/admin/guide'],
-    ]
-    for (const [label, href] of expectedLinks) {
-      const item = screen.getByRole('menuitem', { name: label })
-      expect(item.getAttribute('href')).toBe(href)
-    }
+    expect(screen.getByText('Owner')).toBeDefined()
+    expect(screen.getByText('Site administrator')).toBeDefined()
+    expect(screen.getByRole('menuitem', { name: 'Admin dashboard' }).getAttribute('href')).toBe(
+      '/admin',
+    )
+    expect(screen.getByRole('menuitem', { name: 'New draft' }).getAttribute('href')).toBe(
+      '/admin/posts/new',
+    )
+    expect(screen.queryByRole('menuitem', { name: 'Settings' })).toBeNull()
+    expect(screen.queryByRole('menuitem', { name: 'Media & Gallery' })).toBeNull()
     expect(screen.getByRole('menuitem', { name: 'Sign out' })).toBeDefined()
   })
 
-  it('普通登录成员只看到账号与退出入口，不露出任何 /admin 管理链接', () => {
+  it('普通登录成员展示真实头像、昵称与退出入口，不露出任何 /admin 链接', () => {
     mocks.useSession.mockReturnValue({
-      data: { session: { id: 's2' }, user: { id: 'u2', name: 'Reader' }, isAdmin: false, blocked: false },
+      data: {
+        session: { id: 's2' },
+        user: { id: 'u2', name: 'Reader', image: 'https://avatars.githubusercontent.com/u/2?v=4' },
+        isAdmin: false,
+        blocked: false,
+      },
       refetch: vi.fn(),
     })
     render(<AdminEntry />)
     expect(screen.queryByRole('button', { name: 'Admin menu' })).toBeNull()
     const trigger = screen.getByRole('button', { name: 'Account menu' })
+    expect(trigger.querySelector('img')?.getAttribute('src')).toBe(
+      'https://avatars.githubusercontent.com/u/2?v=4',
+    )
+
     fireEvent.keyDown(trigger, { key: 'Enter' })
 
     expect(screen.getByText('Reader')).toBeDefined()
     expect(screen.getByText('Signed in with GitHub')).toBeDefined()
-    expect(screen.queryByRole('menuitem', { name: 'Overview' })).toBeNull()
-    expect(screen.queryByRole('menuitem', { name: 'Posts' })).toBeNull()
+    expect(screen.queryByRole('menuitem', { name: 'Admin dashboard' })).toBeNull()
+    expect(screen.queryByRole('menuitem', { name: 'New draft' })).toBeNull()
     expect(screen.getByRole('menuitem', { name: 'Sign out' })).toBeDefined()
   })
 })

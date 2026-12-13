@@ -66,11 +66,9 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
     )
   }
 
-  const [viewer, locale, params] = await Promise.all([
-    getAuthSession(),
-    getRequestLocale(),
-    searchParams,
-  ])
+  const viewer = await getAuthSession()
+  const locale = await getRequestLocale()
+  const params = await searchParams
   const safeNext = resolveSafeNextPath(params.next)
   const { error } = params
 
@@ -87,7 +85,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
 
   if (viewer && !viewer.isAdmin) {
     return (
-      <main className="mx-auto flex min-h-[calc(100vh-8rem)] w-full max-w-md items-center px-4 py-12">
+      <main className="mx-auto flex w-full max-w-md flex-1 items-center px-4 py-10">
         <Card className="w-full gap-6 p-6 sm:p-8">
           <div className="flex flex-col items-center gap-3 text-center">
             <UserAvatar name={viewer.user.name} image={viewer.user.image} size="lg" />
@@ -128,7 +126,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   const siteOrigin = githubConfigured ? '' : resolveOriginSafely()
 
   return (
-    <main className="mx-auto flex min-h-[calc(100vh-8rem)] w-full max-w-md items-center px-4 py-12">
+    <main className="mx-auto flex w-full max-w-md flex-1 items-center px-4 py-10">
       <LoginCard
         githubConfigured={githubConfigured}
         devAuthEnabled={devAuthEnabled}

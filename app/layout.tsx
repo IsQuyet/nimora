@@ -2,8 +2,6 @@ import type { CSSProperties } from 'react'
 import type { Metadata, Viewport } from 'next'
 import { Geist, Geist_Mono } from 'next/font/google'
 import './globals.css'
-import { Header } from '@/modules/site/ui/header'
-import { Footer } from '@/modules/site/ui/footer'
 import { OverlayScrollbar } from '@/components/layout/overlay-scrollbar'
 import { AppMotionProvider } from '@/components/motion/motion-provider'
 import { Toaster } from '@/components/ui/sonner'
@@ -15,8 +13,6 @@ import { buildReducedMotionInitScript } from '@/lib/motion-preference'
 import { getSiteUrl } from '@/lib/server/site-config'
 import { buildAccentInitScript, normalizeAccentTheme } from '@/lib/theme-accent'
 import { THEME_STORAGE_KEY } from '@/lib/theme-storage'
-import { getPublicAgentRuntimeStatus } from '@/modules/agent-policy/server/runtime-status'
-import { SiteAgentDrawer } from '@/modules/agent/ui/site-agent-drawer'
 import { getSiteShell } from '@/modules/site/server/site'
 
 export const viewport: Viewport = {
@@ -56,37 +52,22 @@ const geistMono = Geist_Mono({
   subsets: ['latin'],
 })
 
+/**
+ * 根布局仅承担全站基础设施（字体、主题、强调色首帧脚本、国际化上下文、滚动条与全局通知），
+ * 公开站壳、登录页极简壳与管理员后台壳分别由各自子路由布局独立托管。
+ */
 export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode
 }>) {
-  const [{ profileName, preferences }, agentRuntime] = await Promise.all([
-    getSiteShell(),
-    getPublicAgentRuntimeStatus(),
-  ])
+  const { preferences } = await getSiteShell()
   const { locale, preference } = await getRequestLocaleContext(preferences.defaultLocale ?? 'auto')
   const siteAccent = normalizeAccentTheme(preferences.accent)
 
-  const shell = (
+  const content = (
     <>
-      <div className="flex min-h-screen flex-col">
-        <Header
-          title={profileName}
-          defaultAccent={siteAccent}
-          agentSlot={
-            <SiteAgentDrawer
-              databaseConfigured={agentRuntime.databaseConfigured}
-              publicChatEnabled={agentRuntime.publicChatEnabled}
-              publicConfigured={agentRuntime.publicConfigured}
-              publicModel={agentRuntime.publicModel}
-              publicModels={agentRuntime.publicModels}
-            />
-          }
-        />
-        <div className="flex-1">{children}</div>
-        <Footer />
-      </div>
+      {children}
       <OverlayScrollbar />
       <Toaster position="bottom-right" closeButton />
     </>
@@ -121,9 +102,9 @@ export default async function RootLayout({
             defaultTheme="system"
           >
             {locale === 'zh' ? (
-              <ZhI18nProvider preference={preference}>{shell}</ZhI18nProvider>
+              <ZhI18nProvider preference={preference}>{content}</ZhI18nProvider>
             ) : (
-              <EnI18nProvider preference={preference}>{shell}</EnI18nProvider>
+              <EnI18nProvider preference={preference}>{content}</EnI18nProvider>
             )}
           </ThemeProvider>
         </AppMotionProvider>

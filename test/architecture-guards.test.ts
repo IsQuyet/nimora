@@ -103,10 +103,10 @@ describe('全仓架构一致性守门（Architecture Fitness Tests）', () => {
       'app/not-found.tsx',
       'app/error.tsx',
       'app/admin/(protected)/loading.tsx',
-      'app/blog/loading.tsx',
-      'app/blog/[id]/loading.tsx',
-      'app/gallery/loading.tsx',
-      'app/search/loading.tsx',
+      'app/(public)/blog/loading.tsx',
+      'app/(public)/blog/[id]/loading.tsx',
+      'app/(public)/gallery/loading.tsx',
+      'app/(public)/search/loading.tsx',
     ]
 
     const missing = requiredBoundaryFiles.filter(rel => !existsSync(join(ROOT, rel)))
