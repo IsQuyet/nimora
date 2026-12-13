@@ -1,4 +1,4 @@
-import { useId, type ReactNode, type SVGProps } from 'react'
+import type { ReactNode, SVGProps } from 'react'
 import { GlobeIcon, MailIcon, SparklesIcon } from 'lucide-react'
 
 export type BrandIconProps = SVGProps<SVGSVGElement>
@@ -116,19 +116,20 @@ export function AnthropicColorBrandIcon({ className, ...props }: BrandIconProps)
   )
 }
 
+const GEMINI_GRADIENT_ID = 'nimora-gemini-brand-gradient'
+
 /** Google Gemini 彩色品牌图标（官方蓝紫珊瑚渐变）。 */
 export function GoogleGeminiColorBrandIcon({ className, ...props }: BrandIconProps) {
-  const gradientId = useId()
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true" className={className} {...props}>
       <defs>
-        <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="100%">
+        <linearGradient id={GEMINI_GRADIENT_ID} x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stopColor="#4285F4" />
           <stop offset="52%" stopColor="#9B72CB" />
           <stop offset="100%" stopColor="#D96570" />
         </linearGradient>
       </defs>
-      <path d={GOOGLE_GEMINI_PATH} fill={`url(#${gradientId})`} />
+      <path d={GOOGLE_GEMINI_PATH} fill={`url(#${GEMINI_GRADIENT_ID})`} />
     </svg>
   )
 }
