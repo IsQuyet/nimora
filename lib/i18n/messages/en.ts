@@ -410,12 +410,12 @@ export const enMessages = {
     saveSettingsBtn: 'Save site & homepage',
     savingBtn: 'Saving…',
     unsavedChangesHint: 'You have unsaved changes.',
-    catalogSectionHeading: 'Site catalog',
+    catalogSectionHeading: 'Site & profile',
     catalogSectionDesc:
-      'Manage site metadata, profile, projects, and work experience, or import/export site.json.',
-    homepageSectionHeading: 'Homepage layout',
+      'Manage site metadata, profile, and social links, or import/export site.json.',
+    homepageSectionHeading: 'Homepage sections',
     homepageSectionDesc:
-      'Arrange homepage sections, headings, limits, and curated entries; project and experience edits above sync here immediately.',
+      'Configure homepage section order, headings, columns, and content; manage projects and work experience directly in place.',
     metadataHeading: 'Site metadata',
     siteNameLabel: 'Site name',
     siteDescriptionLabel: 'Site description',
@@ -1068,8 +1068,10 @@ export const enMessages = {
   homeAdmin: {
     hintWriting: 'Shown beside your profile introduction at the top of the homepage.',
     hintGallery: 'Shown as a 3-column showcase strip linking to /gallery and the lightbox.',
-    hintProjects: 'Shows project entries from your site catalog with individual visibility and order.',
-    hintExperience: 'Shows work experience entries from your site catalog with individual visibility and order.',
+    hintProjects:
+      'Featured projects shown on the homepage — add, edit, reorder, or hide entries directly here.',
+    hintExperience:
+      'Work experience shown on the homepage — add, edit, reorder, or hide entries directly here.',
     publishedPostSubtitle: 'Published post',
     publishedPhotoSubtitle: 'Published photo',
     savedFeedback: 'Homepage settings saved.',

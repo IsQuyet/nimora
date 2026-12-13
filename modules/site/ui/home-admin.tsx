@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { ArrowDownIcon, ArrowUpIcon, PlusIcon, Trash2Icon } from 'lucide-react'
+import { ArrowDownIcon, ArrowUpIcon, CopyIcon, PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -35,16 +35,28 @@ function moveEntry<T>(list: T[], index: number, direction: -1 | 1): T[] {
   return next
 }
 
+export type StaticSectionCrudHandlers = {
+  onAdd: () => void
+  onEdit: (itemId: string) => void
+  onDuplicate: (itemId: string) => void
+  onDelete: (itemId: string) => void
+  onReorder: (nextIds: string[]) => void
+}
+
 export function HomeCurationSections({
   sections,
   availablePosts,
   availableGallery,
   onChange,
+  projectHandlers,
+  experienceHandlers,
 }: {
   sections: AdminHomeSectionState[]
   availablePosts: AdminHomeData['availablePosts']
   availableGallery: AdminHomeData['availableGallery']
   onChange: (updater: (previous: AdminHomeSectionState[]) => AdminHomeSectionState[]) => void
+  projectHandlers?: StaticSectionCrudHandlers
+  experienceHandlers?: StaticSectionCrudHandlers
 }) {
   const { t } = useI18n()
   const [selectedAddIds, setSelectedAddIds] = useState<Partial<Record<'writing' | 'gallery', string>>>({})
@@ -112,6 +124,13 @@ export function HomeCurationSections({
 
   function renderSectionCard(section: AdminHomeSectionState, fullWidthIndex?: number) {
     const isDynamic = section.sectionKey === 'writing' || section.sectionKey === 'gallery'
+    const isProjects = section.sectionKey === 'projects'
+    const isExperience = section.sectionKey === 'experience'
+    const staticHandlers = isProjects
+      ? projectHandlers
+      : isExperience
+        ? experienceHandlers
+        : undefined
     const hasColumns = typeof fullWidthIndex === 'number'
     const existingIds = new Set(section.items.map(item => item.itemId))
     const availablePool =
@@ -140,6 +159,14 @@ export function HomeCurationSections({
           : 'col-span-6 sm:col-span-3 md:col-span-2'
     const maxColsSpan = isDynamic ? 'col-span-6 md:col-span-2' : 'col-span-6 sm:col-span-3 md:col-span-2'
     const modeSpan = hasColumns ? 'col-span-12 md:col-span-4' : 'col-span-8 sm:col-span-4'
+
+    const emptyCopy = isDynamic
+      ? t.homeAdmin.noManualEntries
+      : isProjects
+        ? t.siteSettings.noProjects
+        : isExperience
+          ? t.siteSettings.noExperience
+          : t.homeAdmin.noSiteEntries
 
     return (
       <section
@@ -295,6 +322,12 @@ export function HomeCurationSections({
                 {t.homeAdmin.latestModeNotice(section.maxItems)}
               </p>
             )}
+            {staticHandlers && (
+              <Button type="button" size="sm" variant="outline" onClick={staticHandlers.onAdd}>
+                <PlusIcon />
+                {isProjects ? t.siteSettings.addProjectBtn : t.siteSettings.addExperienceBtn}
+              </Button>
+            )}
           </div>
 
           {section.items.length > 0 ? (
@@ -308,8 +341,13 @@ export function HomeCurationSections({
                   className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-sm"
                 >
                   <div className="min-w-0 flex-1 space-y-0.5">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="truncate font-medium">{item.label}</span>
+                      {!isDynamic && (
+                        <span className="shrink-0 font-mono text-xs text-muted-foreground">
+                          {item.itemId}
+                        </span>
+                      )}
                       {!item.available && (
                         <span className="shrink-0 text-xs text-destructive">
                           {t.homeAdmin.unpublishedBadge}
@@ -321,7 +359,7 @@ export function HomeCurationSections({
                     )}
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-1">
+                  <div className="flex shrink-0 flex-wrap items-center gap-1">
                     <div className="mr-1.5 flex items-center gap-1.5">
                       <Checkbox
                         id={`home-item-visible-${section.sectionKey}-${item.itemId}`}
@@ -350,12 +388,14 @@ export function HomeCurationSections({
                       size="icon-sm"
                       aria-label={t.homeAdmin.moveEntryUp(item.label)}
                       disabled={itemIndex === 0}
-                      onClick={() =>
+                      onClick={() => {
+                        const reordered = moveEntry(section.items, itemIndex, -1)
                         updateSection(section.sectionKey, current => ({
                           ...current,
                           items: moveEntry(current.items, itemIndex, -1),
                         }))
-                      }
+                        staticHandlers?.onReorder(reordered.map(entry => entry.itemId))
+                      }}
                     >
                       <ArrowUpIcon />
                     </Button>
@@ -365,15 +405,68 @@ export function HomeCurationSections({
                       size="icon-sm"
                       aria-label={t.homeAdmin.moveEntryDown(item.label)}
                       disabled={itemIndex === section.items.length - 1}
-                      onClick={() =>
+                      onClick={() => {
+                        const reordered = moveEntry(section.items, itemIndex, 1)
                         updateSection(section.sectionKey, current => ({
                           ...current,
                           items: moveEntry(current.items, itemIndex, 1),
                         }))
-                      }
+                        staticHandlers?.onReorder(reordered.map(entry => entry.itemId))
+                      }}
                     >
                       <ArrowDownIcon />
                     </Button>
+                    {staticHandlers && (
+                      <>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={
+                            isProjects
+                              ? t.siteSettings.duplicateProject
+                              : t.siteSettings.duplicateExperience
+                          }
+                          title={
+                            isProjects
+                              ? t.siteSettings.duplicateProject
+                              : t.siteSettings.duplicateExperience
+                          }
+                          onClick={() => staticHandlers.onDuplicate(item.itemId)}
+                        >
+                          <CopyIcon />
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => staticHandlers.onEdit(item.itemId)}
+                        >
+                          <PencilIcon />
+                          {isProjects
+                            ? t.siteSettings.editProjectBtn
+                            : t.siteSettings.editExperienceBtn}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={
+                            isProjects
+                              ? t.siteSettings.removeProject
+                              : t.siteSettings.removeExperience
+                          }
+                          title={
+                            isProjects
+                              ? t.siteSettings.removeProject
+                              : t.siteSettings.removeExperience
+                          }
+                          onClick={() => staticHandlers.onDelete(item.itemId)}
+                        >
+                          <Trash2Icon />
+                        </Button>
+                      </>
+                    )}
                     {isDynamic && (
                       <Button
                         type="button"
@@ -395,9 +488,7 @@ export function HomeCurationSections({
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-muted-foreground">
-              {isDynamic ? t.homeAdmin.noManualEntries : t.homeAdmin.noSiteEntries}
-            </p>
+            <p className="text-sm text-muted-foreground">{emptyCopy}</p>
           )}
 
           {isDynamic && (

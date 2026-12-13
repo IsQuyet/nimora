@@ -3,7 +3,18 @@
 import { useRef, useState, type ChangeEvent } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowDownIcon, ArrowUpIcon, CopyIcon, DownloadIcon, ExternalLinkIcon, Loader2Icon, PencilIcon, PlusIcon, SaveIcon, Trash2Icon, UploadIcon } from 'lucide-react'
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  CopyIcon,
+  DownloadIcon,
+  ExternalLinkIcon,
+  Loader2Icon,
+  PlusIcon,
+  SaveIcon,
+  Trash2Icon,
+  UploadIcon,
+} from 'lucide-react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -56,6 +67,45 @@ function nextSlugId(prefix: string, existingIds: ReadonlySet<string>) {
   return `${prefix}-${index}`
 }
 
+function toProjectSummary(entry: ProjectEntry, visible: boolean): AdminHomeItemSummary {
+  return {
+    itemKind: 'project',
+    itemId: entry.id,
+    label: entry.name || entry.id,
+    subtitle: [entry.description, entry.link].filter(Boolean).join(' · '),
+    visible,
+    available: true,
+  }
+}
+
+function toExperienceSummary(entry: WorkExperienceEntry, visible: boolean): AdminHomeItemSummary {
+  const dateRange = `${entry.start}${entry.end ? ` – ${entry.end}` : ''}`.trim()
+  return {
+    itemKind: 'experience',
+    itemId: entry.id,
+    label: [entry.title, entry.company].filter(Boolean).join(' · ') || entry.id,
+    subtitle: [dateRange, entry.link].filter(Boolean).join(' · '),
+    visible,
+    available: true,
+  }
+}
+
+function reorderEntriesByIds<T extends { id: string }>(entries: T[], orderedIds: string[]): T[] {
+  const byId = new Map(entries.map(entry => [entry.id, entry]))
+  const ordered: T[] = []
+  const seen = new Set<string>()
+  for (const id of orderedIds) {
+    const entry = byId.get(id)
+    if (!entry || seen.has(id)) continue
+    seen.add(id)
+    ordered.push(entry)
+  }
+  for (const entry of entries) {
+    if (!seen.has(entry.id)) ordered.push(entry)
+  }
+  return ordered
+}
+
 function syncStaticSectionItems(
   sections: AdminHomeSectionState[],
   config: SiteConfig,
@@ -69,25 +119,11 @@ function syncStaticSectionItems(
         const entry = byId.get(item.itemId)
         if (!entry || seen.has(entry.id)) continue
         seen.add(entry.id)
-        nextItems.push({
-          itemKind: 'project',
-          itemId: entry.id,
-          label: entry.name || entry.id,
-          subtitle: entry.description,
-          visible: item.visible,
-          available: true,
-        })
+        nextItems.push(toProjectSummary(entry, item.visible))
       }
       for (const entry of config.projects) {
         if (seen.has(entry.id)) continue
-        nextItems.push({
-          itemKind: 'project',
-          itemId: entry.id,
-          label: entry.name || entry.id,
-          subtitle: entry.description,
-          visible: true,
-          available: true,
-        })
+        nextItems.push(toProjectSummary(entry, true))
       }
       return { ...section, items: nextItems }
     }
@@ -100,25 +136,11 @@ function syncStaticSectionItems(
         const entry = byId.get(item.itemId)
         if (!entry || seen.has(entry.id)) continue
         seen.add(entry.id)
-        nextItems.push({
-          itemKind: 'experience',
-          itemId: entry.id,
-          label: [entry.title, entry.company].filter(Boolean).join(' · ') || entry.id,
-          subtitle: `${entry.start} - ${entry.end}`.trim(),
-          visible: item.visible,
-          available: true,
-        })
+        nextItems.push(toExperienceSummary(entry, item.visible))
       }
       for (const entry of config.workExperience) {
         if (seen.has(entry.id)) continue
-        nextItems.push({
-          itemKind: 'experience',
-          itemId: entry.id,
-          label: [entry.title, entry.company].filter(Boolean).join(' · ') || entry.id,
-          subtitle: `${entry.start} - ${entry.end}`.trim(),
-          visible: true,
-          available: true,
-        })
+        nextItems.push(toExperienceSummary(entry, true))
       }
       return { ...section, items: nextItems }
     }
@@ -138,20 +160,24 @@ export function SiteAdmin({
   const { t } = useI18n()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [config, setConfig] = useState<SiteConfig>(initialSite)
-  const [sections, setSections] = useState<AdminHomeSectionState[]>(initialHome.sections)
+  const [sections, setSections] = useState<AdminHomeSectionState[]>(() =>
+    syncStaticSectionItems(initialHome.sections, initialSite),
+  )
   const [savedSiteSnapshot, setSavedSiteSnapshot] = useState(() => JSON.stringify(initialSite))
-  const [savedHomeSnapshot, setSavedHomeSnapshot] = useState(() => JSON.stringify(initialHome.sections))
+  const [savedHomeSnapshot, setSavedHomeSnapshot] = useState(() =>
+    JSON.stringify(syncStaticSectionItems(initialHome.sections, initialSite)),
+  )
   const [saving, setSaving] = useState(false)
   const [importing, setImporting] = useState(false)
   const [pendingImportSource, setPendingImportSource] = useState<string | null>(null)
   const [projectDialogState, setProjectDialogState] = useState<{
     mode: 'add' | 'edit'
-    index?: number
+    originalId?: string
     initial: ProjectEntry
   } | null>(null)
   const [experienceDialogState, setExperienceDialogState] = useState<{
     mode: 'add' | 'edit'
-    index?: number
+    originalId?: string
     initial: WorkExperienceEntry
   } | null>(null)
   const { notify: reportFeedback } = useActionFeedback()
@@ -168,17 +194,9 @@ export function SiteAdmin({
     ])
   }
 
-  function updateConfig(updater: (current: SiteConfig) => SiteConfig) {
-    const next = updater(config)
-    setConfig(next)
-    if (next.projects !== config.projects || next.workExperience !== config.workExperience) {
-      setSections(previous => syncStaticSectionItems(previous, next))
-    }
-  }
-
   function addSocialLink() {
     const empty: SocialLink = { label: '', link: '' }
-    updateConfig(current => ({
+    setConfig(current => ({
       ...current,
       profile: {
         ...current.profile,
@@ -190,7 +208,7 @@ export function SiteAdmin({
   function duplicateSocialLink(index: number) {
     const source = config.profile.socialLinks[index]
     if (!source) return
-    updateConfig(current => {
+    setConfig(current => {
       const target = current.profile.socialLinks[index]
       if (!target) return current
       const next = [...current.profile.socialLinks]
@@ -220,12 +238,12 @@ export function SiteAdmin({
     })
   }
 
-  function openEditProjectDialog(index: number) {
-    const target = config.projects[index]
+  function openEditProjectDialog(itemId: string) {
+    const target = config.projects.find(item => item.id === itemId)
     if (!target) return
     setProjectDialogState({
       mode: 'edit',
-      index,
+      originalId: target.id,
       initial: { ...target },
     })
   }
@@ -233,33 +251,82 @@ export function SiteAdmin({
   function applyProjectDialog(entry: ProjectEntry) {
     if (!projectDialogState) return
     if (projectDialogState.mode === 'add') {
-      updateConfig(current => ({ ...current, projects: [...current.projects, entry] }))
-    } else if (typeof projectDialogState.index === 'number') {
-      const targetIndex = projectDialogState.index
-      updateConfig(current => ({
+      setConfig(current => ({ ...current, projects: [...current.projects, entry] }))
+      setSections(previous =>
+        previous.map(section =>
+          section.sectionKey === 'projects'
+            ? { ...section, items: [...section.items, toProjectSummary(entry, true)] }
+            : section,
+        ),
+      )
+    } else if (projectDialogState.originalId) {
+      const originalId = projectDialogState.originalId
+      setConfig(current => ({
         ...current,
-        projects: current.projects.map((item, idx) => (idx === targetIndex ? entry : item)),
+        projects: current.projects.map(item => (item.id === originalId ? entry : item)),
       }))
+      setSections(previous =>
+        previous.map(section =>
+          section.sectionKey === 'projects'
+            ? {
+                ...section,
+                items: section.items.map(item =>
+                  item.itemId === originalId ? toProjectSummary(entry, item.visible) : item,
+                ),
+              }
+            : section,
+        ),
+      )
     }
     setProjectDialogState(null)
   }
 
-  function duplicateProject(index: number) {
-    const source = config.projects[index]
-    if (!source) return
-    const previewId = nextCopyEntryId(source.id, 'project', collectEntryIds(config))
-    updateConfig(current => {
-      const target = current.projects[index]
-      if (!target) return current
-      const existing = collectEntryIds(current)
-      const id = existing.has(previewId)
-        ? nextCopyEntryId(target.id, 'project', existing)
-        : previewId
+  function duplicateProject(itemId: string) {
+    const sourceIndex = config.projects.findIndex(item => item.id === itemId)
+    if (sourceIndex < 0) return
+    const source = config.projects[sourceIndex]
+    const copyId = nextCopyEntryId(source.id, 'project', collectEntryIds(config))
+    const copy: ProjectEntry = { ...source, id: copyId }
+
+    setConfig(current => {
+      const idx = current.projects.findIndex(item => item.id === itemId)
+      if (idx < 0) return current
       const next = [...current.projects]
-      next.splice(index + 1, 0, { ...target, id })
+      next.splice(idx + 1, 0, copy)
       return { ...current, projects: next }
     })
-    reportFeedback({ status: 'success', message: t.siteSettings.duplicatedProjectFeedback(previewId) })
+    setSections(previous =>
+      previous.map(section => {
+        if (section.sectionKey !== 'projects') return section
+        const idx = section.items.findIndex(item => item.itemId === itemId)
+        if (idx < 0) return { ...section, items: [...section.items, toProjectSummary(copy, true)] }
+        const nextItems = [...section.items]
+        nextItems.splice(idx + 1, 0, toProjectSummary(copy, section.items[idx].visible))
+        return { ...section, items: nextItems }
+      }),
+    )
+    reportFeedback({ status: 'success', message: t.siteSettings.duplicatedProjectFeedback(copyId) })
+  }
+
+  function deleteProject(itemId: string) {
+    setConfig(current => ({
+      ...current,
+      projects: current.projects.filter(item => item.id !== itemId),
+    }))
+    setSections(previous =>
+      previous.map(section =>
+        section.sectionKey === 'projects'
+          ? { ...section, items: section.items.filter(item => item.itemId !== itemId) }
+          : section,
+      ),
+    )
+  }
+
+  function reorderProjects(nextIds: string[]) {
+    setConfig(current => ({
+      ...current,
+      projects: reorderEntriesByIds(current.projects, nextIds),
+    }))
   }
 
   function openAddExperienceDialog() {
@@ -277,12 +344,12 @@ export function SiteAdmin({
     })
   }
 
-  function openEditExperienceDialog(index: number) {
-    const target = config.workExperience[index]
+  function openEditExperienceDialog(itemId: string) {
+    const target = config.workExperience.find(item => item.id === itemId)
     if (!target) return
     setExperienceDialogState({
       mode: 'edit',
-      index,
+      originalId: target.id,
       initial: { ...target },
     })
   }
@@ -290,46 +357,109 @@ export function SiteAdmin({
   function applyExperienceDialog(entry: WorkExperienceEntry) {
     if (!experienceDialogState) return
     if (experienceDialogState.mode === 'add') {
-      updateConfig(current => ({
+      setConfig(current => ({
         ...current,
         workExperience: [...current.workExperience, entry],
       }))
-    } else if (typeof experienceDialogState.index === 'number') {
-      const targetIndex = experienceDialogState.index
-      updateConfig(current => ({
+      setSections(previous =>
+        previous.map(section =>
+          section.sectionKey === 'experience'
+            ? { ...section, items: [...section.items, toExperienceSummary(entry, true)] }
+            : section,
+        ),
+      )
+    } else if (experienceDialogState.originalId) {
+      const originalId = experienceDialogState.originalId
+      setConfig(current => ({
         ...current,
-        workExperience: current.workExperience.map((item, idx) => (idx === targetIndex ? entry : item)),
+        workExperience: current.workExperience.map(item => (item.id === originalId ? entry : item)),
       }))
+      setSections(previous =>
+        previous.map(section =>
+          section.sectionKey === 'experience'
+            ? {
+                ...section,
+                items: section.items.map(item =>
+                  item.itemId === originalId ? toExperienceSummary(entry, item.visible) : item,
+                ),
+              }
+            : section,
+        ),
+      )
     }
     setExperienceDialogState(null)
   }
 
-  function duplicateExperience(index: number) {
-    const source = config.workExperience[index]
-    if (!source) return
-    const previewId = nextCopyEntryId(source.id, 'experience', collectEntryIds(config))
-    updateConfig(current => {
-      const target = current.workExperience[index]
-      if (!target) return current
-      const existing = collectEntryIds(current)
-      const id = existing.has(previewId)
-        ? nextCopyEntryId(target.id, 'experience', existing)
-        : previewId
+  function duplicateExperience(itemId: string) {
+    const sourceIndex = config.workExperience.findIndex(item => item.id === itemId)
+    if (sourceIndex < 0) return
+    const source = config.workExperience[sourceIndex]
+    const copyId = nextCopyEntryId(source.id, 'experience', collectEntryIds(config))
+    const copy: WorkExperienceEntry = { ...source, id: copyId }
+
+    setConfig(current => {
+      const idx = current.workExperience.findIndex(item => item.id === itemId)
+      if (idx < 0) return current
       const next = [...current.workExperience]
-      next.splice(index + 1, 0, { ...target, id })
+      next.splice(idx + 1, 0, copy)
       return { ...current, workExperience: next }
     })
-    reportFeedback({ status: 'success', message: t.siteSettings.duplicatedExperienceFeedback(previewId) })
+    setSections(previous =>
+      previous.map(section => {
+        if (section.sectionKey !== 'experience') return section
+        const idx = section.items.findIndex(item => item.itemId === itemId)
+        if (idx < 0) {
+          return { ...section, items: [...section.items, toExperienceSummary(copy, true)] }
+        }
+        const nextItems = [...section.items]
+        nextItems.splice(idx + 1, 0, toExperienceSummary(copy, section.items[idx].visible))
+        return { ...section, items: nextItems }
+      }),
+    )
+    reportFeedback({ status: 'success', message: t.siteSettings.duplicatedExperienceFeedback(copyId) })
+  }
+
+  function deleteExperience(itemId: string) {
+    setConfig(current => ({
+      ...current,
+      workExperience: current.workExperience.filter(item => item.id !== itemId),
+    }))
+    setSections(previous =>
+      previous.map(section =>
+        section.sectionKey === 'experience'
+          ? { ...section, items: section.items.filter(item => item.itemId !== itemId) }
+          : section,
+      ),
+    )
+  }
+
+  function reorderExperience(nextIds: string[]) {
+    setConfig(current => ({
+      ...current,
+      workExperience: reorderEntriesByIds(current.workExperience, nextIds),
+    }))
   }
 
   async function handleSave() {
     if (saving || importing) return
     setSaving(true)
     try {
-      const shouldSaveSite = isSiteDirty || !isHomeDirty
-      let latestConfig = config
+      const projectSection = sections.find(section => section.sectionKey === 'projects')
+      const experienceSection = sections.find(section => section.sectionKey === 'experience')
+      const orderedConfig: SiteConfig = {
+        ...config,
+        projects: projectSection
+          ? reorderEntriesByIds(config.projects, projectSection.items.map(item => item.itemId))
+          : config.projects,
+        workExperience: experienceSection
+          ? reorderEntriesByIds(config.workExperience, experienceSection.items.map(item => item.itemId))
+          : config.workExperience,
+      }
+
+      const shouldSaveSite = JSON.stringify(orderedConfig) !== savedSiteSnapshot || !isHomeDirty
+      let latestConfig = orderedConfig
       if (shouldSaveSite) {
-        const siteResult = await saveSiteConfigAction(config)
+        const siteResult = await saveSiteConfigAction(orderedConfig)
         if (siteResult.status !== 'success') {
           reportFeedback({
             status: 'error',
@@ -344,7 +474,8 @@ export function SiteAdmin({
       }
 
       const syncedSections = syncStaticSectionItems(sections, latestConfig)
-      const shouldSaveHome = isHomeDirty || JSON.stringify(syncedSections) !== savedHomeSnapshot || !isSiteDirty
+      const shouldSaveHome =
+        isHomeDirty || JSON.stringify(syncedSections) !== savedHomeSnapshot || !isSiteDirty
       if (shouldSaveHome) {
         const writingSection = syncedSections.find(section => section.sectionKey === 'writing')!
         const fullWidthSections = syncedSections.filter(section => section.sectionKey !== 'writing')
@@ -478,426 +609,214 @@ export function SiteAdmin({
         <section className="space-y-4 rounded-2xl border p-5">
           <h3 className="font-medium">{t.siteSettings.metadataHeading}</h3>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="site-name">{t.siteSettings.siteNameLabel}</Label>
-            <Input
-              id="site-name"
-              value={config.site.name}
-              onChange={event =>
-                updateConfig(current => ({
-                  ...current,
-                  site: { ...current.site, name: event.target.value },
-                }))
-              }
-            />
+            <div className="space-y-2">
+              <Label htmlFor="site-name">{t.siteSettings.siteNameLabel}</Label>
+              <Input
+                id="site-name"
+                value={config.site.name}
+                onChange={event =>
+                  setConfig(current => ({
+                    ...current,
+                    site: { ...current.site, name: event.target.value },
+                  }))
+                }
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="site-description">{t.siteSettings.siteDescriptionLabel}</Label>
+              <Input
+                id="site-description"
+                value={config.site.description}
+                onChange={event =>
+                  setConfig(current => ({
+                    ...current,
+                    site: { ...current.site, description: event.target.value },
+                  }))
+                }
+              />
+            </div>
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="site-description">{t.siteSettings.siteDescriptionLabel}</Label>
-            <Input
-              id="site-description"
-              value={config.site.description}
-              onChange={event =>
-                updateConfig(current => ({
-                  ...current,
-                  site: { ...current.site, description: event.target.value },
-                }))
-              }
-            />
-          </div>
-        </div>
-      </section>
+        </section>
 
-      <section className="space-y-4 rounded-2xl border p-5">
-        <h3 className="font-medium">{t.siteSettings.profileHeading}</h3>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
+        <section className="space-y-4 rounded-2xl border p-5">
+          <h3 className="font-medium">{t.siteSettings.profileHeading}</h3>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
+            <div className="space-y-2">
+              <Label htmlFor="profile-name">{t.siteSettings.displayNameLabel}</Label>
+              <Input
+                id="profile-name"
+                value={config.profile.name}
+                onChange={event =>
+                  setConfig(current => ({
+                    ...current,
+                    profile: { ...current.profile, name: event.target.value },
+                  }))
+                }
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="profile-role">{t.siteSettings.roleLabel}</Label>
+              <Input
+                id="profile-role"
+                value={config.profile.role}
+                onChange={event =>
+                  setConfig(current => ({
+                    ...current,
+                    profile: { ...current.profile, role: event.target.value },
+                  }))
+                }
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="profile-email">{t.siteSettings.emailLabel}</Label>
+              <Input
+                id="profile-email"
+                type="email"
+                value={config.profile.email}
+                onChange={event =>
+                  setConfig(current => ({
+                    ...current,
+                    profile: { ...current.profile, email: event.target.value },
+                  }))
+                }
+              />
+            </div>
+          </div>
           <div className="space-y-2">
-            <Label htmlFor="profile-name">{t.siteSettings.displayNameLabel}</Label>
-            <Input
-              id="profile-name"
-              value={config.profile.name}
+            <Label htmlFor="profile-description">{t.siteSettings.introductionLabel}</Label>
+            <Textarea
+              id="profile-description"
+              rows={3}
+              value={config.profile.description}
               onChange={event =>
-                updateConfig(current => ({
+                setConfig(current => ({
                   ...current,
-                  profile: { ...current.profile, name: event.target.value },
+                  profile: { ...current.profile, description: event.target.value },
                 }))
               }
             />
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="profile-role">{t.siteSettings.roleLabel}</Label>
-            <Input
-              id="profile-role"
-              value={config.profile.role}
-              onChange={event =>
-                updateConfig(current => ({
-                  ...current,
-                  profile: { ...current.profile, role: event.target.value },
-                }))
-              }
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="profile-email">{t.siteSettings.emailLabel}</Label>
-            <Input
-              id="profile-email"
-              type="email"
-              value={config.profile.email}
-              onChange={event =>
-                updateConfig(current => ({
-                  ...current,
-                  profile: { ...current.profile, email: event.target.value },
-                }))
-              }
-            />
-          </div>
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="profile-description">{t.siteSettings.introductionLabel}</Label>
-          <Textarea
-            id="profile-description"
-            rows={3}
-            value={config.profile.description}
-            onChange={event =>
-              updateConfig(current => ({
-                ...current,
-                profile: { ...current.profile, description: event.target.value },
-              }))
-            }
-          />
-        </div>
 
-        <div className="space-y-3 border-t pt-4">
-          <div className="flex items-center justify-between gap-4">
-            <h3 className="text-sm font-medium">{t.siteSettings.socialLinksHeading}</h3>
-            <Button type="button" size="sm" variant="outline" onClick={addSocialLink}>
-              <PlusIcon />
-              {t.siteSettings.addLinkBtn}
-            </Button>
-          </div>
-          {config.profile.socialLinks.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t.siteSettings.noSocialLinks}</p>
-          ) : (
-            <ul className="space-y-2">
-              {config.profile.socialLinks.map((social, index) => (
-                <li key={index} className="grid grid-cols-1 gap-2 rounded-xl border p-3 sm:grid-cols-[1fr_2fr_auto]">
-                  <Input
-                    aria-label={t.siteSettings.socialLabelAria(index + 1)}
-                    placeholder="GitHub"
-                    value={social.label}
-                    onChange={event =>
-                      updateConfig(current => ({
-                        ...current,
-                        profile: {
-                          ...current.profile,
-                          socialLinks: current.profile.socialLinks.map((item, idx) =>
-                            idx === index ? { ...item, label: event.target.value } : item,
-                          ),
-                        },
-                      }))
-                    }
-                  />
-                  <Input
-                    aria-label={t.siteSettings.socialUrlAria(index + 1)}
-                    placeholder="https://github.com/..."
-                    value={social.link}
-                    onChange={event =>
-                      updateConfig(current => ({
-                        ...current,
-                        profile: {
-                          ...current.profile,
-                          socialLinks: current.profile.socialLinks.map((item, idx) =>
-                            idx === index ? { ...item, link: event.target.value } : item,
-                          ),
-                        },
-                      }))
-                    }
-                  />
-                  <div className="flex items-center gap-1">
-                    <Button
-                      type="button"
-                      size="icon-sm"
-                      variant="ghost"
-                      aria-label={t.siteSettings.moveSocialUp}
-                      title={t.siteSettings.moveSocialUp}
-                      disabled={index === 0}
-                      onClick={() =>
-                        updateConfig(current => ({
+          <div className="space-y-3 border-t pt-4">
+            <div className="flex items-center justify-between gap-4">
+              <h3 className="text-sm font-medium">{t.siteSettings.socialLinksHeading}</h3>
+              <Button type="button" size="sm" variant="outline" onClick={addSocialLink}>
+                <PlusIcon />
+                {t.siteSettings.addLinkBtn}
+              </Button>
+            </div>
+            {config.profile.socialLinks.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t.siteSettings.noSocialLinks}</p>
+            ) : (
+              <ul className="space-y-2">
+                {config.profile.socialLinks.map((social, index) => (
+                  <li key={index} className="grid grid-cols-1 gap-2 rounded-xl border p-3 sm:grid-cols-[1fr_2fr_auto]">
+                    <Input
+                      aria-label={t.siteSettings.socialLabelAria(index + 1)}
+                      placeholder="GitHub"
+                      value={social.label}
+                      onChange={event =>
+                        setConfig(current => ({
                           ...current,
                           profile: {
                             ...current.profile,
-                            socialLinks: moveItem(current.profile.socialLinks, index, -1),
+                            socialLinks: current.profile.socialLinks.map((item, idx) =>
+                              idx === index ? { ...item, label: event.target.value } : item,
+                            ),
                           },
                         }))
                       }
-                    >
-                      <ArrowUpIcon />
-                    </Button>
-                    <Button
-                      type="button"
-                      size="icon-sm"
-                      variant="ghost"
-                      aria-label={t.siteSettings.moveSocialDown}
-                      title={t.siteSettings.moveSocialDown}
-                      disabled={index === config.profile.socialLinks.length - 1}
-                      onClick={() =>
-                        updateConfig(current => ({
+                    />
+                    <Input
+                      aria-label={t.siteSettings.socialUrlAria(index + 1)}
+                      placeholder="https://github.com/..."
+                      value={social.link}
+                      onChange={event =>
+                        setConfig(current => ({
                           ...current,
                           profile: {
                             ...current.profile,
-                            socialLinks: moveItem(current.profile.socialLinks, index, 1),
+                            socialLinks: current.profile.socialLinks.map((item, idx) =>
+                              idx === index ? { ...item, link: event.target.value } : item,
+                            ),
                           },
                         }))
                       }
-                    >
-                      <ArrowDownIcon />
-                    </Button>
-                    <Button
-                      type="button"
-                      size="icon-sm"
-                      variant="ghost"
-                      aria-label={t.siteSettings.duplicateSocialLink}
-                      title={t.siteSettings.duplicateSocialLink}
-                      onClick={() => duplicateSocialLink(index)}
-                    >
-                      <CopyIcon />
-                    </Button>
-                    <Button
-                      type="button"
-                      size="icon-sm"
-                      variant="ghost"
-                      aria-label={t.siteSettings.removeSocialLink}
-                      title={t.siteSettings.removeSocialLink}
-                      onClick={() =>
-                        updateConfig(current => ({
-                          ...current,
-                          profile: {
-                            ...current.profile,
-                            socialLinks: current.profile.socialLinks.filter((_, idx) => idx !== index),
-                          },
-                        }))
-                      }
-                    >
-                      <Trash2Icon />
-                    </Button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </section>
-
-      <section className="space-y-4 rounded-2xl border p-5">
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <h3 className="font-medium">{t.siteSettings.projectsHeading}</h3>
-            <p className="text-sm text-muted-foreground">
-              {t.siteSettings.projectsDesc}
-            </p>
+                    />
+                    <div className="flex items-center gap-1">
+                      <Button
+                        type="button"
+                        size="icon-sm"
+                        variant="ghost"
+                        aria-label={t.siteSettings.moveSocialUp}
+                        title={t.siteSettings.moveSocialUp}
+                        disabled={index === 0}
+                        onClick={() =>
+                          setConfig(current => ({
+                            ...current,
+                            profile: {
+                              ...current.profile,
+                              socialLinks: moveItem(current.profile.socialLinks, index, -1),
+                            },
+                          }))
+                        }
+                      >
+                        <ArrowUpIcon />
+                      </Button>
+                      <Button
+                        type="button"
+                        size="icon-sm"
+                        variant="ghost"
+                        aria-label={t.siteSettings.moveSocialDown}
+                        title={t.siteSettings.moveSocialDown}
+                        disabled={index === config.profile.socialLinks.length - 1}
+                        onClick={() =>
+                          setConfig(current => ({
+                            ...current,
+                            profile: {
+                              ...current.profile,
+                              socialLinks: moveItem(current.profile.socialLinks, index, 1),
+                            },
+                          }))
+                        }
+                      >
+                        <ArrowDownIcon />
+                      </Button>
+                      <Button
+                        type="button"
+                        size="icon-sm"
+                        variant="ghost"
+                        aria-label={t.siteSettings.duplicateSocialLink}
+                        title={t.siteSettings.duplicateSocialLink}
+                        onClick={() => duplicateSocialLink(index)}
+                      >
+                        <CopyIcon />
+                      </Button>
+                      <Button
+                        type="button"
+                        size="icon-sm"
+                        variant="ghost"
+                        aria-label={t.siteSettings.removeSocialLink}
+                        title={t.siteSettings.removeSocialLink}
+                        onClick={() =>
+                          setConfig(current => ({
+                            ...current,
+                            profile: {
+                              ...current.profile,
+                              socialLinks: current.profile.socialLinks.filter((_, idx) => idx !== index),
+                            },
+                          }))
+                        }
+                      >
+                        <Trash2Icon />
+                      </Button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
-          <Button type="button" size="sm" variant="outline" onClick={openAddProjectDialog}>
-            <PlusIcon />
-            {t.siteSettings.addProjectBtn}
-          </Button>
-        </div>
-
-        {config.projects.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t.siteSettings.noProjects}</p>
-        ) : (
-          <ul className="divide-y rounded-xl border">
-            {config.projects.map((project, index) => (
-              <li key={project.id || index} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
-                <div className="min-w-0 space-y-0.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium">{project.name || project.id || t.siteSettings.projectNumber(index + 1)}</span>
-                    <span className="text-xs text-muted-foreground">{project.id}</span>
-                  </div>
-                  {(project.description || project.link) && (
-                    <p className="truncate text-xs text-muted-foreground">
-                      {[project.description, project.link].filter(Boolean).join(' · ')}
-                    </p>
-                  )}
-                </div>
-                <div className="flex items-center gap-1">
-                  <Button
-                    type="button"
-                    size="icon-sm"
-                    variant="ghost"
-                    aria-label={t.siteSettings.moveProjectUp}
-                    title={t.siteSettings.moveProjectUp}
-                    disabled={index === 0}
-                    onClick={() =>
-                      updateConfig(current => ({
-                        ...current,
-                        projects: moveItem(current.projects, index, -1),
-                      }))
-                    }
-                  >
-                    <ArrowUpIcon />
-                  </Button>
-                  <Button
-                    type="button"
-                    size="icon-sm"
-                    variant="ghost"
-                    aria-label={t.siteSettings.moveProjectDown}
-                    title={t.siteSettings.moveProjectDown}
-                    disabled={index === config.projects.length - 1}
-                    onClick={() =>
-                      updateConfig(current => ({
-                        ...current,
-                        projects: moveItem(current.projects, index, 1),
-                      }))
-                    }
-                  >
-                    <ArrowDownIcon />
-                  </Button>
-                  <Button
-                    type="button"
-                    size="icon-sm"
-                    variant="ghost"
-                    aria-label={t.siteSettings.duplicateProject}
-                    title={t.siteSettings.duplicateProject}
-                    onClick={() => duplicateProject(index)}
-                  >
-                    <CopyIcon />
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => openEditProjectDialog(index)}
-                  >
-                    <PencilIcon />
-                    {t.siteSettings.editProjectBtn}
-                  </Button>
-                  <Button
-                    type="button"
-                    size="icon-sm"
-                    variant="ghost"
-                    aria-label={t.siteSettings.removeProject}
-                    title={t.siteSettings.removeProject}
-                    onClick={() =>
-                      updateConfig(current => ({
-                        ...current,
-                        projects: current.projects.filter((_, idx) => idx !== index),
-                      }))
-                    }
-                  >
-                    <Trash2Icon />
-                  </Button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section className="space-y-4 rounded-2xl border p-5">
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <h3 className="font-medium">{t.siteSettings.experienceHeading}</h3>
-            <p className="text-sm text-muted-foreground">
-              {t.siteSettings.experienceDesc}
-            </p>
-          </div>
-          <Button type="button" size="sm" variant="outline" onClick={openAddExperienceDialog}>
-            <PlusIcon />
-            {t.siteSettings.addExperienceBtn}
-          </Button>
-        </div>
-
-        {config.workExperience.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t.siteSettings.noExperience}</p>
-        ) : (
-          <ul className="divide-y rounded-xl border">
-            {config.workExperience.map((job, index) => (
-              <li key={job.id || index} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
-                <div className="min-w-0 space-y-0.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium">
-                      {[job.company, job.title].filter(Boolean).join(' · ') || job.id || t.siteSettings.experienceNumber(index + 1)}
-                    </span>
-                    <span className="text-xs text-muted-foreground">{job.id}</span>
-                  </div>
-                  {(job.start || job.end || job.link) && (
-                    <p className="truncate text-xs text-muted-foreground">
-                      {[`${job.start}${job.end ? ` – ${job.end}` : ''}`.trim(), job.link].filter(Boolean).join(' · ')}
-                    </p>
-                  )}
-                </div>
-                <div className="flex items-center gap-1">
-                  <Button
-                    type="button"
-                    size="icon-sm"
-                    variant="ghost"
-                    aria-label={t.siteSettings.moveExperienceUp}
-                    title={t.siteSettings.moveExperienceUp}
-                    disabled={index === 0}
-                    onClick={() =>
-                      updateConfig(current => ({
-                        ...current,
-                        workExperience: moveItem(current.workExperience, index, -1),
-                      }))
-                    }
-                  >
-                    <ArrowUpIcon />
-                  </Button>
-                  <Button
-                    type="button"
-                    size="icon-sm"
-                    variant="ghost"
-                    aria-label={t.siteSettings.moveExperienceDown}
-                    title={t.siteSettings.moveExperienceDown}
-                    disabled={index === config.workExperience.length - 1}
-                    onClick={() =>
-                      updateConfig(current => ({
-                        ...current,
-                        workExperience: moveItem(current.workExperience, index, 1),
-                      }))
-                    }
-                  >
-                    <ArrowDownIcon />
-                  </Button>
-                  <Button
-                    type="button"
-                    size="icon-sm"
-                    variant="ghost"
-                    aria-label={t.siteSettings.duplicateExperience}
-                    title={t.siteSettings.duplicateExperience}
-                    onClick={() => duplicateExperience(index)}
-                  >
-                    <CopyIcon />
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => openEditExperienceDialog(index)}
-                  >
-                    <PencilIcon />
-                    {t.siteSettings.editExperienceBtn}
-                  </Button>
-                  <Button
-                    type="button"
-                    size="icon-sm"
-                    variant="ghost"
-                    aria-label={t.siteSettings.removeExperience}
-                    title={t.siteSettings.removeExperience}
-                    onClick={() =>
-                      updateConfig(current => ({
-                        ...current,
-                        workExperience: current.workExperience.filter((_, idx) => idx !== index),
-                      }))
-                    }
-                  >
-                    <Trash2Icon />
-                  </Button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+        </section>
       </div>
 
       <div className="space-y-5 border-t pt-8">
@@ -911,12 +830,26 @@ export function SiteAdmin({
           availablePosts={initialHome.availablePosts}
           availableGallery={initialHome.availableGallery}
           onChange={setSections}
+          projectHandlers={{
+            onAdd: openAddProjectDialog,
+            onEdit: openEditProjectDialog,
+            onDuplicate: duplicateProject,
+            onDelete: deleteProject,
+            onReorder: reorderProjects,
+          }}
+          experienceHandlers={{
+            onAdd: openAddExperienceDialog,
+            onEdit: openEditExperienceDialog,
+            onDuplicate: duplicateExperience,
+            onDelete: deleteExperience,
+            onReorder: reorderExperience,
+          }}
         />
       </div>
 
       {projectDialogState && (
         <ProjectEntryDialog
-          key={`${projectDialogState.mode}-${projectDialogState.index ?? 'new'}-${projectDialogState.initial.id}`}
+          key={`${projectDialogState.mode}-${projectDialogState.originalId ?? 'new'}-${projectDialogState.initial.id}`}
           open
           mode={projectDialogState.mode}
           initial={projectDialogState.initial}
@@ -927,7 +860,7 @@ export function SiteAdmin({
 
       {experienceDialogState && (
         <ExperienceEntryDialog
-          key={`${experienceDialogState.mode}-${experienceDialogState.index ?? 'new'}-${experienceDialogState.initial.id}`}
+          key={`${experienceDialogState.mode}-${experienceDialogState.originalId ?? 'new'}-${experienceDialogState.initial.id}`}
           open
           mode={experienceDialogState.mode}
           initial={experienceDialogState.initial}

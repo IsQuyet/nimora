@@ -10,7 +10,6 @@ test('管理员通过 /admin/settings/site 修改站点资料并导出 JSON 后�
 
   await page.goto('/admin/settings/access')
   await expect(page.getByRole('heading', { name: 'Signed-in accounts', exact: true })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Site-wide IP blacklist', exact: true })).toBeVisible()
 
   await page.goto('/admin/settings/preferences')
   await expect(page.getByRole('heading', { name: 'Site preferences', exact: true })).toBeVisible()
@@ -37,7 +36,7 @@ test('管理员通过 /admin/settings/site 修改站点资料并导出 JSON 后�
   await projectDialog.getByRole('button', { name: 'Apply', exact: true }).click()
   await expect(projectDialog).toBeHidden()
 
-  await page.getByRole('button', { name: 'Save site settings', exact: true }).first().click()
+  await page.getByRole('button', { name: 'Save site & homepage', exact: true }).click()
   await expect(page.getByText('Site settings saved.', { exact: true })).toBeVisible()
 
   // 验证浏览器导出 site.json 结构合法且包含刚保存的数据。

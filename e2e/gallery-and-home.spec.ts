@@ -120,11 +120,11 @@ test('画廊从草稿到公开灯箱与详情页，以及首页独立策展控�
   await page.getByRole('option', { name: 'Harbor Dawn', exact: true }).click()
   await page.getByRole('button', { name: 'Add entry', exact: true }).nth(1).click()
 
-  const experienceSection = page.locator('section', { has: page.getByRole('heading', { name: 'experience' }) })
+  const experienceSection = page.locator('section', { has: page.getByRole('heading', { name: 'Experience', exact: true }) })
   await experienceSection.getByLabel('Show on homepage', { exact: true }).uncheck()
 
-  await page.getByRole('button', { name: 'Save homepage', exact: true }).click()
-  await expect(page.getByText('Homepage settings saved.', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Save site & homepage', exact: true }).click()
+  await expect(page.getByText('Site settings saved.', { exact: true })).toBeVisible()
 
   const homeReader = await browser.newContext()
   try {
