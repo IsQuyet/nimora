@@ -2,21 +2,21 @@ import type { Metadata, Route } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { HomeIcon } from 'lucide-react'
-import { NimoraBrandIcon } from '@/components/icons/brand-icons'
 import { Focus } from '@/components/layout/canvas'
-import { PageHeader } from '@/components/layout/page-header'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { getMessages, type Messages } from '@/lib/i18n'
-import { getRequestLocale } from '@/modules/preferences/server/locale'
-import { getAuthSession, isGitHubOAuthConfigured } from '@/modules/auth/server/auth'
-import { ensureDevLoginChallenge, isDevTerminalAuthEnabled } from '@/modules/auth/server/dev-auth'
-import { AdminOAuthSetupGuide } from '@/modules/auth/ui/admin-setup-tools'
-import { AuthButton } from '@/modules/auth/ui/auth-button'
-import { DevTerminalLogin } from '@/modules/auth/ui/dev-terminal-login'
-import { DatabaseNotConfiguredNotice } from '@/modules/site/ui/database-notice'
+import { routes } from '@/lib/routes'
 import { isDatabaseConfigured } from '@/lib/server/platform'
 import { getSiteUrl } from '@/lib/server/site-config'
-import { routes } from '@/lib/routes'
+import { getAuthSession, isGitHubOAuthConfigured } from '@/modules/auth/server/auth'
+import { isDevTerminalAuthEnabled } from '@/modules/auth/server/dev-auth'
+import { AuthButton } from '@/modules/auth/ui/auth-button'
+import { LoginCard } from '@/modules/auth/ui/login-card'
+import { UserAvatar } from '@/modules/auth/ui/user-avatar'
+import { getRequestLocale } from '@/modules/preferences/server/locale'
+import { DatabaseNotConfiguredNotice } from '@/modules/site/ui/database-notice'
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getRequestLocale()
@@ -83,88 +83,59 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   }
 
   const t = getMessages(locale)
+  const errorMessage = error ? getSignInErrorMessage(error, t) : null
 
   if (viewer && !viewer.isAdmin) {
     return (
-      <Focus>
-        <main>
-          <div className="mb-4">
-            <NimoraBrandIcon className="size-8 text-foreground" />
-          </div>
-          <PageHeader
-            title={t.admin.memberTitle}
-            description={
-              <p>
+      <main className="mx-auto flex min-h-[calc(100vh-8rem)] w-full max-w-md items-center px-4 py-12">
+        <Card className="w-full gap-6 p-6 sm:p-8">
+          <div className="flex flex-col items-center gap-3 text-center">
+            <UserAvatar name={viewer.user.name} image={viewer.user.image} size="lg" />
+            <div className="space-y-1">
+              <h1 className="text-lg font-semibold tracking-tight text-foreground">
+                {t.admin.memberTitle}
+              </h1>
+              <p className="text-sm text-muted-foreground">
                 {viewer.user.name || 'GitHub member'} · {t.admin.memberDescription}
               </p>
-            }
-          />
-          <div className="space-y-4">
-            {error && (
-              <p role="alert" className="text-sm text-muted-foreground">
-                {getSignInErrorMessage(error, t)}
-              </p>
-            )}
-            <div className="flex flex-wrap items-center gap-3">
-              <AuthButton action="sign-out" label={t.common.signOut} />
-              <Button asChild variant="outline">
-                <Link href={routes.home}>
-                  <HomeIcon aria-hidden="true" />
-                  <span>{t.admin.backToHome}</span>
-                </Link>
-              </Button>
             </div>
           </div>
-        </main>
-      </Focus>
+
+          {errorMessage && (
+            <Alert variant="destructive">
+              <AlertDescription>{errorMessage}</AlertDescription>
+            </Alert>
+          )}
+
+          <div className="flex flex-col gap-2.5 sm:flex-row">
+            <Button asChild variant="default" className="flex-1">
+              <Link href={routes.home}>
+                <HomeIcon aria-hidden="true" />
+                <span>{t.admin.backToHome}</span>
+              </Link>
+            </Button>
+            <div className="flex-1">
+              <AuthButton action="sign-out" label={t.common.signOut} fullWidth />
+            </div>
+          </div>
+        </Card>
+      </main>
     )
   }
 
   const githubConfigured = isGitHubOAuthConfigured()
   const devAuthEnabled = isDevTerminalAuthEnabled()
-  if (devAuthEnabled) {
-    ensureDevLoginChallenge()
-  }
   const siteOrigin = githubConfigured ? '' : resolveOriginSafely()
 
   return (
-    <Focus>
-      <main>
-        <div className="mb-4">
-          <NimoraBrandIcon className="size-8 text-foreground" />
-        </div>
-        <PageHeader
-          title={t.authUi.signInTitle}
-          description={<p>{t.authUi.signInDesc}</p>}
-        />
-        <div className="space-y-6">
-          {devAuthEnabled && <DevTerminalLogin redirectTo={safeNext} />}
-          {githubConfigured ? (
-            <AuthButton
-              action="sign-in"
-              callbackURL={safeNext ?? routes.admin.home}
-              errorCallbackURL={routes.login}
-              label={t.common.signInWithGithub}
-            />
-          ) : devAuthEnabled ? (
-            <details className="rounded-xl border border-border/70 bg-muted/20 px-4 py-3">
-              <summary className="cursor-pointer text-sm font-medium text-muted-foreground hover:text-foreground">
-                {t.authUi.devLoginOAuthGuideSummary}
-              </summary>
-              <div className="mt-4">
-                <AdminOAuthSetupGuide fallbackOrigin={siteOrigin} />
-              </div>
-            </details>
-          ) : (
-            <AdminOAuthSetupGuide fallbackOrigin={siteOrigin} />
-          )}
-          {error && (
-            <p role="alert" className="text-sm text-muted-foreground">
-              {getSignInErrorMessage(error, t)}
-            </p>
-          )}
-        </div>
-      </main>
-    </Focus>
+    <main className="mx-auto flex min-h-[calc(100vh-8rem)] w-full max-w-md items-center px-4 py-12">
+      <LoginCard
+        githubConfigured={githubConfigured}
+        devAuthEnabled={devAuthEnabled}
+        siteOrigin={siteOrigin}
+        redirectTo={safeNext}
+        errorMessage={errorMessage}
+      />
+    </main>
   )
 }

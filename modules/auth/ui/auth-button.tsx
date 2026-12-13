@@ -16,6 +16,7 @@ type AuthButtonProps = {
   callbackURL?: string
   errorCallbackURL?: string
   label?: string
+  fullWidth?: boolean
 }
 
 export function AuthButton({
@@ -23,6 +24,7 @@ export function AuthButton({
   callbackURL = routes.admin.home,
   errorCallbackURL = routes.login,
   label,
+  fullWidth = false,
 }: AuthButtonProps) {
   const router = useRouter()
   const { t } = useI18n()
@@ -66,10 +68,11 @@ export function AuthButton({
   }
 
   return (
-    <div className="flex flex-col items-start gap-3">
+    <div className={fullWidth ? 'flex w-full flex-col gap-3' : 'flex flex-col items-start gap-3'}>
       <Button
         type="button"
         variant={isSignIn ? 'default' : 'outline'}
+        className={fullWidth ? 'w-full' : undefined}
         onClick={handleClick}
         disabled={pending}
         aria-busy={pending}

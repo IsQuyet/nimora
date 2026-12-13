@@ -3,7 +3,7 @@
 import type { Route } from 'next'
 import { useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
-import { Loader2Icon, RefreshCwIcon, ShieldCheckIcon, TerminalIcon, UserIcon } from 'lucide-react'
+import { ArrowLeftIcon, Loader2Icon, RefreshCwIcon, ShieldCheckIcon, TerminalIcon, UserIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -21,13 +21,14 @@ type DevLoginResponse = {
 
 type DevTerminalLoginProps = {
   redirectTo?: string
+  onBack?: () => void
 }
 
 /**
- * 仅本地开发态渲染的「终端一次性口令」登录面板：
+ * 仅本地开发态渲染的「终端一次性口令」登录表单：
  * 口令只打印在运行 `next dev` 的服务端终端中，输入后换取真实的 Better Auth Session Cookie。
  */
-export function DevTerminalLogin({ redirectTo }: DevTerminalLoginProps = {}) {
+export function DevTerminalLogin({ redirectTo, onBack }: DevTerminalLoginProps = {}) {
   const router = useRouter()
   const { t } = useI18n()
   const { notify } = useActionFeedback()
@@ -112,17 +113,29 @@ export function DevTerminalLogin({ redirectTo }: DevTerminalLoginProps = {}) {
   }
 
   return (
-    <section
-      aria-label={t.authUi.devLoginTitle}
-      className="space-y-4 rounded-xl border border-border bg-card/60 p-5"
-    >
+    <section aria-label={t.authUi.devLoginTitle} className="space-y-4">
       <div className="space-y-1.5">
-        <div className="flex items-center gap-2">
-          <TerminalIcon className="size-4 text-muted-foreground" aria-hidden="true" />
-          <h2 className="text-sm font-medium text-foreground">{t.authUi.devLoginTitle}</h2>
-          <Badge variant="outline" className="font-mono text-[11px] font-normal">
-            {t.authUi.devLoginBadge}
-          </Badge>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <TerminalIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+            <h2 className="text-sm font-medium text-foreground">{t.authUi.devLoginTitle}</h2>
+            <Badge variant="outline" className="font-mono text-[11px] font-normal">
+              {t.authUi.devLoginBadge}
+            </Badge>
+          </div>
+          {onBack && (
+            <Button
+              type="button"
+              variant="quiet"
+              size="text"
+              disabled={busy}
+              onClick={onBack}
+              className="text-xs"
+            >
+              <ArrowLeftIcon className="size-3.5" aria-hidden="true" />
+              <span>{t.authUi.devLoginBackBtn}</span>
+            </Button>
+          )}
         </div>
         <p className="text-xs leading-relaxed text-muted-foreground">
           {t.authUi.devLoginDesc}
@@ -157,16 +170,18 @@ export function DevTerminalLogin({ redirectTo }: DevTerminalLoginProps = {}) {
             autoComplete="one-time-code"
             autoCapitalize="characters"
             spellCheck={false}
+            autoFocus
             disabled={busy}
             className="font-mono tracking-widest uppercase"
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <Button
             type="submit"
             disabled={busy || !code.trim()}
             aria-busy={pendingRole === 'admin'}
+            className="w-full"
           >
             {pendingRole === 'admin' ? (
               <Loader2Icon className="animate-spin" aria-hidden="true" />
@@ -181,6 +196,7 @@ export function DevTerminalLogin({ redirectTo }: DevTerminalLoginProps = {}) {
             disabled={busy || !code.trim()}
             aria-busy={pendingRole === 'member'}
             onClick={() => void submitRole('member')}
+            className="w-full"
           >
             {pendingRole === 'member' ? (
               <Loader2Icon className="animate-spin" aria-hidden="true" />

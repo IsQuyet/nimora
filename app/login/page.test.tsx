@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import LoginPage from './page'
 
 const mocks = vi.hoisted(() => ({
@@ -34,6 +34,10 @@ beforeEach(() => {
   mocks.redirect.mockClear()
 })
 
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
 describe('全站登录页 /login', () => {
   it.each([
     ['access_denied', 'GitHub sign-in could not be completed. Please try signing in again.'],
@@ -49,18 +53,22 @@ describe('全站登录页 /login', () => {
     expect(screen.queryByText(error, { exact: true })).toBeNull()
   })
 
-  it('没有错误时只显示正常登录入口', async () => {
+  it('没有错误时只显示正常登录入口，不显示开发态终端口令按钮', async () => {
     render(await LoginPage({ searchParams: Promise.resolve({}) }))
 
     expect(screen.queryByRole('alert')).toBeNull()
     expect(screen.getByRole('button', { name: 'Sign in with GitHub' })).toBeDefined()
+    expect(screen.queryByRole('button', { name: /Sign in with local terminal code/ })).toBeNull()
   })
 
-  it('未配置 OAuth 环境变量时展示完整 OAuth 指引与辅助工具', async () => {
+  it('未配置 OAuth 环境变量时统一通过弹窗展示配置指引与辅助工具（不区分开发与生产）', async () => {
     mocks.isGitHubOAuthConfigured.mockReturnValue(false)
     render(await LoginPage({ searchParams: Promise.resolve({}) }))
 
-    expect(screen.getByText('Set up GitHub admin sign-in')).toBeDefined()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in with GitHub' }))
+
+    expect(screen.getByRole('dialog')).toBeDefined()
     const createAppLink = screen.getByRole('link', { name: /GitHub → New OAuth App/ })
     expect(createAppLink.getAttribute('href')).toBe('https://github.com/settings/applications/new')
     expect(screen.getByText('Homepage URL')).toBeDefined()
@@ -76,10 +84,37 @@ describe('全站登录页 /login', () => {
     expect(screen.getByRole('button', { name: 'Regenerate AUTH_SECRET' })).toBeDefined()
   })
 
-  it('已登录的非管理员账号展示受限说明与退出按钮，不再显示登录入口', async () => {
+  it('本地开发态打开登录页不主动打印终端口令，点击选择终端口令登录后才按需签发并展开输入框', async () => {
+    mocks.isDevTerminalAuthEnabled.mockReturnValue(true)
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ status: 'issued', expiresInSeconds: 300 }), { status: 200 }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    render(await LoginPage({ searchParams: Promise.resolve({}) }))
+
+    expect(mocks.ensureDevLoginChallenge).not.toHaveBeenCalled()
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(screen.queryByLabelText('Terminal code')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: /Sign in with local terminal code/ }))
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/auth/dev-login',
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({ action: 'issue' }),
+        }),
+      )
+      expect(screen.getByLabelText('Terminal code')).toBeDefined()
+    })
+  })
+
+  it('已登录的非管理员账号展示头像、受限说明与退出按钮，不再显示登录入口', async () => {
     mocks.getAuthSession.mockResolvedValue({
       session: { id: 's2' },
-      user: { id: 'u2', name: 'Guest' },
+      user: { id: 'u2', name: 'Guest', image: 'https://avatars.githubusercontent.com/u/42' },
       isAdmin: false,
       blocked: false,
     })

@@ -1193,7 +1193,14 @@ export const enMessages = {
     devLoginErrExpired: 'Code expired. Click "Print new code" to generate a fresh one.',
     devLoginErrLocked: 'Too many failed attempts. Print a new code in the terminal.',
     devLoginErrFailed: 'Could not complete local sign-in. Check the dev server logs.',
-    devLoginOAuthGuideSummary: 'Need production GitHub OAuth setup?',
+    devLoginOAuthGuideSummary: 'View GitHub OAuth setup guide',
+    oauthNotConfiguredNotice: 'GitHub OAuth environment variables are not configured yet.',
+    oauthNotConfiguredOpenGuide: 'Open setup guide',
+    oauthNotConfiguredToast: 'GitHub OAuth is not configured yet. Showing the setup guide.',
+    orDivider: 'or',
+    devLoginEnterBtn: 'Sign in with local terminal code',
+    devLoginBackBtn: 'Back to sign-in options',
+    devLoginIssuing: 'Printing code…',
   },
   errors: {
     notFoundCode: '404',
@@ -2159,6 +2166,13 @@ export type Messages = {
     devLoginErrLocked: string
     devLoginErrFailed: string
     devLoginOAuthGuideSummary: string
+    oauthNotConfiguredNotice: string
+    oauthNotConfiguredOpenGuide: string
+    oauthNotConfiguredToast: string
+    orDivider: string
+    devLoginEnterBtn: string
+    devLoginBackBtn: string
+    devLoginIssuing: string
   }
   errors: {
     notFoundCode: string
