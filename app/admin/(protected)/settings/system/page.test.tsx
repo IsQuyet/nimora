@@ -120,16 +120,18 @@ describe('后台 Settings → System 页面（组合根）', () => {
     await expect(AdminSettingsSystemPage()).rejects.toThrow('NEXT_REDIRECT:/login')
   })
 
-  it('按顺序组合系统底座、媒体存储弹窗、AI 供应商与单模型探活以及评论 Webhook 弹窗', async () => {
+  it('按顺序组合运行状态、媒体存储弹窗、AI 供应商与单模型探活、评论 Webhook 弹窗以及底部主密钥安全区', async () => {
     render(await AdminSettingsSystemPage())
-    expect(screen.getByRole('heading', { name: 'Runtime & storage status' })).toBeDefined()
-    expect(screen.getByRole('heading', { name: 'Master Key & Encryption' })).toBeDefined()
-    expect(screen.getByRole('button', { name: 'Rotate local master key' })).toBeDefined()
+    const runtimeHeading = screen.getByRole('heading', { name: 'Runtime & storage status' })
     const storageHeading = screen.getByRole('heading', { name: 'Media storage' })
     const aiHeading = screen.getByRole('heading', { name: 'AI providers & model registration' })
     const webhookHeading = screen.getByRole('heading', { name: 'New Comment Webhook Notification (Optional)' })
+    const masterKeyHeading = screen.getByRole('heading', { name: 'Master Key & Encryption' })
+    expect(runtimeHeading.compareDocumentPosition(storageHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(storageHeading.compareDocumentPosition(aiHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(aiHeading.compareDocumentPosition(webhookHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(webhookHeading.compareDocumentPosition(masterKeyHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Rotate local master key' })).toBeDefined()
     expect(screen.getByRole('heading', { name: 'Official providers' })).toBeDefined()
 
     fireEvent.click(screen.getByRole('button', { name: 'Test' }))

@@ -22,7 +22,56 @@ import { routes } from '@/lib/routes'
 import type { SystemSecurityData } from '../model'
 import { rotateLocalAuthSecretAction } from '../server/actions/security'
 
-export function SystemSecurityPanel({ initial }: { initial: SystemSecurityData }) {
+export function SystemRuntimeStatusCard({ initial }: { initial: SystemSecurityData }) {
+  const { t } = useI18n()
+
+  return (
+    <Card className="gap-4 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-medium">{t.systemSecurity.runtimeStatusHeading}</h2>
+        <Badge variant="secondary" className="font-normal">
+          {initial.deployMode} ({initial.providerLabel})
+        </Badge>
+      </div>
+      <dl className="grid grid-cols-1 gap-3 text-muted-foreground sm:grid-cols-2 lg:grid-cols-4">
+        <div>
+          <dt className="text-xs uppercase">{t.systemSecurity.localDiskLabel}</dt>
+          <dd className="text-foreground">
+            {initial.hasPersistentDisk
+              ? t.systemSecurity.localDiskPersistent
+              : t.systemSecurity.localDiskEphemeral}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-xs uppercase">{t.systemSecurity.databaseLabel}</dt>
+          <dd className="text-foreground">
+            {initial.databaseConfigured
+              ? t.systemSecurity.databaseConnected
+              : t.systemSecurity.databaseMissing}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-xs uppercase">{t.systemSecurity.mediaStorageLabel}</dt>
+          <dd className="text-foreground">
+            {initial.mediaStorageConfigured
+              ? t.systemSecurity.mediaStorageReady
+              : t.systemSecurity.mediaStorageUnconfigured}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-xs uppercase">{t.systemSecurity.adminOAuthLabel}</dt>
+          <dd className="text-foreground">
+            {initial.authConfigured
+              ? t.systemSecurity.adminOAuthConfigured
+              : t.systemSecurity.adminOAuthDisabled}
+          </dd>
+        </div>
+      </dl>
+    </Card>
+  )
+}
+
+export function SystemMasterKeyPanel({ initial }: { initial: SystemSecurityData }) {
   const router = useRouter()
   const { t } = useI18n()
   const { notify: reportFeedback } = useActionFeedback()
@@ -63,96 +112,51 @@ export function SystemSecurityPanel({ initial }: { initial: SystemSecurityData }
   }
 
   return (
-    <div className="space-y-8">
-      <Card className="gap-4 text-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-medium">{t.systemSecurity.runtimeStatusHeading}</h2>
-          <Badge variant="secondary" className="font-normal">
-            {initial.deployMode} ({initial.providerLabel})
-          </Badge>
-        </div>
-        <dl className="grid grid-cols-1 gap-3 text-muted-foreground sm:grid-cols-2 lg:grid-cols-4">
-          <div>
-            <dt className="text-xs uppercase">{t.systemSecurity.localDiskLabel}</dt>
-            <dd className="text-foreground">
-              {initial.hasPersistentDisk
-                ? t.systemSecurity.localDiskPersistent
-                : t.systemSecurity.localDiskEphemeral}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs uppercase">{t.systemSecurity.databaseLabel}</dt>
-            <dd className="text-foreground">
-              {initial.databaseConfigured
-                ? t.systemSecurity.databaseConnected
-                : t.systemSecurity.databaseMissing}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs uppercase">{t.systemSecurity.mediaStorageLabel}</dt>
-            <dd className="text-foreground">
-              {initial.mediaStorageConfigured
-                ? t.systemSecurity.mediaStorageReady
-                : t.systemSecurity.mediaStorageUnconfigured}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs uppercase">{t.systemSecurity.adminOAuthLabel}</dt>
-            <dd className="text-foreground">
-              {initial.authConfigured
-                ? t.systemSecurity.adminOAuthConfigured
-                : t.systemSecurity.adminOAuthDisabled}
-            </dd>
-          </div>
-        </dl>
-      </Card>
+    <section aria-labelledby="system-security-heading" className="space-y-4 border-t pt-8">
+      <div className="space-y-1">
+        <h2 id="system-security-heading" className="flex items-center gap-2 text-lg font-medium">
+          <KeyRoundIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+          <span>{t.systemSecurity.heading}</span>
+        </h2>
+        <p className="text-sm text-muted-foreground">{t.systemSecurity.description}</p>
+      </div>
 
-      <section aria-labelledby="system-security-heading" className="space-y-4">
-        <div className="space-y-1">
-          <h2 id="system-security-heading" className="flex items-center gap-2 text-lg font-medium">
-            <KeyRoundIcon className="size-4 text-muted-foreground" aria-hidden="true" />
-            <span>{t.systemSecurity.heading}</span>
-          </h2>
-          <p className="text-sm text-muted-foreground">{t.systemSecurity.description}</p>
-        </div>
-
-        <Card className="gap-3 text-sm">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-muted-foreground">{t.systemSecurity.secretSourceLabel}</span>
-                <Badge variant="secondary" className="font-normal">
-                  {sourceLabel}
-                </Badge>
-              </div>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                {initial.authSecretSource === 'file'
-                  ? t.systemSecurity.secretFileHint
-                  : t.systemSecurity.secretEnvHint}
-              </p>
+      <Card className="gap-3 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-muted-foreground">{t.systemSecurity.secretSourceLabel}</span>
+              <Badge variant="secondary" className="font-normal">
+                {sourceLabel}
+              </Badge>
             </div>
-
-            {canRotateLocalFile && (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={busyKey !== null}
-                onClick={() => setConfirmRotateOpen(true)}
-              >
-                {busyKey === 'rotate-local-secret' ? (
-                  <Loader2Icon className="animate-spin" aria-hidden="true" />
-                ) : (
-                  <KeyRoundIcon aria-hidden="true" />
-                )}
-                {busyKey === 'rotate-local-secret'
-                  ? t.systemSecurity.rotatingLocalKeyBtn
-                  : t.systemSecurity.rotateLocalKeyBtn}
-              </Button>
-            )}
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {initial.authSecretSource === 'file'
+                ? t.systemSecurity.secretFileHint
+                : t.systemSecurity.secretEnvHint}
+            </p>
           </div>
-        </Card>
-      </section>
+
+          {canRotateLocalFile && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={busyKey !== null}
+              onClick={() => setConfirmRotateOpen(true)}
+            >
+              {busyKey === 'rotate-local-secret' ? (
+                <Loader2Icon className="animate-spin" aria-hidden="true" />
+              ) : (
+                <KeyRoundIcon aria-hidden="true" />
+              )}
+              {busyKey === 'rotate-local-secret'
+                ? t.systemSecurity.rotatingLocalKeyBtn
+                : t.systemSecurity.rotateLocalKeyBtn}
+            </Button>
+          )}
+        </div>
+      </Card>
 
       <AlertDialog open={confirmRotateOpen} onOpenChange={setConfirmRotateOpen}>
         <AlertDialogContent>
@@ -171,6 +175,6 @@ export function SystemSecurityPanel({ initial }: { initial: SystemSecurityData }
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </section>
   )
 }

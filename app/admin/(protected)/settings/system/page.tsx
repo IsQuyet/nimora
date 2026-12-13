@@ -12,7 +12,7 @@ import { getMediaStorageSettingsView } from '@/modules/media/server/storage'
 import { AdminStorageSettings } from '@/modules/media/ui/admin-storage-settings'
 import { getRequestLocale } from '@/modules/preferences/server/locale'
 import { getSystemSecurityData } from '@/modules/system/server/security'
-import { SystemSecurityPanel } from '@/modules/system/ui/system-security-panel'
+import { SystemMasterKeyPanel, SystemRuntimeStatusCard } from '@/modules/system/ui/system-security-panel'
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getRequestLocale()
@@ -39,7 +39,7 @@ export default async function AdminSettingsSystemPage() {
 
   return (
     <div className="space-y-8">
-      <SystemSecurityPanel initial={security} />
+      <SystemRuntimeStatusCard initial={security} />
 
       <section aria-labelledby="system-storage-heading" className="space-y-4 border-t pt-8">
         <div className="space-y-1">
@@ -59,6 +59,8 @@ export default async function AdminSettingsSystemPage() {
       />
 
       <CommentWebhookSettings initial={webhookSettings} />
+
+      <SystemMasterKeyPanel initial={security} />
     </div>
   )
 }

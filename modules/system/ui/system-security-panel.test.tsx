@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { SystemSecurityPanel } from './system-security-panel'
+import { SystemMasterKeyPanel, SystemRuntimeStatusCard } from './system-security-panel'
 
 const replaceMock = vi.hoisted(() => vi.fn())
 const refreshMock = vi.hoisted(() => vi.fn())
@@ -27,19 +27,21 @@ beforeEach(() => {
 
 describe('系统底座与主密钥面板（SystemSecurityPanel）', () => {
   it('自托管文件模式下展示本地轮换按钮，确认后执行热轮换并跳转登录页', async () => {
+    const initial = {
+      deployMode: 'self-hosted' as const,
+      providerLabel: 'local',
+      hasPersistentDisk: true,
+      databaseConfigured: true,
+      mediaStorageConfigured: true,
+      authConfigured: true,
+      authSecretSource: 'file' as const,
+      encryptionReady: true,
+    }
     render(
-      <SystemSecurityPanel
-        initial={{
-          deployMode: 'self-hosted',
-          providerLabel: 'local',
-          hasPersistentDisk: true,
-          databaseConfigured: true,
-          mediaStorageConfigured: true,
-          authConfigured: true,
-          authSecretSource: 'file',
-          encryptionReady: true,
-        }}
-      />,
+      <>
+        <SystemRuntimeStatusCard initial={initial} />
+        <SystemMasterKeyPanel initial={initial} />
+      </>,
     )
 
     expect(screen.getByText('Runtime & storage status')).toBeDefined()
@@ -55,7 +57,7 @@ describe('系统底座与主密钥面板（SystemSecurityPanel）', () => {
 
   it('环境变量托管模式下不显示本地轮换按钮', () => {
     render(
-      <SystemSecurityPanel
+      <SystemMasterKeyPanel
         initial={{
           deployMode: 'serverless',
           providerLabel: 'vercel',
