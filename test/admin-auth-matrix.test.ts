@@ -193,7 +193,12 @@ describe('物理 Default-Deny 与全仓后台越权自动化压测矩阵', () =>
       ...walkFiles(join(ROOT, 'modules')),
       ...walkFiles(join(ROOT, 'lib')),
     ]
-      .filter(file => file.endsWith('.ts') && !file.endsWith('.test.ts') && hasUseServerDirective(file))
+      .filter(
+        file =>
+          /\.(ts|tsx)$/.test(file) &&
+          !/\.test\.(ts|tsx)$/.test(file) &&
+          hasUseServerDirective(file),
+      )
       .sort()
 
     expect(serverActionFiles.length).toBeGreaterThanOrEqual(12)

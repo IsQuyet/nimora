@@ -30,6 +30,7 @@ services:
       SITE_URL: ${SITE_URL}
       NIMORA_DEPLOY_MODE: ${NIMORA_DEPLOY_MODE:-self-hosted}
       DATABASE_URL: postgres://${POSTGRES_USER:-nimora}:${POSTGRES_PASSWORD:-nimora}@postgres:5432/${POSTGRES_DB:-nimora}
+      DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-}
       DATA_DIR: /app/.data
       AUTH_SECRET: ${AUTH_SECRET:-}
       AUTH_SECRET_PREVIOUS: ${AUTH_SECRET_PREVIOUS:-}

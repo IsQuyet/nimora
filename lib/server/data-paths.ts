@@ -1,4 +1,4 @@
-import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
+import { isAbsolute, join, relative, resolve } from 'node:path'
 import { resolvePlatformEnvironment } from './platform'
 
 const POSTGRES_URL_PATTERN = /^postgres(?:ql)?:\/\//i
@@ -16,9 +16,13 @@ export function getDatabaseUrl() {
   return url
 }
 
+export function getDataDirectory() {
+  const explicit = process.env.DATA_DIR?.trim()
+  return resolve(/* turbopackIgnore: true */ explicit || '.data')
+}
+
 export function getLocalDatabasePath() {
-  const configured = process.env.DATABASE_PATH?.trim()
-  return resolve(/* turbopackIgnore: true */ configured || '.data/pgdata')
+  return join(/* turbopackIgnore: true */ getDataDirectory(), 'pgdata')
 }
 
 export function getDatabaseTarget() {
@@ -39,12 +43,6 @@ export function describeDatabaseTarget(target: string, options?: { verbose?: boo
   if (!relativePath) return 'PGlite (.)'
   if (relativePath.startsWith('..') || isAbsolute(relativePath)) return 'PGlite'
   return `PGlite (${relativePath.replace(/\\/g, '/')})`
-}
-
-export function getDataDirectory() {
-  const explicit = process.env.DATA_DIR?.trim()
-  if (explicit) return resolve(/* turbopackIgnore: true */ explicit)
-  return dirname(/* turbopackIgnore: true */ getLocalDatabasePath())
 }
 
 export function getAuthSecretPath() {

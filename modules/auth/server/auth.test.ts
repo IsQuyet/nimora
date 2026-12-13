@@ -184,15 +184,14 @@ describe('管理员认证与数据库会话', () => {
   it('配置读取不创建密钥或数据库，缺少密钥时关闭认证', async () => {
     await database?.close()
     await closeDatabaseConnections()
+    const uninitializedDir = join(directory, 'uninitialized-data')
     vi.stubEnv('DATABASE_URL', '')
-    vi.stubEnv('DATA_DIR', '')
-    vi.stubEnv('DATABASE_PATH', join(directory, 'uninitialized-pgdata'))
-    rmSync(getAuthSecretPath())
+    vi.stubEnv('DATA_DIR', uninitializedDir)
 
     expect(app.getAuthOptions()).toBeNull()
     expect(await app.getAdminSession()).toBeNull()
     expect(existsSync(getAuthSecretPath())).toBe(false)
-    expect(existsSync(join(directory, 'uninitialized-pgdata'))).toBe(false)
+    expect(existsSync(join(uninitializedDir, 'pgdata'))).toBe(false)
   })
 
   it('GitHub 登录绑定站点地址和 PKCE，指定账号建立一天会话，不向客户端泄漏提供方令牌', async () => {

@@ -24,7 +24,7 @@ beforeEach(async () => {
   directory = mkdtempSync(join(tmpdir(), 'nim-admin-posts-'))
   await shared.reset()
   vi.stubEnv('DATABASE_URL', shared.url)
-  vi.stubEnv('DATABASE_PATH', join(directory, 'pgdata'))
+  vi.stubEnv('DATA_DIR', directory)
   vi.mocked(getAdminSession).mockReset()
   vi.mocked(getAdminSession).mockResolvedValue({
     session: {

@@ -16,7 +16,7 @@ let directory: string
 
 beforeEach(() => {
   directory = mkdtempSync(join(tmpdir(), 'nim-auth-secret-'))
-  vi.stubEnv('DATABASE_PATH', join(directory, 'data', 'pgdata'))
+  vi.stubEnv('DATA_DIR', join(directory, 'data'))
 })
 
 afterEach(() => {

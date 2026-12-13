@@ -52,7 +52,7 @@ async function snapshot() {
 
 function runCli(
   args: string[],
-  envOverrides: { databaseUrl?: string; databasePath?: string } = { databaseUrl },
+  envOverrides: { databaseUrl?: string; dataDir?: string } = { databaseUrl },
 ): Promise<{ code: number | null; stdout: string; stderr: string }> {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [tsx, script, ...args], {
@@ -67,7 +67,7 @@ function runCli(
         TMPDIR: directory,
         NODE_ENV: 'production',
         ...(envOverrides.databaseUrl ? { DATABASE_URL: envOverrides.databaseUrl } : {}),
-        ...(envOverrides.databasePath ? { DATABASE_PATH: envOverrides.databasePath } : {}),
+        ...(envOverrides.dataDir ? { DATA_DIR: envOverrides.dataDir } : {}),
         TSX_DISABLE_CACHE: '1',
         // 子进程不在仓库目录运行，路径别名的来源需要显式给出。
         TSX_TSCONFIG_PATH: tsconfig,
@@ -260,12 +260,12 @@ describe('文件 CLI 与隔离数据库', () => {
       ['export', randomUUID(), 'output.md', '--unknown'],
     ]
     await Promise.all(invalidArgSets.map(async (args, index) => {
-      const missingDatabase = join(directory, `not-created-pgdata-${index}`)
-      const result = await runCli(args, { databasePath: missingDatabase })
+      const missingDataDir = join(directory, `not-created-data-${index}`)
+      const result = await runCli(args, { dataDir: missingDataDir })
       expect(result.code).not.toBe(0)
       expect(result.stdout).toBe('')
       expect(result.stderr).not.toMatch(/Cannot open database|unable to open database|Database is not initialized/i)
-      expect(existsSync(missingDatabase)).toBe(false)
+      expect(existsSync(missingDataDir)).toBe(false)
     }))
     expect((await snapshot()).posts).toEqual([])
   }, 15_000)
@@ -289,11 +289,11 @@ describe('文件 CLI 与隔离数据库', () => {
   it('CLI 无 ID 导入生成身份，未初始化库明确失败而不自动迁移', async () => {
     const file = join(directory, 'no-id.md')
     writeFileSync(file, noIdSource)
-    const missingDatabase = join(directory, 'missing-pgdata')
-    const failed = await runCli(['import', file], { databasePath: missingDatabase })
+    const missingDataDir = join(directory, 'missing-data')
+    const failed = await runCli(['import', file], { dataDir: missingDataDir })
     expect(failed.code).not.toBe(0)
     expect(failed.stdout).toBe('')
-    expect(existsSync(missingDatabase)).toBe(false)
+    expect(existsSync(missingDataDir)).toBe(false)
     const imported = await runCli(['import', file])
     expect(imported.code, imported.stderr).toBe(0)
     const allPosts = await store.listPosts()

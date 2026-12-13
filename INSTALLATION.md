@@ -24,38 +24,30 @@
    cp .env.example .env.local
    ```
 
-   **站点与部署**
+   **核心启动环境变量（`.env.example`）**
 
-   | 变量名 | 示例 / 可选值 | 必填范围 | 说明 |
+   | 变量名 | 示例 / 默认值 | 必填范围 | 说明 |
    | --- | --- | --- | --- |
    | `SITE_URL` | `https://example.com` | **自建生产构建必填**；本地开发与 Vercel 可留空 | 站点完整根地址（须 `http://` 或 `https://` 开头，不含尾斜杠或子路径）；本地留空默认 `http://localhost:3000`。 |
-   | `NIMORA_DEPLOY_MODE` | `self-hosted` / `serverless` | 可选 | 部署形态：`self-hosted`（有持久本地盘，默认）或 `serverless`（无持久本地盘）。 |
-
-   **数据库与本地目录**
-
-   | 变量名 | 示例 / 可选值 | 必填范围 | 说明 |
-   | --- | --- | --- | --- |
-   | `DATABASE_URL` | `postgres://user:pass@host:5432/nimora` | **`serverless` 必填**；`self-hosted` 可选 | PostgreSQL 连接字符串（须 `postgres://` 或 `postgresql://` 开头）；`self-hosted` 留空使用嵌入式 PGlite。 |
-   | `DATABASE_PATH` | `.data/pgdata` | 可选，默认 `.data/pgdata` | 仅在 `self-hosted` 且留空 `DATABASE_URL` 时生效，指定本地 PGlite 数据目录。 |
-   | `DATA_DIR` | `/app/.data` | 可选，默认取 `dirname(DATABASE_PATH)` | 仅在 `self-hosted` 生效，存放本地媒体文件 `media/` 与自动生成的 `auth-secret`。 |
-
-   **管理员登录与凭据加密**
-
-   | 变量名 | 示例 / 可选值 | 必填范围 | 说明 |
-   | --- | --- | --- | --- |
+   | `DATABASE_URL` | `postgres://user:pass@host:5432/nimora` | **`serverless` 必填**；`self-hosted` 可选 | PostgreSQL 连接字符串（须 `postgres://` 或 `postgresql://` 开头）；`self-hosted` 留空使用 `${DATA_DIR}/pgdata` 嵌入式 PGlite。 |
+   | `DATA_DIR` | 默认 `.data` | 仅 `self-hosted` 可选 | 本地持久化根目录（支持相对或绝对路径），统一存放 `pgdata/`、`media/` 与自动生成的 `auth-secret`。 |
    | `AUTH_SECRET` | `vQ7m9Kp2xR...=` | `serverless` 开启后台必填；`self-hosted` 留空自动生成 | 32 字节 Base64 随机密钥，用于会话签名及后台存储、AI、评论 Webhook 密钥入库加密（AES-256-GCM `v2 + AAD`）。 |
    | `AUTH_SECRET_PREVIOUS` | `oldKey1,oldKey2` | 可选（环境变量轮换过渡期使用） | 通过环境变量更换 `AUTH_SECRET` 时暂存旧主密钥（逗号分隔），`setup.ts` 会在启动/部署构建时自动将全库密文重加密为新主密钥，完成后移除即可（自托管留空文件模式可直接在 `/admin/settings/system` 原地热轮换）。 |
    | `GITHUB_CLIENT_ID` | `Ov23li8a9b...` | 登录后台必填 | GitHub OAuth App 的 Client ID。 |
    | `GITHUB_CLIENT_SECRET` | `9f8e7d6c5b...` | 登录后台必填 | GitHub OAuth App 的 Client Secret。 |
    | `ADMIN_GITHUB_ID` | `12345678` | 登录后台必填 | 唯一管理员的 GitHub 纯数字账号 ID。 |
 
-   **本地调试与反向代理**
+   **进阶运维与 Docker Compose 可选变量**
 
-   | 变量名 | 示例 / 可选值 | 必填范围 | 说明 |
+   | 变量名 | 默认值 / 示例 | 适用场景 | 说明 |
    | --- | --- | --- | --- |
-   | `ALLOWED_DEV_ORIGINS` | `192.168.1.10,dev.example.com` | 可选 | Next.js 开发服务器额外允许的来源（逗号分隔），适用于局域网或反代联调。 |
-   | `TRUST_PROXY` | `1` | 自托管反代可选 | 自托管位于 Nginx/Caddy 等可信反代之后时设为 `1`，用于从 `X-Forwarded-For` 最右一跳提取公开 AI 事后审计来源 IP。 |
-   | `TRUST_PROXY_IP_HEADER` | `cf-connecting-ip` | 可选 | 显式指定受信任代理注入的客户端真实 IP 请求头名称（优先级最高）。 |
+   | `NIMORA_DEPLOY_MODE` | 自动探测（自托管默认 `self-hosted`） | 非常规无盘平台可选 | 部署形态：`self-hosted`（有持久本地盘）或 `serverless`（无持久本地盘，Vercel 自动识别）。 |
+   | `DATABASE_POOL_MAX` | `self-hosted` 默认 `10`，`serverless` 默认 `3` | 外部 PostgreSQL 调优可选 | 覆写 `pg` 连接池最大连接数。 |
+   | `ALLOWED_DEV_ORIGINS` | 留空 | 本地局域网开发可选 | Next.js `next dev` 额外允许的来源（逗号分隔），仅开发环境生效。 |
+   | `PORT` | `3000` | Docker Compose 可选 | 宿主机映射端口。 |
+   | `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | 均默认 `nimora` | Docker Compose 可选 | `compose.yaml` 内置 PostgreSQL 17 容器的初始账号与库名。 |
+
+   > 提示：自托管反向代理的访客来源 IP 提取策略（用于公开 AI 高频 IP 审计与黑名单）无需配置环境变量，登录后台后直接在 **`/admin/settings/access`** 配置即可（Vercel 部署自动识别平台头）。
 
 3. **启动开发服务器**
 
@@ -69,9 +61,9 @@
 
    访问 `http://localhost:3000/login`，按页面内的 4 步向导创建 GitHub OAuth App、查询数字账号 ID 并填入 `.env.local`，重启 `npm run dev` 后即可登录 `/admin`。
 
-5. **后台设置**
+5. **后台设置与站内指引**
 
-   登录 `/admin` 后进入 `/admin/settings` 完成站点资料、首页区块、对象存储（本地磁盘或 S3 / Cloudflare R2 / MinIO）与 AI 供应商配置。
+   登录 `/admin` 后进入 `/admin/settings` 完成站点资料、首页区块、对象存储（本地磁盘或 S3 / Cloudflare R2 / MinIO）、AI 供应商与自托管反代 IP 策略配置；也可随时访问 **`/admin/guide`** 查看站内配置检查清单与密钥/ID 查询辅助工具。
 
 ---
 
@@ -93,7 +85,7 @@
 
 ### 2. 示例数据与内容导入导出
 
-全新空库首次初始化时会导入 `content/` 下的默认站点资料（`site.json`）、示例文章（`blog/*.md`）与示例画廊（`gallery/`），后续可直接在后台管理。命令行操作：
+全新空库首次初始化时会导入 `content/` 下的默认站点资料（`site.json`）、示例文章（`blog/*.md`）与示例画廊（`gallery/`），后续可直接在后台管理。使用本地 PGlite 模式执行下方命令行脚本前，请先停止正在运行的 `npm run dev` / `npm start`（避免跨进程并发读写同一 PGlite 目录）：
 
 - **批量导入 `content/blog/*.md` 并发布**（已存在 ID 自动跳过）：
   ```bash
