@@ -15,7 +15,6 @@ import {
 } from '@/modules/agent-policy/server/store'
 import { createPublicAgentTools } from '@/modules/agent/server/tools'
 import { getAuthSession } from '@/modules/auth/server/auth'
-import { blockIp, saveClientIpProxySettings } from '@/modules/auth/server/ip-controls'
 import { user } from '@/modules/auth/server/schema'
 import { createPostStore } from '@/modules/posts/server/store'
 import { createWritingStore } from '@/modules/posts/server/writing-store'
@@ -48,12 +47,6 @@ beforeEach(async () => {
   vi.stubEnv('DATABASE_URL', filename)
   vi.stubEnv('SITE_URL', origin)
   vi.stubEnv('AUTH_SECRET', masterSecret)
-  const db = await openDatabase(filename)
-  try {
-    await saveClientIpProxySettings(db, { mode: 'standard' })
-  } finally {
-    await db.close()
-  }
 })
 
 afterEach(async () => {
@@ -189,14 +182,9 @@ describe('公开只读 Agent 接口、断路器保护与用户会话隔离', () 
         dailyTokenLimit: 10_000,
         maxStepsPerRun: 4,
       })
-      await blockIp(db2, '203.0.113.99', 'test block')
     } finally {
       await db2.close()
     }
-
-    // 黑名单 IP 立即 403 拦截（且不消耗全站计数）
-    const blockedIpRes = await POST(makePostRequest(samplePayload, { 'x-real-ip': '203.0.113.99' }))
-    expect(blockedIpRes.status).toBe(403)
 
     // 公开端禁止上传附件
     const withAttachment = await POST(
@@ -324,7 +312,7 @@ describe('公开只读 Agent 接口、断路器保护与用户会话隔离', () 
 
     // 配额接口匿名可访问，累计 1 次请求与 55 tokens
     vi.mocked(getAuthSession).mockResolvedValueOnce(null)
-    const guestQuotaRes = await getQuota(new Request(`${origin}/api/agent/quota`))
+    const guestQuotaRes = await getQuota()
     expect(guestQuotaRes.status).toBe(200)
     const guestQuotaJson = (await guestQuotaRes.json()) as {
       quota: { usedRequests: number; usedTokens: number; remainingRequests: number }
@@ -356,7 +344,7 @@ describe('公开只读 Agent 接口、断路器保护与用户会话隔离', () 
     expect(bodyText).toContain('这是站内已发布文章的摘要')
 
     // 全站累计已记录 2 次请求与 110 tokens
-    const quotaResponse = await getQuota(new Request(`${origin}/api/agent/quota`))
+    const quotaResponse = await getQuota()
     expect(quotaResponse.status).toBe(200)
     const quotaJson = (await quotaResponse.json()) as {
       quota: { usedRequests: number; usedTokens: number; remainingRequests: number }
@@ -550,7 +538,7 @@ describe('公开只读 Agent 接口、断路器保护与用户会话隔离', () 
     // 等待 onEnd 异步落库与配额结算完成
     await new Promise(resolve => setTimeout(resolve, 60))
 
-    const quotaRes = await getQuota(new Request(`${origin}/api/agent/quota`))
+    const quotaRes = await getQuota()
     const quotaJson = (await quotaRes.json()) as { quota: { usedRequests: number } }
     expect(quotaJson.quota.usedRequests).toBe(1)
 

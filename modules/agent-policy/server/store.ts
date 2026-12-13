@@ -10,7 +10,6 @@ import {
   listRecentAgentRuns,
   resetTodayGlobalPublicUsage,
 } from '@/modules/agent/server/usage-store'
-import { isIpBlocked } from '@/modules/auth/server/ip-controls'
 import { countEnabledPublicModels } from '@/modules/llm/server/runtime'
 import {
   agentPublicPolicyInputSchema,
@@ -246,31 +245,20 @@ export type PublicCircuitCheckResult =
     }
   | {
       ok: false
-      reason: 'disabled' | 'blocked_ip' | 'circuit_tripped'
-      status: 403 | 503
+      reason: 'disabled' | 'circuit_tripped'
+      status: 503
       message: string
     }
 
 /**
- * 断路器入口校验：仅拦截关闭态、黑名单 IP，以及全站当日请求/Token 总预算触顶（触顶瞬间自动跳闸关停公开服务）。
+ * 断路器入口校验：仅拦截关闭态以及全站当日请求/Token 总预算触顶（触顶瞬间自动跳闸关停公开服务）。
  */
 export async function checkAndRecordPublicRequest(
   database: AppDatabase,
-  clientIp: string,
   now = new Date(),
 ): Promise<PublicCircuitCheckResult> {
   const nowIso = now.toISOString()
   const usageDate = getUtcUsageDateKey(now)
-  const normalizedIp = clientIp.trim().toLowerCase() || 'unknown'
-
-  if (await isIpBlocked(database, normalizedIp)) {
-    return {
-      ok: false,
-      reason: 'blocked_ip',
-      status: 403,
-      message: '当前来源已被站点限制访问公开 AI 助手。',
-    }
-  }
 
   const policy = await getAgentPublicPolicy(database)
   if (!policy.publicChatEnabled) {
@@ -286,7 +274,6 @@ export async function checkAndRecordPublicRequest(
 
   const updatedGlobal = await incrementPublicRequestUsage(database, {
     usageDate,
-    clientIp: normalizedIp,
     nowIso,
   })
 
@@ -326,14 +313,13 @@ export async function checkAndRecordPublicRequest(
 }
 
 /**
- * 在 `onStepEnd` 中实时增量落盘每一步的 Token 消耗（全站 + 来源 IP），
+ * 在 `onStepEnd` 中实时增量落盘每一步的全站 Token 消耗，
  * 一旦触达全站 Token 阈值立即跳闸关停 `publicChatEnabled`。
  */
 export async function recordIncrementalPublicTokens(
   database: AppDatabase,
   input: {
     usageDate: string
-    clientIp: string
     inputTokens?: number
     outputTokens?: number
     now?: Date
@@ -346,11 +332,9 @@ export async function recordIncrementalPublicTokens(
   const now = input.now ?? new Date()
   const nowIso = now.toISOString()
   const currentUtcDate = getUtcUsageDateKey(now)
-  const normalizedIp = input.clientIp.trim().toLowerCase() || 'unknown'
 
   const updatedGlobal = await incrementPublicTokenUsage(database, {
     usageDate: input.usageDate,
-    clientIp: normalizedIp,
     addedTokens,
     nowIso,
   })

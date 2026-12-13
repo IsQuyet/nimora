@@ -56,11 +56,11 @@
   - **`Overview`（`/admin`）**：后台仪表盘总览——聚合文章/草稿/媒体与画廊统计、数据库/R2 存储/AI 供应商就绪状态与近期运行摘要。
   - **`Posts`（`/admin/posts`，含 `/admin/posts/*` 与独立导入入口 `/admin/import`）**：独立文章管理列表、草稿、带锚点保留裁剪的修订历史与导入导出。
   - **`Media`（`/admin/media`）**：合并原 Media 与 Gallery 后台管理，支持 S3/R2 浏览器去 EXIF WebP 预签名直传（无感回退服务端通道）与 `npm run media:migrate-s3` 本地迁移脚本。
-  - **`Settings`（`/admin/settings/*`）与站内指引（`/admin/guide`）**：按域名与安全隔离边界拆分为五栏配置中心——`site`（站点资料与首页策展）、`preferences`（独立 `site_preferences` 全站非涉密偏好）、`agent`（模型启用/公开策略、作者写作规范与公开断路器）、`access`（账号限制、自托管反代 IP 提取策略与独立 `ip_controls` 风控黑名单）、`system`（运行环境、主密钥热轮换、媒体存储、AI 供应商接入与单模型探活、评论 Webhook，全面收口高噪音表单至弹窗编辑），并配套 `/admin/guide` 配置检查清单与初始化辅助工具。
+  - **`Settings`（`/admin/settings/*`）与站内指引（`/admin/guide`）**：按域名与安全隔离边界拆分为五栏配置中心——`site`（站点资料与首页策展）、`preferences`（独立 `site_preferences` 全站非涉密偏好）、`agent`（模型启用/公开策略、作者写作规范与公开断路器）、`access`（已登录账号权限限制）、`system`（运行环境、主密钥热轮换、媒体存储、AI 供应商接入与单模型探活、评论 Webhook，全面收口高噪音表单至弹窗编辑），并配套 `/admin/guide` 配置检查清单与初始化辅助工具。
 - [x] **取消重复聊天页，全站对话收口到侧边抽屉**：移除 `/admin/agent` 聊天室页面（仅保留侧边抽屉作为全站对话入口）。
 - [x] **公开 AI 零门禁断路器与每步增量记账**：
   - [x] 取消 90s 单并发短锁与机械冷却；`publicChatEnabled` 默认关闭（公开模型池为空时禁止开启），开启后对访客免登录开放只读问答。
-  - [x] 管理端与公开端均配置 `maxDuration = 300`（Vercel Fluid Compute）与 `onStepEnd` 每步实时增量落库；当日全站总请求或总 Token 触达安全阈值时自动跳闸关停并记录原因，配合可信来源 IP 审计与黑名单管理。
+  - [x] 管理端与公开端均配置 `maxDuration = 300`（Vercel Fluid Compute）与 `onStepEnd` 每步实时增量落库；当日全站总请求或总 Token 触达安全阈值时自动跳闸关停并记录原因（网络层 IP 限流/封禁交由反代或平台防火墙处理，不在应用层堆砌 IP 黑名单）。
   - [x] 延续站内工具物理只读隔离与 `save_post_draft` 基于 `post_revisions` 的 HMAC 人工审批边界。
 - [x] **原生纯文本评论与可选加密 Webhook 异步通知（`modules/comments` + `/admin/comments`）**：
   - [x] 三层身份（访客 / GitHub 普通登录用户 / 管理员），支持扁平两级讨论与 `@被回复人` 语义标记（`replyToUserId`），纯文本无附件，默认 `pending` 仅本人与管理员即时可见、管理员精选后公开，支持可选加密 Webhook 异步通知与用户封禁控制。

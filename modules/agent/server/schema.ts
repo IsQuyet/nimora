@@ -54,14 +54,3 @@ export const agentGlobalUsageDaily = pgTable('agent_global_usage_daily', {
   tokenCount: integer('token_count').notNull().default(0),
   updatedAt: text('updated_at').notNull(),
 })
-
-export const agentPublicIpUsageDaily = pgTable('agent_public_ip_usage_daily', {
-  usageDate: text('usage_date').notNull(),
-  clientIp: text('client_ip').notNull(),
-  requestCount: integer('request_count').notNull().default(0),
-  tokenCount: integer('token_count').notNull().default(0),
-  lastSeenAt: text('last_seen_at').notNull(),
-}, table => [
-  primaryKey({ columns: [table.usageDate, table.clientIp], name: 'agent_public_ip_usage_daily_pk' }),
-  index('agent_public_ip_usage_date_tokens_idx').on(table.usageDate, table.tokenCount),
-])

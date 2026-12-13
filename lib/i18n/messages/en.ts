@@ -465,25 +465,12 @@ export const enMessages = {
     saveQuotaPolicy: 'Save circuit breaker policy',
     noPublicModelsHint: 'Enable at least one Public model under an enabled provider above before turning on public AI.',
     circuitTrippedTitle: 'Public AI circuit breaker tripped',
-    circuitTrippedDesc: (reason: string, at: string) => `Reason: ${reason} (${at}). Review suspicious IPs below, then reset today’s counter and re-enable.`,
+    circuitTrippedDesc: (reason: string, at: string) => `Reason: ${reason} (${at}). Reset today’s counter and re-enable when ready.`,
     todayGlobalUsageTitle: 'Today’s global public AI usage (UTC)',
     todayGlobalUsageSummary: (req: number, reqLimit: number, tokens: string, tokenLimit: string) =>
       `Requests ${req} / ${reqLimit} · Tokens ${tokens} / ${tokenLimit}`,
     resetUsageBtn: 'Reset today’s count',
     resetAndReenableBtn: 'Reset & re-enable',
-    topIpsHeading: 'Top client IPs today (audit)',
-    noTopIpsYet: 'No public AI traffic recorded today.',
-    ipColumn: 'Client IP',
-    requestsColumn: 'Requests',
-    tokensColumn: 'Tokens',
-    lastSeenColumn: 'Last seen',
-    ipBlacklistHeading: 'Public AI IP blacklist',
-    ipBlacklistPlaceholder: 'e.g. 203.0.113.42 or 2001:db8::1',
-    ipBlacklistReasonPlaceholder: 'Reason (optional)',
-    blockIpBtn: 'Block IP',
-    unblockIpBtn: 'Unblock',
-    noBlockedIps: 'No blocked IPs.',
-    ipBlockedBadge: 'Blocked',
     recentRuns: 'Recent runs',
     noRunsYet: 'No runs yet.',
     deleteProviderTitle: (name: string) => `Delete provider ${name}?`,
@@ -1306,40 +1293,8 @@ export const enMessages = {
     blockUserDesc: 'Restricted accounts cannot post comments or use the public AI assistant.',
     blockedUserFeedback: (name: string) => `Blocked ${name}.`,
     unblockedUserFeedback: (name: string) => `Unblocked ${name}.`,
-    topIpsHeading: 'Top public AI client IPs today (audit)',
-    noTopIpsYet: 'No public AI traffic recorded today.',
-    ipColumn: 'Client IP',
-    requestsColumn: 'Requests',
-    tokensColumn: 'Tokens',
-    lastSeenColumn: 'Last seen',
-    ipBlacklistHeading: 'Site-wide IP blacklist',
-    ipBlacklistDesc: 'Requests from listed IPv4/IPv6 addresses are denied across public AI endpoints.',
-    ipBlacklistPlaceholder: 'e.g. 203.0.113.42 or 2001:db8::1',
-    ipBlacklistReasonPlaceholder: 'Reason (optional)',
-    blockIpBtn: 'Block IP',
-    unblockIpBtn: 'Unblock',
-    noBlockedIps: 'No blocked IPs.',
-    ipBlockedBadge: 'Blocked',
     userNotFound: 'User not found.',
     adminCannotBeBlocked: 'The site admin account cannot be blocked.',
-    invalidIpAddress: 'Please enter a valid IPv4 or IPv6 address.',
-    blockedIpFeedback: (ip: string) => `Blocked ${ip}.`,
-    unblockedIpFeedback: (ip: string) => `Unblocked ${ip}.`,
-    proxyHeading: 'Client IP detection (reverse proxy)',
-    proxyDesc:
-      'Choose how visitor IPs are extracted for public AI audit logs and the IP blacklist. Only enable proxy headers behind a trusted proxy.',
-    proxyPlatformManagedBadge: 'Platform managed',
-    proxyPlatformManagedHint:
-      'Running on Vercel — platform-injected client IP headers are trusted automatically with no manual setup.',
-    proxyModeLabel: 'Detection mode',
-    proxyModeOff: 'Off (ignore proxy headers)',
-    proxyModeStandard: 'Standard proxy (X-Real-IP / X-Forwarded-For)',
-    proxyModeHeader: 'Custom trusted header',
-    proxyHeaderLabel: 'Trusted header name',
-    proxyHeaderPlaceholder: 'e.g. cf-connecting-ip',
-    proxySaveBtn: 'Save policy',
-    proxySettingsSaved: 'Client IP proxy policy saved.',
-    invalidProxyHeader: 'Enter a valid HTTP header name (letters, digits, and hyphens only).',
   },
 }
 
@@ -1676,19 +1631,6 @@ export type Messages = {
     todayGlobalUsageSummary: (req: number, reqLimit: number, tokens: string, tokenLimit: string) => string
     resetUsageBtn: string
     resetAndReenableBtn: string
-    topIpsHeading: string
-    noTopIpsYet: string
-    ipColumn: string
-    requestsColumn: string
-    tokensColumn: string
-    lastSeenColumn: string
-    ipBlacklistHeading: string
-    ipBlacklistPlaceholder: string
-    ipBlacklistReasonPlaceholder: string
-    blockIpBtn: string
-    unblockIpBtn: string
-    noBlockedIps: string
-    ipBlockedBadge: string
     recentRuns: string
     noRunsYet: string
     deleteProviderTitle: (name: string) => string
@@ -2304,37 +2246,7 @@ export type Messages = {
     blockUserDesc: string
     blockedUserFeedback: (name: string) => string
     unblockedUserFeedback: (name: string) => string
-    topIpsHeading: string
-    noTopIpsYet: string
-    ipColumn: string
-    requestsColumn: string
-    tokensColumn: string
-    lastSeenColumn: string
-    ipBlacklistHeading: string
-    ipBlacklistDesc: string
-    ipBlacklistPlaceholder: string
-    ipBlacklistReasonPlaceholder: string
-    blockIpBtn: string
-    unblockIpBtn: string
-    noBlockedIps: string
-    ipBlockedBadge: string
     userNotFound: string
     adminCannotBeBlocked: string
-    invalidIpAddress: string
-    blockedIpFeedback: (ip: string) => string
-    unblockedIpFeedback: (ip: string) => string
-    proxyHeading: string
-    proxyDesc: string
-    proxyPlatformManagedBadge: string
-    proxyPlatformManagedHint: string
-    proxyModeLabel: string
-    proxyModeOff: string
-    proxyModeStandard: string
-    proxyModeHeader: string
-    proxyHeaderLabel: string
-    proxyHeaderPlaceholder: string
-    proxySaveBtn: string
-    proxySettingsSaved: string
-    invalidProxyHeader: string
   }
 }

@@ -1,7 +1,7 @@
 import { desc, eq, sql } from 'drizzle-orm'
 import type { AppDatabase } from '@/lib/server/database'
-import type { AgentPublicIpUsageFact, AgentRunSummary } from '../model'
-import { agentGlobalUsageDaily, agentPublicIpUsageDaily, agentRuns } from './schema'
+import type { AgentRunSummary } from '../model'
+import { agentGlobalUsageDaily, agentRuns } from './schema'
 
 export function getUtcUsageDateKey(date = new Date()): string {
   return date.toISOString().slice(0, 10)
@@ -37,7 +37,6 @@ export async function incrementPublicRequestUsage(
   database: AppDatabase,
   input: {
     usageDate: string
-    clientIp: string
     nowIso: string
   },
 ): Promise<{ requestCount: number; tokenCount: number }> {
@@ -58,23 +57,6 @@ export async function incrementPublicRequestUsage(
     })
     .returning()
 
-  await database
-    .insert(agentPublicIpUsageDaily)
-    .values({
-      usageDate: input.usageDate,
-      clientIp: input.clientIp,
-      requestCount: 1,
-      tokenCount: 0,
-      lastSeenAt: input.nowIso,
-    })
-    .onConflictDoUpdate({
-      target: [agentPublicIpUsageDaily.usageDate, agentPublicIpUsageDaily.clientIp],
-      set: {
-        requestCount: sql`${agentPublicIpUsageDaily.requestCount} + 1`,
-        lastSeenAt: input.nowIso,
-      },
-    })
-
   return {
     requestCount: updatedGlobal.requestCount,
     tokenCount: updatedGlobal.tokenCount,
@@ -85,7 +67,6 @@ export async function incrementPublicTokenUsage(
   database: AppDatabase,
   input: {
     usageDate: string
-    clientIp: string
     addedTokens: number
     nowIso: string
   },
@@ -107,23 +88,6 @@ export async function incrementPublicTokenUsage(
     })
     .returning()
 
-  await database
-    .insert(agentPublicIpUsageDaily)
-    .values({
-      usageDate: input.usageDate,
-      clientIp: input.clientIp,
-      requestCount: 0,
-      tokenCount: input.addedTokens,
-      lastSeenAt: input.nowIso,
-    })
-    .onConflictDoUpdate({
-      target: [agentPublicIpUsageDaily.usageDate, agentPublicIpUsageDaily.clientIp],
-      set: {
-        tokenCount: sql`${agentPublicIpUsageDaily.tokenCount} + ${input.addedTokens}`,
-        lastSeenAt: input.nowIso,
-      },
-    })
-
   return {
     requestCount: updatedGlobal.requestCount,
     tokenCount: updatedGlobal.tokenCount,
@@ -143,27 +107,6 @@ export async function resetTodayGlobalPublicUsage(
       target: agentGlobalUsageDaily.usageDate,
       set: { requestCount: 0, tokenCount: 0, updatedAt: nowIso },
     })
-}
-
-export async function listTopPublicIps(
-  database: AppDatabase,
-  options?: { now?: Date; limit?: number },
-): Promise<AgentPublicIpUsageFact[]> {
-  const usageDate = getUtcUsageDateKey(options?.now ?? new Date())
-  const limit = Math.min(Math.max(options?.limit ?? 20, 1), 100)
-  const rows = await database
-    .select()
-    .from(agentPublicIpUsageDaily)
-    .where(eq(agentPublicIpUsageDaily.usageDate, usageDate))
-    .orderBy(desc(agentPublicIpUsageDaily.tokenCount), desc(agentPublicIpUsageDaily.requestCount))
-    .limit(limit)
-
-  return rows.map(row => ({
-    clientIp: row.clientIp,
-    requestCount: row.requestCount,
-    tokenCount: row.tokenCount,
-    lastSeenAt: row.lastSeenAt,
-  }))
 }
 
 export async function listRecentAgentRuns(

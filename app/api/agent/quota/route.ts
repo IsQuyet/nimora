@@ -5,24 +5,17 @@ import { isDatabaseConfigured } from '@/lib/server/platform'
 import { jsonError } from '@/lib/server/request-guards'
 import { getPublicAgentQuotaStatus } from '@/modules/agent-policy/server/store'
 import { getAuthSession } from '@/modules/auth/server/auth'
-import { isIpBlocked, resolveRequestClientIp } from '@/modules/auth/server/ip-controls'
 import { listEnabledModelOptions } from '@/modules/llm/server/runtime'
 
 export const runtime = 'nodejs'
 
-export async function GET(request: Request) {
+export async function GET() {
   await connection()
   if (!isDatabaseConfigured()) {
     return jsonError('Database (DATABASE_URL) is not configured.', 503)
   }
 
   const database = await getSharedDatabase()
-  const clientIp = await resolveRequestClientIp(database, request)
-  const ipBlocked = await isIpBlocked(database, clientIp)
-  if (ipBlocked) {
-    return jsonError('Your IP has been restricted from using AI chat.', 403)
-  }
-
   const session = await getAuthSession()
   if (session?.blocked) {
     return jsonError('Your account has been restricted from using AI chat.', 403)

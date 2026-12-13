@@ -47,8 +47,6 @@
    | `PORT` | `3000` | Docker Compose 可选 | 宿主机映射端口。 |
    | `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | 均默认 `nimora` | Docker Compose 可选 | `compose.yaml` 内置 PostgreSQL 17 容器的初始账号与库名。 |
 
-   > 提示：自托管反向代理的访客来源 IP 提取策略（用于公开 AI 高频 IP 审计与黑名单）无需配置环境变量，登录后台后直接在 **`/admin/settings/access`** 配置即可（Vercel 部署自动识别平台头）。
-
 3. **启动开发服务器**
 
    ```bash
@@ -63,7 +61,7 @@
 
 5. **后台设置与站内指引**
 
-   登录 `/admin` 后进入 `/admin/settings` 完成站点资料、首页区块、对象存储（本地磁盘或 S3 / Cloudflare R2 / MinIO）、AI 供应商与自托管反代 IP 策略配置；也可随时访问 **`/admin/guide`** 查看站内配置检查清单与密钥/ID 查询辅助工具。
+   登录 `/admin` 后进入 `/admin/settings` 完成站点资料、首页区块、对象存储（本地磁盘或 S3 / Cloudflare R2 / MinIO）与 AI 供应商配置；也可随时访问 **`/admin/guide`** 查看站内配置检查清单与密钥/ID 查询辅助工具。
 
 ---
 

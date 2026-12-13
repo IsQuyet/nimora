@@ -20,7 +20,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - 顶层依赖方向：**`lib/`、`components/`、`hooks/` → `modules/`（按 `moduleTiers` 逐层向上）→ `app/`**。
 - 当前模块层级（`eslint.config.mjs`）：`[['auth', 'markdown'], ['preferences'], ['media'], ['posts', 'gallery'], ['search', 'comments', 'media-library'], ['site'], ['agent', 'llm'], ['system', 'access', 'agent-policy']]`：
   - Tier 7 采用双轨同层物理隔离：`agent`（纯运行内核与流量事实）与 `llm`（模型协议、加密供应商凭据与模型配置）同层互不可见，通过 `app/` 组合根注入 `LanguageModel`、默认模型及派生签名密钥；
-  - Tier 8 按正交职责平级拆分为 3 个仅服务人类站长后台的顶层模块：`system`（环境、主密钥热轮换、声明式全库重加密注册表、冷启动 Seed 与后台概览）、`access`（账号封禁与 IP 黑名单）、`agent-policy`（公开断路器策略与作者写作记忆）；
+  - Tier 8 按正交职责平级拆分为 3 个仅服务人类站长后台的顶层模块：`system`（环境、主密钥热轮换、声明式全库重加密注册表、冷启动 Seed 与后台概览）、`access`（已登录账号权限限制）、`agent-policy`（公开断路器策略与作者写作记忆）；
   - `llm` / `media` / `comments` 各自自治持有 `credentials-*.ts`、配置 Action 与 `ui/admin-*.tsx`，由 `app/admin/(protected)/settings/*` 作为页面组合根拼装，并由 ESLint 物理拦截 `agent` 与公开路由接触任何凭据、主密钥及高敏 UI。
   - 新增 `modules/<能力>/` 时必须同步登记到 `eslint.config.mjs` 的 `moduleTiers`。
   - 同层模块禁止互引；下层禁止引用上层；跨模块和跨顶层目录统一使用 `@/` 路径导入。

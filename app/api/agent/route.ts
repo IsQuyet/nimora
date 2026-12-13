@@ -23,7 +23,6 @@ import {
   recordIncrementalPublicTokens,
 } from '@/modules/agent-policy/server/store'
 import { getAuthSession } from '@/modules/auth/server/auth'
-import { isIpBlocked, resolveRequestClientIp } from '@/modules/auth/server/ip-controls'
 import { resolveConfiguredModelTarget } from '@/modules/llm/server/runtime'
 import { createPostStore } from '@/modules/posts/server/store'
 
@@ -41,16 +40,8 @@ export async function POST(request: Request) {
     }
 
     const database = await getSharedDatabase()
-    const clientIp = await resolveRequestClientIp(database, request)
 
-    if (await isIpBlocked(database, clientIp)) {
-      return Response.json(
-        { error: '当前来源已被站点限制访问公开 AI 助手。', reason: 'blocked_ip' },
-        { status: 403, headers: { 'Cache-Control': 'no-store' } },
-      )
-    }
-
-    // 若恰好已登录 GitHub 且被管理员封禁，同样直接拦截（不消耗全站预算）
+    // 若恰好已登录 GitHub 且被管理员封禁，直接拦截（不消耗全站预算）
     const session = await getAuthSession()
     if (session?.blocked) {
       return jsonError('Your account has been restricted from using AI chat.', 403)
@@ -103,8 +94,8 @@ export async function POST(request: Request) {
       return jsonError('No public AI model is currently enabled.', 503)
     }
 
-    // 校验通过即将触发模型调用时再原子扣减全站与来源 IP 计数并校验保险丝
-    const check = await checkAndRecordPublicRequest(database, clientIp)
+    // 校验通过即将触发模型调用时再原子扣减全站计数并校验保险丝
+    const check = await checkAndRecordPublicRequest(database)
     if (!check.ok) {
       return Response.json(
         { error: check.message, reason: check.reason },
@@ -164,7 +155,6 @@ export async function POST(request: Request) {
           .then(async () => {
             const { addedTokens, tripped } = await recordIncrementalPublicTokens(database, {
               usageDate,
-              clientIp,
               inputTokens: step.inputTokens,
               outputTokens: step.outputTokens,
             })
@@ -221,7 +211,6 @@ export async function POST(request: Request) {
           if (remainingDelta > 0) {
             await recordIncrementalPublicTokens(database, {
               usageDate,
-              clientIp,
               inputTokens: remainingDelta,
               outputTokens: 0,
             })
