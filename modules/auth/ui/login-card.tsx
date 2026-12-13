@@ -5,7 +5,6 @@ import { Loader2Icon, TerminalIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { GitHubBrandIcon, NimoraBrandIcon } from '@/components/icons/brand-icons'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import {
@@ -143,9 +142,6 @@ export function LoginCard({
                   <span>
                     {issuingDevCode ? t.authUi.devLoginIssuing : t.authUi.devLoginEnterBtn}
                   </span>
-                  <Badge variant="outline" className="ml-1 font-mono text-[10px] font-normal">
-                    {t.authUi.devLoginBadge}
-                  </Badge>
                 </Button>
               </>
             )}

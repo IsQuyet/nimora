@@ -13,6 +13,7 @@ import {
   SaveIcon,
   Trash2Icon,
 } from 'lucide-react'
+import { AiModelBrandIcon } from '@/components/icons/brand-icons'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import {
   AlertDialog,
@@ -532,6 +533,12 @@ export function AdminLlmProviders({
                 <div className="flex items-start justify-between gap-2">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
+                      <AiModelBrandIcon
+                        label={slot.name}
+                        protocol={slot.protocol}
+                        colored
+                        className="size-4.5 shrink-0"
+                      />
                       <span className="font-medium">{slot.name}</span>
                       {existing?.hasApiKey && (
                         <Badge variant="secondary" className="font-normal">
@@ -650,6 +657,12 @@ export function AdminLlmProviders({
               >
                 <div className="min-w-0 space-y-0.5">
                   <div className="flex flex-wrap items-center gap-2">
+                    <AiModelBrandIcon
+                      label={provider.name}
+                      protocol={provider.protocol}
+                      colored
+                      className="size-4 shrink-0"
+                    />
                     <span className="font-medium">{provider.name}</span>
                     <Badge variant="outline" className="font-normal">
                       {PROTOCOL_LABELS[provider.protocol]}
