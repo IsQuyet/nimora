@@ -73,17 +73,31 @@ export const zhMessages: Messages = {
     importMarkdown: '导入 Markdown',
     overviewDesc: '聚合内容存量、存储与 AI 供应商就绪状态及近期工作台动态。',
     overviewSummaryLabel: '内容与系统摘要',
+    overviewMetricsLabel: '内容与互动概览',
+    overviewStatusLabel: '系统与服务状态',
     overviewPostsDetail: (published: number, pendingDrafts: number) =>
       `${published} 篇已发布 · ${pendingDrafts} 篇含草稿改动`,
     overviewMediaDetail: (totalGallery: number, publishedGallery: number) =>
       `${totalGallery} 件画廊作品（${publishedGallery} 件公开）`,
+    overviewCommentsDetail: (pending: number) =>
+      pending > 0 ? `${pending} 条待精选` : '全部已处理',
+    overviewPendingBadge: (pending: number) => `${pending} 待审`,
     overviewStorageTitle: '媒体存储',
     overviewStorageLocal: '本地磁盘',
     overviewStorageNotConfigured: '尚未配置',
-    overviewStorageDetail: (deployMode: string) => `部署模式：${deployMode} · 前往设置调整`,
+    overviewStorageDetail: (providerLabel: string) => `运行环境：${providerLabel}`,
     overviewAgentTitle: 'AI 助手',
     overviewAgentDetail: (providers: number, enabledModels: number) =>
       `${providers} 个供应商 · ${enabledModels} 个已启用模型`,
+    overviewAgentPublicOn: '公开已开启',
+    overviewAgentAdminOnly: '仅管理员',
+    overviewAgentTripped: '公开已熔断',
+    overviewRuntimeTitle: '运行环境与账号',
+    overviewRuntimeUsers: (count: number) => `${count} 个已登录账号`,
+    overviewRuntimeDetail: (deployMode: string, providerLabel: string) =>
+      `${deployMode} · ${providerLabel}`,
+    overviewKeyReady: '密钥就绪',
+    overviewKeyMissing: '密钥未就绪',
     recentPostsTitle: '近期文章',
     managePostsLink: '管理文章',
     noPostsYet: '还没有文章。',

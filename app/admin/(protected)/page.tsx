@@ -1,18 +1,40 @@
 import Link from 'next/link'
-import { BookOpenIcon, FilePlusIcon, MessageSquareIcon, SettingsIcon } from 'lucide-react'
+import { FilePlusIcon } from 'lucide-react'
 import { Canvas } from '@/components/layout/canvas'
 import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
 import { getMessages } from '@/lib/i18n'
-import { getRequestLocale } from '@/modules/preferences/server/locale'
 import { routes } from '@/lib/routes'
+import { withDatabase } from '@/lib/server/database'
+import { getAgentPublicPolicy } from '@/modules/agent-policy/server/store'
+import { getRequestLocale } from '@/modules/preferences/server/locale'
 import { getAdminOverviewData } from '@/modules/system/server/overview'
-import { AdminOverviewPanels, type OverviewSummaryCard } from '@/modules/system/ui/admin-overview-panels'
+import {
+  AdminOverviewPanels,
+  type OverviewMetricCard,
+  type OverviewStatusCard,
+} from '@/modules/system/ui/admin-overview-panels'
 
 export default async function AdminOverviewPage() {
-  const [{ posts, galleryItems, mediaCount, pendingCommentCount = 0, storageSettings, providers, models, recentRuns }, locale] =
-    await Promise.all([getAdminOverviewData(), getRequestLocale()])
+  // 顺序读取以兼容 PGlite 单连接串行约束
+  const overview = await getAdminOverviewData()
+  const publicPolicy = await withDatabase(database => getAgentPublicPolicy(database))
+  const locale = await getRequestLocale()
   const t = getMessages(locale)
+
+  const {
+    posts,
+    galleryItems,
+    mediaCount,
+    totalCommentCount,
+    pendingCommentCount,
+    userCount,
+    storageSettings,
+    systemSecurity,
+    providers,
+    models,
+    recentRuns,
+  } = overview
 
   const publishedPostCount = posts.filter(post => post.status !== 'draft').length
   const pendingDraftCount = posts.filter(post => post.status !== 'published').length
@@ -20,14 +42,13 @@ export default async function AdminOverviewPage() {
   const enabledModels = models.filter(model => model.enabled)
   const defaultModel = enabledModels.find(model => model.isDefault) ?? enabledModels[0] ?? null
 
-  const cards: OverviewSummaryCard[] = [
+  const metricCards: OverviewMetricCard[] = [
     {
       id: 'posts',
       href: routes.admin.posts,
       label: t.admin.posts,
       value: String(posts.length),
       detail: t.admin.overviewPostsDetail(publishedPostCount, pendingDraftCount),
-      largeValue: true,
     },
     {
       id: 'media',
@@ -35,8 +56,26 @@ export default async function AdminOverviewPage() {
       label: t.admin.mediaAndGallery,
       value: String(mediaCount),
       detail: t.admin.overviewMediaDetail(galleryItems.length, publishedGalleryCount),
-      largeValue: true,
     },
+    {
+      id: 'comments',
+      href: routes.admin.comments,
+      label: t.admin.comments,
+      value: String(totalCommentCount),
+      detail: t.admin.overviewCommentsDetail(pendingCommentCount),
+      badge:
+        pendingCommentCount > 0 ? t.admin.overviewPendingBadge(pendingCommentCount) : undefined,
+    },
+  ]
+
+  const storageConfigured = storageSettings.activeMode !== 'unconfigured'
+  const agentStatusBadge = publicPolicy.trippedAt
+    ? { label: t.admin.overviewAgentTripped, tone: 'warn' as const }
+    : publicPolicy.publicChatEnabled
+      ? { label: t.admin.overviewAgentPublicOn, tone: 'ok' as const }
+      : { label: t.admin.overviewAgentAdminOnly, tone: 'neutral' as const }
+
+  const statusCards: OverviewStatusCard[] = [
     {
       id: 'storage',
       href: routes.admin.settingsSystem,
@@ -47,7 +86,10 @@ export default async function AdminOverviewPage() {
           : storageSettings.activeMode === 'local'
             ? t.admin.overviewStorageLocal
             : t.admin.overviewStorageNotConfigured,
-      detail: t.admin.overviewStorageDetail(storageSettings.deployMode),
+      detail: t.admin.overviewStorageDetail(systemSecurity.providerLabel),
+      statusBadge: storageConfigured
+        ? { label: t.common.enabled, tone: 'ok' }
+        : { label: t.admin.overviewStorageNotConfigured, tone: 'warn' },
     },
     {
       id: 'agent',
@@ -55,6 +97,20 @@ export default async function AdminOverviewPage() {
       label: t.admin.overviewAgentTitle,
       value: defaultModel ? defaultModel.label : t.admin.overviewStorageNotConfigured,
       detail: t.admin.overviewAgentDetail(providers.length, enabledModels.length),
+      statusBadge: agentStatusBadge,
+    },
+    {
+      id: 'runtime',
+      href: routes.admin.settingsAccess,
+      label: t.admin.overviewRuntimeTitle,
+      value: t.admin.overviewRuntimeUsers(userCount),
+      detail: t.admin.overviewRuntimeDetail(
+        systemSecurity.deployMode,
+        systemSecurity.providerLabel,
+      ),
+      statusBadge: systemSecurity.encryptionReady
+        ? { label: t.admin.overviewKeyReady, tone: 'ok' }
+        : { label: t.admin.overviewKeyMissing, tone: 'warn' },
     },
   ]
 
@@ -65,43 +121,22 @@ export default async function AdminOverviewPage() {
           title={t.admin.overview}
           description={<p>{t.admin.overviewDesc}</p>}
           actions={
-            <>
-              <Button asChild variant="default">
-                <Link href={routes.admin.newPost}>
-                  <FilePlusIcon aria-hidden="true" />
-                  <span>{t.admin.newDraft}</span>
-                </Link>
-              </Button>
-              <Button asChild variant="outline">
-                <Link href={routes.admin.comments}>
-                  <MessageSquareIcon aria-hidden="true" />
-                  <span>
-                    {t.admin.comments}
-                    {pendingCommentCount > 0 ? ` (${pendingCommentCount})` : ''}
-                  </span>
-                </Link>
-              </Button>
-              <Button asChild variant="outline">
-                <Link href={routes.admin.settingsSite}>
-                  <SettingsIcon aria-hidden="true" />
-                  <span>{t.admin.settings}</span>
-                </Link>
-              </Button>
-              <Button asChild variant="outline">
-                <Link href={routes.admin.guide}>
-                  <BookOpenIcon aria-hidden="true" />
-                  <span>{t.admin.guide}</span>
-                </Link>
-              </Button>
-            </>
+            <Button asChild variant="default">
+              <Link href={routes.admin.newPost}>
+                <FilePlusIcon aria-hidden="true" />
+                <span>{t.admin.newDraft}</span>
+              </Link>
+            </Button>
           }
         />
 
         <AdminOverviewPanels
-          cards={cards}
+          metricCards={metricCards}
+          statusCards={statusCards}
           recentPosts={posts.slice(0, 5).map(post => ({
             id: post.id,
             title: post.title,
+            status: post.status,
             updatedAt: post.updatedAt,
           }))}
           recentRuns={recentRuns.slice(0, 5).map(run => ({

@@ -1,14 +1,14 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { FilePlusIcon, FileUpIcon, MessageSquareIcon } from 'lucide-react'
+import { FilePlusIcon, FileUpIcon } from 'lucide-react'
 import { Canvas } from '@/components/layout/canvas'
 import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
 import { getMessages } from '@/lib/i18n'
-import { getRequestLocale } from '@/modules/preferences/server/locale'
 import { routes } from '@/lib/routes'
 import { getAdminPosts } from '@/modules/posts/server/admin'
 import { AdminPostList } from '@/modules/posts/ui/admin-post-list'
+import { getRequestLocale } from '@/modules/preferences/server/locale'
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getRequestLocale()
@@ -17,7 +17,9 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function AdminPostsPage() {
-  const [locale, posts] = await Promise.all([getRequestLocale(), getAdminPosts()])
+  // 顺序读取以兼容 PGlite 单连接串行约束
+  const posts = await getAdminPosts()
+  const locale = await getRequestLocale()
   const t = getMessages(locale)
 
   return (
@@ -25,7 +27,6 @@ export default async function AdminPostsPage() {
       <main>
         <PageHeader
           title={t.admin.posts}
-          back={{ href: routes.admin.home, label: t.admin.backToOverview }}
           description={<p>{t.posts.listDescription}</p>}
           actions={
             <>
@@ -33,12 +34,6 @@ export default async function AdminPostsPage() {
                 <Link href={routes.admin.newPost}>
                   <FilePlusIcon aria-hidden="true" />
                   <span>{t.admin.newDraft}</span>
-                </Link>
-              </Button>
-              <Button asChild variant="outline">
-                <Link href={routes.admin.comments}>
-                  <MessageSquareIcon aria-hidden="true" />
-                  <span>{t.admin.comments}</span>
                 </Link>
               </Button>
               <Button asChild variant="outline">

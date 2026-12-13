@@ -1,14 +1,10 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
-import { SettingsIcon } from 'lucide-react'
 import { Canvas } from '@/components/layout/canvas'
 import { PageHeader } from '@/components/layout/page-header'
-import { Button } from '@/components/ui/button'
 import { getMessages } from '@/lib/i18n'
-import { getRequestLocale } from '@/modules/preferences/server/locale'
-import { routes } from '@/lib/routes'
 import { getSiteUrl } from '@/lib/server/site-config'
 import { requireAdminSession } from '@/modules/auth/server/auth'
+import { getRequestLocale } from '@/modules/preferences/server/locale'
 import { AdminGuide } from '@/modules/system/ui/admin-guide'
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -25,26 +21,15 @@ function resolveOriginSafely() {
 }
 
 export default async function AdminGuidePage() {
-  const [, locale] = await Promise.all([requireAdminSession(), getRequestLocale()])
+  await requireAdminSession()
+  const locale = await getRequestLocale()
   const t = getMessages(locale)
   const siteOrigin = resolveOriginSafely()
 
   return (
     <Canvas>
       <main className="space-y-8">
-        <PageHeader
-          title={t.guide.pageTitle}
-          back={{ href: routes.admin.home, label: t.admin.backToOverview }}
-          description={<p>{t.guide.pageDesc}</p>}
-          actions={
-            <Button asChild variant="outline">
-              <Link href={routes.admin.settingsSite}>
-                <SettingsIcon aria-hidden="true" />
-                <span>{t.guide.settingsBtn}</span>
-              </Link>
-            </Button>
-          }
-        />
+        <PageHeader title={t.guide.pageTitle} description={<p>{t.guide.pageDesc}</p>} />
         <AdminGuide siteOrigin={siteOrigin} />
       </main>
     </Canvas>

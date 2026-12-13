@@ -24,19 +24,23 @@ test('管理员可通过 Settings → Agent 配置页面与顶栏抽屉联动并
   await login()
   await page.setViewportSize(desktop)
 
-  // 通过管理员菜单进入后台板块，导航到 Settings → Agent 并校验分类标签栏
+  // 校验独立后台顶栏的一级工作区导航与头像菜单，然后导航到 Settings → Agent
+  const adminNav = page.getByRole('navigation', { name: 'Admin navigation', exact: true })
+  await expect(adminNav.getByRole('link', { name: 'Overview', exact: true })).toBeVisible()
+  await expect(adminNav.getByRole('link', { name: 'Posts', exact: true })).toBeVisible()
+  await expect(adminNav.getByRole('link', { name: 'Media & Gallery', exact: true })).toBeVisible()
+  await expect(adminNav.getByRole('link', { name: 'Comments', exact: true })).toBeVisible()
+  await expect(adminNav.getByRole('link', { name: 'Settings', exact: true })).toBeVisible()
+
   await page.getByRole('button', { name: 'Admin menu', exact: true }).click()
   const adminMenu = page.getByRole('menu')
-  await expect(adminMenu.getByRole('menuitem', { name: 'Overview', exact: true })).toBeVisible()
-  await expect(adminMenu.getByRole('menuitem', { name: 'Posts', exact: true })).toBeVisible()
-  await expect(adminMenu.getByRole('menuitem', { name: 'Media & Gallery', exact: true })).toBeVisible()
-  await expect(adminMenu.getByRole('menuitem', { name: 'Comments', exact: true })).toBeVisible()
-  await expect(adminMenu.getByRole('menuitem', { name: 'Settings', exact: true })).toBeVisible()
+  await expect(adminMenu.getByRole('menuitem', { name: 'New draft', exact: true })).toBeVisible()
+  await expect(adminMenu.getByRole('menuitem', { name: 'Import Markdown', exact: true })).toBeVisible()
   await expect(adminMenu.getByRole('menuitem', { name: 'Guide', exact: true })).toBeVisible()
   await page.keyboard.press('Escape')
 
   await page.goto('/admin/settings/agent')
-  await expect(page.getByRole('link', { name: 'Back to overview', exact: true })).toBeVisible()
+  await expect(adminNav.getByRole('link', { name: 'Settings', exact: true })).toHaveAttribute('aria-current', 'page')
   await expect(page.getByRole('navigation', { name: 'Settings sections' }).getByRole('link', { name: 'Agent', exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Model availability & public scope', exact: true })).toBeVisible()

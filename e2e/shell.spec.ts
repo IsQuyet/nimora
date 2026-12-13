@@ -146,13 +146,13 @@ test('访客从页头进入登录页，管理员从页头菜单进入管理、�
 
   await page.goto('/')
   await page.getByRole('button', { name: 'Admin menu' }).click()
-  await page.getByRole('menuitem', { name: 'Overview' }).click()
+  await page.getByRole('menuitem', { name: 'Admin dashboard' }).click()
   await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible()
 
   await page.getByRole('button', { name: 'Admin menu' }).click()
   await page.getByRole('menuitem', { name: 'Sign out' }).click()
   await expect(page).toHaveURL(/\/login$/)
-  await expect(page.getByRole('link', { name: 'Admin', exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Back to homepage', exact: true })).toBeVisible()
   await page.goto('/admin')
   await expect(page).toHaveURL(/\/login$/)
 })
@@ -191,7 +191,7 @@ test('文章页在宽屏显示停靠目录并随跳转高亮，在窄屏通过�
 
 test('一屏短页面等待页脚文字切换动画时，不溢出视口产生短暂纵向滚动条', async ({ page }) => {
   await page.setViewportSize(desktop)
-  await page.goto('/login')
+  await page.goto('/search')
   const initialOverflow = await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight)
   expect(initialOverflow).toBe(false)
 

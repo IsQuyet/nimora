@@ -71,17 +71,31 @@ export const enMessages = {
     importMarkdown: 'Import Markdown',
     overviewDesc: 'Content inventory, storage & AI readiness, and recent workspace activity.',
     overviewSummaryLabel: 'Content summary',
+    overviewMetricsLabel: 'Content & community metrics',
+    overviewStatusLabel: 'System & service status',
     overviewPostsDetail: (published: number, pendingDrafts: number) =>
       `${published} published · ${pendingDrafts} with draft changes`,
     overviewMediaDetail: (totalGallery: number, publishedGallery: number) =>
       `${totalGallery} gallery entries (${publishedGallery} published)`,
+    overviewCommentsDetail: (pending: number) =>
+      pending > 0 ? `${pending} awaiting curation` : 'All caught up',
+    overviewPendingBadge: (pending: number) => `${pending} pending`,
     overviewStorageTitle: 'Media storage',
     overviewStorageLocal: 'Local disk',
     overviewStorageNotConfigured: 'Not configured',
-    overviewStorageDetail: (deployMode: string) => `Mode: ${deployMode} · Configure in Settings`,
+    overviewStorageDetail: (providerLabel: string) => `Runtime: ${providerLabel}`,
     overviewAgentTitle: 'AI Assistant',
     overviewAgentDetail: (providers: number, enabledModels: number) =>
       `${providers} providers · ${enabledModels} enabled models`,
+    overviewAgentPublicOn: 'Public on',
+    overviewAgentAdminOnly: 'Admin only',
+    overviewAgentTripped: 'Circuit tripped',
+    overviewRuntimeTitle: 'Runtime & accounts',
+    overviewRuntimeUsers: (count: number) => `${count} ${count === 1 ? 'account' : 'accounts'}`,
+    overviewRuntimeDetail: (deployMode: string, providerLabel: string) =>
+      `${deployMode} · ${providerLabel}`,
+    overviewKeyReady: 'Key ready',
+    overviewKeyMissing: 'Key missing',
     recentPostsTitle: 'Recent posts',
     managePostsLink: 'Manage posts',
     noPostsYet: 'No posts yet.',

@@ -4,11 +4,11 @@ import { Canvas } from '@/components/layout/canvas'
 import { PageHeader } from '@/components/layout/page-header'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { getMessages } from '@/lib/i18n'
-import { getRequestLocale } from '@/modules/preferences/server/locale'
 import { routes } from '@/lib/routes'
 import { GalleryAdmin } from '@/modules/gallery/ui/gallery-admin'
 import { getAdminMediaPageData } from '@/modules/media-library/server/media-admin'
 import { MediaLibrary } from '@/modules/media-library/ui/media-library'
+import { getRequestLocale } from '@/modules/preferences/server/locale'
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getRequestLocale()
@@ -16,10 +16,9 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function AdminMediaPage() {
-  const [locale, { galleryItems, assets, mediaItems, storageSettings }] = await Promise.all([
-    getRequestLocale(),
-    getAdminMediaPageData(),
-  ])
+  // 顺序读取以兼容 PGlite 单连接串行约束
+  const { galleryItems, assets, mediaItems, storageSettings } = await getAdminMediaPageData()
+  const locale = await getRequestLocale()
   const t = getMessages(locale)
   const storageReady = storageSettings.activeMode !== 'unconfigured'
 
@@ -28,7 +27,6 @@ export default async function AdminMediaPage() {
       <main className="space-y-10">
         <PageHeader
           title={t.mediaAdmin.pageTitle}
-          back={{ href: routes.admin.home, label: t.admin.backToOverview }}
           description={<p>{t.mediaAdmin.pageDesc}</p>}
         />
 
