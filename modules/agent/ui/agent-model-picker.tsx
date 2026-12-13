@@ -98,6 +98,7 @@ export function AgentModelPicker({
           <AiModelBrandIcon
             label={activeOption ? `${activeOption.providerName} ${activeOption.modelId} ${activeOption.label}` : activeLabel}
             protocol={activeOption?.protocol}
+            colored
             className="size-4 shrink-0"
           />
           <span className="truncate font-mono text-sm">{activeLabel}</span>
@@ -128,7 +129,8 @@ export function AgentModelPicker({
                   <AiModelBrandIcon
                     label={`${option.providerName} ${option.modelId} ${option.label}`}
                     protocol={option.protocol}
-                    className="size-4 shrink-0 text-muted-foreground"
+                    colored
+                    className="size-4 shrink-0"
                   />
                   <div className="min-w-0 flex-1">
                     <ModelSelectorName className="truncate font-mono text-sm">

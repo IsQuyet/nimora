@@ -50,5 +50,5 @@
 | --- | --- | --- |
 | `components/motion/` | `animated-background`、`magnetic`、`morphing-dialog`、`motion-provider`、`scroll-progress`、`spotlight`、`text-effect`、`text-loop`、`text-morph` | 全站动效与减弱动效实时同步（`AppMotionProvider` + `useReducedMotionPreference`）；`magnetic` 支持 `asChild` 直接挂载目标节点、宽按钮自适应感应半径、最大位移限幅、细指针保护与设备像素取整防文字重栅格化抖动；`animated-background` 支持键盘 `focus` 联动与 `fullWidth` |
 | `components/layout/` | `canvas`、`floating-dock`、`overlay-scrollbar`、`page-header`、`panes`、`settings-nav` | 全站 1200px 12 列画布、页头骨架、双栏分屏、设置侧栏、统一悬浮胶囊与覆盖式滚动条 |
-| `components/icons/` | [`brand-icons.tsx`](./icons/brand-icons.tsx) | 基于 Simple Icons CC0 路径封装的品牌、AI 厂商与社交平台 SVG 图标及声明式匹配组件 |
+| `components/icons/` | [`brand-icons.tsx`](./icons/brand-icons.tsx) | 基于 Simple Icons (CC0) 与 `@lobehub/icons-static-svg` (MIT) 封装的社交平台与正版 AI 模型 SVG 图标及声明式匹配组件 |
 | `components/primitives/` | （当前为空） | 仅保留给未来确需跨模块自写且无外部 CLI 对应的基础控件 |

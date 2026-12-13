@@ -134,21 +134,21 @@ describe('后台 Settings → System 页面（组合根）', () => {
     expect(screen.getByRole('button', { name: 'Rotate local master key' })).toBeDefined()
     expect(screen.getByRole('heading', { name: 'Official providers' })).toBeDefined()
 
-    // 三家官方供应商卡片均应紧挨名称渲染对应的彩色品牌 SVG 图标
+    // 三家官方供应商卡片均应紧挨名称渲染对应的正版模型 SVG 图标（OpenAI 自适应单色、Claude 陶橙星芒、Gemini 四色渐变）
     const openAiLabel = screen.getByText('OpenAI')
     const openAiSvg = openAiLabel.previousElementSibling
     expect(openAiSvg?.tagName.toLowerCase()).toBe('svg')
-    expect(openAiSvg?.getAttribute('fill')).toBe('#10A37F')
+    expect(openAiSvg?.getAttribute('fill')).toBe('currentColor')
 
     const anthropicLabel = screen.getByText('Anthropic')
     const anthropicSvg = anthropicLabel.previousElementSibling
     expect(anthropicSvg?.tagName.toLowerCase()).toBe('svg')
-    expect(anthropicSvg?.getAttribute('fill')).toBe('#D97757')
+    expect(anthropicSvg?.querySelector('path')?.getAttribute('fill')).toBe('#D97757')
 
     const googleLabel = screen.getByText('Google')
     const googleSvg = googleLabel.previousElementSibling
     expect(googleSvg?.tagName.toLowerCase()).toBe('svg')
-    expect(googleSvg?.querySelector('linearGradient')).not.toBeNull()
+    expect(googleSvg?.querySelectorAll('linearGradient')).toHaveLength(3)
 
     fireEvent.click(screen.getByRole('button', { name: 'Test' }))
     await waitFor(() => {

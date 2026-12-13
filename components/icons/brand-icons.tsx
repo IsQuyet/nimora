@@ -84,57 +84,136 @@ export const ZhihuBrandIcon = createBrandIcon(
   'ZhihuBrandIcon',
 )
 
+// AI 品牌与模型图标路径取自 @lobehub/icons-static-svg (MIT)
 const OPENAI_PATH =
-  // 取自 Simple Icons (v11.15.0, CC0 1.0)
-  'M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z'
+  'M9.205 8.658v-2.26c0-.19.072-.333.238-.428l4.543-2.616c.619-.357 1.356-.523 2.117-.523 2.854 0 4.662 2.212 4.662 4.566 0 .167 0 .357-.024.547l-4.71-2.759a.797.797 0 00-.856 0l-5.97 3.473zm10.609 8.8V12.06c0-.333-.143-.57-.429-.737l-5.97-3.473 1.95-1.118a.433.433 0 01.476 0l4.543 2.617c1.309.76 2.189 2.378 2.189 3.948 0 1.808-1.07 3.473-2.76 4.163zM7.802 12.703l-1.95-1.142c-.167-.095-.239-.238-.239-.428V5.899c0-2.545 1.95-4.472 4.591-4.472 1 0 1.927.333 2.712.928L8.23 5.067c-.285.166-.428.404-.428.737v6.898zM12 15.128l-2.795-1.57v-3.33L12 8.658l2.795 1.57v3.33L12 15.128zm1.796 7.23c-1 0-1.927-.332-2.712-.927l4.686-2.712c.285-.166.428-.404.428-.737v-6.898l1.974 1.142c.167.095.238.238.238.428v5.233c0 2.545-1.974 4.472-4.614 4.472zm-5.637-5.303l-4.544-2.617c-1.308-.761-2.188-2.378-2.188-3.948A4.482 4.482 0 014.21 6.327v5.423c0 .333.143.571.428.738l5.947 3.449-1.95 1.118a.432.432 0 01-.476 0zm-.262 3.9c-2.688 0-4.662-2.021-4.662-4.519 0-.19.024-.38.047-.57l4.686 2.71c.286.167.571.167.856 0l5.97-3.448v2.26c0 .19-.07.333-.237.428l-4.543 2.616c-.619.357-1.356.523-2.117.523zm5.899 2.83a5.947 5.947 0 005.827-4.756C22.287 18.339 24 15.84 24 13.296c0-1.665-.713-3.282-1.998-4.448.119-.5.19-.999.19-1.498 0-3.401-2.759-5.947-5.946-5.947-.642 0-1.26.095-1.88.31A5.962 5.962 0 0010.205 0a5.947 5.947 0 00-5.827 4.757C1.713 5.447 0 7.945 0 10.49c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-.19 1.499 0 3.401 2.759 5.946 5.946 5.946.642 0 1.26-.095 1.88-.309a5.96 5.96 0 004.162 1.713z'
 
-const ANTHROPIC_PATH =
-  'M17.3041 3.541h-3.6718l6.696 16.918H24Zm-10.6082 0L0 20.459h3.7442l1.3693-3.5527h7.0052l1.3693 3.5528h3.7442L10.5363 3.5409Zm-.3712 10.2232 2.2914-5.9456 2.2914 5.9456Z'
+const CLAUDE_PATH =
+  'M4.709 15.955l4.72-2.647.08-.23-.08-.128H9.2l-.79-.048-2.698-.073-2.339-.097-2.266-.122-.571-.121L0 11.784l.055-.352.48-.321.686.06 1.52.103 2.278.158 1.652.097 2.449.255h.389l.055-.157-.134-.098-.103-.097-2.358-1.596-2.552-1.688-1.336-.972-.724-.491-.364-.462-.158-1.008.656-.722.881.06.225.061.893.686 1.908 1.476 2.491 1.833.365.304.145-.103.019-.073-.164-.274-1.355-2.446-1.446-2.49-.644-1.032-.17-.619a2.97 2.97 0 01-.104-.729L6.283.134 6.696 0l.996.134.42.364.62 1.414 1.002 2.229 1.555 3.03.456.898.243.832.091.255h.158V9.01l.128-1.706.237-2.095.23-2.695.08-.76.376-.91.747-.492.584.28.48.685-.067.444-.286 1.851-.559 2.903-.364 1.942h.212l.243-.242.985-1.306 1.652-2.064.73-.82.85-.904.547-.431h1.033l.76 1.129-.34 1.166-1.064 1.347-.881 1.142-1.264 1.7-.79 1.36.073.11.188-.02 2.856-.606 1.543-.28 1.841-.315.833.388.091.395-.328.807-1.969.486-2.309.462-3.439.813-.042.03.049.061 1.549.146.662.036h1.622l3.02.225.79.522.474.638-.079.485-1.215.62-1.64-.389-3.829-.91-1.312-.329h-.182v.11l1.093 1.068 2.006 1.81 2.509 2.33.127.578-.322.455-.34-.049-2.205-1.657-.851-.747-1.926-1.62h-.128v.17l.444.649 2.345 3.521.122 1.08-.17.353-.608.213-.668-.122-1.374-1.925-1.415-2.167-1.143-1.943-.14.08-.674 7.254-.316.37-.729.28-.607-.461-.322-.747.322-1.476.389-1.924.315-1.53.286-1.9.17-.632-.012-.042-.14.018-1.434 1.967-2.18 2.945-1.726 1.845-.414.164-.717-.37.067-.662.401-.589 2.388-3.036 1.44-1.882.93-1.086-.006-.158h-.055L4.132 18.56l-1.13.146-.487-.456.061-.746.231-.243 1.908-1.312-.006.006z'
 
-const GOOGLE_GEMINI_PATH =
-  'M11.04 19.32Q12 21.51 12 24q0-2.49.93-4.68.96-2.19 2.58-3.81t3.81-2.55Q21.51 12 24 12q-2.49 0-4.68-.93a12.3 12.3 0 0 1-3.81-2.58 12.3 12.3 0 0 1-2.58-3.81Q12 2.49 12 0q0 2.49-.96 4.68-.93 2.19-2.55 3.81a12.3 12.3 0 0 1-3.81 2.58Q2.49 12 0 12q2.49 0 4.68.96 2.19.93 3.81 2.55t2.55 3.81'
+const GEMINI_PATH =
+  'M20.616 10.835a14.147 14.147 0 01-4.45-3.001 14.111 14.111 0 01-3.678-6.452.503.503 0 00-.975 0 14.134 14.134 0 01-3.679 6.452 14.155 14.155 0 01-4.45 3.001c-.65.28-1.318.505-2.002.678a.502.502 0 000 .975c.684.172 1.35.397 2.002.677a14.147 14.147 0 014.45 3.001 14.112 14.112 0 013.679 6.453.502.502 0 00.975 0c.172-.685.397-1.351.677-2.003a14.145 14.145 0 013.001-4.45 14.113 14.113 0 016.453-3.678.503.503 0 000-.975 13.245 13.245 0 01-2.003-.678z'
 
-export const OpenAiBrandIcon = createBrandIcon(OPENAI_PATH, 'OpenAiBrandIcon')
-export const AnthropicBrandIcon = createBrandIcon(ANTHROPIC_PATH, 'AnthropicBrandIcon')
-export const GoogleGeminiBrandIcon = createBrandIcon(GOOGLE_GEMINI_PATH, 'GoogleGeminiBrandIcon')
+const DEEPSEEK_PATH =
+  'M23.748 4.482c-.254-.124-.364.113-.512.234-.051.039-.094.09-.137.136-.372.397-.806.657-1.373.626-.829-.046-1.537.214-2.163.848-.133-.782-.575-1.248-1.247-1.548-.352-.156-.708-.311-.955-.65-.172-.241-.219-.51-.305-.774-.055-.16-.11-.323-.293-.35-.2-.031-.278.136-.356.276-.313.572-.434 1.202-.422 1.84.027 1.436.633 2.58 1.838 3.393.137.093.172.187.129.323-.082.28-.18.552-.266.833-.055.179-.137.217-.329.14a5.526 5.526 0 01-1.736-1.18c-.857-.828-1.631-1.742-2.597-2.458a11.365 11.365 0 00-.689-.471c-.985-.957.13-1.743.388-1.836.27-.098.093-.432-.779-.428-.872.004-1.67.295-2.687.684a3.055 3.055 0 01-.465.137 9.597 9.597 0 00-2.883-.102c-1.885.21-3.39 1.102-4.497 2.623C.082 8.606-.231 10.684.152 12.85c.403 2.284 1.569 4.175 3.36 5.653 1.858 1.533 3.997 2.284 6.438 2.14 1.482-.085 3.133-.284 4.994-1.86.47.234.962.327 1.78.397.63.059 1.236-.03 1.705-.128.735-.156.684-.837.419-.961-2.155-1.004-1.682-.595-2.113-.926 1.096-1.296 2.746-2.642 3.392-7.003.05-.347.007-.565 0-.845-.004-.17.035-.237.23-.256a4.173 4.173 0 001.545-.475c1.396-.763 1.96-2.015 2.093-3.517.02-.23-.004-.467-.247-.588zM11.581 18c-2.089-1.642-3.102-2.183-3.52-2.16-.392.024-.321.471-.235.763.09.288.207.486.371.739.114.167.192.416-.113.603-.673.416-1.842-.14-1.897-.167-1.361-.802-2.5-1.86-3.301-3.307-.774-1.393-1.224-2.887-1.298-4.482-.02-.386.093-.522.477-.592a4.696 4.696 0 011.529-.039c2.132.312 3.946 1.265 5.468 2.774.868.86 1.525 1.887 2.202 2.891.72 1.066 1.494 2.082 2.48 2.914.348.292.625.514.891.677-.802.09-2.14.11-3.054-.614zm1-6.44a.306.306 0 01.415-.287.302.302 0 01.2.288.306.306 0 01-.31.307.303.303 0 01-.304-.308zm3.11 1.596c-.2.081-.399.151-.59.16a1.245 1.245 0 01-.798-.254c-.274-.23-.47-.358-.552-.758a1.73 1.73 0 01.016-.588c.07-.327-.008-.537-.239-.727-.187-.156-.426-.199-.688-.199a.559.559 0 01-.254-.078c-.11-.054-.2-.19-.114-.358.028-.054.16-.186.192-.21.356-.202.767-.136 1.146.016.352.144.618.408 1.001.782.391.451.462.576.685.914.176.265.336.537.445.848.067.195-.019.354-.25.452z'
 
-/** OpenAI 彩色品牌图标（官方翡翠绿）。 */
-export function OpenAiColorBrandIcon({ className, ...props }: BrandIconProps) {
+const QWEN_PATH =
+  'M19.713 2.825h-5.907c0-.251-.066-.503-.196-.728L12.819.728A1.46 1.46 0 0 0 11.559 0h-1.58c-.52 0-1 .275-1.26.728l-2.42 4.19a1.45 1.45 0 0 0 0 1.453l.791 1.37c.26.448.74.727 1.26.727h11.36c.52 0 1-.275 1.26-.728l.79-1.37a1.45 1.45 0 0 0 0-1.451l-.79-1.37a1.46 1.46 0 0 0-1.26-.728zM.195 9.905l2.951 5.115a1.46 1.46 0 0 0-.531.531l-.791 1.37a1.45 1.45 0 0 0 0 1.452l.79 1.37c.26.448.74.727 1.26.727h4.84c.52 0 1-.275 1.26-.728l.79-1.37a1.45 1.45 0 0 0 0-1.451L5.086 7.083a1.46 1.46 0 0 0-1.26-.728h-1.58c-.52 0-1 .276-1.26.728l-.79 1.37a1.45 1.45 0 0 0 0 1.452m15.888 13.367 2.951-5.115c.217.125.469.196.728.196h1.582c.52 0 1-.275 1.26-.728l.79-1.37a1.45 1.45 0 0 0 0-1.451l-2.42-4.191a1.46 1.46 0 0 0-1.259-.728h-1.582c-.52 0-1 .276-1.259.728l-5.678 9.838a1.45 1.45 0 0 0 0 1.452l.79 1.37c.26.448.74.727 1.26.727h1.582c.52 0 1-.275 1.26-.728z'
+
+const GROK_PATH =
+  'M9.27 15.29l7.978-5.897c.391-.29.95-.177 1.137.272.98 2.369.542 5.215-1.41 7.169-1.951 1.954-4.667 2.382-7.149 1.406l-2.711 1.257c3.889 2.661 8.611 2.003 11.562-.953 2.341-2.344 3.066-5.539 2.388-8.42l.006.007c-.983-4.232.242-5.924 2.75-9.383.06-.082.12-.164.179-.248l-3.301 3.305v-.01L9.267 15.292M7.623 16.723c-2.792-2.67-2.31-6.801.071-9.184 1.761-1.763 4.647-2.483 7.166-1.425l2.705-1.25a7.808 7.808 0 00-1.829-1A8.975 8.975 0 005.984 5.83c-2.533 2.536-3.33 6.436-1.962 9.764 1.022 2.487-.653 4.246-2.34 6.022-.599.63-1.199 1.259-1.682 1.925l7.62-6.815'
+
+/** OpenAI 官方花瓣标（官方本身为单色，随 currentColor 自适应明暗主题）。 */
+export function OpenAiBrandIcon({ className, ...props }: BrandIconProps) {
   return (
-    <svg viewBox="0 0 24 24" fill="#10A37F" aria-hidden="true" className={className} {...props}>
+    <svg
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      fillRule="evenodd"
+      aria-hidden="true"
+      className={className}
+      {...props}
+    >
       <path d={OPENAI_PATH} />
     </svg>
   )
 }
 
-/** Anthropic 彩色品牌图标（官方暖陶橙）。 */
-export function AnthropicColorBrandIcon({ className, ...props }: BrandIconProps) {
+export const ClaudeBrandIcon = createBrandIcon(CLAUDE_PATH, 'ClaudeBrandIcon')
+export const GoogleGeminiBrandIcon = createBrandIcon(GEMINI_PATH, 'GoogleGeminiBrandIcon')
+export const DeepSeekBrandIcon = createBrandIcon(DEEPSEEK_PATH, 'DeepSeekBrandIcon')
+export const QwenBrandIcon = createBrandIcon(QWEN_PATH, 'QwenBrandIcon')
+
+export function GrokBrandIcon({ className, ...props }: BrandIconProps) {
   return (
-    <svg viewBox="0 0 24 24" fill="#D97757" aria-hidden="true" className={className} {...props}>
-      <path d={ANTHROPIC_PATH} />
+    <svg
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      fillRule="evenodd"
+      aria-hidden="true"
+      className={className}
+      {...props}
+    >
+      <path d={GROK_PATH} />
     </svg>
   )
 }
 
-const GEMINI_GRADIENT_ID = 'nimora-gemini-brand-gradient'
+/** Claude 官方彩色星芒图标（#D97757）。 */
+export function ClaudeColorBrandIcon({ className, ...props }: BrandIconProps) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className={className} {...props}>
+      <path d={CLAUDE_PATH} fill="#D97757" fillRule="nonzero" />
+    </svg>
+  )
+}
 
-/** Google Gemini 彩色品牌图标（官方蓝紫珊瑚渐变）。 */
+/** Google Gemini 官方四色星标（蓝底叠绿、红、黄渐变）。 */
 export function GoogleGeminiColorBrandIcon({ className, ...props }: BrandIconProps) {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true" className={className} {...props}>
+      <path d={GEMINI_PATH} fill="#3186FF" />
+      <path d={GEMINI_PATH} fill="url(#nimora-gemini-grad-0)" />
+      <path d={GEMINI_PATH} fill="url(#nimora-gemini-grad-1)" />
+      <path d={GEMINI_PATH} fill="url(#nimora-gemini-grad-2)" />
       <defs>
-        <linearGradient id={GEMINI_GRADIENT_ID} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#4285F4" />
-          <stop offset="52%" stopColor="#9B72CB" />
-          <stop offset="100%" stopColor="#D96570" />
+        <linearGradient
+          id="nimora-gemini-grad-0"
+          gradientUnits="userSpaceOnUse"
+          x1="7"
+          x2="11"
+          y1="15.5"
+          y2="12"
+        >
+          <stop stopColor="#08B962" />
+          <stop offset="1" stopColor="#08B962" stopOpacity="0" />
+        </linearGradient>
+        <linearGradient
+          id="nimora-gemini-grad-1"
+          gradientUnits="userSpaceOnUse"
+          x1="8"
+          x2="11.5"
+          y1="5.5"
+          y2="11"
+        >
+          <stop stopColor="#F94543" />
+          <stop offset="1" stopColor="#F94543" stopOpacity="0" />
+        </linearGradient>
+        <linearGradient
+          id="nimora-gemini-grad-2"
+          gradientUnits="userSpaceOnUse"
+          x1="3.5"
+          x2="17.5"
+          y1="13.5"
+          y2="12"
+        >
+          <stop stopColor="#FABC12" />
+          <stop offset="0.46" stopColor="#FABC12" stopOpacity="0" />
         </linearGradient>
       </defs>
-      <path d={GOOGLE_GEMINI_PATH} fill={`url(#${GEMINI_GRADIENT_ID})`} />
     </svg>
   )
 }
 
-/** 根据供应商名称、模型标识或协议类型渲染对应的 AI 品牌图标，未识别第三方厂商回退 SparklesIcon。 */
+/** DeepSeek 官方彩色图标（#4D6BFE）。 */
+export function DeepSeekColorBrandIcon({ className, ...props }: BrandIconProps) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className={className} {...props}>
+      <path d={DEEPSEEK_PATH} fill="#4D6BFE" />
+    </svg>
+  )
+}
+
+/** Qwen 官方彩色图标（#082DFF）。 */
+export function QwenColorBrandIcon({ className, ...props }: BrandIconProps) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className={className} {...props}>
+      <path d={QWEN_PATH} fill="#082DFF" />
+    </svg>
+  )
+}
+
+/** 根据供应商名称、模型标识或协议类型渲染对应的正版 AI 模型图标，未识别第三方回退 SparklesIcon。 */
 export function AiModelBrandIcon({
   label,
   protocol,
@@ -146,9 +225,9 @@ export function AiModelBrandIcon({
 
   if (haystack.includes('anthropic') || haystack.includes('claude')) {
     return colored ? (
-      <AnthropicColorBrandIcon className={className} {...props} />
+      <ClaudeColorBrandIcon className={className} {...props} />
     ) : (
-      <AnthropicBrandIcon className={className} {...props} />
+      <ClaudeBrandIcon className={className} {...props} />
     )
   }
   if (haystack.includes('google') || haystack.includes('gemini')) {
@@ -158,22 +237,35 @@ export function AiModelBrandIcon({
       <GoogleGeminiBrandIcon className={className} {...props} />
     )
   }
+  if (haystack.includes('deepseek')) {
+    return colored ? (
+      <DeepSeekColorBrandIcon className={className} {...props} />
+    ) : (
+      <DeepSeekBrandIcon className={className} {...props} />
+    )
+  }
+  if (haystack.includes('qwen') || haystack.includes('tongyi')) {
+    return colored ? (
+      <QwenColorBrandIcon className={className} {...props} />
+    ) : (
+      <QwenBrandIcon className={className} {...props} />
+    )
+  }
+  if (haystack.includes('grok') || /\bxai\b/.test(haystack)) {
+    return <GrokBrandIcon className={className} {...props} />
+  }
   if (
     haystack.includes('openai') ||
     haystack.includes('chatgpt') ||
     /(?:^|[^a-z0-9])(gpt|o[134])(?:-|[^a-z0-9]|$)/.test(haystack)
   ) {
-    return colored ? (
-      <OpenAiColorBrandIcon className={className} {...props} />
-    ) : (
-      <OpenAiBrandIcon className={className} {...props} />
-    )
+    return <OpenAiBrandIcon className={className} {...props} />
   }
   if (protocol === 'anthropic') {
     return colored ? (
-      <AnthropicColorBrandIcon className={className} {...props} />
+      <ClaudeColorBrandIcon className={className} {...props} />
     ) : (
-      <AnthropicBrandIcon className={className} {...props} />
+      <ClaudeBrandIcon className={className} {...props} />
     )
   }
   if (protocol === 'google') {
