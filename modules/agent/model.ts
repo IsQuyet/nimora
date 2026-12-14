@@ -307,19 +307,6 @@ export type AdminAgentUIMessage = UIMessage<unknown, never, AdminAgentUITools>
 export type PublicAgentUIMessage = UIMessage<unknown, never, PublicAgentUITools>
 export type SharedAgentUIMessage = UIMessage<unknown, never, AdminAgentUITools & PublicAgentUITools>
 
-export const AGENT_TOOL_LABELS: Record<AgentAnyToolName, string> = {
-  search_site: 'Search published site',
-  list_all_posts: 'List all posts & drafts',
-  list_published_posts: 'List published posts',
-  read_post_draft: 'Read draft post',
-  read_published_post: 'Read published post',
-  list_published_gallery: 'List published gallery',
-  list_media_assets: 'List media assets',
-  get_site_config: 'Read site config',
-  save_post_draft: 'Save draft post',
-  patch_post_draft: 'Patch draft post',
-}
-
 export type AgentConversationSummary = {
   id: string
   title: string

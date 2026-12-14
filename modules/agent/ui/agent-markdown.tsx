@@ -133,7 +133,7 @@ export const AgentMarkdown = memo(function AgentMarkdown({
   streaming?: boolean
 }) {
   return (
-    <MarkdownProse className="prose-sm max-w-none">
+    <MarkdownProse className="prose-sm min-w-0 max-w-none break-words">
       {streaming ? (
         <SyncAgentMarkdown source={source} />
       ) : (

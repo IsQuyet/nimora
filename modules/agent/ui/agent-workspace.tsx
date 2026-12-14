@@ -87,7 +87,6 @@ import { createUuid } from '@/lib/uuid'
 import { cn } from '@/lib/utils'
 import { applyDraftBodyPatches, type DraftPatchEdit } from '../draft-patch'
 import {
-  AGENT_TOOL_LABELS,
   type AgentAnyToolName,
   type AgentConversationDetail,
   type AgentConversationSummary,
@@ -210,10 +209,10 @@ function CopyAssistantButton({ text }: { text: string }) {
     <Button
       type="button"
       variant="quiet"
-      size="text"
+      size="sm"
       aria-label={copied ? t.agent.copiedResponse : t.agent.copyResponse}
       onClick={() => void handleCopy()}
-      className="h-auto px-1.5 py-0.5 text-xs text-muted-foreground hover:text-foreground"
+      className="h-7 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground"
     >
       {copied ? (
         <CheckIcon className="size-3.5 text-primary" aria-hidden="true" />
@@ -241,7 +240,7 @@ function ToolCallCard({
   const { t } = useI18n()
   const [expanded, setExpanded] = useState(false)
   const toolName = getToolName(part) as AgentAnyToolName
-  const label = AGENT_TOOL_LABELS[toolName] ?? toolName
+  const label = t.agent.toolLabels[toolName] ?? toolName
   const isApprovalRequested = part.state === 'approval-requested'
   const isSaveTool = part.type === 'tool-save_post_draft'
   const isPatchTool = part.type === 'tool-patch_post_draft'
@@ -300,16 +299,73 @@ function ToolCallCard({
     (isDraftWriteTool && part.state === 'output-available') ||
     part.state === 'output-error' ||
     part.state === 'output-denied'
+  const hasDetails = part.input !== undefined || part.state === 'output-available'
+  const isRunning = part.state !== 'output-available'
+
+  if (!isProminentCard) {
+    const rowContent = (
+      <>
+        {isRunning ? (
+          <Loader2Icon className="size-3.5 shrink-0 animate-spin" aria-hidden="true" />
+        ) : (
+          <CheckIcon className="size-3.5 shrink-0" aria-hidden="true" />
+        )}
+        {isRunning ? (
+          <Shimmer as="span" className="truncate text-xs font-medium">
+            {label}
+          </Shimmer>
+        ) : (
+          <span className="truncate">{label}</span>
+        )}
+        {hasDetails && (
+          <ChevronDownIcon
+            className="size-3.5 shrink-0 transition-transform [[data-state=open]_&]:rotate-180"
+            aria-hidden="true"
+          />
+        )}
+      </>
+    )
+
+    if (!hasDetails) {
+      return (
+        <div className="not-prose flex w-fit max-w-full items-center gap-1.5 py-0.5 text-xs text-muted-foreground">
+          {rowContent}
+        </div>
+      )
+    }
+
+    return (
+      <Collapsible open={expanded} onOpenChange={setExpanded} className="not-prose">
+        <CollapsibleTrigger className="flex w-fit max-w-full cursor-pointer items-center gap-1.5 rounded-md py-0.5 text-xs text-muted-foreground transition-colors outline-offset-2 outline-ring hover:text-foreground focus-visible:outline-2">
+          {rowContent}
+        </CollapsibleTrigger>
+        <CollapsibleContent className="mt-1.5 space-y-2 border-l-2 border-border/70 pl-3">
+          {part.input !== undefined && (
+            <div>
+              <p className="mb-1 text-xs font-medium text-muted-foreground">{t.agent.toolInput}</p>
+              <pre className="overflow-x-auto rounded bg-muted/40 p-2 font-mono text-xs text-foreground">
+                {summarizeOutput(part.input)}
+              </pre>
+            </div>
+          )}
+          {part.state === 'output-available' && (
+            <div>
+              <p className="mb-1 text-xs font-medium text-muted-foreground">{t.agent.toolOutput}</p>
+              <pre className="overflow-x-auto rounded bg-muted/40 p-2 font-mono text-xs text-foreground">
+                {summarizeOutput(part.output)}
+              </pre>
+            </div>
+          )}
+        </CollapsibleContent>
+      </Collapsible>
+    )
+  }
 
   return (
     <div
       className={cn(
-        isProminentCard
-          ? cn(
-              'rounded-xl border px-3.5 py-3 text-sm',
-              isApprovalRequested ? 'border-primary/35 bg-accent/25' : 'bg-card/80',
-            )
-          : 'rounded-lg border border-border/60 bg-muted/25 px-2.5 py-1.5 text-xs',
+        'rounded-xl border px-3.5 py-3 text-sm',
+        isApprovalRequested ? 'border-primary/35 bg-accent/25' : 'bg-card/80',
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -324,24 +380,17 @@ function ToolCallCard({
             <Loader2Icon className="size-3.5 shrink-0 animate-spin text-muted-foreground" />
           )}
           <span className="truncate">{label}</span>
-          {isProminentCard ? (
-            <Badge variant="outline" className="font-normal text-muted-foreground">
-              {statusText}
-            </Badge>
-          ) : (
-            <span className="inline-flex shrink-0 items-center gap-1.5 font-normal text-muted-foreground">
-              <span aria-hidden="true">·</span>
-              <span>{statusText}</span>
-            </span>
-          )}
+          <Badge variant="outline" className="font-normal text-muted-foreground">
+            {statusText}
+          </Badge>
         </div>
-        {(part.input !== undefined || part.state === 'output-available') && (
+        {hasDetails && (
           <Button
             type="button"
             variant="quiet"
-            size="text"
+            size="sm"
             onClick={() => setExpanded(prev => !prev)}
-            className="text-xs text-muted-foreground hover:text-foreground"
+            className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
           >
             {expanded ? t.agent.hideDetails : t.agent.details}
           </Button>
@@ -1208,9 +1257,9 @@ function AgentWorkspaceInner({
                   >
                     <div
                       className={cn(
-                        'flex min-w-0 max-w-full flex-col gap-2.5 overflow-hidden text-sm',
+                        'flex min-w-0 max-w-full flex-col gap-2.5 text-sm',
                         message.role === 'user'
-                          ? 'ml-auto w-fit rounded-2xl rounded-br-md bg-secondary px-3.5 py-2.5 text-foreground'
+                          ? 'ml-auto w-fit rounded-2xl rounded-br-md border border-primary/15 bg-accent px-3.5 py-2.5 text-accent-foreground'
                           : 'w-full text-foreground',
                       )}
                     >
@@ -1251,7 +1300,7 @@ function AgentWorkspaceInner({
                             )
                           }
                           return (
-                            <div key={`${message.id}-text-${index}`} className="whitespace-pre-wrap leading-relaxed">
+                            <div key={`${message.id}-text-${index}`} className="whitespace-pre-wrap break-words leading-relaxed">
                               {part.text}
                             </div>
                           )

@@ -141,22 +141,24 @@ describe('AgentWorkspace 组件', () => {
 
     const { container } = render(<AgentWorkspace configured databaseConfigured model="gpt-4.1-mini" />)
 
-    expect(screen.getByText('List all posts & drafts')).toBeDefined()
-    expect(screen.getByText('Done')).toBeDefined()
+    const toolTrigger = screen.getByRole('button', { name: 'List all posts & drafts' })
+    expect(toolTrigger).toBeDefined()
     expect(screen.getByText(/目前有 1 篇未发布草稿/)).toBeDefined()
     expect(container.querySelector('img')?.getAttribute('src')).toBe('/media/b9f4e210-3c78-4a1e-8e52-1a4f7c9d2201')
     expect(screen.queryByText(/3f4229bc-e848-47fc-88b0-358c90b111b5/)).toBeNull()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Details' }))
+    fireEvent.click(toolTrigger)
     expect(screen.getByText(/3f4229bc-e848-47fc-88b0-358c90b111b5/)).toBeDefined()
 
-    // 完成后的助手文本消息提供一键复制按钮
+    // 完成后的助手文本消息提供一键复制按钮（无负边距裁切）
     const writeText = vi.fn().mockResolvedValue(undefined)
     Object.defineProperty(navigator, 'clipboard', {
       value: { writeText },
       configurable: true,
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Copy response' }))
+    const copyButton = screen.getByRole('button', { name: 'Copy response' })
+    expect(copyButton.className).not.toContain('-mx-2')
+    fireEvent.click(copyButton)
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining('目前有 1 篇未发布草稿'))
   })
 
@@ -168,6 +170,13 @@ describe('AgentWorkspace 组件', () => {
         role: 'assistant',
         parts: [
           { type: 'reasoning', text: '先检查结构', state: 'done' },
+          {
+            type: 'tool-list_all_posts',
+            toolCallId: 'call-zh-1',
+            state: 'output-available',
+            input: {},
+            output: { posts: [] },
+          },
           { type: 'text', text: '润色完成。' },
         ],
       },
@@ -191,6 +200,7 @@ describe('AgentWorkspace 组件', () => {
     )
 
     expect(screen.getByText('思考过程')).toBeDefined()
+    expect(screen.getByRole('button', { name: '盘点文章与草稿' })).toBeDefined()
     expect(screen.getByText('正在思考…')).toBeDefined()
     expect(screen.getByRole('button', { name: '复制回答' })).toBeDefined()
   })

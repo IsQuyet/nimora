@@ -344,6 +344,18 @@ export const enMessages = {
     toolStatusRunning: 'Running…',
     toolInput: 'Input',
     toolOutput: 'Output',
+    toolLabels: {
+      search_site: 'Search published site',
+      list_all_posts: 'List all posts & drafts',
+      list_published_posts: 'List published posts',
+      read_post_draft: 'Read draft post',
+      read_published_post: 'Read published post',
+      list_published_gallery: 'List published gallery',
+      list_media_assets: 'List media assets',
+      get_site_config: 'Read site config',
+      save_post_draft: 'Save draft post',
+      patch_post_draft: 'Patch draft post',
+    },
     approveSaveDraft: 'Approve & save draft',
     deny: 'Deny',
     denyReason: 'Author declined to save this draft.',
@@ -1527,6 +1539,18 @@ export type Messages = {
     toolStatusRunning: string
     toolInput: string
     toolOutput: string
+    toolLabels: {
+      search_site: string
+      list_all_posts: string
+      list_published_posts: string
+      read_post_draft: string
+      read_published_post: string
+      list_published_gallery: string
+      list_media_assets: string
+      get_site_config: string
+      save_post_draft: string
+      patch_post_draft: string
+    }
     approveSaveDraft: string
     deny: string
     denyReason: string
