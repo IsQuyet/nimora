@@ -5,7 +5,7 @@ import { unstable_rethrow } from 'next/navigation'
 import { getRequestLocale } from '@/modules/preferences/server/locale'
 import { getSharedDatabase } from '@/lib/server/database'
 import { isDatabaseConfigured } from '@/lib/server/platform'
-import type { AdminAgentUIMessage } from '@/modules/agent/model'
+import { DEFAULT_AGENT_REASONING, type AdminAgentUIMessage } from '@/modules/agent/model'
 import {
   createAdminWritingAgent,
   extractApprovedPatchBaselines,
@@ -20,7 +20,10 @@ import {
 import { getAgentWritingMemory } from '@/modules/agent-policy/server/store'
 import { withAdmin } from '@/modules/auth/server/admin'
 import { deriveScopedSigningKey } from '@/modules/auth/server/secret-crypto'
-import { resolveConfiguredModelTarget } from '@/modules/llm/server/runtime'
+import {
+  resolveConfiguredModelTarget,
+  resolveProtocolReasoningProviderOptions,
+} from '@/modules/llm/server/runtime'
 import { createConfiguredMediaStorage } from '@/modules/media/server/storage'
 import { hasAllowedOrigin, jsonError } from '@/lib/server/request-guards'
 
@@ -93,11 +96,15 @@ export async function POST(request: Request) {
       const locale = await getRequestLocale()
 
       const approvedPatchBaselines = extractApprovedPatchBaselines(existingConversation?.messages)
+      const reasoning = validated.data.reasoning ?? DEFAULT_AGENT_REASONING
+      const providerOptions = resolveProtocolReasoningProviderOptions(resolvedTarget.protocol, reasoning)
 
       const agent = createAdminWritingAgent({
         database,
         storage,
         model: resolvedTarget.languageModel,
+        reasoning,
+        providerOptions,
         approvalSecret: deriveScopedSigningKey('nimora:agent-approval:v1'),
         conversationId,
         contextPostId,

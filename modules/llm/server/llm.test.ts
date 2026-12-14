@@ -15,7 +15,11 @@ import {
   setDefaultLlmModel,
   testRegisteredLlmModel,
 } from './credentials-llm'
-import { createProtocolLanguageModel, fetchUpstreamModels } from './protocol'
+import {
+  createProtocolLanguageModel,
+  fetchUpstreamModels,
+  resolveProtocolReasoningProviderOptions,
+} from './protocol'
 
 let shared: SharedTestDatabase
 let database: ManagedDatabase
@@ -141,5 +145,14 @@ describe('AI 多协议适配器、上游 /models 拉取与数据库配置', () =
     expect(tested.ok).toBe(true)
     expect(tested.message).toContain('o3-mini')
     expect(fakeGenerateText).toHaveBeenCalledTimes(1)
+  })
+
+  it('仅对 Google 协议且非 none 思考档位补齐 includeThoughts 摘要选项', () => {
+    expect(resolveProtocolReasoningProviderOptions('google', 'medium')).toEqual({
+      google: { thinkingConfig: { includeThoughts: true } },
+    })
+    expect(resolveProtocolReasoningProviderOptions('google', 'none')).toBeUndefined()
+    expect(resolveProtocolReasoningProviderOptions('openai-responses', 'high')).toBeUndefined()
+    expect(resolveProtocolReasoningProviderOptions('anthropic', 'low')).toBeUndefined()
   })
 })

@@ -1,5 +1,6 @@
 import 'server-only'
 import { z } from 'zod'
+import { AGENT_REASONING_LEVELS } from '../model'
 
 export const PUBLIC_AGENT_MAX_BODY_BYTES = 128 * 1024
 export const PUBLIC_AGENT_MAX_MESSAGES = 60
@@ -106,6 +107,7 @@ const publicChatBaseSchema = z.object({
   conversationId: z.string().uuid().optional(),
   postId: z.string().uuid().nullable().optional(),
   model: z.string().trim().min(1).max(160).optional(),
+  reasoning: z.enum(AGENT_REASONING_LEVELS).optional(),
   messages: z.array(z.unknown()).min(1).max(PUBLIC_AGENT_MAX_MESSAGES),
 })
 
@@ -199,6 +201,7 @@ const adminChatBaseSchema = z.object({
   postId: z.string().uuid().nullable().optional(),
   liveDraft: adminLiveDraftSchema.nullable().optional(),
   model: z.string().trim().min(1).max(160).optional(),
+  reasoning: z.enum(AGENT_REASONING_LEVELS).optional(),
   messages: z.array(z.unknown()).min(1).max(ADMIN_AGENT_MAX_MESSAGES),
 })
 

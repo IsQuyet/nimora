@@ -112,6 +112,7 @@ describe('管理员 Agent Route Handler 与会话接口', () => {
 
     expect((await POST(makeRequest('{invalid-json'))).status).toBe(400)
     expect((await POST(makeRequest({ messages: [] }))).status).toBe(400)
+    expect((await POST(makeRequest({ ...samplePayload, reasoning: 'ultra' }))).status).toBe(400)
     // 拒绝外链附件 URL（仅允许 inline data URL，阻断 SSRF）
     expect(
       (
@@ -175,8 +176,15 @@ describe('管理员 Agent Route Handler 与会话接口', () => {
       }) as unknown as ReturnType<typeof agentModule.createAdminWritingAgent>,
     )
 
-    const response = await POST(makeRequest({ conversationId, ...samplePayload }))
+    const response = await POST(
+      makeRequest({ conversationId, reasoning: 'high', ...samplePayload }),
+    )
     expect(response.status).toBe(200)
+    expect(agentModule.createAdminWritingAgent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        reasoning: 'high',
+      }),
+    )
     expect(response.headers.get('content-type')).toContain('text/event-stream')
     expect(response.headers.get('x-agent-conversation-id')).toBe(conversationId)
 

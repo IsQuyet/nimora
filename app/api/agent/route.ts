@@ -6,7 +6,7 @@ import { getRequestLocale } from '@/modules/preferences/server/locale'
 import { getSharedDatabase } from '@/lib/server/database'
 import { isDatabaseConfigured } from '@/lib/server/platform'
 import { hasAllowedOrigin, jsonError } from '@/lib/server/request-guards'
-import type { PublicAgentUIMessage } from '@/modules/agent/model'
+import { DEFAULT_AGENT_REASONING, type PublicAgentUIMessage } from '@/modules/agent/model'
 import {
   createPublicSiteAgent,
   type AgentRunMetrics,
@@ -23,7 +23,10 @@ import {
   recordIncrementalPublicTokens,
 } from '@/modules/agent-policy/server/store'
 import { getAuthSession } from '@/modules/auth/server/auth'
-import { resolveConfiguredModelTarget } from '@/modules/llm/server/runtime'
+import {
+  resolveConfiguredModelTarget,
+  resolveProtocolReasoningProviderOptions,
+} from '@/modules/llm/server/runtime'
 import { createPostStore } from '@/modules/posts/server/store'
 
 export const runtime = 'nodejs'
@@ -137,9 +140,14 @@ export async function POST(request: Request) {
       request.signal.addEventListener('abort', forwardAbort, { once: true })
     }
 
+    const reasoning = validated.data.reasoning ?? DEFAULT_AGENT_REASONING
+    const providerOptions = resolveProtocolReasoningProviderOptions(resolvedTarget.protocol, reasoning)
+
     const agent = createPublicSiteAgent({
       database,
       model: resolvedTarget.languageModel,
+      reasoning,
+      providerOptions,
       maxSteps: check.policy.maxStepsPerRun,
       contextPostId,
       locale,

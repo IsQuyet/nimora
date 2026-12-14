@@ -13,6 +13,10 @@ export type AgentProtocol = (typeof AGENT_PROTOCOLS)[number]
 
 export const DEFAULT_AGENT_PROTOCOL: AgentProtocol = 'openai-responses'
 
+export const AGENT_REASONING_LEVELS = ['none', 'low', 'medium', 'high'] as const
+export type AgentReasoningLevel = (typeof AGENT_REASONING_LEVELS)[number]
+export const DEFAULT_AGENT_REASONING: AgentReasoningLevel = 'medium'
+
 export const DEFAULT_AGENT_MODELS: Record<AgentProtocol, string> = {
   'openai-responses': 'gpt-4.1-mini',
   'openai-chat': 'gpt-4.1-mini',

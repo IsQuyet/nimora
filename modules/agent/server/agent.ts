@@ -1,5 +1,12 @@
 import 'server-only'
-import { isStepCount, pruneMessages, ToolLoopAgent, type LanguageModel, type ModelMessage } from 'ai'
+import {
+  isStepCount,
+  pruneMessages,
+  ToolLoopAgent,
+  type LanguageModel,
+  type ModelMessage,
+  type ToolLoopAgentSettings,
+} from 'ai'
 import { LOCALE_META, type Locale } from '@/lib/i18n'
 import type { AppDatabase } from '@/lib/server/database'
 import type { MediaStorage } from '@/modules/media/server/storage'
@@ -7,7 +14,9 @@ import { extractMarkdownToc, formatTocLines } from '../body-slice'
 import {
   AGENT_MAX_STEPS_GUARD,
   AGENT_PRUNE_AFTER_MESSAGES,
+  DEFAULT_AGENT_REASONING,
   MAX_TOOL_BODY_CHARS,
+  type AgentReasoningLevel,
 } from '../model'
 import type { AdminLiveDraftContext } from './request-validation'
 import {
@@ -266,11 +275,13 @@ export function extractApprovedPatchBaselines(
   return baselines
 }
 
-/** 创建管理员写作助手 Agent（带防死循环熔断、上下文裁剪与写草稿人工审批）。 */
+/** 创建管理员写作助手 Agent（带防死循环熔断、上下文裁剪、统一推理强度与写草稿人工审批）。 */
 export function createAdminWritingAgent({
   database,
   storage,
   model,
+  reasoning = DEFAULT_AGENT_REASONING,
+  providerOptions,
   approvalSecret,
   conversationId = null,
   contextPostId = null,
@@ -284,6 +295,8 @@ export function createAdminWritingAgent({
   database: AppDatabase
   storage: MediaStorage
   model: LanguageModel
+  reasoning?: AgentReasoningLevel
+  providerOptions?: ToolLoopAgentSettings['providerOptions']
   approvalSecret?: string
   conversationId?: string | null
   contextPostId?: string | null
@@ -296,6 +309,8 @@ export function createAdminWritingAgent({
 }) {
   return new ToolLoopAgent({
     model,
+    reasoning,
+    ...(providerOptions ? { providerOptions } : {}),
     instructions: buildAdminWritingInstructions(contextPostId, locale, writingMemory),
     tools: createAdminAgentTools({
       database,
@@ -333,6 +348,8 @@ export function createAdminWritingAgent({
 export function createPublicSiteAgent({
   database,
   model,
+  reasoning = DEFAULT_AGENT_REASONING,
+  providerOptions,
   maxSteps = 8,
   contextPostId = null,
   locale = 'zh',
@@ -341,6 +358,8 @@ export function createPublicSiteAgent({
 }: {
   database: AppDatabase
   model: LanguageModel
+  reasoning?: AgentReasoningLevel
+  providerOptions?: ToolLoopAgentSettings['providerOptions']
   maxSteps?: number
   contextPostId?: string | null
   locale?: Locale
@@ -349,6 +368,8 @@ export function createPublicSiteAgent({
 }) {
   return new ToolLoopAgent({
     model,
+    reasoning,
+    ...(providerOptions ? { providerOptions } : {}),
     instructions: buildPublicSiteInstructions(contextPostId, locale),
     tools: createPublicAgentTools({ database }),
     experimental_download: rejectRemoteDownloads,

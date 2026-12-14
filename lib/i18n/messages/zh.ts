@@ -299,6 +299,13 @@ export const zhMessages: Messages = {
     noModelsFound: '没有找到可用模型。',
     enabledModelsHeading: '可用模型',
     unconfiguredModel: '未配置模型',
+    reasoningEffortLabel: '思考强度',
+    reasoningLevels: {
+      none: '关',
+      low: '低',
+      medium: '中',
+      high: '高',
+    },
     emptyPublicContext: '你可以就当前已发布文章或站内相关内容提问：',
     emptyPublicSite: '你可以了解站内已发布文章、画廊作品或作者简介：',
     emptyAdminContext: '可以让智能体审阅当前草稿、匹配媒体配图或提交修改审批：',

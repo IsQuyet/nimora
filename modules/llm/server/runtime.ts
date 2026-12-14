@@ -8,3 +8,4 @@ export {
   resolveConfiguredModelTarget,
   type ResolvedModelTarget,
 } from './credentials-llm'
+export { resolveProtocolReasoningProviderOptions } from './protocol'

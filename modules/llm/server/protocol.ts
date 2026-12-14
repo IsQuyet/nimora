@@ -45,6 +45,27 @@ export function createProtocolLanguageModel(config: {
   }
 }
 
+/**
+ * 补齐跨厂商思考摘要回传所需的最小协议级选项：
+ * - OpenAI Responses / Anthropic 收到 AI SDK 顶层 `reasoning` 时会自动下发思考摘要；
+ * - Google Gemini 需显式携带 `thinkingConfig.includeThoughts = true` 才会输出思考文本。
+ */
+export function resolveProtocolReasoningProviderOptions(
+  protocol: LlmProtocol,
+  reasoning: 'none' | 'low' | 'medium' | 'high',
+) {
+  if (protocol === 'google' && reasoning !== 'none') {
+    return {
+      google: {
+        thinkingConfig: {
+          includeThoughts: true,
+        },
+      },
+    }
+  }
+  return undefined
+}
+
 export function resolveModelsEndpoint(protocol: LlmProtocol, baseURL?: string | null): string {
   const trimmed = (baseURL?.trim() || DEFAULT_BASE_URLS[protocol]).replace(/\/+$/, '')
   if (trimmed.endsWith('/models')) {

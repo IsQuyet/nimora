@@ -582,7 +582,7 @@ describe('AgentWorkspace 组件', () => {
     expect(screen.queryByText(/Paragraph line 15/)).toBeNull()
   })
 
-  it('模型选择器展示已启用模型并支持检索与切换（不提供用户侧刷新按钮）', () => {
+  it('模型选择器按供应商分组展示已启用模型，支持检索切换并在弹层底部切换思考强度', () => {
     render(
       <AgentWorkspace
         configured
@@ -611,10 +611,21 @@ describe('AgentWorkspace 组件', () => {
       />,
     )
 
-    fireEvent.click(screen.getByRole('button', { name: 'Select model' }))
+    // 触发按钮紧凑展示当前模型与默认思考强度（Medium）
+    const trigger = screen.getByRole('button', { name: 'Select model' })
+    expect(trigger.textContent).toContain('gpt-4.1-mini')
+    expect(trigger.textContent).toContain('Medium')
+
+    fireEvent.click(trigger)
 
     expect(screen.queryByRole('button', { name: 'Refresh models' })).toBeNull()
+    expect(screen.getByText('OpenAI')).toBeDefined()
+    expect(screen.getByText('Anthropic')).toBeDefined()
     expect(screen.getByRole('option', { name: /Claude Sonnet 4\.5/ })).toBeDefined()
+
+    // 在模型弹层底部直接切换思考强度（切换后弹层保持打开以便继续选模型）
+    fireEvent.click(screen.getByRole('radio', { name: 'High' }))
+    expect(screen.getByPlaceholderText('Filter enabled models…')).toBeDefined()
 
     fireEvent.change(screen.getByPlaceholderText('Filter enabled models…'), {
       target: { value: 'Claude' },
@@ -623,7 +634,9 @@ describe('AgentWorkspace 组件', () => {
     expect(screen.queryByRole('option', { name: /gpt-4.1-mini/ })).toBeNull()
     fireEvent.click(screen.getByRole('option', { name: /Claude Sonnet 4\.5/ }))
 
-    expect(screen.getByRole('button', { name: 'Select model' }).textContent).toContain('Claude Sonnet 4.5')
+    const updatedTrigger = screen.getByRole('button', { name: 'Select model' })
+    expect(updatedTrigger.textContent).toContain('Claude Sonnet 4.5')
+    expect(updatedTrigger.textContent).toContain('High')
   })
 
   it('未配置模型时不展示顶部噪音横幅且允许探索输入与模型弹层，仅管理员在弹层内可见系统配置跳转', () => {

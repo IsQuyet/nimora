@@ -81,12 +81,14 @@ import { createUuid } from '@/lib/uuid'
 import { cn } from '@/lib/utils'
 import { applyDraftBodyPatches, type DraftPatchEdit } from '../draft-patch'
 import {
+  DEFAULT_AGENT_REASONING,
   type AgentAnyToolName,
   type AgentConversationDetail,
   type AgentConversationSummary,
   type AgentModelOption,
   type AgentProtocol,
   type AgentQuotaStatus,
+  type AgentReasoningLevel,
   type SavePostDraftToolOutput,
   type SharedAgentUIMessage,
 } from '../model'
@@ -722,6 +724,7 @@ function AgentWorkspaceInner({
   const activeConversationId = activeSession.id
   const [selectedModel, setSelectedModel] = useState<string>(() => initialDetail?.conversation.model || model)
   const effectiveModel = selectedModel || model
+  const [reasoningLevel, setReasoningLevel] = useState<AgentReasoningLevel>(DEFAULT_AGENT_REASONING)
   const [loadingConversation, setLoadingConversation] = useState(false)
   const [deletingConversationId, setDeletingConversationId] = useState<string | null>(null)
   const [pendingDeleteConversation, setPendingDeleteConversation] = useState<{
@@ -771,12 +774,13 @@ function AgentWorkspaceInner({
               postId: contextPostId,
               ...(liveDraft ? { liveDraft } : {}),
               model: effectiveModel,
+              reasoning: reasoningLevel,
               messages,
             },
           }
         },
       }),
-    [chatApi, contextPostId, effectiveModel, isPublic],
+    [chatApi, contextPostId, effectiveModel, isPublic, reasoningLevel],
   )
 
   async function refreshConversationList() {
@@ -1500,7 +1504,9 @@ function AgentWorkspaceInner({
                   configured={configured}
                   disabled={isBusy}
                   configureHref={!isPublic ? routes.admin.settingsSystem : undefined}
+                  reasoning={reasoningLevel}
                   onSelectModel={setSelectedModel}
+                  onSelectReasoning={setReasoningLevel}
                 />
               </PromptInputTools>
               <PromptInputSubmit

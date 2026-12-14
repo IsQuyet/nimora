@@ -302,6 +302,13 @@ export const enMessages = {
     noModelsFound: 'No enabled models found.',
     enabledModelsHeading: 'Enabled models',
     unconfiguredModel: 'Unconfigured',
+    reasoningEffortLabel: 'Reasoning',
+    reasoningLevels: {
+      none: 'Off',
+      low: 'Low',
+      medium: 'Medium',
+      high: 'High',
+    },
     emptyPublicContext: 'Ask the assistant about this published article or related site content:',
     emptyPublicSite: 'Ask the assistant about published articles, gallery items, or site profile:',
     emptyAdminContext: 'Ask the assistant to review this draft, suggest media, or propose edits:',
@@ -1523,6 +1530,13 @@ export type Messages = {
     noModelsFound: string
     enabledModelsHeading: string
     unconfiguredModel: string
+    reasoningEffortLabel: string
+    reasoningLevels: {
+      none: string
+      low: string
+      medium: string
+      high: string
+    }
     emptyPublicContext: string
     emptyPublicSite: string
     emptyAdminContext: string
