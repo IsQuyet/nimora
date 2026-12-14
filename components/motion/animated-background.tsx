@@ -6,6 +6,8 @@ import {
   cloneElement,
   ReactElement,
   HTMLAttributes,
+  useCallback,
+  useEffect,
   useState,
   useId,
 } from 'react'
@@ -45,20 +47,39 @@ export function AnimatedBackground({
   const [internalActiveId, setInternalActiveId] = useState<string | null>(
     defaultValue ?? null,
   )
+  const [isSwitchingItem, setIsSwitchingItem] = useState(false)
+  const [gapParent, setGapParent] = useState<HTMLElement | null>(null)
   const { shouldReduceMotion } = useReducedMotionPreference()
   const isControlled = value !== undefined
   const activeId = isControlled ? value : internalActiveId
   const uniqueId = useId()
 
-  const handleSetActiveId = (id: string | null) => {
-    if (!isControlled) {
-      setInternalActiveId(id)
-    }
+  const handleSetActiveId = useCallback(
+    (id: string | null) => {
+      setIsSwitchingItem(activeId !== null && id !== null && activeId !== id)
 
-    if (onValueChange) {
-      onValueChange(id)
+      if (!isControlled) {
+        setInternalActiveId(id)
+      }
+
+      if (onValueChange) {
+        onValueChange(id)
+      }
+    },
+    [activeId, isControlled, onValueChange],
+  )
+
+  useEffect(() => {
+    if (!gapParent) return
+    const onParentLeave = () => {
+      setGapParent(null)
+      handleSetActiveId(null)
     }
-  }
+    gapParent.addEventListener('mouseleave', onParentLeave, { once: true })
+    return () => {
+      gapParent.removeEventListener('mouseleave', onParentLeave)
+    }
+  }, [gapParent, handleSetActiveId])
 
   return Children.map(children, (child, index) => {
     const id = child.props['data-id']
@@ -66,19 +87,30 @@ export function AnimatedBackground({
     const interactionProps = enableHover
       ? {
           onMouseEnter: (event: React.MouseEvent<HTMLElement>) => {
+            setGapParent(null)
             handleSetActiveId(id)
             child.props.onMouseEnter?.(event)
           },
           onMouseLeave: (event: React.MouseEvent<HTMLElement>) => {
-            handleSetActiveId(null)
+            const parent = event.currentTarget.parentElement
+            const nextTarget = event.relatedTarget as Node | null
+            // 鼠标滑入同组容器的 gap 缝隙时暂不清空，待移出整组容器再清空，避免跨缝隙触发退场/重入闪烁
+            if (parent && nextTarget === parent) {
+              setGapParent(parent)
+            } else {
+              setGapParent(null)
+              handleSetActiveId(null)
+            }
             child.props.onMouseLeave?.(event)
           },
           onFocus: (event: React.FocusEvent<HTMLElement>) => {
+            setGapParent(null)
             handleSetActiveId(id)
             child.props.onFocus?.(event)
           },
           onBlur: (event: React.FocusEvent<HTMLElement>) => {
             if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+              setGapParent(null)
               handleSetActiveId(null)
             }
             child.props.onBlur?.(event)
@@ -90,6 +122,8 @@ export function AnimatedBackground({
             child.props.onClick?.(event)
           },
         }
+
+    const skipOpacityFade = shouldReduceMotion || isSwitchingItem || Boolean(value ?? defaultValue)
 
     return cloneElement(
       child,
@@ -109,13 +143,15 @@ export function AnimatedBackground({
               layoutId={shouldReduceMotion ? undefined : `background-${uniqueId}`}
               className={cn('pointer-events-none absolute inset-0', className)}
               transition={shouldReduceMotion ? { duration: 0 } : transition}
-              initial={{ opacity: shouldReduceMotion || (value ?? defaultValue) ? 1 : 0 }}
+              initial={{ opacity: skipOpacityFade ? 1 : 0 }}
               animate={{
                 opacity: 1,
               }}
-              exit={{
-                opacity: 0,
-              }}
+              exit={
+                activeId !== null || shouldReduceMotion
+                  ? { opacity: 1, transition: { duration: 0 } }
+                  : { opacity: 0, transition: { duration: 0.15 } }
+              }
             />
           )}
         </AnimatePresence>

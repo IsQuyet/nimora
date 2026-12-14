@@ -110,4 +110,34 @@ describe('背景选中状态', () => {
     expect(wrapper?.className).toContain('relative')
     expect(wrapper?.className).toContain('z-10')
   })
+
+  it('悬停滑入同组容器缝隙时保持当前高亮不闪断，移出容器后再清空', () => {
+    render(
+      <div data-testid="grid">
+        <Background enableHover />
+      </div>,
+    )
+
+    const grid = screen.getByTestId('grid')
+    const buttonA = screen.getByRole('button', { name: 'A' })
+    const buttonB = screen.getByRole('button', { name: 'B' })
+
+    fireEvent.mouseEnter(buttonA)
+    expect(selected('A')).toBe('true')
+
+    // 模拟鼠标从 A 滑入父容器 gap 缝隙
+    fireEvent.mouseLeave(buttonA, { relatedTarget: grid })
+    expect(selected('A')).toBe('true')
+
+    // 继续滑入 B，直接平滑切换
+    fireEvent.mouseEnter(buttonB)
+    expect(selected('A')).toBe('false')
+    expect(selected('B')).toBe('true')
+
+    // 再次进入缝隙并彻底离开父容器时才清空
+    fireEvent.mouseLeave(buttonB, { relatedTarget: grid })
+    expect(selected('B')).toBe('true')
+    fireEvent.mouseLeave(grid)
+    expect(selected('B')).toBe('false')
+  })
 })
