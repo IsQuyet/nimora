@@ -35,13 +35,28 @@ describe('滚动订阅时机', () => {
   })
 
   it('未指定容器时监听整页滚动', async () => {
+    // jsdom 未默认实现 document.scrollingElement，补齐为标准文档根元素以匹配真实浏览器
+    const originalDescriptor = Object.getOwnPropertyDescriptor(document, 'scrollingElement')
+    Object.defineProperty(document, 'scrollingElement', {
+      configurable: true,
+      get: () => document.documentElement,
+    })
+
     const addListener = vi.spyOn(window, 'addEventListener')
     const removeListener = vi.spyOn(window, 'removeEventListener')
-    const { unmount } = render(<ScrollProgress />)
-    await waitFor(() => {
-      expect(addListener.mock.calls.some(args => args[0] === 'scroll')).toBe(true)
-    })
-    unmount()
-    expect(removeListener.mock.calls.some(args => args[0] === 'scroll')).toBe(true)
+    try {
+      const { unmount } = render(<ScrollProgress />)
+      await waitFor(() => {
+        expect(addListener.mock.calls.some(args => args[0] === 'scroll')).toBe(true)
+      })
+      unmount()
+      expect(removeListener.mock.calls.some(args => args[0] === 'scroll')).toBe(true)
+    } finally {
+      if (originalDescriptor) {
+        Object.defineProperty(document, 'scrollingElement', originalDescriptor)
+      } else {
+        delete (document as { scrollingElement?: unknown }).scrollingElement
+      }
+    }
   })
 })

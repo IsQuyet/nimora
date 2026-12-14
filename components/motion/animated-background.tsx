@@ -34,13 +34,6 @@ export type AnimatedBackgroundProps = {
   fullWidth?: boolean
 }
 
-/**
- * 规避 motion@11 AcceleratedAnimation(WAAPI) 结束时先同步 `animation.cancel()`、
- * 下一帧才回写 `style.opacity = "1"` 导致的结尾 1 帧闪黑（见 AcceleratedAnimation.mjs）。
- * 传入稳定的空 `onUpdate` 使 opacity 走主线程逐帧直写 style，避免 WAAPI 撤层闪烁。
- */
-const useMainThreadOpacity = () => {}
-
 const FADE_TRANSITION = { duration: 0.15, ease: 'easeOut' } as const
 
 type PresenceCustom = {
@@ -184,7 +177,6 @@ export function AnimatedBackground({
               initial="initial"
               animate="animate"
               exit="exit"
-              onUpdate={useMainThreadOpacity}
             />
           )}
         </AnimatePresence>

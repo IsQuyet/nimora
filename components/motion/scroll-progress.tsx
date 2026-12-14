@@ -25,8 +25,6 @@ export function ScrollProgress({
   const { shouldReduceMotion } = useReducedMotionPreference()
   const { scrollYProgress } = useScroll({
     container: containerRef,
-    // 父级 DOM ref 附着后再订阅，避免误将页面当作滚动容器。
-    layoutEffect: false,
   })
 
   const scaleX = useSpring(scrollYProgress, {
