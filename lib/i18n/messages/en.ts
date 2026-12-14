@@ -301,7 +301,6 @@ export const enMessages = {
     searchModelsPlaceholder: 'Filter enabled models…',
     noModelsFound: 'No enabled models found.',
     enabledModelsHeading: 'Enabled models',
-    reasoningTag: 'reasoning',
     unconfiguredModel: 'Unconfigured',
     emptyPublicContext: 'Ask the assistant about this published article or related site content:',
     emptyPublicSite: 'Ask the assistant about published articles, gallery items, or site profile:',
@@ -549,7 +548,6 @@ export const enMessages = {
     modelIdLabel: 'Model ID',
     displayLabel: 'Display label',
     optionalPlaceholder: 'Optional',
-    reasoningLabel: 'Reasoning',
     publicAccessLabel: 'Public',
     defaultBadge: 'Default',
     setDefault: 'Set default',
@@ -576,7 +574,7 @@ export const enMessages = {
       'Physically isolated: available only to the admin writing assistant; public routes never read this field.',
     modelsPolicyHeading: 'Model availability & public scope',
     modelsReadOnlyHint:
-      'Provider credentials, base URLs, upstream model discovery, reasoning mode, and live connection tests live under System → AI Providers.',
+      'Provider credentials, base URLs, upstream model discovery, and live connection tests live under System → AI Providers.',
     noProvidersHint: 'Register AI providers and models under System before enabling them here.',
   },
   posts: {
@@ -1300,7 +1298,7 @@ export const enMessages = {
         : 'Rotated local master key. Please sign in again.',
     aiProvidersHeading: 'AI providers & model registration',
     aiProvidersDesc:
-      'Configure API keys, compatible endpoints, upstream /models discovery, reasoning flags, and live single-model connection tests.',
+      'Configure API keys, compatible endpoints, upstream /models discovery, and live single-model connection tests.',
     fetchModelsDialogTitle: (name: string) => `Fetch models · ${name}`,
     manualAddModelBtn: 'Add model manually',
     manualAddModelTitle: 'Register model ID manually',
@@ -1514,7 +1512,6 @@ export type Messages = {
     searchModelsPlaceholder: string
     noModelsFound: string
     enabledModelsHeading: string
-    reasoningTag: string
     unconfiguredModel: string
     emptyPublicContext: string
     emptyPublicSite: string
@@ -1738,7 +1735,6 @@ export type Messages = {
     modelIdLabel: string
     displayLabel: string
     optionalPlaceholder: string
-    reasoningLabel: string
     publicAccessLabel: string
     defaultBadge: string
     setDefault: string

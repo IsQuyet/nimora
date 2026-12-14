@@ -298,7 +298,6 @@ export const zhMessages: Messages = {
     searchModelsPlaceholder: '搜索已启用模型…',
     noModelsFound: '没有找到可用模型。',
     enabledModelsHeading: '可用模型',
-    reasoningTag: '推理',
     unconfiguredModel: '未配置模型',
     emptyPublicContext: '你可以就当前已发布文章或站内相关内容提问：',
     emptyPublicSite: '你可以了解站内已发布文章、画廊作品或作者简介：',
@@ -542,7 +541,6 @@ export const zhMessages: Messages = {
     modelIdLabel: '模型 ID',
     displayLabel: '显示名称',
     optionalPlaceholder: '可选',
-    reasoningLabel: '推理模型',
     publicAccessLabel: '公开只读',
     defaultBadge: '默认',
     setDefault: '设为默认',
@@ -565,7 +563,7 @@ export const zhMessages: Messages = {
     writingMemorySaved: '已保存作者写作规范。',
     writingMemoryPrivateNote: '物理隔离：仅管理员写作助手可见，公开站点助手与访客接口均不读取此字段。',
     modelsPolicyHeading: '模型启用状态与公开范围',
-    modelsReadOnlyHint: '供应商接入、API Key、接口地址、上游模型拉取、推理开关与连通性测试已收口至「设置 → 系统与凭据」；此处仅调整模型上下线、默认模型、公开只读范围与写作策略。',
+    modelsReadOnlyHint: '供应商接入、API Key、接口地址、上游模型拉取与连通性测试已收口至「设置 → 系统与凭据」；此处仅调整模型上下线、默认模型、公开只读范围与写作策略。',
     noProvidersHint: '请先在「系统与凭据」配置 AI 供应商并注册模型，然后再于此处启用。',
   },
   posts: {
@@ -1266,7 +1264,7 @@ export const zhMessages: Messages = {
         : '已轮换本地主密钥，请重新登录。',
     aiProvidersHeading: 'AI 服务与模型接入',
     aiProvidersDesc:
-      '配置官方与第三方兼容供应商的 API Key、接口地址、上游模型列表拉取、推理标记与单模型实时探活。',
+      '配置官方与第三方兼容供应商的 API Key、接口地址、上游模型列表拉取与单模型实时探活。',
     fetchModelsDialogTitle: (name: string) => `拉取模型 · ${name}`,
     manualAddModelBtn: '手动添加模型',
     manualAddModelTitle: '手动注册模型 ID',

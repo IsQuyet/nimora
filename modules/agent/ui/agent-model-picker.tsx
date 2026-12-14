@@ -60,7 +60,6 @@ export function AgentModelPicker({
         protocol: 'openai-responses',
         modelId: fallbackId,
         label: fallbackId,
-        isReasoning: false,
         isDefault: true,
       },
     ]
@@ -157,7 +156,6 @@ export function AgentModelPicker({
                       </ModelSelectorName>
                       <p className="truncate text-xs text-muted-foreground">
                         {option.providerName}
-                        {option.isReasoning ? ` · ${t.agent.reasoningTag}` : ''}
                       </p>
                     </div>
                     {(option.isDefault || option.modelId === defaultModel) && (

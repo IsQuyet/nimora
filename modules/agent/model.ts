@@ -356,7 +356,6 @@ export type AgentModelOption = {
   protocol: AgentProtocol
   modelId: string
   label: string
-  isReasoning: boolean
   isDefault: boolean
   publicEnabled?: boolean
 }

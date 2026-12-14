@@ -80,7 +80,6 @@ beforeEach(() => {
       protocol: 'openai-responses',
       modelId: 'gpt-5',
       label: 'GPT-5',
-      isReasoning: false,
       isDefault: true,
       enabled: true,
       publicEnabled: false,

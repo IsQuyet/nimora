@@ -170,7 +170,6 @@ export function AdminLlmProviders({
     providerId: string
     modelId: string
     label: string
-    isReasoning: boolean
   } | null>(null)
   const [pendingDeleteProvider, setPendingDeleteProvider] = useState<LlmProviderPublic | null>(null)
   const [pendingDeleteModel, setPendingDeleteModel] = useState<LlmModelConfig | null>(null)
@@ -417,7 +416,6 @@ export function AdminLlmProviders({
         providerId: manualModelDialog.providerId,
         modelId: targetId,
         label: manualModelDialog.label.trim() || targetId,
-        isReasoning: manualModelDialog.isReasoning,
         isDefault: models.length === 0,
         enabled: true,
         publicEnabled: false,
@@ -430,35 +428,6 @@ export function AdminLlmProviders({
       applyProviderState(result.providers, result.models)
       setManualModelDialog(null)
       setFeedback({ status: 'success', message: t.agentSettings.addedModelFeedback(targetId) })
-      router.refresh()
-    } catch {
-      setFeedback({ status: 'error', message: t.agentSettings.unexpectedActionError })
-    } finally {
-      setBusyKey(null)
-    }
-  }
-
-  async function handleToggleReasoning(model: LlmModelConfig, isReasoning: boolean) {
-    setBusyKey(`reasoning-${model.id}`)
-    setFeedback(null)
-    try {
-      const result = await saveLlmModelAction({
-        id: model.id,
-        providerId: model.providerId,
-        modelId: model.modelId,
-        label: model.label,
-        isReasoning,
-        isDefault: model.isDefault,
-        enabled: model.enabled,
-        publicEnabled: model.publicEnabled,
-        sortOrder: model.sortOrder,
-      })
-      if (result.status === 'error') {
-        setFeedback({ status: 'error', message: result.message, signInRequired: result.signInRequired })
-        return
-      }
-      applyProviderState(result.providers, result.models)
-      setFeedback({ status: 'success', message: t.agentSettings.savedNamedFeedback(model.label || model.modelId) })
       router.refresh()
     } catch {
       setFeedback({ status: 'error', message: t.agentSettings.unexpectedActionError })
@@ -720,7 +689,6 @@ export function AdminLlmProviders({
                 providerId: providers[0]?.id ?? '',
                 modelId: '',
                 label: '',
-                isReasoning: false,
               })
             }
           >
@@ -753,24 +721,7 @@ export function AdminLlmProviders({
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3">
-                  <div className="flex items-center gap-2">
-                    <Checkbox
-                      id={`sys-model-reasoning-${model.id}`}
-                      checked={model.isReasoning}
-                      disabled={busyKey !== null}
-                      onCheckedChange={checked =>
-                        void handleToggleReasoning(model, checked === true)
-                      }
-                    />
-                    <Label
-                      htmlFor={`sys-model-reasoning-${model.id}`}
-                      className="cursor-pointer font-normal"
-                    >
-                      {t.agentSettings.reasoningLabel}
-                    </Label>
-                  </div>
-
+                <div className="flex flex-wrap items-center gap-2">
                   <Button
                     type="button"
                     size="sm"
@@ -1111,21 +1062,6 @@ export function AdminLlmProviders({
                     }
                   />
                 </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <Checkbox
-                  id="manual-model-reasoning"
-                  checked={manualModelDialog.isReasoning}
-                  onCheckedChange={checked =>
-                    setManualModelDialog(current =>
-                      current ? { ...current, isReasoning: checked === true } : null,
-                    )
-                  }
-                />
-                <Label htmlFor="manual-model-reasoning" className="cursor-pointer font-normal">
-                  {t.agentSettings.reasoningLabel}
-                </Label>
               </div>
             </div>
           )}

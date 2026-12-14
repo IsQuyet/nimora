@@ -462,7 +462,6 @@ describe('AgentWorkspace 组件', () => {
             protocol: 'openai-responses',
             modelId: 'gpt-4.1-mini',
             label: 'gpt-4.1-mini',
-            isReasoning: false,
             isDefault: true,
           },
           {
@@ -472,7 +471,6 @@ describe('AgentWorkspace 组件', () => {
             protocol: 'anthropic',
             modelId: 'claude-sonnet-4-5',
             label: 'Claude Sonnet 4.5',
-            isReasoning: false,
             isDefault: false,
           },
         ]}

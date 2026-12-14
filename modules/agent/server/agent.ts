@@ -16,12 +16,6 @@ import {
   createPublicAgentTools,
 } from './tools'
 
-export type AgentProviderStepOptions = {
-  openai?: {
-    forceReasoning?: true
-  }
-}
-
 export type AgentRunMetrics = {
   stepCount: number
   inputTokens: number
@@ -272,12 +266,11 @@ export function extractApprovedPatchBaselines(
   return baselines
 }
 
-/** 创建管理员写作助手 Agent（带防死循环熔断、上下文裁剪、写草稿人工审批及供应商级协议选项）。 */
+/** 创建管理员写作助手 Agent（带防死循环熔断、上下文裁剪与写草稿人工审批）。 */
 export function createAdminWritingAgent({
   database,
   storage,
   model,
-  providerOptions,
   approvalSecret,
   conversationId = null,
   contextPostId = null,
@@ -291,7 +284,6 @@ export function createAdminWritingAgent({
   database: AppDatabase
   storage: MediaStorage
   model: LanguageModel
-  providerOptions?: AgentProviderStepOptions
   approvalSecret?: string
   conversationId?: string | null
   contextPostId?: string | null
@@ -312,7 +304,6 @@ export function createAdminWritingAgent({
       liveDraft,
       approvedPatchBaselines,
     }),
-    ...(providerOptions ? { providerOptions } : {}),
     toolApproval: {
       save_post_draft: ({ postId, title }) => ({
         type: 'user-approval',
@@ -342,7 +333,6 @@ export function createAdminWritingAgent({
 export function createPublicSiteAgent({
   database,
   model,
-  providerOptions,
   maxSteps = 8,
   contextPostId = null,
   locale = 'zh',
@@ -351,7 +341,6 @@ export function createPublicSiteAgent({
 }: {
   database: AppDatabase
   model: LanguageModel
-  providerOptions?: AgentProviderStepOptions
   maxSteps?: number
   contextPostId?: string | null
   locale?: Locale
@@ -362,7 +351,6 @@ export function createPublicSiteAgent({
     model,
     instructions: buildPublicSiteInstructions(contextPostId, locale),
     tools: createPublicAgentTools({ database }),
-    ...(providerOptions ? { providerOptions } : {}),
     experimental_download: rejectRemoteDownloads,
     stopWhen: isStepCount(Math.min(Math.max(Math.trunc(maxSteps), 1), AGENT_MAX_STEPS_GUARD)),
     ...createSharedStepHandlers(onRunCompleted, onStepCompleted),

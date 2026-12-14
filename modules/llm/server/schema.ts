@@ -29,7 +29,6 @@ export const llmModels = pgTable('llm_models', {
     .references(() => llmProviders.id, { onDelete: 'cascade' }),
   modelId: text('model_id').notNull(),
   label: text('label').notNull(),
-  isReasoning: boolean('is_reasoning').notNull(),
   isDefault: boolean('is_default').notNull(),
   enabled: boolean('enabled').notNull(),
   publicEnabled: boolean('public_enabled').notNull().default(false),

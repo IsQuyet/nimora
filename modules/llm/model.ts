@@ -36,7 +36,6 @@ export const llmModelInputSchema = z.object({
   providerId: z.string().uuid(),
   modelId: z.string().trim().min(1, { error: '请填写模型 ID。' }).max(160),
   label: z.string().trim().max(160).default(''),
-  isReasoning: z.boolean().default(false),
   isDefault: z.boolean().default(false),
   enabled: z.boolean().default(true),
   publicEnabled: z.boolean().default(false),
@@ -71,7 +70,6 @@ export type LlmModelConfig = {
   protocol: LlmProtocol
   modelId: string
   label: string
-  isReasoning: boolean
   isDefault: boolean
   enabled: boolean
   publicEnabled: boolean
@@ -87,7 +85,6 @@ export type LlmModelOption = {
   protocol: LlmProtocol
   modelId: string
   label: string
-  isReasoning: boolean
   isDefault: boolean
   publicEnabled?: boolean
 }

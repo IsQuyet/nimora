@@ -178,14 +178,13 @@ export type ModelConnectionTestResult = {
   message: string
 }
 
-/** 针对单个已选定模型发起最小真实对话探活，验证协议、端点、密钥与推理参数是否可用。 */
+/** 针对单个已选定模型发起最小真实对话探活，验证协议、端点与密钥是否可用。 */
 export async function testLlmModelConnection(
   config: {
     protocol: LlmProtocol
     apiKey: string
     baseURL?: string | null
     modelId: string
-    providerOptions?: { openai?: { forceReasoning?: boolean } }
   },
   generateTextImpl: typeof generateText = generateText,
 ): Promise<ModelConnectionTestResult> {
@@ -208,7 +207,6 @@ export async function testLlmModelConnection(
       prompt: 'Reply with ok.',
       maxOutputTokens: 16,
       abortSignal: AbortSignal.timeout(15_000),
-      ...(config.providerOptions ? { providerOptions: config.providerOptions } : {}),
     })
     const preview = response.text.trim().slice(0, 60)
     return {

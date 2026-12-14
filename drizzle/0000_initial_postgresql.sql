@@ -149,7 +149,6 @@ CREATE TABLE "llm_models" (
 	"provider_id" text NOT NULL,
 	"model_id" text NOT NULL,
 	"label" text NOT NULL,
-	"is_reasoning" boolean NOT NULL,
 	"is_default" boolean NOT NULL,
 	"enabled" boolean NOT NULL,
 	"public_enabled" boolean DEFAULT false NOT NULL,

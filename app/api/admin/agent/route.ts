@@ -98,7 +98,6 @@ export async function POST(request: Request) {
         database,
         storage,
         model: resolvedTarget.languageModel,
-        providerOptions: resolvedTarget.providerOptions,
         approvalSecret: deriveScopedSigningKey('nimora:agent-approval:v1'),
         conversationId,
         contextPostId,

@@ -6,7 +6,6 @@ import {
 } from '@/lib/server/database'
 import { startSharedTestDatabase, type SharedTestDatabase } from '@/test/pglite-db'
 import {
-  buildProviderOptions,
   importLlmModelsForProvider,
   listEnabledModelOptions,
   listModelConfigs,
@@ -108,29 +107,23 @@ describe('AI 多协议适配器、上游 /models 拉取与数据库配置', () =
     const reasoningModel = modelsBefore.find(item => item.modelId === 'o3-mini')
     expect(reasoningModel).toBeDefined()
 
-    // 标记推理模型并设为默认
+    // 更新标签并设为默认模型
     await saveLlmModel(database, {
       id: reasoningModel!.id,
       providerId: provider.id,
       modelId: 'o3-mini',
       label: 'o3-mini',
-      isReasoning: true,
       isDefault: true,
       enabled: true,
       sortOrder: 0,
     })
 
-    const resolvedReasoning = await resolveConfiguredModelTarget(database, 'o3-mini', { masterSecret })
-    expect(resolvedReasoning?.modelId).toBe('o3-mini')
-    expect(resolvedReasoning?.providerOptions).toEqual({
-      openai: { forceReasoning: true },
-    })
+    const resolvedTarget = await resolveConfiguredModelTarget(database, 'o3-mini', { masterSecret })
+    expect(resolvedTarget?.modelId).toBe('o3-mini')
+    expect(resolvedTarget?.protocol).toBe('openai-responses')
 
     const resolvedMini = await resolveConfiguredModelTarget(database, 'gpt-4.1-mini', { masterSecret })
-    expect(resolvedMini?.providerOptions).toBeUndefined()
-
-    // 非 openai-responses 协议不注入 openai providerOptions
-    expect(buildProviderOptions('openai-chat', { isReasoning: true })).toBeUndefined()
+    expect(resolvedMini?.modelId).toBe('gpt-4.1-mini')
 
     const enabledOptions = await listEnabledModelOptions(database)
     expect(enabledOptions[0]?.modelId).toBe('o3-mini')

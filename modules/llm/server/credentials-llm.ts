@@ -34,21 +34,13 @@ import {
 
 export { buildLlmProviderSecretAad, LLM_PROVIDER_SECRET_CONTEXT }
 
-export type OpenAIProviderStepOptions = {
-  openai: {
-    forceReasoning?: true
-  }
-}
-
 export type ResolvedModelTarget = {
   modelRecordId: string
   modelId: string
   providerId: string
   providerName: string
   protocol: LlmProtocol
-  isReasoning: boolean
   languageModel: LanguageModel
-  providerOptions?: OpenAIProviderStepOptions
 }
 
 function toPublicProvider(row: typeof llmProviders.$inferSelect): LlmProviderPublic {
@@ -63,15 +55,6 @@ function toPublicProvider(row: typeof llmProviders.$inferSelect): LlmProviderPub
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   }
-}
-
-export function buildProviderOptions(
-  protocol: LlmProtocol,
-  options: { isReasoning: boolean },
-): OpenAIProviderStepOptions | undefined {
-  if (protocol !== 'openai-responses') return undefined
-  if (!options.isReasoning) return undefined
-  return { openai: { forceReasoning: true } }
 }
 
 export async function listProviders(database: AppDatabase): Promise<LlmProviderPublic[]> {
@@ -117,7 +100,6 @@ export async function listModelConfigs(database: AppDatabase): Promise<LlmModelC
     protocol,
     modelId: model.modelId,
     label: model.label,
-    isReasoning: model.isReasoning,
     isDefault: model.isDefault,
     enabled: model.enabled,
     publicEnabled: model.publicEnabled,
@@ -159,7 +141,6 @@ export async function listEnabledModelOptions(
     protocol,
     modelId: model.modelId,
     label: model.label || model.modelId,
-    isReasoning: model.isReasoning,
     isDefault: model.isDefault,
     publicEnabled: model.publicEnabled,
   }))
@@ -363,7 +344,6 @@ export async function saveLlmModel(
         .set({
           modelId: parsed.modelId,
           label,
-          isReasoning: parsed.isReasoning,
           isDefault: shouldDefault,
           enabled: shouldDefault ? true : parsed.enabled,
           publicEnabled: parsed.publicEnabled,
@@ -381,7 +361,6 @@ export async function saveLlmModel(
         providerId: parsed.providerId,
         modelId: parsed.modelId,
         label,
-        isReasoning: parsed.isReasoning,
         isDefault: shouldDefault,
         enabled: shouldDefault ? true : parsed.enabled,
         publicEnabled: parsed.publicEnabled,
@@ -392,7 +371,6 @@ export async function saveLlmModel(
         target: [llmModels.providerId, llmModels.modelId],
         set: {
           label,
-          isReasoning: parsed.isReasoning,
           enabled: shouldDefault ? true : parsed.enabled,
           publicEnabled: parsed.publicEnabled,
           ...(shouldDefault ? { isDefault: true } : {}),
@@ -452,7 +430,6 @@ export async function importLlmModelsForProvider(
           providerId,
           modelId,
           label: modelId,
-          isReasoning: false,
           isDefault,
           enabled: true,
           publicEnabled: false,
@@ -587,15 +564,11 @@ export async function resolveConfiguredModelTarget(
     providerId: matched.provider.id,
     providerName: matched.provider.name,
     protocol: matched.provider.protocol,
-    isReasoning: matched.model.isReasoning,
     languageModel: createProtocolLanguageModel({
       protocol: matched.provider.protocol,
       apiKey,
       baseURL: matched.provider.baseUrl,
       modelId: matched.model.modelId,
-    }),
-    providerOptions: buildProviderOptions(matched.provider.protocol, {
-      isReasoning: matched.model.isReasoning,
     }),
   }
 }
@@ -640,9 +613,6 @@ export async function testRegisteredLlmModel(
       apiKey,
       baseURL: row.provider.baseUrl,
       modelId: row.model.modelId,
-      providerOptions: buildProviderOptions(row.provider.protocol, {
-        isReasoning: row.model.isReasoning,
-      }),
     },
     options.generateTextImpl,
   )

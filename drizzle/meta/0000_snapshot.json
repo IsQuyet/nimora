@@ -1346,12 +1346,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "is_reasoning": {
-          "name": "is_reasoning",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
         "is_default": {
           "name": "is_default",
           "type": "boolean",

@@ -52,7 +52,6 @@ async function seedPublicModel() {
     providerId: provider.id,
     modelId: 'gpt-4.1-mini',
     label: 'GPT-4.1 Mini',
-    isReasoning: false,
     isDefault: true,
     enabled: true,
     publicEnabled: true,

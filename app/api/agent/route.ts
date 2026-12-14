@@ -140,7 +140,6 @@ export async function POST(request: Request) {
     const agent = createPublicSiteAgent({
       database,
       model: resolvedTarget.languageModel,
-      providerOptions: resolvedTarget.providerOptions,
       maxSteps: check.policy.maxStepsPerRun,
       contextPostId,
       locale,
