@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
+import type { StickToBottomContext } from 'use-stick-to-bottom'
 import { useChat } from '@ai-sdk/react'
 import {
   DefaultChatTransport,
@@ -229,12 +230,14 @@ function ToolCallCard({
   baselines,
   contextPost,
   onApprovalResponse,
+  onExpand,
   disabled,
 }: {
   part: ToolPart
   baselines: ReadonlyMap<string, DraftBaseline>
   contextPost?: AgentWorkspaceProps['contextPost']
   onApprovalResponse: (args: { id: string; approved: boolean; reason?: string }) => void
+  onExpand?: () => void
   disabled: boolean
 }) {
   const { t } = useI18n()
@@ -335,7 +338,14 @@ function ToolCallCard({
     }
 
     return (
-      <Collapsible open={expanded} onOpenChange={setExpanded} className="not-prose">
+      <Collapsible
+        open={expanded}
+        onOpenChange={nextOpen => {
+          if (nextOpen) onExpand?.()
+          setExpanded(nextOpen)
+        }}
+        className="not-prose"
+      >
         <CollapsibleTrigger className="flex w-fit max-w-full cursor-pointer items-center gap-1.5 rounded-md py-0.5 text-xs text-muted-foreground transition-colors outline-offset-2 outline-ring hover:text-foreground focus-visible:outline-2">
           {rowContent}
         </CollapsibleTrigger>
@@ -389,7 +399,10 @@ function ToolCallCard({
             type="button"
             variant="quiet"
             size="sm"
-            onClick={() => setExpanded(prev => !prev)}
+            onClick={() => {
+              if (!expanded) onExpand?.()
+              setExpanded(prev => !prev)
+            }}
             className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
           >
             {expanded ? t.agent.hideDetails : t.agent.details}
@@ -676,6 +689,7 @@ function AgentWorkspaceInner({
   const conversationApi = isPublic ? routes.agentConversationApi : routes.admin.agentConversationApi
 
   const promptController = usePromptInputController()
+  const conversationRef = useRef<StickToBottomContext | null>(null)
   const [conversations, setConversations] = useState<AgentConversationSummary[]>(initialConversations)
   // 将当前会话 id 与其初始消息绑定为单一状态，切换会话时由 useChat 按新 id 初始化对应历史消息
   const [activeSession, setActiveSession] = useState<{
@@ -917,6 +931,7 @@ function AgentWorkspaceInner({
     if (quotedSelection) {
       onClearPendingSelection?.()
     }
+    void conversationRef.current?.scrollToBottom()
     await sendMessage({
       text: finalText,
       files: files.length > 0 ? files : undefined,
@@ -1100,7 +1115,7 @@ function AgentWorkspaceInner({
                       type="button"
                       variant="ghost"
                       size="sm"
-                      className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+                      className="h-7 px-2 text-xs text-foreground"
                       disabled={isBusy || loadingConversation}
                       aria-label={t.agent.conversationHistory}
                     >
@@ -1157,7 +1172,7 @@ function AgentWorkspaceInner({
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+                  className="h-7 px-2 text-xs text-foreground"
                   disabled={isBusy}
                   onClick={startNewConversation}
                 >
@@ -1184,6 +1199,7 @@ function AgentWorkspaceInner({
         )}
 
         <Conversation
+          contextRef={conversationRef}
           aria-label="Agent conversation"
           className={cn(
             'min-w-0',
@@ -1259,7 +1275,7 @@ function AgentWorkspaceInner({
                       className={cn(
                         'flex min-w-0 max-w-full flex-col gap-2.5 text-sm',
                         message.role === 'user'
-                          ? 'ml-auto w-fit rounded-2xl rounded-br-md border border-primary/15 bg-accent px-3.5 py-2.5 text-accent-foreground'
+                          ? 'ml-auto w-fit rounded-2xl rounded-br-md bg-accent px-3.5 py-2.5 text-accent-foreground'
                           : 'w-full text-foreground',
                       )}
                     >
@@ -1270,6 +1286,9 @@ function AgentWorkspaceInner({
                             <Collapsible
                               key={`${message.id}-reasoning-${index}`}
                               defaultOpen={reasoningStreaming}
+                              onOpenChange={open => {
+                                if (open) conversationRef.current?.stopScroll()
+                              }}
                               className="not-prose"
                             >
                               <CollapsibleTrigger className="flex w-fit cursor-pointer items-center gap-1.5 rounded-md py-0.5 text-xs text-muted-foreground transition-colors hover:text-foreground">
@@ -1316,6 +1335,7 @@ function AgentWorkspaceInner({
                               baselines={baselines}
                               contextPost={contextPost}
                               onApprovalResponse={handleApprovalResponse}
+                              onExpand={() => conversationRef.current?.stopScroll()}
                               disabled={isBusy}
                             />
                           )
@@ -1463,7 +1483,7 @@ function AgentWorkspaceInner({
               />
             </PromptInputBody>
             <PromptInputFooter>
-              <PromptInputTools>
+              <PromptInputTools className="text-foreground">
                 {!isPublic && <AttachFilesButton disabled={!canInteract || isBusy} />}
                 <SpeechInput
                   aria-label={t.agent.voiceInput}

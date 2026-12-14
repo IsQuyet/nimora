@@ -293,8 +293,8 @@ export function SiteAgentDrawer({
         className="w-full max-w-[95vw] gap-0 p-0 sm:w-[34rem] sm:max-w-[34rem]"
       >
         <div className="flex h-14 shrink-0 items-center gap-2 border-b px-4 pr-12">
-          <BotIcon className="size-4 shrink-0 text-foreground" aria-hidden="true" />
-          <SheetTitle className="h-auto px-0 text-sm font-semibold">
+          <BotIcon className="size-[18px] shrink-0 text-foreground" aria-hidden="true" />
+          <SheetTitle className="h-auto px-0 text-base font-medium">
             {t.agent.drawerTitle}
           </SheetTitle>
         </div>
