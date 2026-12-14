@@ -241,7 +241,10 @@ function ReasoningTrace({ text, streaming }: { text: string; streaming: boolean 
           </span>
         )}
         <ChevronDownIcon
-          className="size-3.5 shrink-0 transition-transform [[data-state=open]_&]:rotate-180"
+          className={cn(
+            'size-3.5 shrink-0 transition-transform',
+            isOpen ? 'rotate-180' : 'rotate-0',
+          )}
           aria-hidden="true"
         />
       </CollapsibleTrigger>

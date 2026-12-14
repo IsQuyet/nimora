@@ -283,12 +283,15 @@ describe('AgentWorkspace 组件', () => {
         vi.advanceTimersByTime(1000)
       })
       expect(screen.queryByText('正在梳理模块依赖边界…')).toBeNull()
+      const triggerButton = screen.getByRole('button', { name: /已思考 \d+ 秒/ })
+      expect(triggerButton.querySelector('svg:last-of-type')?.getAttribute('class')).toContain('rotate-0')
 
       // 对话静止时手动展开思考过程，保持视口位置不被强行改写
       const log = screen.getByRole('log', { name: 'Agent conversation' })
       log.scrollTop = 120
-      fireEvent.click(screen.getByRole('button', { name: /已思考 \d+ 秒/ }))
+      fireEvent.click(triggerButton)
       expect(screen.getByText('正在梳理模块依赖边界…')).toBeDefined()
+      expect(triggerButton.querySelector('svg:last-of-type')?.getAttribute('class')).toContain('rotate-180')
       expect(log.scrollTop).toBe(120)
     } finally {
       vi.useRealTimers()
