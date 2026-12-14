@@ -2,7 +2,6 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { StarIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -12,6 +11,7 @@ import { Switch } from '@/components/ui/switch'
 import { useActionFeedback, type FeedbackNotice } from '@/hooks/useActionFeedback'
 import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
+import { notifyAgentSettingsUpdated } from '@/lib/writing-context-bridge'
 import type { LlmModelConfig, LlmProviderSummary } from '../model'
 import {
   setDefaultLlmModelAction,
@@ -25,15 +25,30 @@ export function AdminLlmModelsPolicy({
   initialProviders: LlmProviderSummary[]
   initialModels: LlmModelConfig[]
 }) {
-  const router = useRouter()
   const { t } = useI18n()
   const { notify: reportFeedback } = useActionFeedback()
   const [providers, setProviders] = useState<LlmProviderSummary[]>(initialProviders)
   const [models, setModels] = useState<LlmModelConfig[]>(initialModels)
-  const [busyKey, setBusyKey] = useState<string | null>(null)
+  const [busyKeys, setBusyKeys] = useState<ReadonlySet<string>>(() => new Set())
 
   function setFeedback(next: FeedbackNotice | null) {
     if (next) reportFeedback(next)
+  }
+
+  function withBusyKey<T>(key: string, task: () => Promise<T>): Promise<T> {
+    setBusyKeys(prev => {
+      const next = new Set(prev)
+      next.add(key)
+      return next
+    })
+    return task().finally(() => {
+      setBusyKeys(prev => {
+        if (!prev.has(key)) return prev
+        const next = new Set(prev)
+        next.delete(key)
+        return next
+      })
+    })
   }
 
   const providerMap = new Map(providers.map(provider => [provider.id, provider]))
@@ -42,47 +57,45 @@ export function AdminLlmModelsPolicy({
     model: LlmModelConfig,
     patch: { enabled?: boolean; publicEnabled?: boolean },
   ) {
-    setBusyKey(`model-${model.id}`)
     setFeedback(null)
-    try {
-      const result = await updateLlmModelAvailabilityAction({
-        id: model.id,
-        enabled: patch.enabled ?? model.enabled,
-        publicEnabled: patch.publicEnabled ?? model.publicEnabled,
-      })
-      if (result.status === 'error') {
-        setFeedback({ status: 'error', message: result.message, signInRequired: result.signInRequired })
-        return
+    await withBusyKey(`model-${model.id}`, async () => {
+      try {
+        const result = await updateLlmModelAvailabilityAction({
+          id: model.id,
+          enabled: patch.enabled ?? model.enabled,
+          publicEnabled: patch.publicEnabled ?? model.publicEnabled,
+        })
+        if (result.status === 'error') {
+          setFeedback({ status: 'error', message: result.message, signInRequired: result.signInRequired })
+          return
+        }
+        setProviders(result.providers)
+        setModels(result.models)
+        setFeedback({ status: 'success', message: t.agentSettings.savedNamedFeedback(model.label || model.modelId) })
+        notifyAgentSettingsUpdated()
+      } catch {
+        setFeedback({ status: 'error', message: t.agentSettings.unexpectedActionError })
       }
-      setProviders(result.providers)
-      setModels(result.models)
-      setFeedback({ status: 'success', message: t.agentSettings.savedNamedFeedback(model.label || model.modelId) })
-      router.refresh()
-    } catch {
-      setFeedback({ status: 'error', message: t.agentSettings.unexpectedActionError })
-    } finally {
-      setBusyKey(null)
-    }
+    })
   }
 
   async function handleSetDefault(modelId: string) {
-    setBusyKey(`default-${modelId}`)
     setFeedback(null)
-    try {
-      const result = await setDefaultLlmModelAction(modelId)
-      if (result.status === 'error') {
-        setFeedback({ status: 'error', message: result.message, signInRequired: result.signInRequired })
-        return
+    await withBusyKey(`default-${modelId}`, async () => {
+      try {
+        const result = await setDefaultLlmModelAction(modelId)
+        if (result.status === 'error') {
+          setFeedback({ status: 'error', message: result.message, signInRequired: result.signInRequired })
+          return
+        }
+        setProviders(result.providers)
+        setModels(result.models)
+        setFeedback({ status: 'success', message: result.message ?? t.agentSettings.defaultModelSet })
+        notifyAgentSettingsUpdated()
+      } catch {
+        setFeedback({ status: 'error', message: t.agentSettings.unexpectedActionError })
       }
-      setProviders(result.providers)
-      setModels(result.models)
-      setFeedback({ status: 'success', message: result.message ?? t.agentSettings.defaultModelSet })
-      router.refresh()
-    } catch {
-      setFeedback({ status: 'error', message: t.agentSettings.unexpectedActionError })
-    } finally {
-      setBusyKey(null)
-    }
+    })
   }
 
   return (
@@ -111,7 +124,7 @@ export function AdminLlmModelsPolicy({
           {models.map(model => {
             const parentProvider = providerMap.get(model.providerId)
             const providerDisabled = parentProvider ? !parentProvider.enabled : false
-            const busy = busyKey === `model-${model.id}` || busyKey === `default-${model.id}`
+            const rowBusy = busyKeys.has(`model-${model.id}`) || busyKeys.has(`default-${model.id}`)
             return (
               <li
                 key={model.id}
@@ -141,7 +154,7 @@ export function AdminLlmModelsPolicy({
                     <Switch
                       id={`agent-model-enabled-${model.id}`}
                       checked={model.enabled}
-                      disabled={busy || busyKey !== null}
+                      disabled={rowBusy}
                       onCheckedChange={checked =>
                         void handleToggleAvailability(model, { enabled: checked })
                       }
@@ -158,7 +171,7 @@ export function AdminLlmModelsPolicy({
                     <Switch
                       id={`agent-model-public-${model.id}`}
                       checked={model.publicEnabled}
-                      disabled={busy || busyKey !== null}
+                      disabled={rowBusy}
                       onCheckedChange={checked =>
                         void handleToggleAvailability(model, { publicEnabled: checked })
                       }
@@ -176,7 +189,7 @@ export function AdminLlmModelsPolicy({
                       type="button"
                       size="sm"
                       variant="ghost"
-                      disabled={busy || busyKey !== null}
+                      disabled={rowBusy}
                       onClick={() => void handleSetDefault(model.id)}
                     >
                       {t.agentSettings.setDefault}

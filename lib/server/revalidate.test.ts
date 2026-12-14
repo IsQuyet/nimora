@@ -76,12 +76,13 @@ describe('lib/server/revalidate 领域缓存失效映射', () => {
     expect(vi.mocked(revalidatePath).mock.calls).toContainEqual(['/gallery/g-1'])
   })
 
-  it('站点与智能体全局配置统一通过根 layout 失效', () => {
+  it('站点全局配置通过根 layout 失效，智能体与模型配置仅失效公开与后台两套子 layout', () => {
     revalidateSiteConfigMutation()
     revalidateAgentSettingsMutation()
     expect(vi.mocked(revalidatePath).mock.calls).toEqual([
       ['/', 'layout'],
-      ['/', 'layout'],
+      ['/(public)', 'layout'],
+      ['/admin/(protected)', 'layout'],
     ])
   })
 })

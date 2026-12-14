@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import {
   CheckSquareIcon,
   ExternalLinkIcon,
@@ -48,6 +47,7 @@ import {
 import { Switch } from '@/components/ui/switch'
 import { useActionFeedback, type FeedbackNotice } from '@/hooks/useActionFeedback'
 import { useI18n } from '@/lib/i18n'
+import { notifyAgentSettingsUpdated } from '@/lib/writing-context-bridge'
 import {
   LLM_PROTOCOLS,
   type LlmModelConfig,
@@ -130,6 +130,7 @@ type FetchDialogState = {
   providerName: string
   models: string[]
   selected: string[]
+  query: string
 }
 
 function buildOfficialDrafts(providers: LlmProviderPublic[]): Record<OfficialSlotKey, OfficialDraft> {
@@ -155,7 +156,6 @@ export function AdminLlmProviders({
   initialProviders: LlmProviderPublic[]
   initialModels: LlmModelConfig[]
 }) {
-  const router = useRouter()
   const { t } = useI18n()
   const { notify: reportFeedback } = useActionFeedback()
   const [providers, setProviders] = useState<LlmProviderPublic[]>(initialProviders)
@@ -163,7 +163,7 @@ export function AdminLlmProviders({
   const [officialDrafts, setOfficialDrafts] = useState<Record<OfficialSlotKey, OfficialDraft>>(() =>
     buildOfficialDrafts(initialProviders),
   )
-  const [busyKey, setBusyKey] = useState<string | null>(null)
+  const [busyKeys, setBusyKeys] = useState<ReadonlySet<string>>(() => new Set())
   const [customDialogDraft, setCustomDialogDraft] = useState<CustomProviderDraft | null>(null)
   const [fetchDialog, setFetchDialog] = useState<FetchDialogState | null>(null)
   const [manualModelDialog, setManualModelDialog] = useState<{
@@ -178,10 +178,38 @@ export function AdminLlmProviders({
     if (next) reportFeedback(next)
   }
 
-  function applyProviderState(nextProviders: LlmProviderPublic[], nextModels: LlmModelConfig[]) {
+  function withBusyKey<T>(key: string, task: () => Promise<T>): Promise<T> {
+    setBusyKeys(prev => {
+      const next = new Set(prev)
+      next.add(key)
+      return next
+    })
+    return task().finally(() => {
+      setBusyKeys(prev => {
+        if (!prev.has(key)) return prev
+        const next = new Set(prev)
+        next.delete(key)
+        return next
+      })
+    })
+  }
+
+  function applyProviderState(
+    nextProviders: LlmProviderPublic[],
+    nextModels: LlmModelConfig[],
+    options?: { resetOfficialSlot?: OfficialSlotKey },
+  ) {
     setProviders(nextProviders)
     setModels(nextModels)
-    setOfficialDrafts(buildOfficialDrafts(nextProviders))
+    setOfficialDrafts(current => {
+      const synced = buildOfficialDrafts(nextProviders)
+      for (const slot of OFFICIAL_SLOTS) {
+        if (slot.key !== options?.resetOfficialSlot) {
+          synced[slot.key] = current[slot.key]
+        }
+      }
+      return synced
+    })
   }
 
   function findOfficialProvider(slot: (typeof OFFICIAL_SLOTS)[number]) {
@@ -215,60 +243,60 @@ export function AdminLlmProviders({
       setFeedback({ status: 'error', message: result.message, signInRequired: result.signInRequired })
       return null
     }
-    applyProviderState(result.providers, result.models)
+    applyProviderState(result.providers, result.models, { resetOfficialSlot: slot.key })
     return result.provider
   }
 
   async function handleSaveOfficial(slot: (typeof OFFICIAL_SLOTS)[number]) {
-    setBusyKey(`official-save-${slot.key}`)
     setFeedback(null)
-    try {
-      const saved = await saveOfficialProvider(slot)
-      if (!saved) return
-      setFeedback({ status: 'success', message: t.agentSettings.savedNamedFeedback(slot.name) })
-      router.refresh()
-    } catch {
-      setFeedback({ status: 'error', message: t.agentSettings.unexpectedActionError })
-    } finally {
-      setBusyKey(null)
-    }
+    await withBusyKey(`official-save-${slot.key}`, async () => {
+      try {
+        const saved = await saveOfficialProvider(slot)
+        if (!saved) return
+        setFeedback({ status: 'success', message: t.agentSettings.savedNamedFeedback(slot.name) })
+        notifyAgentSettingsUpdated()
+      } catch {
+        setFeedback({ status: 'error', message: t.agentSettings.unexpectedActionError })
+      }
+    })
   }
 
   async function handleFetchOfficial(slot: (typeof OFFICIAL_SLOTS)[number]) {
-    setBusyKey(`official-fetch-${slot.key}`)
     setFeedback(null)
-    try {
-      let existing = findOfficialProvider(slot)
-      if (!existing || officialDrafts[slot.key].apiKey.trim()) {
-        const saved = await saveOfficialProvider(slot)
-        if (!saved) return
-        existing = saved
-      }
-      const discovery = await fetchLlmProviderModelsAction({
-        providerId: existing.id,
-        protocol: slot.protocol,
-        baseUrl: '',
-      })
-      if (!discovery.ok) {
-        setFeedback({
-          status: 'error',
-          message: discovery.message,
-          signInRequired: discovery.signInRequired,
+    await withBusyKey(`official-fetch-${slot.key}`, async () => {
+      try {
+        let existing = findOfficialProvider(slot)
+        if (!existing || officialDrafts[slot.key].apiKey.trim()) {
+          const saved = await saveOfficialProvider(slot)
+          if (!saved) return
+          existing = saved
+          notifyAgentSettingsUpdated()
+        }
+        const discovery = await fetchLlmProviderModelsAction({
+          providerId: existing.id,
+          protocol: slot.protocol,
+          baseUrl: '',
         })
-        return
+        if (!discovery.ok) {
+          setFeedback({
+            status: 'error',
+            message: discovery.message,
+            signInRequired: discovery.signInRequired,
+          })
+          return
+        }
+        setFetchDialog({
+          providerId: existing.id,
+          providerName: slot.name,
+          models: discovery.models,
+          selected: [],
+          query: '',
+        })
+        setFeedback({ status: 'success', message: discovery.message })
+      } catch {
+        setFeedback({ status: 'error', message: t.agentSettings.unexpectedActionError })
       }
-      setFetchDialog({
-        providerId: existing.id,
-        providerName: slot.name,
-        models: discovery.models,
-        selected: discovery.models.slice(0, 6),
-      })
-      setFeedback({ status: 'success', message: discovery.message })
-    } catch {
-      setFeedback({ status: 'error', message: t.agentSettings.unexpectedActionError })
-    } finally {
-      setBusyKey(null)
-    }
+    })
   }
 
   function openNewCustomDialog() {
@@ -312,165 +340,160 @@ export function AdminLlmProviders({
 
   async function handleSaveCustomProvider() {
     if (!customDialogDraft) return
-    setBusyKey('custom-save')
     setFeedback(null)
-    try {
-      const saved = await saveCustomProvider()
-      if (!saved) return
-      setCustomDialogDraft(null)
-      setFeedback({ status: 'success', message: t.agentSettings.providerSaved })
-      router.refresh()
-    } catch {
-      setFeedback({ status: 'error', message: t.agentSettings.unexpectedActionError })
-    } finally {
-      setBusyKey(null)
-    }
+    await withBusyKey('custom-save', async () => {
+      try {
+        const saved = await saveCustomProvider()
+        if (!saved) return
+        setCustomDialogDraft(null)
+        setFeedback({ status: 'success', message: t.agentSettings.providerSaved })
+        notifyAgentSettingsUpdated()
+      } catch {
+        setFeedback({ status: 'error', message: t.agentSettings.unexpectedActionError })
+      }
+    })
   }
 
   async function handleFetchCustomProvider() {
     if (!customDialogDraft) return
-    setBusyKey('custom-fetch')
     setFeedback(null)
-    try {
-      const saved = await saveCustomProvider()
-      if (!saved) return
-      const discovery = await fetchLlmProviderModelsAction({
-        providerId: saved.id,
-        protocol: saved.protocol,
-        baseUrl: saved.baseUrl,
-      })
-      if (!discovery.ok) {
-        setFeedback({
-          status: 'error',
-          message: discovery.message,
-          signInRequired: discovery.signInRequired,
+    await withBusyKey('custom-fetch', async () => {
+      try {
+        const saved = await saveCustomProvider()
+        if (!saved) return
+        notifyAgentSettingsUpdated()
+        const discovery = await fetchLlmProviderModelsAction({
+          providerId: saved.id,
+          protocol: saved.protocol,
+          baseUrl: saved.baseUrl,
         })
-        return
+        if (!discovery.ok) {
+          setFeedback({
+            status: 'error',
+            message: discovery.message,
+            signInRequired: discovery.signInRequired,
+          })
+          return
+        }
+        setCustomDialogDraft(null)
+        setFetchDialog({
+          providerId: saved.id,
+          providerName: saved.name,
+          models: discovery.models,
+          selected: [],
+          query: '',
+        })
+        setFeedback({ status: 'success', message: discovery.message })
+      } catch {
+        setFeedback({ status: 'error', message: t.agentSettings.unexpectedActionError })
       }
-      setCustomDialogDraft(null)
-      setFetchDialog({
-        providerId: saved.id,
-        providerName: saved.name,
-        models: discovery.models,
-        selected: discovery.models.slice(0, 6),
-      })
-      setFeedback({ status: 'success', message: discovery.message })
-    } catch {
-      setFeedback({ status: 'error', message: t.agentSettings.unexpectedActionError })
-    } finally {
-      setBusyKey(null)
-    }
+    })
   }
 
   async function handleImportModels() {
     if (!fetchDialog || fetchDialog.selected.length === 0) return
-    setBusyKey('import-models')
     setFeedback(null)
-    try {
-      const result = await importLlmModelsAction({
-        providerId: fetchDialog.providerId,
-        modelIds: fetchDialog.selected,
-      })
-      if (result.status === 'error') {
-        setFeedback({ status: 'error', message: result.message, signInRequired: result.signInRequired })
-        return
+    await withBusyKey('import-models', async () => {
+      try {
+        const result = await importLlmModelsAction({
+          providerId: fetchDialog.providerId,
+          modelIds: fetchDialog.selected,
+        })
+        if (result.status === 'error') {
+          setFeedback({ status: 'error', message: result.message, signInRequired: result.signInRequired })
+          return
+        }
+        applyProviderState(result.providers, result.models)
+        setFetchDialog(null)
+        setFeedback({ status: 'success', message: result.message ?? t.agentSettings.modelsImported })
+        notifyAgentSettingsUpdated()
+      } catch {
+        setFeedback({ status: 'error', message: t.agentSettings.unexpectedActionError })
       }
-      applyProviderState(result.providers, result.models)
-      setFetchDialog(null)
-      setFeedback({ status: 'success', message: result.message ?? t.agentSettings.modelsImported })
-      router.refresh()
-    } catch {
-      setFeedback({ status: 'error', message: t.agentSettings.unexpectedActionError })
-    } finally {
-      setBusyKey(null)
-    }
+    })
   }
 
   async function handleDeleteProvider(provider: LlmProviderPublic) {
     setPendingDeleteProvider(null)
-    setBusyKey(`delete-provider-${provider.id}`)
     setFeedback(null)
-    try {
-      const result = await deleteLlmProviderAction(provider.id)
-      if (result.status === 'error') {
-        setFeedback({ status: 'error', message: result.message, signInRequired: result.signInRequired })
-        return
+    await withBusyKey(`delete-provider-${provider.id}`, async () => {
+      try {
+        const result = await deleteLlmProviderAction(provider.id)
+        if (result.status === 'error') {
+          setFeedback({ status: 'error', message: result.message, signInRequired: result.signInRequired })
+          return
+        }
+        applyProviderState(result.providers, result.models)
+        setFeedback({ status: 'success', message: result.message ?? t.agentSettings.providerDeleted })
+        notifyAgentSettingsUpdated()
+      } catch {
+        setFeedback({ status: 'error', message: t.agentSettings.unexpectedActionError })
       }
-      applyProviderState(result.providers, result.models)
-      setFeedback({ status: 'success', message: result.message ?? t.agentSettings.providerDeleted })
-      router.refresh()
-    } catch {
-      setFeedback({ status: 'error', message: t.agentSettings.unexpectedActionError })
-    } finally {
-      setBusyKey(null)
-    }
+    })
   }
 
   async function handleSaveManualModel() {
     if (!manualModelDialog || !manualModelDialog.providerId || !manualModelDialog.modelId.trim()) return
     const targetId = manualModelDialog.modelId.trim()
-    setBusyKey('add-manual-model')
     setFeedback(null)
-    try {
-      const result = await saveLlmModelAction({
-        providerId: manualModelDialog.providerId,
-        modelId: targetId,
-        label: manualModelDialog.label.trim() || targetId,
-        isDefault: models.length === 0,
-        enabled: true,
-        publicEnabled: false,
-        sortOrder: models.length,
-      })
-      if (result.status === 'error') {
-        setFeedback({ status: 'error', message: result.message, signInRequired: result.signInRequired })
-        return
+    await withBusyKey('add-manual-model', async () => {
+      try {
+        const result = await saveLlmModelAction({
+          providerId: manualModelDialog.providerId,
+          modelId: targetId,
+          label: manualModelDialog.label.trim() || targetId,
+          isDefault: models.length === 0,
+          enabled: true,
+          publicEnabled: false,
+          sortOrder: models.length,
+        })
+        if (result.status === 'error') {
+          setFeedback({ status: 'error', message: result.message, signInRequired: result.signInRequired })
+          return
+        }
+        applyProviderState(result.providers, result.models)
+        setManualModelDialog(null)
+        setFeedback({ status: 'success', message: t.agentSettings.addedModelFeedback(targetId) })
+        notifyAgentSettingsUpdated()
+      } catch {
+        setFeedback({ status: 'error', message: t.agentSettings.unexpectedActionError })
       }
-      applyProviderState(result.providers, result.models)
-      setManualModelDialog(null)
-      setFeedback({ status: 'success', message: t.agentSettings.addedModelFeedback(targetId) })
-      router.refresh()
-    } catch {
-      setFeedback({ status: 'error', message: t.agentSettings.unexpectedActionError })
-    } finally {
-      setBusyKey(null)
-    }
+    })
   }
 
   async function handleTestModel(model: LlmModelConfig) {
-    setBusyKey(`test-model-${model.id}`)
     setFeedback(null)
-    try {
-      const result = await testLlmModelAction(model.id)
-      setFeedback({
-        status: result.ok ? 'success' : 'error',
-        message: result.message,
-        signInRequired: result.signInRequired,
-      })
-    } catch {
-      setFeedback({ status: 'error', message: t.agentSettings.unexpectedActionError })
-    } finally {
-      setBusyKey(null)
-    }
+    await withBusyKey(`test-model-${model.id}`, async () => {
+      try {
+        const result = await testLlmModelAction(model.id)
+        setFeedback({
+          status: result.ok ? 'success' : 'error',
+          message: result.message,
+          signInRequired: result.signInRequired,
+        })
+      } catch {
+        setFeedback({ status: 'error', message: t.agentSettings.unexpectedActionError })
+      }
+    })
   }
 
   async function handleDeleteModel(model: LlmModelConfig) {
     setPendingDeleteModel(null)
-    setBusyKey(`delete-model-${model.id}`)
     setFeedback(null)
-    try {
-      const result = await deleteLlmModelAction(model.id)
-      if (result.status === 'error') {
-        setFeedback({ status: 'error', message: result.message, signInRequired: result.signInRequired })
-        return
+    await withBusyKey(`delete-model-${model.id}`, async () => {
+      try {
+        const result = await deleteLlmModelAction(model.id)
+        if (result.status === 'error') {
+          setFeedback({ status: 'error', message: result.message, signInRequired: result.signInRequired })
+          return
+        }
+        applyProviderState(result.providers, result.models)
+        setFeedback({ status: 'success', message: result.message ?? t.agentSettings.modelRemoved })
+        notifyAgentSettingsUpdated()
+      } catch {
+        setFeedback({ status: 'error', message: t.agentSettings.unexpectedActionError })
       }
-      applyProviderState(result.providers, result.models)
-      setFeedback({ status: 'success', message: result.message ?? t.agentSettings.modelRemoved })
-      router.refresh()
-    } catch {
-      setFeedback({ status: 'error', message: t.agentSettings.unexpectedActionError })
-    } finally {
-      setBusyKey(null)
-    }
+    })
   }
 
   return (
@@ -494,8 +517,9 @@ export function AdminLlmProviders({
           {OFFICIAL_SLOTS.map(slot => {
             const existing = findOfficialProvider(slot)
             const draft = officialDrafts[slot.key]
-            const busy =
-              busyKey === `official-save-${slot.key}` || busyKey === `official-fetch-${slot.key}`
+            const fetchingSlot = busyKeys.has(`official-fetch-${slot.key}`)
+            const savingSlot = busyKeys.has(`official-save-${slot.key}`)
+            const slotBusy = fetchingSlot || savingSlot
 
             return (
               <Card key={slot.key} className="gap-4 text-sm">
@@ -536,7 +560,7 @@ export function AdminLlmProviders({
                     <Switch
                       id={`official-enabled-${slot.key}`}
                       checked={draft.enabled}
-                      disabled={busy || busyKey !== null}
+                      disabled={slotBusy}
                       onCheckedChange={checked =>
                         setOfficialDrafts(current => ({
                           ...current,
@@ -572,10 +596,10 @@ export function AdminLlmProviders({
                     type="button"
                     size="sm"
                     variant="outline"
-                    disabled={busy || busyKey !== null || !encryptionReady}
+                    disabled={slotBusy || !encryptionReady}
                     onClick={() => void handleFetchOfficial(slot)}
                   >
-                    {busyKey === `official-fetch-${slot.key}` ? (
+                    {fetchingSlot ? (
                       <Loader2Icon className="animate-spin" />
                     ) : (
                       <RefreshCwIcon />
@@ -585,10 +609,10 @@ export function AdminLlmProviders({
                   <Button
                     type="button"
                     size="sm"
-                    disabled={busy || busyKey !== null || !encryptionReady}
+                    disabled={slotBusy || !encryptionReady}
                     onClick={() => void handleSaveOfficial(slot)}
                   >
-                    {busyKey === `official-save-${slot.key}` ? (
+                    {savingSlot ? (
                       <Loader2Icon className="animate-spin" />
                     ) : (
                       <SaveIcon />
@@ -619,7 +643,9 @@ export function AdminLlmProviders({
 
         {customProviders.length > 0 && (
           <ul className="divide-y rounded-2xl border">
-            {customProviders.map(provider => (
+            {customProviders.map(provider => {
+              const providerBusy = busyKeys.has(`delete-provider-${provider.id}`)
+              return (
               <li
                 key={provider.id}
                 className="flex flex-wrap items-center justify-between gap-4 px-5 py-3.5 text-sm"
@@ -653,7 +679,7 @@ export function AdminLlmProviders({
                     type="button"
                     size="sm"
                     variant="outline"
-                    disabled={busyKey !== null}
+                    disabled={providerBusy}
                     onClick={() => openEditCustomDialog(provider)}
                   >
                     <PencilIcon />
@@ -664,14 +690,15 @@ export function AdminLlmProviders({
                     size="icon-sm"
                     variant="ghost"
                     aria-label={t.agentSettings.deleteProviderTitle(provider.name)}
-                    disabled={busyKey !== null}
+                    disabled={providerBusy}
                     onClick={() => setPendingDeleteProvider(provider)}
                   >
-                    <Trash2Icon />
+                    {providerBusy ? <Loader2Icon className="animate-spin" /> : <Trash2Icon />}
                   </Button>
                 </div>
               </li>
-            ))}
+              )
+            })}
           </ul>
         )}
       </div>
@@ -683,7 +710,7 @@ export function AdminLlmProviders({
             type="button"
             size="sm"
             variant="outline"
-            disabled={providers.length === 0 || busyKey !== null}
+            disabled={providers.length === 0}
             onClick={() =>
               setManualModelDialog({
                 providerId: providers[0]?.id ?? '',
@@ -701,7 +728,11 @@ export function AdminLlmProviders({
           <Card className="text-sm text-muted-foreground">{t.agentSettings.noModelsYet}</Card>
         ) : (
           <ul className="divide-y rounded-2xl border">
-            {models.map(model => (
+            {models.map(model => {
+              const testingModel = busyKeys.has(`test-model-${model.id}`)
+              const deletingModel = busyKeys.has(`delete-model-${model.id}`)
+              const modelRowBusy = testingModel || deletingModel
+              return (
               <li
                 key={model.id}
                 className="flex flex-wrap items-center justify-between gap-4 px-5 py-3.5 text-sm"
@@ -726,15 +757,15 @@ export function AdminLlmProviders({
                     type="button"
                     size="sm"
                     variant="outline"
-                    disabled={busyKey !== null}
+                    disabled={modelRowBusy}
                     onClick={() => void handleTestModel(model)}
                   >
-                    {busyKey === `test-model-${model.id}` ? (
+                    {testingModel ? (
                       <Loader2Icon className="animate-spin" />
                     ) : (
                       <FlaskConicalIcon />
                     )}
-                    {busyKey === `test-model-${model.id}`
+                    {testingModel
                       ? t.systemSecurity.testingModelBtn
                       : t.systemSecurity.testModelBtn}
                   </Button>
@@ -743,15 +774,16 @@ export function AdminLlmProviders({
                     type="button"
                     size="sm"
                     variant="ghost"
-                    disabled={busyKey !== null}
+                    disabled={modelRowBusy}
                     onClick={() => setPendingDeleteModel(model)}
                   >
-                    <Trash2Icon />
+                    {deletingModel ? <Loader2Icon className="animate-spin" /> : <Trash2Icon />}
                     {t.agentSettings.removeBtn}
                   </Button>
                 </div>
               </li>
-            ))}
+              )
+            })}
           </ul>
         )}
       </div>
@@ -869,10 +901,10 @@ export function AdminLlmProviders({
             <Button
               type="button"
               variant="outline"
-              disabled={busyKey !== null || !encryptionReady}
+              disabled={busyKeys.has('custom-fetch') || busyKeys.has('custom-save') || !encryptionReady}
               onClick={() => void handleFetchCustomProvider()}
             >
-              {busyKey === 'custom-fetch' ? (
+              {busyKeys.has('custom-fetch') ? (
                 <Loader2Icon className="animate-spin" />
               ) : (
                 <RefreshCwIcon />
@@ -890,10 +922,10 @@ export function AdminLlmProviders({
               </Button>
               <Button
                 type="button"
-                disabled={busyKey !== null || !encryptionReady}
+                disabled={busyKeys.has('custom-fetch') || busyKeys.has('custom-save') || !encryptionReady}
                 onClick={() => void handleSaveCustomProvider()}
               >
-                {busyKey === 'custom-save' ? (
+                {busyKeys.has('custom-save') ? (
                   <Loader2Icon className="animate-spin" />
                 ) : (
                   <SaveIcon />
@@ -919,66 +951,111 @@ export function AdminLlmProviders({
             </DialogTitle>
           </DialogHeader>
 
-          {fetchDialog && (
-            <div className="space-y-3 py-1 text-sm">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-muted-foreground">
-                  {t.agentSettings.discoveredModelsCount(fetchDialog.models.length)}
-                </span>
-                <div className="flex items-center gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    onClick={() =>
-                      setFetchDialog(current =>
-                        current ? { ...current, selected: [...current.models] } : null,
-                      )
-                    }
-                  >
-                    <CheckSquareIcon />
-                    {fetchDialog.models.length}
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    onClick={() =>
-                      setFetchDialog(current => (current ? { ...current, selected: [] } : null))
-                    }
-                  >
-                    {t.agentSettings.close}
-                  </Button>
+          {fetchDialog && (() => {
+            const existingModelIds = new Set(
+              models
+                .filter(item => item.providerId === fetchDialog.providerId)
+                .map(item => item.modelId),
+            )
+            const normalizedQuery = fetchDialog.query.trim().toLowerCase()
+            const visibleModels = normalizedQuery
+              ? fetchDialog.models.filter(id => id.toLowerCase().includes(normalizedQuery))
+              : fetchDialog.models
+            const selectableVisible = visibleModels.filter(id => !existingModelIds.has(id))
+
+            return (
+              <div className="space-y-3 py-1 text-sm">
+                <Input
+                  type="search"
+                  aria-label={t.agentSettings.filterDiscoveredModelsPlaceholder}
+                  placeholder={t.agentSettings.filterDiscoveredModelsPlaceholder}
+                  value={fetchDialog.query}
+                  onChange={event =>
+                    setFetchDialog(current =>
+                      current ? { ...current, query: event.target.value } : null,
+                    )
+                  }
+                />
+
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted-foreground">
+                    {t.agentSettings.discoveredModelsCount(fetchDialog.models.length)}
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      disabled={selectableVisible.length === 0}
+                      onClick={() =>
+                        setFetchDialog(current =>
+                          current
+                            ? {
+                                ...current,
+                                selected: [...new Set([...current.selected, ...selectableVisible])],
+                              }
+                            : null,
+                        )
+                      }
+                    >
+                      <CheckSquareIcon />
+                      {t.agentSettings.selectAllAvailable(selectableVisible.length)}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      disabled={fetchDialog.selected.length === 0}
+                      onClick={() =>
+                        setFetchDialog(current => (current ? { ...current, selected: [] } : null))
+                      }
+                    >
+                      {t.agentSettings.clearSelection}
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="max-h-72 space-y-1.5 overflow-y-auto rounded-xl border p-3">
+                  {visibleModels.map(modelId => {
+                    const alreadyAdded = existingModelIds.has(modelId)
+                    const checked = alreadyAdded || fetchDialog.selected.includes(modelId)
+                    return (
+                      <label
+                        key={modelId}
+                        className={
+                          alreadyAdded
+                            ? 'flex items-center justify-between gap-2 rounded-lg px-2 py-1 text-muted-foreground'
+                            : 'flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-1 hover:bg-muted/50'
+                        }
+                      >
+                        <span className="flex min-w-0 items-center gap-2">
+                          <Checkbox
+                            checked={checked}
+                            disabled={alreadyAdded}
+                            onCheckedChange={nextChecked =>
+                              setFetchDialog(current => {
+                                if (!current) return null
+                                const nextSelected = nextChecked
+                                  ? [...new Set([...current.selected, modelId])]
+                                  : current.selected.filter(id => id !== modelId)
+                                return { ...current, selected: nextSelected }
+                              })
+                            }
+                          />
+                          <span className="truncate font-mono text-xs">{modelId}</span>
+                        </span>
+                        {alreadyAdded && (
+                          <Badge variant="secondary" className="shrink-0 font-normal text-muted-foreground">
+                            {t.agentSettings.alreadyAddedBadge}
+                          </Badge>
+                        )}
+                      </label>
+                    )
+                  })}
                 </div>
               </div>
-
-              <div className="max-h-72 space-y-1.5 overflow-y-auto rounded-xl border p-3">
-                {fetchDialog.models.map(modelId => {
-                  const checked = fetchDialog.selected.includes(modelId)
-                  return (
-                    <label
-                      key={modelId}
-                      className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1 hover:bg-muted/50"
-                    >
-                      <Checkbox
-                        checked={checked}
-                        onCheckedChange={nextChecked =>
-                          setFetchDialog(current => {
-                            if (!current) return null
-                            const nextSelected = nextChecked
-                              ? [...new Set([...current.selected, modelId])]
-                              : current.selected.filter(id => id !== modelId)
-                            return { ...current, selected: nextSelected }
-                          })
-                        }
-                      />
-                      <span className="truncate font-mono text-xs">{modelId}</span>
-                    </label>
-                  )
-                })}
-              </div>
-            </div>
-          )}
+            )
+          })()}
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setFetchDialog(null)}>
@@ -986,10 +1063,10 @@ export function AdminLlmProviders({
             </Button>
             <Button
               type="button"
-              disabled={!fetchDialog || fetchDialog.selected.length === 0 || busyKey !== null}
+              disabled={!fetchDialog || fetchDialog.selected.length === 0 || busyKeys.has('import-models')}
               onClick={() => void handleImportModels()}
             >
-              {busyKey === 'import-models'
+              {busyKeys.has('import-models')
                 ? t.agentSettings.importingModels
                 : t.agentSettings.importSelectedCount(fetchDialog?.selected.length ?? 0)}
             </Button>
@@ -1072,10 +1149,14 @@ export function AdminLlmProviders({
             </Button>
             <Button
               type="button"
-              disabled={!manualModelDialog?.providerId || !manualModelDialog?.modelId.trim() || busyKey !== null}
+              disabled={
+                !manualModelDialog?.providerId ||
+                !manualModelDialog?.modelId.trim() ||
+                busyKeys.has('add-manual-model')
+              }
               onClick={() => void handleSaveManualModel()}
             >
-              {busyKey === 'add-manual-model' ? (
+              {busyKeys.has('add-manual-model') ? (
                 <Loader2Icon className="animate-spin" />
               ) : (
                 <PlusIcon />

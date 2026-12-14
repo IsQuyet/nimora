@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { AGENT_SETTINGS_UPDATED_EVENT } from '@/lib/writing-context-bridge'
 import AdminSettingsSystemPage from './page'
 
 const mocks = vi.hoisted(() => ({
@@ -10,7 +11,10 @@ const mocks = vi.hoisted(() => ({
   listModelConfigs: vi.fn(),
   getMediaStorageSettingsView: vi.fn(),
   getCommentWebhookSettingsView: vi.fn(),
+  fetchLlmProviderModelsAction: vi.fn(),
+  importLlmModelsAction: vi.fn(),
   testLlmModelAction: vi.fn(),
+  routerRefresh: vi.fn(),
 }))
 
 vi.mock('@/lib/server/database', () => ({ withDatabase: mocks.withDatabase }))
@@ -23,8 +27,8 @@ vi.mock('@/modules/llm/server/runtime', () => ({
 vi.mock('@/modules/llm/server/actions/providers', () => ({
   saveLlmProviderAction: vi.fn(),
   deleteLlmProviderAction: vi.fn(),
-  fetchLlmProviderModelsAction: vi.fn(),
-  importLlmModelsAction: vi.fn(),
+  fetchLlmProviderModelsAction: mocks.fetchLlmProviderModelsAction,
+  importLlmModelsAction: mocks.importLlmModelsAction,
   saveLlmModelAction: vi.fn(),
   deleteLlmModelAction: vi.fn(),
   testLlmModelAction: mocks.testLlmModelAction,
@@ -39,7 +43,7 @@ vi.mock('next/navigation', async importOriginal => ({
   redirect: vi.fn((url: string) => {
     throw new Error(`NEXT_REDIRECT:${url}`)
   }),
-  useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => ({ replace: vi.fn(), refresh: mocks.routerRefresh }),
 }))
 
 beforeEach(() => {
@@ -166,5 +170,90 @@ describe('后台 Settings → System 页面（组合根）', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add provider' }))
     expect(screen.getByLabelText('Provider name')).toBeDefined()
     expect(screen.queryByText(/zero-data-retention/i)).toBeNull()
+  })
+
+  it('拉取模型默认零预选、标出已添加模型、支持局部并发锁且导入时通过事件通知而非整页刷新', async () => {
+    mocks.fetchLlmProviderModelsAction.mockResolvedValueOnce({
+      ok: true,
+      models: ['gpt-5', 'gpt-4.1-mini', 'o3-mini'],
+      message: 'Connected (3 models found).',
+    })
+    mocks.importLlmModelsAction.mockResolvedValueOnce({
+      status: 'success',
+      providers: await mocks.listProviders(),
+      models: [
+        ...(await mocks.listModelConfigs()),
+        {
+          id: 'mod-2',
+          providerId: 'prov-1',
+          providerName: 'OpenAI',
+          protocol: 'openai-responses',
+          modelId: 'o3-mini',
+          label: 'o3-mini',
+          isDefault: false,
+          enabled: true,
+          publicEnabled: false,
+          sortOrder: 1,
+          createdAt: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+    })
+
+    const deferredTest: { resolve: ((value: { ok: boolean; message: string }) => void) | null } = {
+      resolve: null,
+    }
+    mocks.testLlmModelAction.mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          deferredTest.resolve = resolve
+        }),
+    )
+
+    const onAgentUpdated = vi.fn()
+    window.addEventListener(AGENT_SETTINGS_UPDATED_EVENT, onAgentUpdated)
+    try {
+      render(await AdminSettingsSystemPage())
+
+      // 1) 单模型测试进行中，不冻结其他供应商卡片的 Fetch/Save 按钮
+      const testButton = screen.getByRole('button', { name: 'Test' })
+      fireEvent.click(testButton)
+      await waitFor(() => {
+        expect((screen.getByRole('button', { name: 'Testing…' }) as HTMLButtonElement).disabled).toBe(true)
+      })
+      const fetchButtons = screen.getAllByRole('button', { name: 'Fetch' }) as HTMLButtonElement[]
+      expect(fetchButtons[0].disabled).toBe(false)
+      expect(fetchButtons[1].disabled).toBe(false)
+
+      // 2) 拉取 OpenAI 模型：默认不预选前 6 个，已存在的 gpt-5 标记为 Added 且禁用
+      fireEvent.click(fetchButtons[0])
+      await waitFor(() => {
+        expect(screen.getByRole('dialog')).toBeDefined()
+      })
+      const importBtn = screen.getByRole('button', { name: 'Import (0)' }) as HTMLButtonElement
+      expect(importBtn.disabled).toBe(true)
+      expect(screen.getByText('Added')).toBeDefined()
+
+      // 筛选并只勾选 o3-mini 导入
+      fireEvent.change(screen.getByLabelText('Filter model IDs…'), { target: { value: 'o3' } })
+      expect(screen.queryByText('gpt-4.1-mini')).toBeNull()
+      fireEvent.click(screen.getByText('o3-mini'))
+      fireEvent.click(screen.getByRole('button', { name: 'Import (1)' }))
+
+      await waitFor(() => {
+        expect(mocks.importLlmModelsAction).toHaveBeenCalledWith({
+          providerId: 'prov-1',
+          modelIds: ['o3-mini'],
+        })
+      })
+      expect(onAgentUpdated).toHaveBeenCalled()
+      expect(mocks.routerRefresh).not.toHaveBeenCalled()
+
+      deferredTest.resolve?.({ ok: true, message: 'OK' })
+      await waitFor(() => {
+        expect(screen.getAllByRole('button', { name: 'Test' }).length).toBeGreaterThanOrEqual(2)
+      })
+    } finally {
+      window.removeEventListener(AGENT_SETTINGS_UPDATED_EVENT, onAgentUpdated)
+    }
   })
 })

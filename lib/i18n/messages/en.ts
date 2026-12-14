@@ -542,6 +542,10 @@ export const enMessages = {
     testConnection: 'Test & fetch models',
     saveProviderFull: 'Save provider',
     discoveredModelsCount: (count: number) => `${count} models`,
+    filterDiscoveredModelsPlaceholder: 'Filter model IDs…',
+    selectAllAvailable: (count: number) => `Select all (${count})`,
+    clearSelection: 'Clear',
+    alreadyAddedBadge: 'Added',
     importingModels: 'Importing…',
     importSelectedCount: (count: number) => `Import (${count})`,
     providerLabel: 'Provider',
@@ -1729,6 +1733,10 @@ export type Messages = {
     testConnection: string
     saveProviderFull: string
     discoveredModelsCount: (count: number) => string
+    filterDiscoveredModelsPlaceholder: string
+    selectAllAvailable: (count: number) => string
+    clearSelection: string
+    alreadyAddedBadge: string
     importingModels: string
     importSelectedCount: (count: number) => string
     providerLabel: string

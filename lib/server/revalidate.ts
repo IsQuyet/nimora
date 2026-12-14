@@ -106,5 +106,7 @@ export function revalidateSiteConfigMutation() {
 }
 
 export function revalidateAgentSettingsMutation() {
-  safeRevalidatePath(routes.home, 'layout')
+  // 根布局 app/layout.tsx 不消费 LLM/Agent 状态，仅精准失效公开壳与后台受保护壳，避免无谓触发根 generateMetadata 导致标签页标题跳变。
+  safeRevalidatePath('/(public)', 'layout')
+  safeRevalidatePath('/admin/(protected)', 'layout')
 }
