@@ -1,3 +1,4 @@
+import { StrictMode } from 'react'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { I18nProvider } from '@/lib/i18n'
@@ -205,7 +206,7 @@ describe('AgentWorkspace 组件', () => {
     expect(screen.getByRole('button', { name: '复制回答' })).toBeDefined()
   })
 
-  it('流式思考自动展开，思考结束后展示耗时并延迟自动收起，且静止态回看不抢滚动条', () => {
+  it('流式思考在 StrictMode 下也能自动展开，结束后展示耗时并在 1s 后可靠自动收起，且静止态回看不抢滚动条', () => {
     vi.useFakeTimers()
     try {
       const streamingMessages: AdminAgentUIMessage[] = [
@@ -228,9 +229,11 @@ describe('AgentWorkspace 组件', () => {
       }))
 
       const { rerender } = render(
-        <I18nProvider locale="zh" preference="zh">
-          <AgentWorkspace configured databaseConfigured variant="drawer" model="gpt-4.1-mini" />
-        </I18nProvider>,
+        <StrictMode>
+          <I18nProvider locale="zh" preference="zh">
+            <AgentWorkspace configured databaseConfigured variant="drawer" model="gpt-4.1-mini" />
+          </I18nProvider>
+        </StrictMode>,
       )
 
       expect(screen.getByText('思考中…')).toBeDefined()
@@ -263,9 +266,11 @@ describe('AgentWorkspace 组件', () => {
       }))
 
       rerender(
-        <I18nProvider locale="zh" preference="zh">
-          <AgentWorkspace configured databaseConfigured variant="drawer" model="gpt-4.1-mini" />
-        </I18nProvider>,
+        <StrictMode>
+          <I18nProvider locale="zh" preference="zh">
+            <AgentWorkspace configured databaseConfigured variant="drawer" model="gpt-4.1-mini" />
+          </I18nProvider>
+        </StrictMode>,
       )
 
       act(() => {
@@ -275,7 +280,7 @@ describe('AgentWorkspace 组件', () => {
       expect(screen.getByText('正在梳理模块依赖边界…')).toBeDefined()
 
       act(() => {
-        vi.advanceTimersByTime(800)
+        vi.advanceTimersByTime(1000)
       })
       expect(screen.queryByText('正在梳理模块依赖边界…')).toBeNull()
 

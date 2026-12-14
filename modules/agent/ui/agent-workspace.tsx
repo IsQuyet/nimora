@@ -167,45 +167,64 @@ function formatReadToolSummary(
   }
 }
 
-const REASONING_AUTO_CLOSE_MS = 800
+const REASONING_AUTO_CLOSE_MS = 1000
 
+/**
+ * 对齐 AI Elements 官方 Reasoning 状态机：
+ * - 流式思考时自动展开，结束时记录耗时并在 1000ms 后自动收起；
+ * - 依赖 `hasEverStreamed && !streaming && isOpen && !hasAutoClosed` 条件，确保 StrictMode 下不丢自动折叠；
+ * - 收起后或用户手动操作后完全尊重用户状态。
+ */
 function ReasoningTrace({ text, streaming }: { text: string; streaming: boolean }) {
   const { t } = useI18n()
-  const [manualOpen, setManualOpen] = useState<boolean | null>(null)
-  const [autoOpen, setAutoOpen] = useState(streaming)
+  const [isOpen, setIsOpen] = useState(streaming)
+  const [hasEverStreamed, setHasEverStreamed] = useState(streaming)
+  const [hasAutoClosed, setHasAutoClosed] = useState(false)
   const [durationSeconds, setDurationSeconds] = useState<number | null>(null)
-  const startedAtRef = useRef<number | null>(null)
+  const startTimeRef = useRef<number | null>(null)
 
   useEffect(() => {
     if (streaming) {
-      if (startedAtRef.current === null) {
-        startedAtRef.current = Date.now()
+      if (startTimeRef.current === null) {
+        startTimeRef.current = Date.now()
+      }
+      if (!hasEverStreamed || (!isOpen && !hasAutoClosed)) {
+        const openTimer = window.setTimeout(() => {
+          setHasEverStreamed(true)
+          if (!hasAutoClosed) {
+            setIsOpen(true)
+          }
+        }, 0)
+        return () => window.clearTimeout(openTimer)
       }
       return
     }
-    if (startedAtRef.current === null) return
 
-    const elapsed = Math.max(1, Math.round((Date.now() - startedAtRef.current) / 1000))
-    startedAtRef.current = null
+    if (startTimeRef.current === null) return
+    const startedAt = startTimeRef.current
     const durationTimer = window.setTimeout(() => {
-      setDurationSeconds(elapsed)
+      setDurationSeconds(Math.max(1, Math.ceil((Date.now() - startedAt) / 1000)))
+      startTimeRef.current = null
     }, 0)
+    return () => window.clearTimeout(durationTimer)
+  }, [hasAutoClosed, hasEverStreamed, isOpen, streaming])
+
+  useEffect(() => {
+    if (!hasEverStreamed || streaming || !isOpen || hasAutoClosed) return
     const collapseTimer = window.setTimeout(() => {
-      setAutoOpen(false)
+      setIsOpen(false)
+      setHasAutoClosed(true)
     }, REASONING_AUTO_CLOSE_MS)
-
-    return () => {
-      window.clearTimeout(durationTimer)
-      window.clearTimeout(collapseTimer)
-    }
-  }, [streaming])
-
-  const open = manualOpen ?? (streaming || autoOpen)
+    return () => window.clearTimeout(collapseTimer)
+  }, [hasAutoClosed, hasEverStreamed, isOpen, streaming])
 
   return (
     <Collapsible
-      open={open}
-      onOpenChange={nextOpen => setManualOpen(nextOpen)}
+      open={isOpen}
+      onOpenChange={nextOpen => {
+        setIsOpen(nextOpen)
+        setHasAutoClosed(true)
+      }}
       className="not-prose"
     >
       <CollapsibleTrigger className="flex w-fit cursor-pointer items-center gap-1.5 rounded-md py-0.5 text-xs text-muted-foreground transition-colors hover:text-foreground">
