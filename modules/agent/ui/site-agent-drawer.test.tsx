@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('next/navigation', () => ({
   usePathname: mocks.usePathname,
-  useRouter: () => ({ refresh: mocks.refresh }),
+  useRouter: () => ({ push: vi.fn(), refresh: mocks.refresh }),
 }))
 vi.mock('@/modules/auth/client', () => ({
   authClient: { useSession: mocks.useSession },

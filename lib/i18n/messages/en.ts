@@ -380,6 +380,9 @@ export const enMessages = {
     generatingResponse: 'Thinking…',
     copyResponse: 'Copy response',
     copiedResponse: 'Copied',
+    unconfiguredAdminToast: 'No AI model is configured yet.',
+    configureModelsBtn: 'Configure',
+    configureModelsAction: 'Configure providers & models',
   },
   siteSettings: {
     pageTitle: 'Site & homepage',
@@ -1560,6 +1563,9 @@ export type Messages = {
     generatingResponse: string
     copyResponse: string
     copiedResponse: string
+    unconfiguredAdminToast: string
+    configureModelsBtn: string
+    configureModelsAction: string
   }
   siteSettings: {
     pageTitle: string

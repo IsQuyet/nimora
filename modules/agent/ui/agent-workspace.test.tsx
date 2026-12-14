@@ -13,6 +13,9 @@ const setMessages = vi.fn()
 vi.mock('@ai-sdk/react', () => ({
   useChat: mockUseChat,
 }))
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+}))
 
 beforeEach(() => {
   sendMessage.mockReset()
@@ -479,6 +482,30 @@ describe('AgentWorkspace 组件', () => {
     fireEvent.click(screen.getByRole('option', { name: /Claude Sonnet 4\.5/ }))
 
     expect(screen.getByRole('button', { name: 'Select model' }).textContent).toContain('Claude Sonnet 4.5')
+  })
+
+  it('未配置模型时不展示顶部噪音横幅且允许探索输入与模型弹层，仅管理员在弹层内可见系统配置跳转', () => {
+    const { rerender } = render(
+      <AgentWorkspace configured={false} databaseConfigured mode="admin" model="" models={[]} />,
+    )
+
+    expect(screen.queryByText(/No active AI provider or model is configured/)).toBeNull()
+    const input = screen.getByLabelText('Prompt') as HTMLTextAreaElement
+    expect(input.disabled).toBe(false)
+    fireEvent.change(input, { target: { value: '试着输入一段草稿' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
+    expect(sendMessage).not.toHaveBeenCalled()
+    expect(input.value).toBe('试着输入一段草稿')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Select model' }))
+    expect(
+      screen.getByRole('link', { name: 'Configure providers & models' }).getAttribute('href'),
+    ).toBe('/admin/settings/system')
+
+    rerender(
+      <AgentWorkspace configured={false} databaseConfigured mode="public" model="" models={[]} />,
+    )
+    expect(screen.queryByRole('link', { name: 'Configure providers & models' })).toBeNull()
   })
 
   it('抽屉模式切换历史会话时同步将加载的消息与新 id 传给 useChat，且支持在抽屉删除历史对话', async () => {

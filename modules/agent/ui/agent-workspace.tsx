@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { toast } from 'sonner'
 import { useChat } from '@ai-sdk/react'
 import {
   DefaultChatTransport,
@@ -30,7 +32,6 @@ import {
   XCircleIcon,
   XIcon,
 } from 'lucide-react'
-import { NimoraBrandIcon } from '@/components/icons/brand-icons'
 import {
   Conversation,
   ConversationContent,
@@ -618,6 +619,7 @@ function AgentWorkspaceInner({
   pendingSelection = null,
   onClearPendingSelection,
 }: AgentWorkspaceProps) {
+  const router = useRouter()
   const { t } = useI18n()
   const isPublic = mode === 'public'
   const chatApi = isPublic ? routes.agentApi : routes.admin.agentApi
@@ -757,10 +759,10 @@ function AgentWorkspaceInner({
   })
 
   const isBusy = status === 'submitted' || status === 'streaming'
-  const ready =
-    configured &&
+  const canInteract =
     databaseConfigured &&
     (!isPublic || (!quotaStatus?.blocked && !quotaStatus?.tripped && (quotaStatus ? quotaStatus.enabled : true)))
+  const ready = configured && canInteract
   const hasComposerContent =
     Boolean(promptController.textInput.value.trim()) || promptController.attachments.files.length > 0
   const baselines = useMemo(() => findReadDraftBaselines(messages), [messages])
@@ -834,10 +836,27 @@ function AgentWorkspaceInner({
   async function submitPrompt(
     text: string,
     files: FileUIPart[],
-    options?: { includeSelection?: boolean },
+    options?: { includeSelection?: boolean; preserveInputOnUnconfigured?: boolean },
   ) {
     const trimmed = text.trim()
-    if (!ready || isBusy || (!trimmed && files.length === 0)) return
+    if (!canInteract || isBusy || (!trimmed && files.length === 0)) return
+    if (!configured) {
+      if (isPublic) {
+        toast.info(t.agent.unconfiguredPublic)
+      } else {
+        toast.info(t.agent.unconfiguredAdminToast, {
+          action: {
+            label: t.agent.configureModelsBtn,
+            onClick: () => router.push(routes.admin.settingsSystem),
+          },
+        })
+      }
+      if (options?.preserveInputOnUnconfigured) {
+        throw new Error('AGENT_UNCONFIGURED')
+      }
+      return
+    }
+    if (!ready) return
     setAttachmentError(null)
     setAbortedWithoutMessage(false)
     const shouldIncludeSelection = options?.includeSelection ?? true
@@ -1115,27 +1134,6 @@ function AgentWorkspaceInner({
           </p>
         )}
 
-        {!configured && (
-          <p
-            role="status"
-            className={cn(
-              'rounded-xl border bg-muted/50 px-4 py-3 text-sm text-muted-foreground',
-              isDrawer && 'mx-4 mt-3',
-            )}
-          >
-            {isPublic ? (
-              t.agent.unconfiguredPublic
-            ) : (
-              <>
-                {t.agent.unconfiguredAdminPrefix}{' '}
-                <Link href={routes.admin.settingsAgent} className="font-medium text-foreground underline underline-offset-4">
-                  {t.agent.unconfiguredAdminLink}
-                </Link>
-              </>
-            )}
-          </p>
-        )}
-
         <Conversation
           aria-label="Agent conversation"
           className={cn(
@@ -1148,7 +1146,7 @@ function AgentWorkspaceInner({
               <ConversationEmptyState className="gap-5 px-2 py-6">
                 <div className="flex flex-col items-center gap-2 text-center">
                   <div className="inline-flex size-10 items-center justify-center rounded-2xl border bg-muted/40">
-                    <NimoraBrandIcon className="size-5 text-foreground" />
+                    <BotIcon className="size-5 text-foreground" aria-hidden="true" />
                   </div>
                   <div className="space-y-1">
                     <p className="text-sm font-medium text-foreground">
@@ -1170,7 +1168,7 @@ function AgentWorkspaceInner({
                     <button
                       key={suggestion}
                       type="button"
-                      disabled={!ready || isBusy}
+                      disabled={!canInteract || isBusy}
                       onClick={() => void submitPrompt(suggestion, [], { includeSelection: false })}
                       className="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border bg-background/70 px-3.5 py-2.5 text-left text-sm text-foreground transition-colors outline-offset-2 outline-ring hover:border-primary/25 hover:bg-accent/50 focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-50"
                     >
@@ -1373,7 +1371,7 @@ function AgentWorkspaceInner({
                     size="sm"
                     variant="outline"
                     className="h-7 px-2.5 text-xs"
-                    disabled={!ready || isBusy}
+                    disabled={!canInteract || isBusy}
                     onClick={() => void submitPrompt(actionLabel, [])}
                   >
                     {actionLabel}
@@ -1393,7 +1391,7 @@ function AgentWorkspaceInner({
               setAttachmentError(isPublic ? t.agent.attachmentsDisabledPublic : err.message)
             }
             onSubmit={async ({ text, files }) => {
-              await submitPrompt(text, files)
+              await submitPrompt(text, files, { preserveInputOnUnconfigured: true })
             }}
           >
             <PendingAttachmentList />
@@ -1403,9 +1401,9 @@ function AgentWorkspaceInner({
               </label>
               <PromptInputTextarea
                 id="agent-prompt"
-                disabled={!ready}
+                disabled={!canInteract}
                 placeholder={
-                  ready
+                  canInteract
                     ? isPublic
                       ? t.agent.promptPublic
                       : t.agent.promptAdmin
@@ -1417,10 +1415,10 @@ function AgentWorkspaceInner({
             </PromptInputBody>
             <PromptInputFooter>
               <PromptInputTools>
-                {!isPublic && <AttachFilesButton disabled={!ready || isBusy} />}
+                {!isPublic && <AttachFilesButton disabled={!canInteract || isBusy} />}
                 <SpeechInput
                   aria-label={t.agent.voiceInput}
-                  disabled={!ready || isBusy}
+                  disabled={!canInteract || isBusy}
                   size="icon-sm"
                   variant="ghost"
                   onTranscriptionChange={handleSpeechTranscript}
@@ -1431,13 +1429,14 @@ function AgentWorkspaceInner({
                   models={models}
                   configured={configured}
                   disabled={isBusy}
+                  configureHref={!isPublic ? routes.admin.settingsSystem : undefined}
                   onSelectModel={setSelectedModel}
                 />
               </PromptInputTools>
               <PromptInputSubmit
                 status={status}
                 onStop={handleStop}
-                disabled={!ready || (!isBusy && !hasComposerContent)}
+                disabled={!canInteract || (!isBusy && !hasComposerContent)}
               />
             </PromptInputFooter>
           </PromptInput>

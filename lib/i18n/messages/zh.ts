@@ -377,6 +377,9 @@ export const zhMessages: Messages = {
     generatingResponse: '正在思考…',
     copyResponse: '复制回答',
     copiedResponse: '已复制',
+    unconfiguredAdminToast: '尚未配置可用的 AI 供应商或模型。',
+    configureModelsBtn: '前往配置',
+    configureModelsAction: '前往配置供应商与模型',
   },
   siteSettings: {
     pageTitle: '站点与首页',
