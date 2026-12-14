@@ -180,11 +180,12 @@ describe('AgentWorkspace 组件', () => {
         ],
       },
       { id: 'u-r2', role: 'user', parts: [{ type: 'text', text: '再精简一点' }] },
+      { id: 'a-empty-step', role: 'assistant', parts: [{ type: 'step-start' }] },
     ]
 
     mockUseChat.mockImplementation(() => ({
       messages,
-      status: 'submitted',
+      status: 'streaming',
       error: undefined,
       sendMessage,
       addToolApprovalResponse,
@@ -192,7 +193,7 @@ describe('AgentWorkspace 组件', () => {
       setMessages,
     }))
 
-    render(
+    const { container } = render(
       <I18nProvider locale="zh" preference="zh">
         <AgentWorkspace configured databaseConfigured variant="drawer" model="gpt-4.1-mini" />
       </I18nProvider>,
@@ -204,6 +205,8 @@ describe('AgentWorkspace 组件', () => {
     expect(screen.queryByRole('button', { name: '盘点文章与草稿' })).toBeNull()
     expect(screen.getByText('正在思考…')).toBeDefined()
     expect(screen.getByRole('button', { name: '复制回答' })).toBeDefined()
+    // 仅有 step-start 的空助手消息不渲染空外层容器，避免推挤等待行造成 20px 跳动
+    expect(container.querySelectorAll('.is-assistant')).toHaveLength(1)
   })
 
   it('流式思考在 StrictMode 下也能自动展开，结束后展示耗时并在 1s 后可靠自动收起，且静止态回看不抢滚动条', () => {

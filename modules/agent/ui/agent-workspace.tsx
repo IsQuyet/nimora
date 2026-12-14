@@ -1280,6 +1280,10 @@ function AgentWorkspaceInner({
                 const isLastStreamingAssistant =
                   isBusy && message.role === 'assistant' && messageIndex === messages.length - 1
                 const wasStopped = message.role === 'assistant' && stoppedMessageIds.has(message.id)
+                const hasVisiblePart = message.parts.some(part => part.type !== 'step-start')
+                if (message.role === 'assistant' && !hasVisiblePart && !wasStopped) {
+                  return null
+                }
                 const assistantPlainText =
                   message.role === 'assistant'
                     ? message.parts
@@ -1374,7 +1378,7 @@ function AgentWorkspaceInner({
               })
             )}
             {showPendingThinking && (
-              <div role="status" className="flex items-center gap-2 py-1 text-xs text-muted-foreground">
+              <div role="status" className="flex items-center gap-1.5 py-0.5 text-xs text-muted-foreground">
                 <SparklesIcon className="size-3.5 shrink-0" aria-hidden="true" />
                 <Shimmer as="span" className="text-xs font-medium">
                   {t.agent.generatingResponse}
