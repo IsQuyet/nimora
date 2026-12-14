@@ -93,7 +93,7 @@ describe('AgentWorkspace 组件', () => {
     }
   })
 
-  it('能统一渲染工具调用卡片、详情展开以及含站内图片的 Markdown 回复', () => {
+  it('能以人类可读单行摘要渲染只读工具（不暴露原始 JSON），并渲染含站内图片的 Markdown 回复', () => {
     const messages: AdminAgentUIMessage[] = [
       {
         id: 'u1',
@@ -141,14 +141,12 @@ describe('AgentWorkspace 组件', () => {
 
     const { container } = render(<AgentWorkspace configured databaseConfigured model="gpt-4.1-mini" />)
 
-    const toolTrigger = screen.getByRole('button', { name: 'List all posts & drafts' })
-    expect(toolTrigger).toBeDefined()
+    expect(screen.getByText('List all posts & drafts')).toBeDefined()
+    expect(screen.getByText('· 1 post')).toBeDefined()
+    expect(screen.queryByRole('button', { name: /List all posts & drafts/ })).toBeNull()
     expect(screen.getByText(/目前有 1 篇未发布草稿/)).toBeDefined()
     expect(container.querySelector('img')?.getAttribute('src')).toBe('/media/b9f4e210-3c78-4a1e-8e52-1a4f7c9d2201')
     expect(screen.queryByText(/3f4229bc-e848-47fc-88b0-358c90b111b5/)).toBeNull()
-
-    fireEvent.click(toolTrigger)
-    expect(screen.getByText(/3f4229bc-e848-47fc-88b0-358c90b111b5/)).toBeDefined()
 
     // 完成后的助手文本消息提供一键复制按钮（无负边距裁切）
     const writeText = vi.fn().mockResolvedValue(undefined)
@@ -200,9 +198,96 @@ describe('AgentWorkspace 组件', () => {
     )
 
     expect(screen.getByText('思考过程')).toBeDefined()
-    expect(screen.getByRole('button', { name: '盘点文章与草稿' })).toBeDefined()
+    expect(screen.getByText('盘点文章与草稿')).toBeDefined()
+    expect(screen.getByText('· 共 0 篇')).toBeDefined()
+    expect(screen.queryByRole('button', { name: '盘点文章与草稿' })).toBeNull()
     expect(screen.getByText('正在思考…')).toBeDefined()
     expect(screen.getByRole('button', { name: '复制回答' })).toBeDefined()
+  })
+
+  it('流式思考自动展开，思考结束后展示耗时并延迟自动收起，且静止态回看不抢滚动条', () => {
+    vi.useFakeTimers()
+    try {
+      const streamingMessages: AdminAgentUIMessage[] = [
+        { id: 'u-think', role: 'user', parts: [{ type: 'text', text: '分析架构' }] },
+        {
+          id: 'a-think',
+          role: 'assistant',
+          parts: [{ type: 'reasoning', text: '正在梳理模块依赖边界…', state: 'streaming' }],
+        },
+      ]
+
+      mockUseChat.mockImplementation(() => ({
+        messages: streamingMessages,
+        status: 'streaming',
+        error: undefined,
+        sendMessage,
+        addToolApprovalResponse,
+        stop,
+        setMessages,
+      }))
+
+      const { rerender } = render(
+        <I18nProvider locale="zh" preference="zh">
+          <AgentWorkspace configured databaseConfigured variant="drawer" model="gpt-4.1-mini" />
+        </I18nProvider>,
+      )
+
+      expect(screen.getByText('思考中…')).toBeDefined()
+      expect(screen.getByText('正在梳理模块依赖边界…')).toBeDefined()
+
+      act(() => {
+        vi.advanceTimersByTime(1500)
+      })
+
+      const doneMessages: AdminAgentUIMessage[] = [
+        { id: 'u-think', role: 'user', parts: [{ type: 'text', text: '分析架构' }] },
+        {
+          id: 'a-think',
+          role: 'assistant',
+          parts: [
+            { type: 'reasoning', text: '正在梳理模块依赖边界…', state: 'done' },
+            { type: 'text', text: '分析完成。' },
+          ],
+        },
+      ]
+
+      mockUseChat.mockImplementation(() => ({
+        messages: doneMessages,
+        status: 'ready',
+        error: undefined,
+        sendMessage,
+        addToolApprovalResponse,
+        stop,
+        setMessages,
+      }))
+
+      rerender(
+        <I18nProvider locale="zh" preference="zh">
+          <AgentWorkspace configured databaseConfigured variant="drawer" model="gpt-4.1-mini" />
+        </I18nProvider>,
+      )
+
+      act(() => {
+        vi.advanceTimersByTime(100)
+      })
+      expect(screen.getByText(/已思考 \d+ 秒/)).toBeDefined()
+      expect(screen.getByText('正在梳理模块依赖边界…')).toBeDefined()
+
+      act(() => {
+        vi.advanceTimersByTime(800)
+      })
+      expect(screen.queryByText('正在梳理模块依赖边界…')).toBeNull()
+
+      // 对话静止时手动展开思考过程，保持视口位置不被强行改写
+      const log = screen.getByRole('log', { name: 'Agent conversation' })
+      log.scrollTop = 120
+      fireEvent.click(screen.getByRole('button', { name: /已思考 \d+ 秒/ }))
+      expect(screen.getByText('正在梳理模块依赖边界…')).toBeDefined()
+      expect(log.scrollTop).toBe(120)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('点击 Stop 或触发 isAbort 时在对话中明确提示已中止', () => {
@@ -440,12 +525,53 @@ describe('AgentWorkspace 组件', () => {
     expect(screen.getByText('Old paragraph.')).toBeDefined()
     expect(screen.getByText('Updated paragraph.')).toBeDefined()
     expect(screen.getByText('+1 / -1 lines')).toBeDefined()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Show full body' }))
-    expect(screen.queryByLabelText('Draft diff preview')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Show full body' })).toBeNull()
 
     fireEvent.keyDown(screen.getByRole('button', { name: 'Conversation history' }), { key: 'Enter' })
     expect(screen.getByText('Previous topic')).toBeDefined()
+  })
+
+  it('新建超长草稿审批时仅展示截取后的前部预览与字数提示，不在小窗倾倒全文', () => {
+    const longBody = Array.from({ length: 15 }, (_, idx) => `Paragraph line ${idx + 1} `.repeat(4)).join('\n')
+    const longDraftMsg: AdminAgentUIMessage = {
+      id: 'a-long-draft',
+      role: 'assistant',
+      parts: [
+        {
+          type: 'tool-save_post_draft',
+          toolCallId: 'call-long-save',
+          state: 'approval-requested',
+          approval: {
+            id: 'apr-long',
+            isAutomatic: false,
+            requestReason: '准备创建新草稿',
+          },
+          input: {
+            postId: null,
+            expectedRevisionId: null,
+            title: 'Long Draft',
+            description: 'Long summary',
+            body: longBody,
+          },
+        },
+      ],
+    }
+
+    mockUseChat.mockImplementation(() => ({
+      messages: [longDraftMsg],
+      status: 'ready',
+      error: undefined,
+      sendMessage,
+      addToolApprovalResponse,
+      stop,
+      setMessages,
+    }))
+
+    render(<AgentWorkspace configured databaseConfigured model="gpt-4.1-mini" />)
+
+    expect(screen.getByText('Create new draft')).toBeDefined()
+    expect(screen.getByText(/chars total — open in editor after approval/)).toBeDefined()
+    expect(screen.queryByText(/Paragraph line 15/)).toBeNull()
   })
 
   it('模型选择器展示已启用模型并支持检索与切换（不提供用户侧刷新按钮）', () => {

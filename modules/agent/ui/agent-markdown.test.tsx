@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { I18nProvider } from '@/lib/i18n'
 import { AgentMarkdown, isSafeInternalSiteHref, isSafeLocalMediaUrl } from './agent-markdown'
 
 describe('AgentMarkdown 安全渲染', () => {
@@ -24,6 +25,16 @@ describe('AgentMarkdown 安全渲染', () => {
     expect(images[0].getAttribute('alt')).toBe('quiet-geometry')
     expect(screen.getByText('External image blocked: leak')).toBeDefined()
     expect(container.querySelector('script')).toBeNull()
+  })
+
+  it('中文环境下外链图片拦截提示使用双语词典文案', () => {
+    render(
+      <I18nProvider locale="zh" preference="zh">
+        <AgentMarkdown source="![恶意探测像素](https://evil.example/track)" />
+      </I18nProvider>,
+    )
+
+    expect(screen.getByText('已拦截外链图片：恶意探测像素')).toBeDefined()
   })
 
   it('校验站内媒体路径，拒绝双斜杠和路径穿越', () => {

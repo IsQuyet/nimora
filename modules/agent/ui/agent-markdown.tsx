@@ -4,6 +4,7 @@ import { memo, type ComponentPropsWithoutRef } from 'react'
 import type { Route } from 'next'
 import Link from 'next/link'
 import Markdown, { defaultUrlTransform, MarkdownHooks, type Components } from 'react-markdown'
+import { useI18n } from '@/lib/i18n'
 import { MEDIA_PATH_PREFIX } from '@/lib/routes'
 import { markdownRenderOptions } from '@/modules/markdown/render-options'
 import { markdownRehypeOptions, markdownRemarkPlugins } from '@/modules/markdown/syntax'
@@ -20,6 +21,7 @@ export function isSafeLocalMediaUrl(src?: string): src is string {
 }
 
 function AgentMarkdownImage({ src, alt }: ComponentPropsWithoutRef<'img'>) {
+  const { t } = useI18n()
   const source = typeof src === 'string' ? src : undefined
   if (isSafeLocalMediaUrl(source)) {
     return (
@@ -39,7 +41,7 @@ function AgentMarkdownImage({ src, alt }: ComponentPropsWithoutRef<'img'>) {
 
   return (
     <span className="inline-block rounded border bg-muted/50 px-2 py-0.5 text-xs text-muted-foreground">
-      External image blocked{alt ? `: ${alt}` : ''}
+      {t.agent.externalImageBlocked(alt)}
     </span>
   )
 }

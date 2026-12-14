@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
-import type { StickToBottomContext } from 'use-stick-to-bottom'
 import { useChat } from '@ai-sdk/react'
 import {
   DefaultChatTransport,
@@ -33,12 +32,6 @@ import {
   XCircleIcon,
   XIcon,
 } from 'lucide-react'
-import {
-  Conversation,
-  ConversationContent,
-  ConversationEmptyState,
-  ConversationScrollButton,
-} from '@/components/ai-elements/conversation'
 import {
   PromptInput,
   PromptInputBody,
@@ -97,6 +90,10 @@ import {
   type SavePostDraftToolOutput,
   type SharedAgentUIMessage,
 } from '../model'
+import {
+  AgentConversationScroll,
+  type AgentConversationScrollHandle,
+} from './agent-conversation-scroll'
 import { AgentMarkdown, isSafeLocalMediaUrl } from './agent-markdown'
 import { AgentModelPicker } from './agent-model-picker'
 import { DraftApprovalPreview, type DraftBaseline } from './draft-diff'
@@ -143,14 +140,97 @@ export type AgentWorkspaceProps = {
   onClearPendingSelection?: () => void
 }
 
-function summarizeOutput(value: unknown): string {
-  if (value === undefined || value === null) return ''
-  try {
-    const formatted = JSON.stringify(value, null, 2)
-    return formatted.length > 1200 ? `${formatted.slice(0, 1200)}\n…` : formatted
-  } catch {
-    return String(value)
+function formatReadToolSummary(
+  part: ToolPart,
+  t: ReturnType<typeof useI18n>['t'],
+): string | null {
+  if (part.state !== 'output-available') return null
+  switch (part.type) {
+    case 'tool-list_all_posts':
+    case 'tool-list_published_posts':
+      return t.agent.toolSummaryPosts(part.output.posts.length)
+    case 'tool-search_site': {
+      const query = typeof part.input?.q === 'string' ? part.input.q.trim() : ''
+      return t.agent.toolSummarySearchHits(part.output.hits.length, query || undefined)
+    }
+    case 'tool-read_post_draft':
+    case 'tool-read_published_post':
+      return part.output.found
+        ? t.agent.toolSummaryPostTitle(part.output.title)
+        : t.agent.toolSummaryNotFound
+    case 'tool-list_published_gallery':
+      return t.agent.toolSummaryGallery(part.output.items.length)
+    case 'tool-list_media_assets':
+      return t.agent.toolSummaryMedia(part.output.assets.length)
+    default:
+      return null
   }
+}
+
+const REASONING_AUTO_CLOSE_MS = 800
+
+function ReasoningTrace({ text, streaming }: { text: string; streaming: boolean }) {
+  const { t } = useI18n()
+  const [manualOpen, setManualOpen] = useState<boolean | null>(null)
+  const [autoOpen, setAutoOpen] = useState(streaming)
+  const [durationSeconds, setDurationSeconds] = useState<number | null>(null)
+  const startedAtRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    if (streaming) {
+      if (startedAtRef.current === null) {
+        startedAtRef.current = Date.now()
+      }
+      return
+    }
+    if (startedAtRef.current === null) return
+
+    const elapsed = Math.max(1, Math.round((Date.now() - startedAtRef.current) / 1000))
+    startedAtRef.current = null
+    const durationTimer = window.setTimeout(() => {
+      setDurationSeconds(elapsed)
+    }, 0)
+    const collapseTimer = window.setTimeout(() => {
+      setAutoOpen(false)
+    }, REASONING_AUTO_CLOSE_MS)
+
+    return () => {
+      window.clearTimeout(durationTimer)
+      window.clearTimeout(collapseTimer)
+    }
+  }, [streaming])
+
+  const open = manualOpen ?? (streaming || autoOpen)
+
+  return (
+    <Collapsible
+      open={open}
+      onOpenChange={nextOpen => setManualOpen(nextOpen)}
+      className="not-prose"
+    >
+      <CollapsibleTrigger className="flex w-fit cursor-pointer items-center gap-1.5 rounded-md py-0.5 text-xs text-muted-foreground transition-colors hover:text-foreground">
+        <BrainIcon className="size-3.5 shrink-0" aria-hidden="true" />
+        {streaming ? (
+          <Shimmer as="span" className="text-xs font-medium">
+            {t.agent.thinking}
+          </Shimmer>
+        ) : (
+          <span>
+            {durationSeconds !== null
+              ? t.agent.thoughtForSeconds(durationSeconds)
+              : t.agent.thoughtProcess}
+          </span>
+        )}
+        <ChevronDownIcon
+          className="size-3.5 shrink-0 transition-transform [[data-state=open]_&]:rotate-180"
+          aria-hidden="true"
+        />
+      </CollapsibleTrigger>
+      <CollapsibleContent className="mt-1.5 whitespace-pre-wrap border-l-2 border-border/70 pl-3 text-xs leading-relaxed text-muted-foreground">
+        {text}
+      </CollapsibleContent>
+    </Collapsible>
+  )
 }
 
 function isRenderableImageFilePart(part: FileUIPart): boolean {
@@ -230,18 +310,15 @@ function ToolCallCard({
   baselines,
   contextPost,
   onApprovalResponse,
-  onExpand,
   disabled,
 }: {
   part: ToolPart
   baselines: ReadonlyMap<string, DraftBaseline>
   contextPost?: AgentWorkspaceProps['contextPost']
   onApprovalResponse: (args: { id: string; approved: boolean; reason?: string }) => void
-  onExpand?: () => void
   disabled: boolean
 }) {
   const { t } = useI18n()
-  const [expanded, setExpanded] = useState(false)
   const toolName = getToolName(part) as AgentAnyToolName
   const label = t.agent.toolLabels[toolName] ?? toolName
   const isApprovalRequested = part.state === 'approval-requested'
@@ -302,12 +379,12 @@ function ToolCallCard({
     (isDraftWriteTool && part.state === 'output-available') ||
     part.state === 'output-error' ||
     part.state === 'output-denied'
-  const hasDetails = part.input !== undefined || part.state === 'output-available'
   const isRunning = part.state !== 'output-available'
 
   if (!isProminentCard) {
-    const rowContent = (
-      <>
+    const summary = formatReadToolSummary(part, t)
+    return (
+      <div className="not-prose flex w-fit max-w-full items-center gap-1.5 py-0.5 text-xs text-muted-foreground">
         {isRunning ? (
           <Loader2Icon className="size-3.5 shrink-0 animate-spin" aria-hidden="true" />
         ) : (
@@ -320,54 +397,10 @@ function ToolCallCard({
         ) : (
           <span className="truncate">{label}</span>
         )}
-        {hasDetails && (
-          <ChevronDownIcon
-            className="size-3.5 shrink-0 transition-transform [[data-state=open]_&]:rotate-180"
-            aria-hidden="true"
-          />
+        {summary && (
+          <span className="truncate text-muted-foreground/80">· {summary}</span>
         )}
-      </>
-    )
-
-    if (!hasDetails) {
-      return (
-        <div className="not-prose flex w-fit max-w-full items-center gap-1.5 py-0.5 text-xs text-muted-foreground">
-          {rowContent}
-        </div>
-      )
-    }
-
-    return (
-      <Collapsible
-        open={expanded}
-        onOpenChange={nextOpen => {
-          if (nextOpen) onExpand?.()
-          setExpanded(nextOpen)
-        }}
-        className="not-prose"
-      >
-        <CollapsibleTrigger className="flex w-fit max-w-full cursor-pointer items-center gap-1.5 rounded-md py-0.5 text-xs text-muted-foreground transition-colors outline-offset-2 outline-ring hover:text-foreground focus-visible:outline-2">
-          {rowContent}
-        </CollapsibleTrigger>
-        <CollapsibleContent className="mt-1.5 space-y-2 border-l-2 border-border/70 pl-3">
-          {part.input !== undefined && (
-            <div>
-              <p className="mb-1 text-xs font-medium text-muted-foreground">{t.agent.toolInput}</p>
-              <pre className="overflow-x-auto rounded bg-muted/40 p-2 font-mono text-xs text-foreground">
-                {summarizeOutput(part.input)}
-              </pre>
-            </div>
-          )}
-          {part.state === 'output-available' && (
-            <div>
-              <p className="mb-1 text-xs font-medium text-muted-foreground">{t.agent.toolOutput}</p>
-              <pre className="overflow-x-auto rounded bg-muted/40 p-2 font-mono text-xs text-foreground">
-                {summarizeOutput(part.output)}
-              </pre>
-            </div>
-          )}
-        </CollapsibleContent>
-      </Collapsible>
+      </div>
     )
   }
 
@@ -394,20 +427,6 @@ function ToolCallCard({
             {statusText}
           </Badge>
         </div>
-        {hasDetails && (
-          <Button
-            type="button"
-            variant="quiet"
-            size="sm"
-            onClick={() => {
-              if (!expanded) onExpand?.()
-              setExpanded(prev => !prev)
-            }}
-            className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
-          >
-            {expanded ? t.agent.hideDetails : t.agent.details}
-          </Button>
-        )}
       </div>
 
       {isApprovalRequested && isSaveTool && saveInput && (
@@ -555,27 +574,6 @@ function ToolCallCard({
       {part.state === 'output-error' && (
         <p className="mt-1.5 text-xs text-destructive">{part.errorText}</p>
       )}
-
-      {expanded && (
-        <div className="mt-2 space-y-2 border-t pt-2">
-          {part.input !== undefined && (
-            <div>
-              <p className="mb-1 text-xs font-medium text-muted-foreground">{t.agent.toolInput}</p>
-              <pre className="overflow-x-auto rounded bg-background/80 p-2 font-mono text-xs text-foreground">
-                {summarizeOutput(part.input)}
-              </pre>
-            </div>
-          )}
-          {part.state === 'output-available' && (
-            <div>
-              <p className="mb-1 text-xs font-medium text-muted-foreground">{t.agent.toolOutput}</p>
-              <pre className="overflow-x-auto rounded bg-background/80 p-2 font-mono text-xs text-foreground">
-                {summarizeOutput(part.output)}
-              </pre>
-            </div>
-          )}
-        </div>
-      )}
     </div>
   )
 }
@@ -689,7 +687,7 @@ function AgentWorkspaceInner({
   const conversationApi = isPublic ? routes.agentConversationApi : routes.admin.agentConversationApi
 
   const promptController = usePromptInputController()
-  const conversationRef = useRef<StickToBottomContext | null>(null)
+  const conversationRef = useRef<AgentConversationScrollHandle | null>(null)
   const [conversations, setConversations] = useState<AgentConversationSummary[]>(initialConversations)
   // 将当前会话 id 与其初始消息绑定为单一状态，切换会话时由 useChat 按新 id 初始化对应历史消息
   const [activeSession, setActiveSession] = useState<{
@@ -931,7 +929,7 @@ function AgentWorkspaceInner({
     if (quotedSelection) {
       onClearPendingSelection?.()
     }
-    void conversationRef.current?.scrollToBottom()
+    conversationRef.current?.scrollToBottom('smooth')
     await sendMessage({
       text: finalText,
       files: files.length > 0 ? files : undefined,
@@ -1198,17 +1196,19 @@ function AgentWorkspaceInner({
           </p>
         )}
 
-        <Conversation
-          contextRef={conversationRef}
-          aria-label="Agent conversation"
+        <AgentConversationScroll
+          isStreaming={isBusy}
+          resetKey={activeConversationId}
+          handleRef={conversationRef}
+          ariaLabel="Agent conversation"
           className={cn(
             'min-w-0',
             isDrawer ? 'min-h-0 flex-1' : 'h-[60vh] min-h-80 rounded-2xl border bg-background/60',
           )}
+          contentClassName={cn(isDrawer ? 'gap-5 px-4 py-5' : 'gap-6 p-5')}
         >
-          <ConversationContent className={cn(isDrawer ? 'gap-5 px-4 py-5' : 'gap-6 p-5')}>
             {messages.length === 0 ? (
-              <ConversationEmptyState className="gap-5 px-2 py-6">
+              <div className="flex size-full flex-1 flex-col items-center justify-center gap-5 px-2 py-6 text-center">
                 <div className="flex flex-col items-center gap-2 text-center">
                   <div className="inline-flex size-10 items-center justify-center rounded-2xl border bg-muted/40">
                     <BotIcon className="size-5 text-foreground" aria-hidden="true" />
@@ -1248,7 +1248,7 @@ function AgentWorkspaceInner({
                     </button>
                   ))}
                 </div>
-              </ConversationEmptyState>
+              </div>
             ) : (
               messages.map((message, messageIndex) => {
                 const isLastStreamingAssistant =
@@ -1283,29 +1283,11 @@ function AgentWorkspaceInner({
                         if (part.type === 'reasoning') {
                           const reasoningStreaming = isLastStreamingAssistant && part.state === 'streaming'
                           return (
-                            <Collapsible
+                            <ReasoningTrace
                               key={`${message.id}-reasoning-${index}`}
-                              defaultOpen={reasoningStreaming}
-                              onOpenChange={open => {
-                                if (open) conversationRef.current?.stopScroll()
-                              }}
-                              className="not-prose"
-                            >
-                              <CollapsibleTrigger className="flex w-fit cursor-pointer items-center gap-1.5 rounded-md py-0.5 text-xs text-muted-foreground transition-colors hover:text-foreground">
-                                <BrainIcon className="size-3.5 shrink-0" aria-hidden="true" />
-                                {reasoningStreaming ? (
-                                  <Shimmer as="span" className="text-xs font-medium">
-                                    {t.agent.thinking}
-                                  </Shimmer>
-                                ) : (
-                                  <span>{t.agent.thoughtProcess}</span>
-                                )}
-                                <ChevronDownIcon className="size-3.5 shrink-0 transition-transform [[data-state=open]_&]:rotate-180" aria-hidden="true" />
-                              </CollapsibleTrigger>
-                              <CollapsibleContent className="mt-1.5 whitespace-pre-wrap border-l-2 border-border/70 pl-3 text-xs leading-relaxed text-muted-foreground">
-                                {part.text}
-                              </CollapsibleContent>
-                            </Collapsible>
+                              text={part.text}
+                              streaming={reasoningStreaming}
+                            />
                           )
                         }
                         if (part.type === 'text') {
@@ -1335,7 +1317,6 @@ function AgentWorkspaceInner({
                               baselines={baselines}
                               contextPost={contextPost}
                               onApprovalResponse={handleApprovalResponse}
-                              onExpand={() => conversationRef.current?.stopScroll()}
                               disabled={isBusy}
                             />
                           )
@@ -1379,9 +1360,7 @@ function AgentWorkspaceInner({
                 {t.agent.stoppedByUser}
               </p>
             )}
-          </ConversationContent>
-          <ConversationScrollButton />
-        </Conversation>
+        </AgentConversationScroll>
 
         <div
           className={cn(

@@ -274,14 +274,14 @@ export const enMessages = {
     diffPostId: 'Post ID:',
     diffExpectedRevision: 'Expected revision:',
     diffLineStats: (added: number, removed: number) => `+${added} / -${removed} lines`,
-    diffShowFullBody: 'Show full body',
-    diffShowDiff: 'Show diff',
     diffWas: (value: string) => `(was: ${value})`,
     diffUntitled: 'Untitled',
     diffEmptySummary: '(empty summary)',
     diffEmpty: 'empty',
     diffPreviewLabel: 'Draft diff preview',
-    diffTruncated: 'Diff preview truncated for large article. Switch to “Show full body” to inspect all text.',
+    diffTruncated: 'Showing the first changes for a large article; open in editor after approval to inspect the full text.',
+    diffNewDraftPreviewSummary: (chars: number) =>
+      `${chars.toLocaleString()} chars total — open in editor after approval to review the full body.`,
     diffBodyUnchanged: 'Body text is unchanged.',
     modeAuthor: 'Draft-safe Author Mode',
     modePublic: 'Read-Only Site Mode',
@@ -341,8 +341,13 @@ export const enMessages = {
     toolStatusFailed: 'Failed',
     toolStatusDeclined: 'Declined',
     toolStatusRunning: 'Running…',
-    toolInput: 'Input',
-    toolOutput: 'Output',
+    toolSummaryPosts: (count: number) => `${count} ${count === 1 ? 'post' : 'posts'}`,
+    toolSummarySearchHits: (count: number, query?: string) =>
+      query ? `“${query}” · ${count} ${count === 1 ? 'hit' : 'hits'}` : `${count} ${count === 1 ? 'hit' : 'hits'}`,
+    toolSummaryGallery: (count: number) => `${count} ${count === 1 ? 'item' : 'items'}`,
+    toolSummaryMedia: (count: number) => `${count} ${count === 1 ? 'asset' : 'assets'}`,
+    toolSummaryPostTitle: (title: string) => `“${title}”`,
+    toolSummaryNotFound: 'Not found',
     toolLabels: {
       search_site: 'Search published site',
       list_all_posts: 'List all posts & drafts',
@@ -374,8 +379,6 @@ export const enMessages = {
     conversationHistory: 'Conversation history',
     dbNotConfiguredPrefix: 'Database (',
     dbNotConfiguredSuffix: ') is not configured.',
-    details: 'Details',
-    hideDetails: 'Hide details',
     contextLabel: 'Context:',
     protocolLabel: 'Protocol:',
     attachedImageAlt: 'Attached image',
@@ -388,7 +391,11 @@ export const enMessages = {
     inlineQuickFactCheck: 'Critique',
     thinking: 'Thinking…',
     thoughtProcess: 'Thought process',
+    thoughtForSeconds: (seconds: number) => `Thought for ${seconds}s`,
     generatingResponse: 'Thinking…',
+    scrollToBottom: 'Scroll to bottom',
+    externalImageBlocked: (alt?: string) =>
+      alt ? `External image blocked: ${alt}` : 'External image blocked',
     copyResponse: 'Copy response',
     copiedResponse: 'Copied',
     unconfiguredAdminToast: 'No AI model is configured yet.',
@@ -1490,14 +1497,13 @@ export type Messages = {
     diffPostId: string
     diffExpectedRevision: string
     diffLineStats: (added: number, removed: number) => string
-    diffShowFullBody: string
-    diffShowDiff: string
     diffWas: (value: string) => string
     diffUntitled: string
     diffEmptySummary: string
     diffEmpty: string
     diffPreviewLabel: string
     diffTruncated: string
+    diffNewDraftPreviewSummary: (chars: number) => string
     diffBodyUnchanged: string
     modeAuthor: string
     modePublic: string
@@ -1538,8 +1544,12 @@ export type Messages = {
     toolStatusFailed: string
     toolStatusDeclined: string
     toolStatusRunning: string
-    toolInput: string
-    toolOutput: string
+    toolSummaryPosts: (count: number) => string
+    toolSummarySearchHits: (count: number, query?: string) => string
+    toolSummaryGallery: (count: number) => string
+    toolSummaryMedia: (count: number) => string
+    toolSummaryPostTitle: (title: string) => string
+    toolSummaryNotFound: string
     toolLabels: {
       search_site: string
       list_all_posts: string
@@ -1571,8 +1581,6 @@ export type Messages = {
     conversationHistory: string
     dbNotConfiguredPrefix: string
     dbNotConfiguredSuffix: string
-    details: string
-    hideDetails: string
     contextLabel: string
     protocolLabel: string
     attachedImageAlt: string
@@ -1585,7 +1593,10 @@ export type Messages = {
     inlineQuickFactCheck: string
     thinking: string
     thoughtProcess: string
+    thoughtForSeconds: (seconds: number) => string
     generatingResponse: string
+    scrollToBottom: string
+    externalImageBlocked: (alt?: string) => string
     copyResponse: string
     copiedResponse: string
     unconfiguredAdminToast: string

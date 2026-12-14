@@ -1,9 +1,24 @@
 'use client'
 
-import { useState } from 'react'
-import { Button } from '@/components/ui/button'
 import { useI18n } from '@/lib/i18n'
 import { computeSemanticBlockDiff } from '@/modules/markdown/semantic-diff'
+
+const NEW_DRAFT_PREVIEW_MAX_LINES = 8
+const NEW_DRAFT_PREVIEW_MAX_CHARS = 500
+
+function buildNewDraftExcerpt(body: string): { text: string; truncated: boolean } {
+  const trimmed = body.trim()
+  if (!trimmed) return { text: '', truncated: false }
+  const lines = trimmed.split(/\r?\n/)
+  const slicedByLines = lines.slice(0, NEW_DRAFT_PREVIEW_MAX_LINES).join('\n')
+  if (lines.length > NEW_DRAFT_PREVIEW_MAX_LINES || slicedByLines.length > NEW_DRAFT_PREVIEW_MAX_CHARS) {
+    return {
+      text: `${slicedByLines.slice(0, NEW_DRAFT_PREVIEW_MAX_CHARS).trimEnd()}…`,
+      truncated: true,
+    }
+  }
+  return { text: trimmed, truncated: false }
+}
 
 export type DraftBaseline = {
   title: string
@@ -31,8 +46,7 @@ export function DraftApprovalPreview({
 }: DraftApprovalPreviewProps) {
   const { t } = useI18n()
   const blockDiff = baseline ? computeSemanticBlockDiff(baseline.body, body, 1) : null
-  const [explicitViewMode, setExplicitViewMode] = useState<'diff' | 'full' | null>(null)
-  const viewMode = explicitViewMode ?? (blockDiff ? 'diff' : 'full')
+  const newDraftExcerpt = blockDiff ? null : buildNewDraftExcerpt(body)
   const titleChanged = Boolean(baseline && baseline.title !== title)
   const descriptionChanged = Boolean(baseline && baseline.description !== description)
 
@@ -58,20 +72,9 @@ export function DraftApprovalPreview({
           )}
         </div>
         {blockDiff && (
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-xs text-muted-foreground">
-              {t.agent.diffLineStats(addedTotal, removedTotal)}
-            </span>
-            <Button
-              type="button"
-              variant="quiet"
-              size="text"
-              onClick={() => setExplicitViewMode(viewMode === 'diff' ? 'full' : 'diff')}
-              className="text-xs text-foreground"
-            >
-              {viewMode === 'diff' ? t.agent.diffShowFullBody : t.agent.diffShowDiff}
-            </Button>
-          </div>
+          <span className="font-mono text-xs text-muted-foreground">
+            {t.agent.diffLineStats(addedTotal, removedTotal)}
+          </span>
         )}
       </div>
 
@@ -94,7 +97,7 @@ export function DraftApprovalPreview({
         )}
       </div>
 
-      {blockDiff && viewMode === 'diff' ? (
+      {blockDiff ? (
         blockDiff.hasChanges ? (
           <div
             aria-label={t.agent.diffPreviewLabel}
@@ -167,11 +170,18 @@ export function DraftApprovalPreview({
             {t.agent.diffBodyUnchanged}
           </p>
         )
-      ) : (
-        <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded border bg-muted/30 p-2 font-mono text-xs text-foreground">
-          {body}
-        </pre>
-      )}
+      ) : newDraftExcerpt?.text ? (
+        <div className="space-y-1.5">
+          <pre className="max-h-44 overflow-auto whitespace-pre-wrap rounded border bg-muted/25 p-2 font-mono text-xs text-foreground">
+            {newDraftExcerpt.text}
+          </pre>
+          {newDraftExcerpt.truncated && (
+            <p className="text-xs text-muted-foreground">
+              {t.agent.diffNewDraftPreviewSummary(body.trim().length)}
+            </p>
+          )}
+        </div>
+      ) : null}
     </div>
   )
 }

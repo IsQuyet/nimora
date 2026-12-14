@@ -37,7 +37,7 @@
 
 | 组件 | 定制程度 | 本地兼容适配摘要 |
 | --- | --- | --- |
-| [`conversation.tsx`](./ai-elements/conversation.tsx)、[`message.tsx`](./ai-elements/message.tsx)、[`model-selector.tsx`](./ai-elements/model-selector.tsx)、[`reasoning.tsx`](./ai-elements/reasoning.tsx) | 上游原版 | 保持上游原版行为（自动滚底、消息分栏、可搜索模型弹窗、流式推理折叠） |
+| [`model-selector.tsx`](./ai-elements/model-selector.tsx) | 上游原版 | 保持上游原版行为（可搜索模型弹窗） |
 | [`prompt-input.tsx`](./ai-elements/prompt-input.tsx) | 轻量适配 | 保持上游原版行为；剥离前端临时 `id` 时改用浅拷贝 `delete` 消除未用变量警告 |
 | [`shimmer.tsx`](./ai-elements/shimmer.tsx) | 轻量适配 | 将动态 `motion.create` 收口为模块级静态映射以通过 React Compiler ESLint 校验 |
 | [`speech-input.tsx`](./ai-elements/speech-input.tsx) | 轻量适配 | Ref 同步移入 `useEffect`；脉冲边框与文字改为语义色 `border-destructive/30` / `text-background`，移除闲置态对 `variant` 的强制覆盖 |
