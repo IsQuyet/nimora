@@ -11,11 +11,13 @@ import {
   type FileUIPart,
 } from 'ai'
 import {
+  ArrowUpRightIcon,
   BotIcon,
   BrainIcon,
   CheckCircle2Icon,
   CheckIcon,
   ChevronDownIcon,
+  CopyIcon,
   FileTextIcon,
   HistoryIcon,
   Loader2Icon,
@@ -28,6 +30,7 @@ import {
   XCircleIcon,
   XIcon,
 } from 'lucide-react'
+import { NimoraBrandIcon } from '@/components/icons/brand-icons'
 import {
   Conversation,
   ConversationContent,
@@ -47,6 +50,7 @@ import {
   usePromptInputAttachments,
   usePromptInputController,
 } from '@/components/ai-elements/prompt-input'
+import { Shimmer } from '@/components/ai-elements/shimmer'
 import { SpeechInput } from '@/components/ai-elements/speech-input'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -178,6 +182,48 @@ function findReadDraftBaselines(messages: SharedAgentUIMessage[]): Map<string, D
   return baselines
 }
 
+function CopyAssistantButton({ text }: { text: string }) {
+  const { t } = useI18n()
+  const [copied, setCopied] = useState(false)
+  const timerRef = useRef<number | null>(null)
+
+  useEffect(
+    () => () => {
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current)
+    },
+    [],
+  )
+
+  async function handleCopy() {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(true)
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current)
+      timerRef.current = window.setTimeout(() => setCopied(false), 1800)
+    } catch {
+      // 忽略无剪贴板权限时的错误
+    }
+  }
+
+  return (
+    <Button
+      type="button"
+      variant="quiet"
+      size="text"
+      aria-label={copied ? t.agent.copiedResponse : t.agent.copyResponse}
+      onClick={() => void handleCopy()}
+      className="h-auto px-1.5 py-0.5 text-xs text-muted-foreground hover:text-foreground"
+    >
+      {copied ? (
+        <CheckIcon className="size-3.5 text-primary" aria-hidden="true" />
+      ) : (
+        <CopyIcon className="size-3.5" aria-hidden="true" />
+      )}
+      <span>{copied ? t.agent.copiedResponse : t.agent.copyResponse}</span>
+    </Button>
+  )
+}
+
 function ToolCallCard({
   part,
   baselines,
@@ -248,28 +294,45 @@ function ToolCallCard({
       ? applyDraftBodyPatches(writeBaseline.body, completePatchEdits)
       : null
 
+  const isProminentCard =
+    isApprovalRequested ||
+    (isDraftWriteTool && part.state === 'output-available') ||
+    part.state === 'output-error' ||
+    part.state === 'output-denied'
+
   return (
     <div
       className={cn(
-        'rounded-lg border px-3 py-2.5 text-sm',
-        isApprovalRequested ? 'border-foreground/30 bg-muted/60' : 'bg-muted/30',
+        isProminentCard
+          ? cn(
+              'rounded-xl border px-3.5 py-3 text-sm',
+              isApprovalRequested ? 'border-primary/35 bg-accent/25' : 'bg-card/80',
+            )
+          : 'rounded-lg border border-border/60 bg-muted/25 px-2.5 py-1.5 text-xs',
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 font-medium text-foreground">
+        <div className="flex min-w-0 items-center gap-2 font-medium text-foreground">
           {isApprovalRequested ? (
-            <ShieldAlertIcon className="size-3.5 text-foreground" />
+            <ShieldAlertIcon className="size-3.5 shrink-0 text-primary" />
           ) : part.state === 'output-available' ? (
-            <CheckCircle2Icon className="size-3.5 text-foreground" />
+            <CheckCircle2Icon className="size-3.5 shrink-0 text-muted-foreground" />
           ) : part.state === 'output-error' || part.state === 'output-denied' ? (
-            <XCircleIcon className="size-3.5 text-destructive" />
+            <XCircleIcon className="size-3.5 shrink-0 text-destructive" />
           ) : (
-            <Loader2Icon className="size-3.5 animate-spin text-muted-foreground" />
+            <Loader2Icon className="size-3.5 shrink-0 animate-spin text-muted-foreground" />
           )}
-          <span>{label}</span>
-          <Badge variant="outline" className="font-normal text-muted-foreground">
-            {statusText}
-          </Badge>
+          <span className="truncate">{label}</span>
+          {isProminentCard ? (
+            <Badge variant="outline" className="font-normal text-muted-foreground">
+              {statusText}
+            </Badge>
+          ) : (
+            <span className="inline-flex shrink-0 items-center gap-1.5 font-normal text-muted-foreground">
+              <span aria-hidden="true">·</span>
+              <span>{statusText}</span>
+            </span>
+          )}
         </div>
         {(part.input !== undefined || part.state === 'output-available') && (
           <Button
@@ -277,7 +340,7 @@ function ToolCallCard({
             variant="quiet"
             size="text"
             onClick={() => setExpanded(prev => !prev)}
-            className="text-xs"
+            className="text-xs text-muted-foreground hover:text-foreground"
           >
             {expanded ? t.agent.hideDetails : t.agent.details}
           </Button>
@@ -826,11 +889,25 @@ function AgentWorkspaceInner({
     : contextPost
       ? t.agent.adminContextSuggestions(contextPost.id)
       : t.agent.adminSuggestions
+  const emptySubtitle = isPublic
+    ? contextPost
+      ? t.agent.publicDescContext(contextPost.id.slice(0, 8))
+      : t.agent.publicDescSite
+    : contextPost
+      ? t.agent.adminDescContext('editing', contextPost.id.slice(0, 8))
+      : t.agent.adminDescSite
+  const lastMessage = messages[messages.length - 1]
+  const showPendingThinking =
+    status === 'submitted' ||
+    (isBusy &&
+      (!lastMessage ||
+        lastMessage.role === 'user' ||
+        lastMessage.parts.every(part => part.type === 'step-start')))
 
   return (
     <div
       className={cn(
-        isDrawer ? 'flex min-h-0 flex-1 flex-col gap-3' : 'grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]',
+        isDrawer ? 'flex min-h-0 flex-1 flex-col' : 'grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]',
       )}
     >
       {!isDrawer && (
@@ -895,9 +972,16 @@ function AgentWorkspaceInner({
         </aside>
       )}
 
-      <div className={cn(isDrawer ? 'flex min-h-0 flex-1 flex-col gap-3' : 'min-w-0 space-y-4')}>
-        <div className="flex items-center justify-between gap-2 rounded-xl border bg-muted/40 px-3 py-1.5 text-xs sm:text-sm">
-          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
+      <div className={cn(isDrawer ? 'flex min-h-0 flex-1 flex-col' : 'min-w-0 space-y-4')}>
+        <div
+          className={cn(
+            'flex shrink-0 items-center justify-between gap-2 text-xs',
+            isDrawer
+              ? 'border-b bg-muted/20 px-4 py-2'
+              : 'rounded-xl border bg-muted/40 px-3 py-1.5 sm:text-sm',
+          )}
+        >
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-muted-foreground">
             {!isDrawer && (
               <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
                 <BotIcon className="size-3.5" />
@@ -908,15 +992,17 @@ function AgentWorkspaceInner({
               <span>{t.agent.protocolLabel} <code className="text-foreground">{protocol}</code></span>
             )}
             {contextPost ? (
-              <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
-                {isDrawer && <BotIcon className="size-3.5 shrink-0 text-foreground" />}
-                <span>{t.agent.contextLabel}</span>
-                <code className="truncate text-foreground">{contextPost.title || contextPost.id.slice(0, 8)}</code>
+              <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full bg-muted/70 px-2.5 py-0.5 text-xs">
+                <FileTextIcon className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <span className="shrink-0">{t.agent.contextLabel}</span>
+                <span className="truncate font-medium text-foreground">
+                  {contextPost.title || contextPost.id.slice(0, 8)}
+                </span>
               </span>
             ) : (
               isDrawer && (
-                <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
-                  <BotIcon className="size-3.5" />
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                  <SparklesIcon className="size-3.5 shrink-0" aria-hidden="true" />
                   {isPublic ? t.agent.siteAssistant : t.agent.siteContext}
                 </span>
               )
@@ -932,7 +1018,7 @@ function AgentWorkspaceInner({
             )}
           </div>
           {isDrawer && (
-            <div className="flex items-center gap-1">
+            <div className="flex shrink-0 items-center gap-1">
               {!anonymous && (
                 <DropdownMenu
                   onOpenChange={open => {
@@ -946,14 +1032,15 @@ function AgentWorkspaceInner({
                       type="button"
                       variant="ghost"
                       size="sm"
+                      className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
                       disabled={isBusy || loadingConversation}
                       aria-label={t.agent.conversationHistory}
                     >
-                      <HistoryIcon aria-hidden="true" />
-                      {t.agent.history}
+                      <HistoryIcon className="size-3.5" aria-hidden="true" />
+                      <span>{t.agent.history}</span>
                     </Button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent className="w-72">
+                  <DropdownMenuContent align="end" className="w-72">
                     <DropdownMenuLabel>{t.agent.recentConversations}</DropdownMenuLabel>
                     <DropdownMenuSeparator />
                     {conversations.length > 0 ? (
@@ -1002,11 +1089,12 @@ function AgentWorkspaceInner({
                   type="button"
                   variant="ghost"
                   size="sm"
+                  className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
                   disabled={isBusy}
                   onClick={startNewConversation}
                 >
-                  <MessageSquarePlusIcon aria-hidden="true" />
-                  {t.agent.newChat}
+                  <MessageSquarePlusIcon className="size-3.5" aria-hidden="true" />
+                  <span>{t.agent.newChat}</span>
                 </Button>
               )}
             </div>
@@ -1014,7 +1102,13 @@ function AgentWorkspaceInner({
         </div>
 
         {!databaseConfigured && (
-          <p role="status" className="rounded-xl border bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
+          <p
+            role="status"
+            className={cn(
+              'rounded-xl border bg-muted/50 px-4 py-3 text-sm text-muted-foreground',
+              isDrawer && 'mx-4 mt-3',
+            )}
+          >
             {t.agent.dbNotConfiguredPrefix}
             <code className="text-foreground">DATABASE_URL</code>
             {t.agent.dbNotConfiguredSuffix}
@@ -1022,7 +1116,13 @@ function AgentWorkspaceInner({
         )}
 
         {!configured && (
-          <p role="status" className="rounded-xl border bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
+          <p
+            role="status"
+            className={cn(
+              'rounded-xl border bg-muted/50 px-4 py-3 text-sm text-muted-foreground',
+              isDrawer && 'mx-4 mt-3',
+            )}
+          >
             {isPublic ? (
               t.agent.unconfiguredPublic
             ) : (
@@ -1039,36 +1139,50 @@ function AgentWorkspaceInner({
         <Conversation
           aria-label="Agent conversation"
           className={cn(
-            'min-w-0 rounded-xl border bg-background/60',
-            isDrawer ? 'min-h-0 flex-1' : 'h-[60vh] min-h-80',
+            'min-w-0',
+            isDrawer ? 'min-h-0 flex-1' : 'h-[60vh] min-h-80 rounded-2xl border bg-background/60',
           )}
         >
-          <ConversationContent className={cn(isDrawer ? 'gap-4 p-3' : 'gap-6 p-4')}>
+          <ConversationContent className={cn(isDrawer ? 'gap-5 px-4 py-5' : 'gap-6 p-5')}>
             {messages.length === 0 ? (
-              <ConversationEmptyState className="gap-4 p-4 text-left items-stretch justify-start">
-                <p className="text-sm font-medium text-foreground">
-                  {isPublic
-                    ? contextPost
-                      ? t.agent.emptyPublicContext
-                      : t.agent.emptyPublicSite
-                    : contextPost
-                      ? t.agent.emptyAdminContext
-                      : t.agent.emptyAdminSite}
-                </p>
-                <div className="flex flex-wrap gap-2">
+              <ConversationEmptyState className="gap-5 px-2 py-6">
+                <div className="flex flex-col items-center gap-2 text-center">
+                  <div className="inline-flex size-10 items-center justify-center rounded-2xl border bg-muted/40">
+                    <NimoraBrandIcon className="size-5 text-foreground" />
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-sm font-medium text-foreground">
+                      {isPublic
+                        ? contextPost
+                          ? t.agent.emptyPublicContext
+                          : t.agent.emptyPublicSite
+                        : contextPost
+                          ? t.agent.emptyAdminContext
+                          : t.agent.emptyAdminSite}
+                    </p>
+                    <p className="mx-auto max-w-xs text-xs leading-relaxed text-muted-foreground">
+                      {emptySubtitle}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex w-full max-w-sm flex-col gap-2">
                   {suggestions.map(suggestion => (
-                    <Button
+                    <button
                       key={suggestion}
                       type="button"
-                      variant="outline"
-                      size="sm"
                       disabled={!ready || isBusy}
-                      className="h-auto max-w-full shrink justify-start rounded-2xl whitespace-normal break-words py-2 text-left leading-snug"
                       onClick={() => void submitPrompt(suggestion, [], { includeSelection: false })}
+                      className="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border bg-background/70 px-3.5 py-2.5 text-left text-sm text-foreground transition-colors outline-offset-2 outline-ring hover:border-primary/25 hover:bg-accent/50 focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      <SparklesIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                      <span>{suggestion}</span>
-                    </Button>
+                      <span className="flex min-w-0 items-center gap-2.5">
+                        <SparklesIcon className="size-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-primary" aria-hidden="true" />
+                        <span className="leading-snug">{suggestion}</span>
+                      </span>
+                      <ArrowUpRightIcon
+                        className="size-3.5 shrink-0 text-muted-foreground/60 transition-all group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-foreground"
+                        aria-hidden="true"
+                      />
+                    </button>
                   ))}
                 </div>
               </ConversationEmptyState>
@@ -1077,21 +1191,29 @@ function AgentWorkspaceInner({
                 const isLastStreamingAssistant =
                   isBusy && message.role === 'assistant' && messageIndex === messages.length - 1
                 const wasStopped = message.role === 'assistant' && stoppedMessageIds.has(message.id)
+                const assistantPlainText =
+                  message.role === 'assistant'
+                    ? message.parts
+                        .filter((part): part is Extract<typeof part, { type: 'text' }> => part.type === 'text')
+                        .map(part => part.text)
+                        .join('\n\n')
+                        .trim()
+                    : ''
 
                 return (
                   <div
                     key={message.id}
                     className={cn(
-                      'group flex w-full max-w-[95%] flex-col gap-2',
-                      message.role === 'user' ? 'is-user ml-auto justify-end' : 'is-assistant',
+                      'group flex w-full flex-col gap-2',
+                      message.role === 'user' ? 'is-user ml-auto max-w-[88%] justify-end' : 'is-assistant max-w-full',
                     )}
                   >
                     <div
                       className={cn(
-                        'flex w-fit min-w-0 max-w-full flex-col gap-2 overflow-hidden text-sm',
+                        'flex min-w-0 max-w-full flex-col gap-2.5 overflow-hidden text-sm',
                         message.role === 'user'
-                          ? 'ml-auto rounded-lg bg-secondary px-4 py-3 text-foreground'
-                          : 'text-foreground',
+                          ? 'ml-auto w-fit rounded-2xl rounded-br-md bg-secondary px-3.5 py-2.5 text-foreground'
+                          : 'w-full text-foreground',
                       )}
                     >
                       {message.parts.map((part, index) => {
@@ -1101,14 +1223,20 @@ function AgentWorkspaceInner({
                             <Collapsible
                               key={`${message.id}-reasoning-${index}`}
                               defaultOpen={reasoningStreaming}
-                              className="not-prose mb-2"
+                              className="not-prose"
                             >
-                              <CollapsibleTrigger className="flex w-full cursor-pointer items-center gap-2 text-xs text-muted-foreground transition-colors hover:text-foreground">
+                              <CollapsibleTrigger className="flex w-fit cursor-pointer items-center gap-1.5 rounded-md py-0.5 text-xs text-muted-foreground transition-colors hover:text-foreground">
                                 <BrainIcon className="size-3.5 shrink-0" aria-hidden="true" />
-                                <span>{reasoningStreaming ? 'Thinking…' : 'Thought process'}</span>
+                                {reasoningStreaming ? (
+                                  <Shimmer as="span" className="text-xs font-medium">
+                                    {t.agent.thinking}
+                                  </Shimmer>
+                                ) : (
+                                  <span>{t.agent.thoughtProcess}</span>
+                                )}
                                 <ChevronDownIcon className="size-3.5 shrink-0 transition-transform [[data-state=open]_&]:rotate-180" aria-hidden="true" />
                               </CollapsibleTrigger>
-                              <CollapsibleContent className="mt-2 whitespace-pre-wrap border-l-2 border-border pl-3 text-xs leading-relaxed text-muted-foreground">
+                              <CollapsibleContent className="mt-1.5 whitespace-pre-wrap border-l-2 border-border/70 pl-3 text-xs leading-relaxed text-muted-foreground">
                                 {part.text}
                               </CollapsibleContent>
                             </Collapsible>
@@ -1161,10 +1289,23 @@ function AgentWorkspaceInner({
                           {t.agent.stoppedByUser}
                         </p>
                       )}
+                      {message.role === 'assistant' && !isLastStreamingAssistant && assistantPlainText && (
+                        <div className="flex items-center gap-1 pt-0.5 opacity-75 transition-opacity group-hover:opacity-100">
+                          <CopyAssistantButton text={assistantPlainText} />
+                        </div>
+                      )}
                     </div>
                   </div>
                 )
               })
+            )}
+            {showPendingThinking && (
+              <div role="status" className="flex items-center gap-2 py-1 text-xs text-muted-foreground">
+                <SparklesIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                <Shimmer as="span" className="text-xs font-medium">
+                  {t.agent.generatingResponse}
+                </Shimmer>
+              </div>
             )}
             {abortedWithoutMessage && (
               <p role="status" className="text-xs italic text-muted-foreground">
@@ -1175,124 +1316,132 @@ function AgentWorkspaceInner({
           <ConversationScrollButton />
         </Conversation>
 
-        {conversationError && (
-          <Alert variant="destructive">
-            <AlertDescription>{conversationError}</AlertDescription>
-          </Alert>
-        )}
-
-        {error && (
-          <Alert variant="destructive">
-            <AlertDescription>{error.message || t.agent.requestFailed}</AlertDescription>
-          </Alert>
-        )}
-
-        {attachmentError && (
-          <p role="alert" className="text-xs text-destructive">
-            {attachmentError}
-          </p>
-        )}
-
-        {!isPublic && pendingSelection && (
-          <div className="space-y-2 rounded-xl border bg-muted/40 px-3 py-2.5 text-xs">
-            <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
-                <SparklesIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
-                {t.agent.selectedExcerptLabel}
-              </span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label={t.agent.clearSelectedExcerpt}
-                onClick={() => onClearPendingSelection?.()}
-                className="-my-1 -mr-1.5 text-muted-foreground"
-              >
-                <XIcon className="size-3.5" aria-hidden="true" />
-              </Button>
-            </div>
-            <blockquote className="line-clamp-3 border-l-2 border-border pl-2.5 text-muted-foreground whitespace-pre-wrap">
-              {pendingSelection.text}
-            </blockquote>
-            <div className="flex flex-wrap gap-1.5">
-              {[
-                t.agent.inlineQuickPolish,
-                t.agent.inlineQuickTighten,
-                t.agent.inlineQuickFactCheck,
-              ].map(actionLabel => (
-                <Button
-                  key={actionLabel}
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="h-7 px-2.5 text-xs"
-                  disabled={!ready || isBusy}
-                  onClick={() => void submitPrompt(actionLabel, [])}
-                >
-                  {actionLabel}
-                </Button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        <PromptInput
-          accept={isPublic ? '' : ACCEPT_ATTRIBUTE}
-          multiple={!isPublic}
-          maxFiles={isPublic ? 0 : MAX_ATTACHMENTS}
-          maxFileSize={MAX_ATTACHMENT_BYTES}
-          onError={err =>
-            setAttachmentError(isPublic ? t.agent.attachmentsDisabledPublic : err.message)
-          }
-          onSubmit={async ({ text, files }) => {
-            await submitPrompt(text, files)
-          }}
+        <div
+          className={cn(
+            'shrink-0 space-y-2',
+            isDrawer && 'border-t bg-popover/95 px-3.5 py-3',
+          )}
         >
-          <PendingAttachmentList />
-          <PromptInputBody>
-            <label htmlFor="agent-prompt" className="sr-only">
-              Prompt
-            </label>
-            <PromptInputTextarea
-              id="agent-prompt"
-              disabled={!ready}
-              placeholder={
-                ready
-                  ? isPublic
-                    ? t.agent.promptPublic
-                    : t.agent.promptAdmin
-                  : isPublic
-                    ? t.agent.promptUnavailablePublic
-                    : t.agent.promptUnavailableAdmin
-              }
-            />
-          </PromptInputBody>
-          <PromptInputFooter>
-            <PromptInputTools>
-              {!isPublic && <AttachFilesButton disabled={!ready || isBusy} />}
-              <SpeechInput
-                aria-label={t.agent.voiceInput}
-                disabled={!ready || isBusy}
-                size="icon-sm"
-                variant="ghost"
-                onTranscriptionChange={handleSpeechTranscript}
+          {conversationError && (
+            <Alert variant="destructive">
+              <AlertDescription>{conversationError}</AlertDescription>
+            </Alert>
+          )}
+
+          {error && (
+            <Alert variant="destructive">
+              <AlertDescription>{error.message || t.agent.requestFailed}</AlertDescription>
+            </Alert>
+          )}
+
+          {attachmentError && (
+            <p role="alert" className="text-xs text-destructive">
+              {attachmentError}
+            </p>
+          )}
+
+          {!isPublic && pendingSelection && (
+            <div className="space-y-2 rounded-xl border bg-muted/35 px-3 py-2 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+                  <SparklesIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                  {t.agent.selectedExcerptLabel}
+                </span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={t.agent.clearSelectedExcerpt}
+                  onClick={() => onClearPendingSelection?.()}
+                  className="-my-1 -mr-1.5 text-muted-foreground"
+                >
+                  <XIcon className="size-3.5" aria-hidden="true" />
+                </Button>
+              </div>
+              <blockquote className="line-clamp-3 border-l-2 border-border pl-2.5 text-muted-foreground whitespace-pre-wrap">
+                {pendingSelection.text}
+              </blockquote>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  t.agent.inlineQuickPolish,
+                  t.agent.inlineQuickTighten,
+                  t.agent.inlineQuickFactCheck,
+                ].map(actionLabel => (
+                  <Button
+                    key={actionLabel}
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 px-2.5 text-xs"
+                    disabled={!ready || isBusy}
+                    onClick={() => void submitPrompt(actionLabel, [])}
+                  >
+                    {actionLabel}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <PromptInput
+            className="[&_[data-slot=input-group]]:rounded-2xl [&_[data-slot=input-group]]:bg-background/80 [&_[data-slot=input-group]]:shadow-xs"
+            accept={isPublic ? '' : ACCEPT_ATTRIBUTE}
+            multiple={!isPublic}
+            maxFiles={isPublic ? 0 : MAX_ATTACHMENTS}
+            maxFileSize={MAX_ATTACHMENT_BYTES}
+            onError={err =>
+              setAttachmentError(isPublic ? t.agent.attachmentsDisabledPublic : err.message)
+            }
+            onSubmit={async ({ text, files }) => {
+              await submitPrompt(text, files)
+            }}
+          >
+            <PendingAttachmentList />
+            <PromptInputBody>
+              <label htmlFor="agent-prompt" className="sr-only">
+                Prompt
+              </label>
+              <PromptInputTextarea
+                id="agent-prompt"
+                disabled={!ready}
+                placeholder={
+                  ready
+                    ? isPublic
+                      ? t.agent.promptPublic
+                      : t.agent.promptAdmin
+                    : isPublic
+                      ? t.agent.promptUnavailablePublic
+                      : t.agent.promptUnavailableAdmin
+                }
               />
-              <AgentModelPicker
-                defaultModel={model}
-                selectedModel={effectiveModel}
-                models={models}
-                configured={configured}
-                disabled={isBusy}
-                onSelectModel={setSelectedModel}
+            </PromptInputBody>
+            <PromptInputFooter>
+              <PromptInputTools>
+                {!isPublic && <AttachFilesButton disabled={!ready || isBusy} />}
+                <SpeechInput
+                  aria-label={t.agent.voiceInput}
+                  disabled={!ready || isBusy}
+                  size="icon-sm"
+                  variant="ghost"
+                  onTranscriptionChange={handleSpeechTranscript}
+                />
+                <AgentModelPicker
+                  defaultModel={model}
+                  selectedModel={effectiveModel}
+                  models={models}
+                  configured={configured}
+                  disabled={isBusy}
+                  onSelectModel={setSelectedModel}
+                />
+              </PromptInputTools>
+              <PromptInputSubmit
+                status={status}
+                onStop={handleStop}
+                disabled={!ready || (!isBusy && !hasComposerContent)}
               />
-            </PromptInputTools>
-            <PromptInputSubmit
-              status={status}
-              onStop={handleStop}
-              disabled={!ready || (!isBusy && !hasComposerContent)}
-            />
-          </PromptInputFooter>
-        </PromptInput>
+            </PromptInputFooter>
+          </PromptInput>
+        </div>
       </div>
 
       <AlertDialog

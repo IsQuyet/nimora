@@ -372,6 +372,11 @@ export const zhMessages: Messages = {
     inlineQuickPolish: '润色这段',
     inlineQuickTighten: '精简表达',
     inlineQuickFactCheck: '挑刺与核查',
+    thinking: '思考中…',
+    thoughtProcess: '思考过程',
+    generatingResponse: '正在思考…',
+    copyResponse: '复制回答',
+    copiedResponse: '已复制',
   },
   siteSettings: {
     pageTitle: '站点与首页',

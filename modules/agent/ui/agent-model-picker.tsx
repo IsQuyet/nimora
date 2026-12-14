@@ -93,7 +93,7 @@ export function AgentModelPicker({
           disabled={disabled}
           size="sm"
           tooltip={t.agent.selectModel}
-          className="max-w-44 gap-1.5 text-sm"
+          className="max-w-52 gap-1.5 text-sm"
         >
           <AiModelBrandIcon
             label={activeOption ? `${activeOption.providerName} ${activeOption.modelId} ${activeOption.label}` : activeLabel}

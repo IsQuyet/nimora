@@ -146,6 +146,50 @@ describe('AgentWorkspace 组件', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Details' }))
     expect(screen.getByText(/3f4229bc-e848-47fc-88b0-358c90b111b5/)).toBeDefined()
+
+    // 完成后的助手文本消息提供一键复制按钮
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Copy response' }))
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining('目前有 1 篇未发布草稿'))
+  })
+
+  it('中文环境下思考过程与首字等待状态使用双语词典文案', () => {
+    const messages: AdminAgentUIMessage[] = [
+      { id: 'u-r1', role: 'user', parts: [{ type: 'text', text: '帮我润色' }] },
+      {
+        id: 'a-r1',
+        role: 'assistant',
+        parts: [
+          { type: 'reasoning', text: '先检查结构', state: 'done' },
+          { type: 'text', text: '润色完成。' },
+        ],
+      },
+      { id: 'u-r2', role: 'user', parts: [{ type: 'text', text: '再精简一点' }] },
+    ]
+
+    mockUseChat.mockImplementation(() => ({
+      messages,
+      status: 'submitted',
+      error: undefined,
+      sendMessage,
+      addToolApprovalResponse,
+      stop,
+      setMessages,
+    }))
+
+    render(
+      <I18nProvider locale="zh" preference="zh">
+        <AgentWorkspace configured databaseConfigured variant="drawer" model="gpt-4.1-mini" />
+      </I18nProvider>,
+    )
+
+    expect(screen.getByText('思考过程')).toBeDefined()
+    expect(screen.getByText('正在思考…')).toBeDefined()
+    expect(screen.getByRole('button', { name: '复制回答' })).toBeDefined()
   })
 
   it('点击 Stop 或触发 isAbort 时在对话中明确提示已中止', () => {

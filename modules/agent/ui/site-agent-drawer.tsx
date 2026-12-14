@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { usePathname, useRouter } from 'next/navigation'
-import { BotIcon, ShieldAlertIcon, ShieldBanIcon } from 'lucide-react'
+import { BotIcon, Loader2Icon, ShieldAlertIcon, ShieldBanIcon } from 'lucide-react'
+import { NimoraBrandIcon } from '@/components/icons/brand-icons'
 import { Button } from '@/components/ui/button'
 import {
   Sheet,
@@ -27,13 +28,21 @@ import { authClient } from '@/modules/auth/client'
 import { isAdminViewer, isBlockedViewer, type ViewerSessionShape } from '@/modules/auth/model'
 import type { AgentModelOption, AgentProtocol, AgentQuotaStatus } from '../model'
 
+function DrawerLoadingFallback() {
+  const { t } = useI18n()
+  return (
+    <div className="flex flex-1 items-center justify-center gap-2 p-6 text-sm text-muted-foreground">
+      <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
+      <span>{t.agent.loadingAssistant}</span>
+    </div>
+  )
+}
+
 const LazyAgentWorkspace = dynamic(
   () => import('./agent-workspace').then(module => module.AgentWorkspace),
   {
     ssr: false,
-    loading: () => (
-      <p className="py-6 text-sm text-muted-foreground">Loading assistant…</p>
-    ),
+    loading: () => <DrawerLoadingFallback />,
   },
 )
 
@@ -282,9 +291,14 @@ export function SiteAgentDrawer({
       </SheetTrigger>
       <SheetContent
         side="right"
-        className="w-full max-w-[95vw] sm:w-[34rem] sm:max-w-[34rem]"
+        className="w-full max-w-[95vw] gap-0 p-0 sm:w-[34rem] sm:max-w-[34rem]"
       >
-        <SheetTitle className="px-0 pr-8">{t.agent.drawerTitle}</SheetTitle>
+        <div className="flex h-14 shrink-0 items-center gap-2 border-b px-4 pr-12">
+          <NimoraBrandIcon className="size-4.5 shrink-0 text-foreground" />
+          <SheetTitle className="h-auto px-0 text-sm font-semibold">
+            {t.agent.drawerTitle}
+          </SheetTitle>
+        </div>
         <SheetDescription className="sr-only">
           {isAdmin
             ? activeContextMode && activeContextId
@@ -316,32 +330,36 @@ export function SiteAgentDrawer({
             onDraftSaved={handleDraftSaved}
           />
         ) : isBlocked ? (
-          <div
-            role="alert"
-            className="mt-4 flex flex-col items-start gap-2 rounded-xl border border-destructive/40 bg-destructive/5 p-5 text-sm text-destructive"
-          >
-            <div className="flex items-center gap-2 font-medium">
-              <ShieldBanIcon className="size-4" />
-              <span>{t.agent.blockedTitle}</span>
+          <div className="p-4">
+            <div
+              role="alert"
+              className="flex flex-col items-start gap-2 rounded-xl border border-destructive/40 bg-destructive/5 p-5 text-sm text-destructive"
+            >
+              <div className="flex items-center gap-2 font-medium">
+                <ShieldBanIcon className="size-4" />
+                <span>{t.agent.blockedTitle}</span>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                {t.agent.blockedDesc}
+              </p>
             </div>
-            <p className="text-sm text-muted-foreground">
-              {t.agent.blockedDesc}
-            </p>
           </div>
         ) : isCircuitPaused ? (
-          <div
-            role="status"
-            className="mt-4 flex flex-col items-start gap-2 rounded-xl border bg-muted/40 p-5 text-sm text-foreground"
-          >
-            <div className="flex items-center gap-2 font-medium">
-              <ShieldAlertIcon className="size-4 text-muted-foreground" />
-              <span>{quotaStatus?.tripped ? t.agentSettings.circuitTrippedTitle : t.agent.quotaDisabled}</span>
+          <div className="p-4">
+            <div
+              role="status"
+              className="flex flex-col items-start gap-2 rounded-xl border bg-muted/40 p-5 text-sm text-foreground"
+            >
+              <div className="flex items-center gap-2 font-medium">
+                <ShieldAlertIcon className="size-4 text-muted-foreground" />
+                <span>{quotaStatus?.tripped ? t.agentSettings.circuitTrippedTitle : t.agent.quotaDisabled}</span>
+              </div>
+              {quotaStatus?.trippedReason && (
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  {quotaStatus.trippedReason}
+                </p>
+              )}
             </div>
-            {quotaStatus?.trippedReason && (
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                {quotaStatus.trippedReason}
-              </p>
-            )}
           </div>
         ) : (
           <LazyAgentWorkspace

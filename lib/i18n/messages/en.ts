@@ -375,6 +375,11 @@ export const enMessages = {
     inlineQuickPolish: 'Polish',
     inlineQuickTighten: 'Tighten',
     inlineQuickFactCheck: 'Critique',
+    thinking: 'Thinking…',
+    thoughtProcess: 'Thought process',
+    generatingResponse: 'Thinking…',
+    copyResponse: 'Copy response',
+    copiedResponse: 'Copied',
   },
   siteSettings: {
     pageTitle: 'Site & homepage',
@@ -1550,6 +1555,11 @@ export type Messages = {
     inlineQuickPolish: string
     inlineQuickTighten: string
     inlineQuickFactCheck: string
+    thinking: string
+    thoughtProcess: string
+    generatingResponse: string
+    copyResponse: string
+    copiedResponse: string
   }
   siteSettings: {
     pageTitle: string
