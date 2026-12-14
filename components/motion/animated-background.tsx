@@ -1,6 +1,6 @@
 'use client'
 import { cn } from '@/lib/utils'
-import { AnimatePresence, Transition, motion } from 'motion/react'
+import { AnimatePresence, Transition, motion, type Variants } from 'motion/react'
 import {
   Children,
   cloneElement,
@@ -32,6 +32,33 @@ export type AnimatedBackgroundProps = {
   enableHover?: boolean
   /** 让子项占满容器宽度（适用于纵向列表或网格卡片）。 */
   fullWidth?: boolean
+}
+
+/**
+ * 规避 motion@11 AcceleratedAnimation(WAAPI) 结束时先同步 `animation.cancel()`、
+ * 下一帧才回写 `style.opacity = "1"` 导致的结尾 1 帧闪黑（见 AcceleratedAnimation.mjs）。
+ * 传入稳定的空 `onUpdate` 使 opacity 走主线程逐帧直写 style，避免 WAAPI 撤层闪烁。
+ */
+const useMainThreadOpacity = () => {}
+
+const FADE_TRANSITION = { duration: 0.15, ease: 'easeOut' } as const
+
+type PresenceCustom = {
+  activeId: string | null
+  shouldReduceMotion: boolean
+}
+
+const backgroundVariants: Variants = {
+  initial: (custom: { skipFade: boolean }) => ({
+    opacity: custom.skipFade ? 1 : 0,
+  }),
+  animate: {
+    opacity: 1,
+  },
+  exit: (custom: PresenceCustom) =>
+    custom.activeId === null && !custom.shouldReduceMotion
+      ? { opacity: 0, transition: FADE_TRANSITION }
+      : { opacity: 1, transition: { duration: 0 } },
 }
 
 export function AnimatedBackground({
@@ -81,6 +108,14 @@ export function AnimatedBackground({
     }
   }, [gapParent, handleSetActiveId])
 
+  const exitCustom: PresenceCustom = { activeId, shouldReduceMotion }
+  const resolvedTransition: Transition = shouldReduceMotion
+    ? { duration: 0 }
+    : {
+        ...transition,
+        opacity: FADE_TRANSITION,
+      }
+
   return Children.map(children, (child, index) => {
     const id = child.props['data-id']
 
@@ -93,9 +128,9 @@ export function AnimatedBackground({
           },
           onMouseLeave: (event: React.MouseEvent<HTMLElement>) => {
             const parent = event.currentTarget.parentElement
-            const nextTarget = event.relatedTarget as Node | null
-            // 鼠标滑入同组容器的 gap 缝隙时暂不清空，待移出整组容器再清空，避免跨缝隙触发退场/重入闪烁
-            if (parent && nextTarget === parent) {
+            const nextTarget = event.relatedTarget
+            // 鼠标仍在同组容器内（滑过 gap 缝隙或直接进入相邻卡片）时暂不清空，待移出整组容器再清空
+            if (parent && nextTarget instanceof Node && parent.contains(nextTarget)) {
               setGapParent(parent)
             } else {
               setGapParent(null)
@@ -137,21 +172,19 @@ export function AnimatedBackground({
         ...interactionProps,
       },
       <>
-        <AnimatePresence initial={false}>
+        <AnimatePresence initial={false} custom={exitCustom}>
           {activeId === id && (
             <motion.div
+              key="animated-bg"
               layoutId={shouldReduceMotion ? undefined : `background-${uniqueId}`}
               className={cn('pointer-events-none absolute inset-0', className)}
-              transition={shouldReduceMotion ? { duration: 0 } : transition}
-              initial={{ opacity: skipOpacityFade ? 1 : 0 }}
-              animate={{
-                opacity: 1,
-              }}
-              exit={
-                activeId !== null || shouldReduceMotion
-                  ? { opacity: 1, transition: { duration: 0 } }
-                  : { opacity: 0, transition: { duration: 0.15 } }
-              }
+              transition={resolvedTransition}
+              variants={backgroundVariants}
+              custom={{ ...exitCustom, skipFade: skipOpacityFade }}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              onUpdate={useMainThreadOpacity}
             />
           )}
         </AnimatePresence>

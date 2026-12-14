@@ -134,10 +134,16 @@ describe('背景选中状态', () => {
     expect(selected('A')).toBe('false')
     expect(selected('B')).toBe('true')
 
-    // 再次进入缝隙并彻底离开父容器时才清空
-    fireEvent.mouseLeave(buttonB, { relatedTarget: grid })
-    expect(selected('B')).toBe('true')
-    fireEvent.mouseLeave(grid)
+    // 模拟鼠标从 B 直接划向相邻兄弟元素 A（无 gap 紧贴场景），直接平滑切换到 A
+    fireEvent.mouseLeave(buttonB, { relatedTarget: buttonA })
+    fireEvent.mouseEnter(buttonA)
     expect(selected('B')).toBe('false')
+    expect(selected('A')).toBe('true')
+
+    // 再次进入缝隙并彻底离开父容器时才清空
+    fireEvent.mouseLeave(buttonA, { relatedTarget: grid })
+    expect(selected('A')).toBe('true')
+    fireEvent.mouseLeave(grid)
+    expect(selected('A')).toBe('false')
   })
 })
