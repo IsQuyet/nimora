@@ -27,7 +27,7 @@ const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
 
 /**
  * 读取当前实时生效的减弱动效状态（响应访客三态切换与 OS 媒体查询实时变化）。
- * 用于补足 motion@11 `MotionConfig.reducedMotion` 在组件已挂载后不动态刷新 `VisualElement` 及不覆盖 `useSpring` 的限制。
+ * 用于将减弱动效同步到不受 `<MotionConfig>` 约束的 `useSpring` 与文档级 CSS 过渡。
  */
 export function useReducedMotionPreference(): MotionPreferenceContextValue {
   return useContext(MotionPreferenceContext)

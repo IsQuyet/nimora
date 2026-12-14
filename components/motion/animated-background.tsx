@@ -34,24 +34,11 @@ export type AnimatedBackgroundProps = {
   fullWidth?: boolean
 }
 
-const FADE_TRANSITION = { duration: 0.15, ease: 'easeOut' } as const
-
-type PresenceCustom = {
-  activeId: string | null
-  shouldReduceMotion: boolean
-}
-
-const backgroundVariants: Variants = {
-  initial: (custom: { skipFade: boolean }) => ({
-    opacity: custom.skipFade ? 1 : 0,
+const backgroundExitVariants: Variants = {
+  // 仅彻底移出整组（activeId === null）时淡出；组内切卡时保持 opacity: 1，避免 layoutId 平移中途亮度跌落
+  exit: (nextActiveId: string | null) => ({
+    opacity: nextActiveId === null ? 0 : 1,
   }),
-  animate: {
-    opacity: 1,
-  },
-  exit: (custom: PresenceCustom) =>
-    custom.activeId === null && !custom.shouldReduceMotion
-      ? { opacity: 0, transition: FADE_TRANSITION }
-      : { opacity: 1, transition: { duration: 0 } },
 }
 
 export function AnimatedBackground({
@@ -67,7 +54,6 @@ export function AnimatedBackground({
   const [internalActiveId, setInternalActiveId] = useState<string | null>(
     defaultValue ?? null,
   )
-  const [isSwitchingItem, setIsSwitchingItem] = useState(false)
   const [gapParent, setGapParent] = useState<HTMLElement | null>(null)
   const { shouldReduceMotion } = useReducedMotionPreference()
   const isControlled = value !== undefined
@@ -76,8 +62,6 @@ export function AnimatedBackground({
 
   const handleSetActiveId = useCallback(
     (id: string | null) => {
-      setIsSwitchingItem(activeId !== null && id !== null && activeId !== id)
-
       if (!isControlled) {
         setInternalActiveId(id)
       }
@@ -86,7 +70,7 @@ export function AnimatedBackground({
         onValueChange(id)
       }
     },
-    [activeId, isControlled, onValueChange],
+    [isControlled, onValueChange],
   )
 
   useEffect(() => {
@@ -100,14 +84,6 @@ export function AnimatedBackground({
       gapParent.removeEventListener('mouseleave', onParentLeave)
     }
   }, [gapParent, handleSetActiveId])
-
-  const exitCustom: PresenceCustom = { activeId, shouldReduceMotion }
-  const resolvedTransition: Transition = shouldReduceMotion
-    ? { duration: 0 }
-    : {
-        ...transition,
-        opacity: FADE_TRANSITION,
-      }
 
   return Children.map(children, (child, index) => {
     const id = child.props['data-id']
@@ -151,8 +127,6 @@ export function AnimatedBackground({
           },
         }
 
-    const skipOpacityFade = shouldReduceMotion || isSwitchingItem || Boolean(value ?? defaultValue)
-
     return cloneElement(
       child,
       {
@@ -165,17 +139,17 @@ export function AnimatedBackground({
         ...interactionProps,
       },
       <>
-        <AnimatePresence initial={false} custom={exitCustom}>
+        <AnimatePresence initial={false} custom={activeId}>
           {activeId === id && (
             <motion.div
               key="animated-bg"
               layoutId={shouldReduceMotion ? undefined : `background-${uniqueId}`}
               className={cn('pointer-events-none absolute inset-0', className)}
-              transition={resolvedTransition}
-              variants={backgroundVariants}
-              custom={{ ...exitCustom, skipFade: skipOpacityFade }}
-              initial="initial"
-              animate="animate"
+              transition={shouldReduceMotion ? { duration: 0 } : transition}
+              variants={backgroundExitVariants}
+              custom={activeId}
+              initial={{ opacity: shouldReduceMotion || (value ?? defaultValue) ? 1 : 0 }}
+              animate={{ opacity: 1 }}
               exit="exit"
             />
           )}
