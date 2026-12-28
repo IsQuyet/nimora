@@ -358,8 +358,9 @@ export function HomeContent({ data }: HomeContentProps) {
                         key={project.id}
                         data-id={project.id}
                         onClick={event => {
-                          if (!event.currentTarget.contains(event.target as Node)) return
-                          if ((event.target as HTMLElement).closest('a, button')) return
+                          const target = event.target
+                          if (!(target instanceof Element) || !event.currentTarget.contains(target)) return
+                          if (target.closest('a, button, [role="button"]')) return
                           window.open(project.link, '_blank', 'noopener,noreferrer')
                         }}
                         className={cn(

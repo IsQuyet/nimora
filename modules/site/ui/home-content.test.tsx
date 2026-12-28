@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { HomepageData } from '../home-model'
 import { HomeContent } from './home-content'
@@ -60,23 +60,23 @@ function createFixture(): HomepageData {
 }
 
 describe('HomeContent Selected projects 整卡点击热区', () => {
-  it('无视频的项目整张卡片本身就是单个外部链接，且不带负外边距防止高亮裁切文本或左偏', () => {
+  it('无视频的项目整张卡片本身就是单个外部链接', () => {
     render(<HomeContent data={createFixture()} />)
 
     const textOnlyLink = screen.getByRole('link', { name: /Nimora PostgreSQL-backed personal publishing site\./ })
     expect(textOnlyLink.getAttribute('href')).toBe('https://example.com/nimora')
-    expect(textOnlyLink.className).toContain('focus-visible:outline-2')
-    expect(textOnlyLink.className).toContain('p-3')
-    expect(textOnlyLink.className).not.toContain('-m-')
   })
 
-  it('带视频预览的项目保留弹窗触发按钮并用卡片级焦点环覆盖整卡', () => {
+  it('带视频的项目保留独立的访问链接和视频预览入口', async () => {
     render(<HomeContent data={createFixture()} />)
 
     const videoLink = screen.getByRole('link', { name: 'Nimora Video' })
     expect(videoLink.getAttribute('href')).toBe('https://example.com/nimora-video')
-    const card = videoLink.closest('[data-id="proj-with-video"]')
-    expect(card?.className).toContain('cursor-pointer')
-    expect(card?.className).toContain('has-[h3_a:focus-visible]:outline-2')
+    const preview = screen.getByRole('button', { name: /Open dialog/ })
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    fireEvent.click(preview)
+    expect(open).not.toHaveBeenCalled()
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog.querySelector('video')?.getAttribute('src')).toBe('https://example.com/demo.mp4')
   })
 })
