@@ -66,24 +66,20 @@ class MemoryRecovery implements RecoveryStore {
 
 type ReadResult = Awaited<ReturnType<WritingTransport['read']>>
 class ControlledTransport implements WritingTransport {
-  events: string[] = []
   reads: { postId: string; result: ReturnType<typeof deferred<ReadResult>> }[] = []
   writes: { command: WritingCommand; result: ReturnType<typeof deferred<WritingFeedback>> }[] = []
   inspections: { operation: OperationIdentity; result: ReturnType<typeof deferred<ReceiptFeedback>> }[] = []
   read = vi.fn((postId: string) => {
-    this.events.push('read')
     const result = deferred<ReadResult>()
     this.reads.push({ postId, result })
     return result.promise
   })
   write = vi.fn((command: WritingCommand) => {
-    this.events.push(command.intent)
     const result = deferred<WritingFeedback>()
     this.writes.push({ command, result })
     return result.promise
   })
   inspect = vi.fn((operation: OperationIdentity) => {
-    this.events.push('inspect')
     const result = deferred<ReceiptFeedback>()
     this.inspections.push({ operation, result })
     return result.promise
@@ -105,7 +101,7 @@ function fixture(initial: DraftPost | null = null, store = new MemoryRecovery(),
 }
 type Fixture = ReturnType<typeof fixture>
 async function flush() {
-  for (let index = 0; index < 40; index++) await Promise.resolve()
+  await vi.advanceTimersByTimeAsync(0)
 }
 async function start(f: Fixture, current: DraftPost | null = f.session.getSnapshot().remote) {
   const started = f.session.start()
@@ -568,10 +564,10 @@ describe('未知结果、只读回执与明确重试', () => {
     await flush()
     expect(f.transport.writes).toHaveLength(2)
     expect(f.transport.writes[1].command).toEqual(original)
+    expect(f.transport.reads).toHaveLength(1)
     f.transport.answerWrite(1, 2)
     await flush()
     expect(f.transport.reads).toHaveLength(2)
-    expect(f.transport.events).toEqual(['read', 'save', 'save', 'read'])
     f.transport.answerRead(1, draft(original.postId, 2, original.content))
     await retrying
     expect(f.session.getSnapshot()).toMatchObject({ pending: null, content: text('更晚内容'), serverStatus: 'unsaved', lastConfirmed: { operationId: original.operationId, via: 'write' } })
