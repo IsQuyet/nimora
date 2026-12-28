@@ -1,5 +1,5 @@
 import { createTestImage } from '../test/media-fixtures'
-import { mediaUploadResponseSchema } from '../modules/media/model'
+import { addPhoto } from './gallery'
 import { test, expect } from './fixtures'
 
 let pngOne: Buffer
@@ -16,24 +16,8 @@ test('画廊从草稿到公开灯箱与详情页，以及首页独立策展控�
   await page.goto('/admin/media')
   await expect(page.getByRole('heading', { name: 'Media & Gallery', level: 1 })).toBeVisible()
 
-  const galleryRegion = page.getByRole('region', { name: 'Gallery management', exact: true })
-
-  // 通过弹窗表单上传第一张图片并先存为草稿，验证匿名访问隔离。
-  await galleryRegion.getByRole('button', { name: 'Add photo', exact: true }).click()
-  const firstDialog = page.getByRole('dialog')
-  const uploadFirst = page.waitForResponse(
-    response => response.url().endsWith('/api/admin/media') && response.request().method() === 'POST',
-  )
-  await firstDialog.getByLabel('Upload new image', { exact: true }).setInputFiles({
-    name: 'harbor.png',
-    mimeType: 'image/png',
-    buffer: pngOne,
-  })
-  const firstUploadResponse = await uploadFirst
-  expect(firstUploadResponse.status()).toBe(200)
-  const firstMedia = mediaUploadResponseSchema.parse(await firstUploadResponse.json())
-  if (firstMedia.status !== 'success') throw new Error('Expected upload to succeed.')
-
+  // 先存为草稿，验证匿名访问隔离。
+  const { dialog: firstDialog, media } = await addPhoto(page, 'harbor.png', pngOne)
   await firstDialog.getByLabel('Title', { exact: true }).fill('Harbor Dawn')
   await firstDialog.getByLabel('Caption', { exact: true }).fill('Morning fog by the pier.')
   await firstDialog.getByLabel('Location', { exact: true }).fill('Kobe')
@@ -44,7 +28,7 @@ test('画廊从草稿到公开灯箱与详情页，以及首页独立策展控�
 
   const anonymous = await browser.newContext()
   try {
-    expect((await anonymous.request.get(`${runtime.origin}${firstMedia.media.url}`)).status()).toBe(404)
+    expect((await anonymous.request.get(`${runtime.origin}${media.url}`)).status()).toBe(404)
     const galleryPage = await anonymous.newPage()
     await galleryPage.goto(`${runtime.origin}/gallery`)
     await expect(galleryPage.getByText('No photos yet.', { exact: true })).toBeVisible()
@@ -57,18 +41,7 @@ test('画廊从草稿到公开灯箱与详情页，以及首页独立策展控�
   await list.getByRole('button', { name: 'Publish', exact: true }).click()
   await expect(page.getByText('Gallery item published.', { exact: true })).toBeVisible()
 
-  await galleryRegion.getByRole('button', { name: 'Add photo', exact: true }).click()
-  const secondDialog = page.getByRole('dialog')
-  const uploadSecond = page.waitForResponse(
-    response => response.url().endsWith('/api/admin/media') && response.request().method() === 'POST',
-  )
-  await secondDialog.getByLabel('Upload new image', { exact: true }).setInputFiles({
-    name: 'tram.png',
-    mimeType: 'image/png',
-    buffer: pngTwo,
-  })
-  expect((await uploadSecond).status()).toBe(200)
-
+  const { dialog: secondDialog } = await addPhoto(page, 'tram.png', pngTwo)
   await secondDialog.getByLabel('Title', { exact: true }).fill('Night Tram')
   await secondDialog.getByLabel('Caption', { exact: true }).fill('Reflections after rain.')
   await secondDialog.getByLabel('Location', { exact: true }).fill('Sapporo')

@@ -1,5 +1,5 @@
 import { createTestImage } from '../test/media-fixtures'
-import { mediaUploadResponseSchema } from '../modules/media/model'
+import { addPhoto } from './gallery'
 import { createTestDraft, publishTestDraft } from '../test/post-commands'
 import { test, expect, withWritingStore } from './fixtures'
 
@@ -12,7 +12,7 @@ test.beforeAll(async () => {
 test('跨内容站内搜索支持页头 Ctrl+K 弹窗与独立 /search 页面，且隔离草稿内容', async ({ page, browser, login, runtime }) => {
   await withWritingStore(runtime, async writer => {
     await createTestDraft(writer, {
-      title: 'Private Secret Draft',
+      title: 'Private Secret Draft 记账',
       description: 'Hidden',
       body: 'SecretDraftKeyword only visible to drafts.',
     })
@@ -26,20 +26,11 @@ test('跨内容站内搜索支持页头 Ctrl+K 弹窗与独立 /search 页面，
 
   await login()
   await page.goto('/admin/media')
-  const upload = page.waitForResponse(
-    response => response.url().endsWith('/api/admin/media') && response.request().method() === 'POST',
-  )
-  await page.getByRole('region', { name: 'Gallery management', exact: true }).getByLabel('Upload new image', { exact: true }).setInputFiles({
-    name: 'kyoto.png',
-    mimeType: 'image/png',
-    buffer: pngBytes,
-  })
-  const uploaded = mediaUploadResponseSchema.parse(await (await upload).json())
-  expect(uploaded.status).toBe('success')
-  await page.getByLabel('Title', { exact: true }).fill('Kyoto Walk')
-  await page.getByLabel('Caption', { exact: true }).fill('Next.js conference trip notes')
-  await page.getByLabel('Location', { exact: true }).fill('Kyoto')
-  await page.getByRole('button', { name: 'Publish photo', exact: true }).click()
+  const { dialog: photo } = await addPhoto(page, 'kyoto.png', pngBytes)
+  await photo.getByLabel('Title', { exact: true }).fill('Kyoto Walk')
+  await photo.getByLabel('Caption', { exact: true }).fill('Next.js conference trip notes')
+  await photo.getByLabel('Location', { exact: true }).fill('Kyoto')
+  await photo.getByRole('button', { name: 'Publish photo', exact: true }).click()
   await expect(page.getByText('Gallery item published.', { exact: true })).toBeVisible()
 
   const visitor = await browser.newContext()
