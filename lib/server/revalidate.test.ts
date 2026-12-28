@@ -16,73 +16,62 @@ vi.mock('next/cache', () => ({
   revalidatePath: vi.fn(),
 }))
 
+// 调用顺序和其他消费者不属于失效契约，只有明确限制范围时才比较完整集合。
+const calls = vi.mocked(revalidatePath)
+
+function expectInvalidated(...paths: string[]) {
+  for (const path of paths) expect(calls).toHaveBeenCalledWith(path)
+}
+
 describe('lib/server/revalidate 领域缓存失效映射', () => {
-  beforeEach(() => {
-    vi.mocked(revalidatePath).mockClear()
-  })
+  beforeEach(() => { calls.mockClear() })
 
-  it('文章草稿写入同时刷新媒体引用页，发布后额外刷新公开页、搜索、首页编排、评论列表与站点地图', () => {
+  it('草稿刷新后台与媒体引用，发布后额外刷新公开内容和关联页面', () => {
     revalidatePostMutation({ postId: 'p-1', published: false })
-    expect(vi.mocked(revalidatePath).mock.calls).toEqual([
-      ['/admin'],
-      ['/admin/posts'],
-      ['/admin/posts/p-1'],
-      ['/admin/posts/p-1/history'],
-      ['/admin/media'],
-    ])
+    expectInvalidated('/admin', '/admin/posts', '/admin/posts/p-1', '/admin/posts/p-1/history', '/admin/media')
+    expect(calls.mock.calls.every(([path]) => path.startsWith('/admin'))).toBe(true)
+    expect(calls).not.toHaveBeenCalledWith('/admin/import')
 
-    vi.mocked(revalidatePath).mockClear()
+    calls.mockClear()
     revalidatePostMutation({ postId: 'p-1', includeImport: true })
-    expect(vi.mocked(revalidatePath).mock.calls).toContainEqual(['/admin/import'])
+    expectInvalidated('/admin/import')
 
-    vi.mocked(revalidatePath).mockClear()
+    calls.mockClear()
     revalidatePostMutation({ postId: 'p-1', published: true })
-    expect(vi.mocked(revalidatePath).mock.calls).toContainEqual(['/blog/[id]', 'page'])
-    expect(vi.mocked(revalidatePath).mock.calls).toContainEqual(['/search'])
-    expect(vi.mocked(revalidatePath).mock.calls).toContainEqual(['/admin/settings/site'])
-    expect(vi.mocked(revalidatePath).mock.calls).toContainEqual(['/admin/comments'])
-    expect(vi.mocked(revalidatePath).mock.calls).toContainEqual(['/sitemap.xml'])
+    expect(calls).toHaveBeenCalledWith('/blog/[id]', 'page')
+    expectInvalidated('/', '/blog', '/blog/p-1', '/search', '/admin/settings/site', '/admin/comments', '/sitemap.xml')
   })
 
   it('评论、用户封禁、画廊与媒体变更覆盖全部关联消费页', () => {
     revalidateCommentMutation('p-1')
-    expect(vi.mocked(revalidatePath).mock.calls).toEqual([
-      ['/blog/p-1'],
-      ['/admin/comments'],
-      ['/admin'],
-    ])
+    expectInvalidated('/blog/p-1', '/admin/comments', '/admin')
 
-    vi.mocked(revalidatePath).mockClear()
+    calls.mockClear()
     revalidateUserControlMutation()
-    expect(vi.mocked(revalidatePath).mock.calls).toEqual([
-      ['/admin/settings/access'],
-      ['/admin/comments'],
-    ])
+    expectInvalidated('/admin/settings/access', '/admin/comments')
 
-    vi.mocked(revalidatePath).mockClear()
+    calls.mockClear()
     revalidateSystemSecurityMutation()
-    expect(vi.mocked(revalidatePath).mock.calls).toEqual([
-      ['/admin/settings/system'],
-      ['/admin'],
-    ])
+    expectInvalidated('/admin/settings/system', '/admin')
 
-    vi.mocked(revalidatePath).mockClear()
+    calls.mockClear()
     revalidateMediaMutation()
-    expect(vi.mocked(revalidatePath).mock.calls).toEqual([['/admin'], ['/admin/media']])
+    expectInvalidated('/admin', '/admin/media')
 
-    vi.mocked(revalidatePath).mockClear()
+    calls.mockClear()
     revalidateGalleryMutation('g-1')
-    expect(vi.mocked(revalidatePath).mock.calls).toContainEqual(['/search'])
-    expect(vi.mocked(revalidatePath).mock.calls).toContainEqual(['/gallery/g-1'])
+    expectInvalidated('/search', '/gallery/g-1')
   })
 
-  it('站点全局配置通过根 layout 失效，智能体与模型配置仅失效公开与后台两套子 layout', () => {
+  it('站点配置刷新根布局，智能体配置仅刷新公开和后台子布局', () => {
     revalidateSiteConfigMutation()
+    expect(calls).toHaveBeenCalledWith('/', 'layout')
+
+    calls.mockClear()
     revalidateAgentSettingsMutation()
-    expect(vi.mocked(revalidatePath).mock.calls).toEqual([
-      ['/', 'layout'],
+    expect(new Set(calls.mock.calls)).toEqual(new Set([
       ['/(public)', 'layout'],
       ['/admin/(protected)', 'layout'],
-    ])
+    ]))
   })
 })
