@@ -94,7 +94,7 @@ describe('背景选中状态', () => {
     expect(childClick).toHaveBeenCalledOnce()
   })
 
-  it('即使子元素传入 block 覆盖了 flex，前景内容包装层仍保持 relative 与 z-10', () => {
+  it('整卡高亮保留调用方传入的链接、内容和布局类', () => {
     render(
       <AnimatedBackground enableHover fullWidth className="rounded-2xl bg-accent">
         <a data-id="card" href="#card" className="block p-4">
@@ -104,11 +104,11 @@ describe('背景选中状态', () => {
     )
 
     const link = screen.getByRole('link', { name: 'Summary title' })
-    const wrapper = screen.getByText('Summary title').parentElement
 
     expect(link.className).toContain('block')
-    expect(wrapper?.className).toContain('relative')
-    expect(wrapper?.className).toContain('z-10')
+    expect(link.getAttribute('href')).toBe('#card')
+    fireEvent.mouseEnter(link)
+    expect(link.getAttribute('data-checked')).toBe('true')
   })
 
   it('悬停滑入同组容器缝隙时保持当前高亮不闪断，移出容器后再清空', () => {

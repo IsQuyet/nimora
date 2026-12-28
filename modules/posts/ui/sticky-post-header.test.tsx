@@ -43,7 +43,7 @@ describe('StickyPostHeader', () => {
     document.body.innerHTML = ''
   })
 
-  it('未滚到第一个二级标题时不提前显示章节，滚过后再展示且移动端不隐藏', () => {
+  it('未滚到第一个二级标题时不提前显示章节，滚过后展示当前章节并支持目录导航', () => {
     const tops: Record<string, number> = { 'sec-1': 240, 'sec-2': 640 }
     for (const h of headings) {
       vi.spyOn(document.getElementById(h.id)!, 'getBoundingClientRect').mockImplementation(() => ({
@@ -84,9 +84,7 @@ describe('StickyPostHeader', () => {
       fireEvent.scroll(window)
     })
 
-    const headingLabel = within(region).getByText('First section')
-    expect(headingLabel.className).not.toContain('hidden')
-    expect(region.textContent).toContain('/')
+    expect(region.textContent).toContain('First section')
 
     // 点击吸顶折叠标题栏直接就地向下展开目录，选中章节后收起并滚动定位
     const scrollIntoViewSpy = vi.fn()

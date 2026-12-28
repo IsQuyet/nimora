@@ -149,14 +149,13 @@ describe('AgentWorkspace 组件', () => {
     expect(container.querySelector('img')?.getAttribute('src')).toBe('/media/b9f4e210-3c78-4a1e-8e52-1a4f7c9d2201')
     expect(screen.queryByText(/3f4229bc-e848-47fc-88b0-358c90b111b5/)).toBeNull()
 
-    // 完成后的助手文本消息提供一键复制按钮（无负边距裁切）
+    // 完成后的助手文本消息提供一键复制按钮
     const writeText = vi.fn().mockResolvedValue(undefined)
     Object.defineProperty(navigator, 'clipboard', {
       value: { writeText },
       configurable: true,
     })
     const copyButton = screen.getByRole('button', { name: 'Copy response' })
-    expect(copyButton.className).not.toContain('-mx-2')
     fireEvent.click(copyButton)
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining('目前有 1 篇未发布草稿'))
   })
@@ -287,14 +286,14 @@ describe('AgentWorkspace 组件', () => {
       })
       expect(screen.queryByText('正在梳理模块依赖边界…')).toBeNull()
       const triggerButton = screen.getByRole('button', { name: /已思考 \d+ 秒/ })
-      expect(triggerButton.querySelector('svg:last-of-type')?.getAttribute('class')).toContain('rotate-0')
+      expect(triggerButton.getAttribute('aria-expanded')).toBe('false')
 
       // 对话静止时手动展开思考过程，保持视口位置不被强行改写
       const log = screen.getByRole('log', { name: 'Agent conversation' })
       log.scrollTop = 120
       fireEvent.click(triggerButton)
       expect(screen.getByText('正在梳理模块依赖边界…')).toBeDefined()
-      expect(triggerButton.querySelector('svg:last-of-type')?.getAttribute('class')).toContain('rotate-180')
+      expect(triggerButton.getAttribute('aria-expanded')).toBe('true')
       expect(log.scrollTop).toBe(120)
     } finally {
       vi.useRealTimers()

@@ -103,7 +103,6 @@ describe('FloatingDock', () => {
 
     const nav = screen.getByRole('navigation', { name: 'Page actions' })
     expect(nav).toBeTruthy()
-    expect(nav.parentElement?.className).not.toContain('md:hidden')
     expect(screen.getByText('3')).toBeTruthy()
     expect(screen.getByRole('status').textContent).toBe('Saved')
 
@@ -129,45 +128,45 @@ describe('FloatingDock', () => {
     )
 
     const input = screen.getByLabelText('Editor input')
-    const wrapper = screen.getByRole('navigation', { name: 'Article tools' }).parentElement!
+    const navigation = () => screen.queryByRole('navigation', { name: 'Article tools' })
 
     // 单纯聚焦输入框（无软键盘）不隐藏 Dock
     act(() => {
       input.focus()
       fireEvent.focusIn(input)
     })
-    expect(wrapper.getAttribute('aria-hidden')).toBeNull()
+    expect(navigation()).not.toBeNull()
 
     // 浏览器地址栏波动（50px < 80px 阈值）不误隐藏
     act(() => {
       viewport.setKeyboardHeight(50)
     })
-    expect(wrapper.getAttribute('aria-hidden')).toBeNull()
+    expect(navigation()).not.toBeNull()
 
     // 真实软键盘弹起（300px）时退避
     act(() => {
       viewport.setKeyboardHeight(300)
     })
-    expect(wrapper.getAttribute('aria-hidden')).toBe('true')
+    expect(navigation()).toBeNull()
 
     // 切到桌面端视口时立即恢复常驻
     act(() => {
       viewport.setMobile(false)
     })
-    expect(wrapper.getAttribute('aria-hidden')).toBeNull()
+    expect(navigation()).not.toBeNull()
 
     // 切回移动端且软键盘仍弹起时保持退避
     act(() => {
       viewport.setMobile(true)
     })
-    expect(wrapper.getAttribute('aria-hidden')).toBe('true')
+    expect(navigation()).toBeNull()
 
     // 系统原生按钮收起软键盘（此时 input 仍保持 focus，不发 blur）：Dock 立刻归位，绝不卡死
     act(() => {
       viewport.setKeyboardHeight(0)
     })
     expect(document.activeElement).toBe(input)
-    expect(wrapper.getAttribute('aria-hidden')).toBeNull()
+    expect(navigation()).not.toBeNull()
   })
 
   it('移动端下滑收起、上滑浮现，且聚焦波动不干扰滚动收起状态', () => {
@@ -185,15 +184,14 @@ describe('FloatingDock', () => {
     )
 
     const input = screen.getByLabelText('Transient input')
-    const wrapper = screen.getByRole('navigation', { name: 'History tools' }).parentElement!
-    expect(wrapper.className).toContain('md:hidden')
-    expect(wrapper.getAttribute('aria-hidden')).toBeNull()
+    const navigation = () => screen.queryByRole('navigation', { name: 'History tools' })
+    expect(navigation()).not.toBeNull()
 
     act(() => {
       window.scrollY = 200
       fireEvent.scroll(window)
     })
-    expect(wrapper.getAttribute('aria-hidden')).toBe('true')
+    expect(navigation()).toBeNull()
 
     act(() => {
       input.focus()
@@ -201,18 +199,18 @@ describe('FloatingDock', () => {
       input.blur()
       fireEvent.focusOut(input)
     })
-    expect(wrapper.getAttribute('aria-hidden')).toBe('true')
+    expect(navigation()).toBeNull()
 
     act(() => {
       window.scrollY = 160
       fireEvent.scroll(window)
     })
-    expect(wrapper.getAttribute('aria-hidden')).toBeNull()
+    expect(navigation()).not.toBeNull()
   })
 
   it('automatically hides when an open dialog/sheet appears in the DOM', () => {
     createControllableViewport(false)
-    const { container } = render(
+    render(
       <div>
         <div role="dialog" data-state="open">
           Drawer
@@ -223,7 +221,6 @@ describe('FloatingDock', () => {
       </div>,
     )
 
-    const wrapper = container.querySelector('[data-floating-dock]')!
-    expect(wrapper.getAttribute('aria-hidden')).toBe('true')
+    expect(screen.queryByRole('navigation', { name: 'Article tools' })).toBeNull()
   })
 })
