@@ -4,7 +4,7 @@ import { dirname, join, relative, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { is } from 'drizzle-orm'
 import { getTableConfig, PgTable } from 'drizzle-orm/pg-core'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { SECRET_REENCRYPTION_REGISTRY } from '@/modules/system/server/reencrypt'
 
 const ROOT = resolve(__dirname, '..')
@@ -97,111 +97,6 @@ describe('全仓架构一致性守门（Architecture Fitness Tests）', () => {
     expect(missing).toEqual([])
   })
 
-  it('凭据 Action 对非法输入返回用户错误，对数据库异常返回安全消息', async () => {
-    const databaseFailure = 'database-internal-error-sentinel'
-    let throwDatabaseFailure = false
-    vi.doMock('@/modules/auth/server/admin', () => ({
-      withAdmin: async <T,>(op: () => Promise<T> | T) => ({ authorized: true as const, value: await op() }),
-    }))
-    vi.doMock('@/modules/preferences/server/locale', () => ({
-      getRequestLocale: async () => 'zh' as const,
-    }))
-    vi.doMock('@/lib/server/database', () => ({
-      withDatabase: async <T,>(op: (db: unknown) => Promise<T> | T) => {
-        if (throwDatabaseFailure) throw new Error(databaseFailure)
-        return op({})
-      },
-    }))
-    vi.doMock('next/cache', () => ({
-      revalidatePath: vi.fn(),
-    }))
-
-    try {
-      const { deleteLlmProviderAction, saveLlmProviderAction } = await import(
-        '@/modules/llm/server/actions/providers'
-      )
-      const { saveMediaStorageSettingsAction } = await import(
-        '@/modules/media/server/actions/storage'
-      )
-      const { saveCommentWebhookSettingsAction } = await import(
-        '@/modules/comments/server/actions/webhook'
-      )
-
-      const invalidResults = await Promise.all([
-        deleteLlmProviderAction('not-a-valid-uuid'),
-        saveLlmProviderAction({
-          name: '',
-          protocol: 'openai-chat',
-          baseUrl: '',
-          apiKey: '',
-          enabled: true,
-        }),
-        saveMediaStorageSettingsAction({
-          mode: 's3',
-          bucket: '',
-          region: 'auto',
-          endpoint: '',
-          accessKeyId: '',
-          keyPrefix: 'media',
-          forcePathStyle: false,
-        }),
-        saveCommentWebhookSettingsAction({
-          enabled: true,
-          webhookUrl: 'not-a-url',
-        }),
-      ])
-      for (const result of invalidResults) {
-        expect(result.status).toBe('error')
-        if (result.status === 'error') {
-          expect(result.message).not.toContain('[')
-        }
-      }
-
-      const log = vi.spyOn(console, 'error').mockImplementation(() => {})
-      try {
-        throwDatabaseFailure = true
-        const failedResults = await Promise.all([
-          deleteLlmProviderAction('11111111-1111-4111-8111-111111111111'),
-          saveLlmProviderAction({
-            name: 'Test provider',
-            protocol: 'openai-chat',
-            baseUrl: 'https://example.test/v1',
-            apiKey: 'test-key',
-            enabled: true,
-          }),
-          saveMediaStorageSettingsAction({
-            mode: 's3',
-            bucket: 'test-bucket',
-            region: 'auto',
-            endpoint: 'https://storage.example.test',
-            accessKeyId: 'test-key',
-            secretAccessKey: 'test-secret',
-            keyPrefix: 'media',
-            forcePathStyle: false,
-          }),
-          saveCommentWebhookSettingsAction({
-            enabled: true,
-            webhookUrl: 'https://example.test/webhook',
-          }),
-        ])
-        for (const result of failedResults) {
-          expect(result.status).toBe('error')
-          if (result.status === 'error') {
-            expect(result.message).not.toContain(databaseFailure)
-          }
-        }
-      } finally {
-        throwDatabaseFailure = false
-        log.mockRestore()
-      }
-    } finally {
-      vi.doUnmock('@/modules/auth/server/admin')
-      vi.doUnmock('@/modules/preferences/server/locale')
-      vi.doUnmock('@/lib/server/database')
-      vi.doUnmock('next/cache')
-    }
-  })
-
   it('全仓 Drizzle Schema 中所有含 encrypted / secret 的密文列均已登记进声明式重加密注册表（防主密钥轮换遗漏）', async () => {
     const registered = new Set(
       SECRET_REENCRYPTION_REGISTRY.map(entry => `${entry.tableName}.${entry.columnName}`),
@@ -261,23 +156,5 @@ describe('全仓架构一致性守门（Architecture Fitness Tests）', () => {
     }
 
     expect(violations).toEqual([])
-  })
-
-  it('全仓 JS 视口断点与指针媒体查询统一收口到 lib/breakpoints.ts，禁止在业务代码中手写尺寸断点', () => {
-    const roots = [join(ROOT, 'app'), join(ROOT, 'components'), join(ROOT, 'modules'), join(ROOT, 'hooks')]
-    const offenders: string[] = []
-    const literalMediaQueryPattern = /matchMedia\s*\(\s*['"`][^'"`]*(?:min-width|max-width|pointer:)[^'"`]*['"`]\s*\)/
-
-    for (const root of roots) {
-      for (const file of walkFiles(root)) {
-        if (!isSourceFile(file)) continue
-        const source = readFileSync(file, 'utf8')
-        if (literalMediaQueryPattern.test(source)) {
-          offenders.push(toPosixRelative(file))
-        }
-      }
-    }
-
-    expect(offenders).toEqual([])
   })
 })

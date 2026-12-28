@@ -175,6 +175,11 @@ const browserDialogSelector = {
   selector: 'CallExpression[callee.type="MemberExpression"][callee.object.name="window"][callee.property.name=/^(confirm|alert|prompt)$/]',
   message: '禁止调用原生 window.confirm / alert / prompt，改用 AlertDialog 或 Sonner Toast。',
 }
+const breakpointSelectors = ['value', 'quasis.0.value.raw'].map(field => ({
+  selector: `CallExpression:matches([callee.name="matchMedia"], [callee.property.name="matchMedia"])[arguments.0.${field}=/min-width|max-width|pointer:/]`,
+  message: '视口和指针断点请使用 lib/breakpoints.ts 中的统一定义。',
+}))
+const sharedSyntaxSelectors = [...paletteSelectors, ...breakpointSelectors]
 const inlineLocaleBranchSelector = {
   selector: 'BinaryExpression[left.name="locale"][right.value=/^(zh|en)$/]',
   message: '禁止在 UI 组件中用 locale === "zh"/"en" 硬编码双语文案，请统一收入 lib/i18n/messages/。',
@@ -210,7 +215,7 @@ const syntaxGuards = [
     rules: {
       'no-restricted-syntax': [
         'error',
-        ...paletteSelectors,
+        ...sharedSyntaxSelectors,
         nativeSelectSelector,
         browserDialogSelector,
         inlineLocaleBranchSelector,
@@ -225,7 +230,7 @@ const syntaxGuards = [
     rules: {
       'no-restricted-syntax': [
         'error',
-        ...paletteSelectors,
+        ...sharedSyntaxSelectors,
         nativeSelectSelector,
         browserDialogSelector,
         inlineLocaleBranchSelector,
@@ -239,7 +244,7 @@ const syntaxGuards = [
     rules: {
       'no-restricted-syntax': [
         'error',
-        ...paletteSelectors,
+        ...sharedSyntaxSelectors,
         nativeSelectSelector,
         browserDialogSelector,
         wildCustomEventSelector,
@@ -260,7 +265,7 @@ const syntaxGuards = [
     rules: {
       'no-restricted-syntax': [
         'error',
-        ...paletteSelectors,
+        ...sharedSyntaxSelectors,
         ...rawDatabaseExecuteSelectors,
         processEnvInAgentSelector,
       ],
@@ -270,14 +275,14 @@ const syntaxGuards = [
     files: ['modules/*/server/actions/**'],
     ignores: [...tests, 'modules/agent/**'],
     rules: {
-      'no-restricted-syntax': ['error', ...paletteSelectors, zodParseInActionsSelector, ...rawDatabaseExecuteSelectors],
+      'no-restricted-syntax': ['error', ...sharedSyntaxSelectors, zodParseInActionsSelector, ...rawDatabaseExecuteSelectors],
     },
   },
   {
     files: ['modules/**'],
     ignores: [...tests, 'modules/*/ui/**', 'modules/*/server/actions/**', 'modules/agent/**'],
     rules: {
-      'no-restricted-syntax': ['error', ...paletteSelectors, ...rawDatabaseExecuteSelectors],
+      'no-restricted-syntax': ['error', ...sharedSyntaxSelectors, ...rawDatabaseExecuteSelectors],
     },
   },
 ]
