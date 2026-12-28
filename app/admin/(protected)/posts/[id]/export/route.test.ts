@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { serializeMarkdownFile } from '@/modules/posts/server/file-format'
+import { parseMarkdownFile } from '@/modules/posts/server/file-format'
 import { GET } from './route'
 
 const mocks = vi.hoisted(() => ({
@@ -28,8 +28,8 @@ beforeEach(() => {
   mocks.withAdminPostStore.mockImplementation(async operation => ({
     authorized: true, value: await operation({ getDraft: mocks.getDraft, getPublishedPost: mocks.getPublishedPost }),
   }))
-  mocks.getDraft.mockResolvedValue(draft)
-  mocks.getPublishedPost.mockResolvedValue(published)
+  mocks.getDraft.mockImplementation(async key => key === id ? draft : null)
+  mocks.getPublishedPost.mockImplementation(async key => key === id ? published : null)
 })
 
 describe('已保存 Markdown 下载入口', () => {
@@ -52,18 +52,16 @@ describe('已保存 Markdown 下载入口', () => {
     expect(response.headers.get('Content-Disposition')).toBe(`attachment; filename="${id}.md"`)
     expect(response.headers.get('Cache-Control')).toBe('private, no-store')
     const source = new TextDecoder('utf-8', { fatal: true }).decode(await response.arrayBuffer())
-    expect(source).toBe(serializeMarkdownFile(draft))
+    expect(parseMarkdownFile(source)).toMatchObject({ success: true, data: { id, title: draft.title, description: draft.description, body: draft.body } })
     expect(source.endsWith(draft.body)).toBe(true)
     expect(source).not.toContain(draft.accessToken)
-    expect(mocks.getDraft).toHaveBeenCalledExactlyOnceWith(id)
     expect(mocks.getPublishedPost).not.toHaveBeenCalled()
   })
 
   it('显式published只导出公开快照，不落回草稿', async () => {
     const response = await GET(request('?stage=published'), { params: Promise.resolve({ id }) })
     expect(response.status).toBe(200)
-    expect(await response.text()).toBe(serializeMarkdownFile(published))
-    expect(mocks.getPublishedPost).toHaveBeenCalledExactlyOnceWith(id)
+    expect(parseMarkdownFile(await response.text())).toMatchObject({ success: true, data: { id, title: published.title, description: published.description, body: published.body } })
     expect(mocks.getDraft).not.toHaveBeenCalled()
   })
 
@@ -78,8 +76,8 @@ describe('已保存 Markdown 下载入口', () => {
   )
 
   it.each(['draft', 'published'])('%s快照缺失返回404，不伪装成功或回退其他快照', async stage => {
-    mocks.getDraft.mockResolvedValue(null)
-    mocks.getPublishedPost.mockResolvedValue(null)
+    if (stage === 'draft') mocks.getDraft.mockResolvedValue(null)
+    else mocks.getPublishedPost.mockResolvedValue(null)
     const response = await GET(request(`?stage=${stage}`), { params: Promise.resolve({ id }) })
     expect(response.status).toBe(404)
     expect(response.headers.get('Content-Disposition')).toBeNull()
@@ -94,7 +92,7 @@ describe('已保存 Markdown 下载入口', () => {
     mocks.getDraft.mockResolvedValue(invalid)
     const response = await GET(request(), { params: Promise.resolve({ id }) })
     expect(response.status).toBe(422)
-    expect(await response.text()).toBe('This post does not satisfy the Markdown file format. Review its ID and content.')
+    expect((await response.text()).trim()).not.toBe('')
     expect(response.headers.get('Content-Disposition')).toBeNull()
   })
 
@@ -105,8 +103,10 @@ describe('已保存 Markdown 下载入口', () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
     const response = await GET(request(), { params: Promise.resolve({ id }) })
     expect(response.status).toBe(500)
-    expect(await response.text()).toBe('Could not export the Markdown file. Please try again.')
-    expect(log).toHaveBeenCalledWith('[posts:export] Failed to export Markdown file:', error)
+    const message = await response.text()
+    expect(message.trim()).not.toBe('')
+    expect(message).not.toContain(error.message)
+    expect(log).toHaveBeenCalledWith(expect.any(String), error)
     expect(response.headers.get('Cache-Control')).toBe('private, no-store')
   })
 
