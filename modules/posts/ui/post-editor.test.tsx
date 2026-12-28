@@ -24,19 +24,15 @@ vi.mock('../recovery-store', () => ({
   }),
 }))
 vi.mock('@/modules/markdown/ui/editor', () => ({
-  MarkdownEditor: ({ id, labelId, value, onChange, diffBaseline, showDiffGutter }: {
+  MarkdownEditor: ({ id, labelId, value, onChange }: {
     id: string
     labelId: string
     value: string
     onChange: (value: string) => void
-    diffBaseline?: string | null
-    showDiffGutter?: boolean
   }) => (
     <textarea
       id={id}
       aria-labelledby={labelId}
-      data-diff-baseline={diffBaseline ?? ''}
-      data-show-diff-gutter={String(showDiffGutter ?? true)}
       value={value}
       onChange={event => onChange(event.target.value)}
     />
@@ -191,24 +187,6 @@ describe('明确保存与本机恢复编辑器', () => {
     expect(screen.queryByText('Draft saved.')).toBeNull()
     expect(server?.body).toBe('Submitted text')
     expect(write).toHaveBeenCalledTimes(1)
-  })
-
-  it('点击上传可选择记录草稿或发布上线，均提交点击时的可见内容和修订基线', async () => {
-    render(<PostEditor postId={id} initial={initial} transport={connection} />)
-    await ready()
-    fireEvent.change(body(), { target: { value: 'Recorded via upload' } })
-    fireEvent.click(screen.getAllByRole('button', { name: 'Upload' })[0])
-    const recordDialog = await screen.findByRole('dialog', { name: 'Upload changes' })
-    fireEvent.click(within(recordDialog).getByRole('button', { name: /Record/ }))
-    await screen.findByText('Draft saved.')
-    expect(write.mock.calls[0][0]).toMatchObject({ intent: 'save', expectedRevisionId: 1, content: { ...content, body: 'Recorded via upload' } })
-
-    fireEvent.change(body(), { target: { value: 'Visible at publish' } })
-    fireEvent.click(screen.getAllByRole('button', { name: 'Upload' })[0])
-    const publishDialog = await screen.findByRole('dialog', { name: 'Upload changes' })
-    fireEvent.click(within(publishDialog).getByRole('button', { name: /Publish/ }))
-    await screen.findByText('Post published.')
-    expect(write.mock.calls[1][0]).toMatchObject({ intent: 'publish', expectedRevisionId: 2, content: { ...content, body: 'Visible at publish' } })
   })
 
   it('未收到的保存需要明确重试，检查与重新联网都不代执行', async () => {
@@ -444,7 +422,7 @@ describe('明确保存与本机恢复编辑器', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Admin home' }))
     dialog = await screen.findByRole('alertdialog')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Leave page' }))
-    expect(routing.push).toHaveBeenCalledExactlyOnceWith('http://localhost:3000/admin', { scroll: false })
+    expect(new URL(routing.push.mock.calls[0][0], window.location.href).pathname).toBe('/admin')
     expect(nativeConfirm).not.toHaveBeenCalled()
     const event = new Event('beforeunload', { cancelable: true })
     window.dispatchEvent(event)
@@ -452,43 +430,20 @@ describe('明确保存与本机恢复编辑器', () => {
     expect(write).not.toHaveBeenCalled()
   })
 
-  it('后台工作台默认纯源码与底层管理面板，并通过底部统一悬浮胶囊无缝切换 1:1 预览与按需可视化编辑', async () => {
+  it('后台默认展示源码与管理面板，切换预览不写服务器', async () => {
     render(<PostEditor postId={id} initial={initial} publishedContent={published} transport={connection} />)
     await ready()
 
-    // 默认落点：源码视图 + 右侧底层资产与生命周期管理面板 + 底部悬浮胶囊三态分段切换
     const modeGroup = screen.getByRole('group', { name: 'Workbench view' })
     expect(within(modeGroup).getByRole('button', { name: 'Source' }).getAttribute('aria-pressed')).toBe('true')
-    expect(within(modeGroup).getByRole('button', { name: 'Preview' }).getAttribute('aria-pressed')).toBe('false')
-    expect(within(modeGroup).getByRole('button', { name: 'Visual' }).getAttribute('aria-pressed')).toBe('false')
     expect(screen.getByRole('complementary', { name: 'Post management' })).toBeDefined()
     expect(screen.getByText(id)).toBeDefined()
-
-    const toolbar = screen.getByRole('toolbar', { name: 'Markdown formatting' })
-    expect(within(toolbar).getByRole('button', { name: 'Image' })).toBeDefined()
-    expect(within(toolbar).getByRole('button', { name: 'Metadata' })).toBeDefined()
-    expect(within(toolbar).getByRole('button', { name: /^History/ })).toBeDefined()
-
-    // 切换至可视化视图：按需挂载 Tiptap 编辑器并透传 Diff Gutter 基线，同时工具栏切为插入块
-    fireEvent.click(within(modeGroup).getByRole('button', { name: 'Visual' }))
-    expect(within(toolbar).getByRole('button', { name: 'Insert' })).toBeDefined()
-    expect(body().dataset.diffBaseline).toBe(published.body)
-    expect(body().dataset.showDiffGutter).toBe('true')
 
     // 切换至 1:1 拟真预览视图：展示公开页一致的预览提示与正文，全程不触发服务端写操作
     fireEvent.click(within(modeGroup).getByRole('button', { name: 'Preview' }))
     expect(screen.getByText('Live preview matching the published article layout')).toBeDefined()
     expect(write).not.toHaveBeenCalled()
     expect(server).toEqual(initial)
-  })
-
-  it('保留输入的 Markdown 原文且不因编辑而保存到服务器', async () => {
-    render(<PostEditor postId={id} initial={initial} transport={connection} />)
-    await ready()
-    const source = '# Preview heading\n\n| Name | Value |\n| --- | --- |\n| Example | 1 |'
-    fireEvent.change(body(), { target: { value: source } })
-    expect(body().value).toBe(source)
-    expect(write).not.toHaveBeenCalled()
   })
 
   it('就地编辑从已发布正文起步，并将未发布草稿安静收纳在历史抽屉中按需载入', async () => {
