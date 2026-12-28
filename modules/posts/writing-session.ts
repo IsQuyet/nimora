@@ -229,6 +229,8 @@ export class WritingSession {
       return
     }
     this.clearPersistTimer()
+    // 防抖只延迟写入；上一次落盘的确认不适用于刚编辑的内容。
+    this.localStatus = 'saving'
     this.persistTimer = setTimeout(() => {
       this.persistTimer = null
       void this.persist()

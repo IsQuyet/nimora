@@ -404,7 +404,7 @@ describe('本机即时保护与明确手动保存', () => {
     await pauseWithoutWrites(f)
   })
 
-  it('flushLocal 在防抖等待期内立即落盘本机副本并清除待写定时器', async () => {
+  it('防抖期间不把新输入标记为已保存，退出前 flushLocal 立即保留最新正文', async () => {
     const store = new MemoryRecovery()
     const transport = new ControlledTransport()
     const session = new WritingSession({
@@ -417,12 +417,14 @@ describe('本机即时保护与明确手动保存', () => {
     sessions.push(session)
     const f = { session, store, transport }
     await start(f)
-    session.edit(text('临走前最后一句'))
-    expect(store.puts).toHaveLength(0)
+    session.edit(text('上一版'))
+    await session.flushLocal()
+    expect(session.getSnapshot().localStatus).toBe('saved')
 
-    const ok = await session.flushLocal()
-    expect(ok).toBe(true)
-    expect(store.puts).toHaveLength(1)
+    session.edit(text('临走前最后一句'))
+    expect(session.getSnapshot().localStatus).not.toBe('saved')
+    expect(await session.flushLocal()).toBe(true)
+    expect(store.puts.at(-1)?.content.body).toBe('临走前最后一句')
     expect(session.getSnapshot().localStatus).toBe('saved')
     await pauseWithoutWrites(f)
   })
