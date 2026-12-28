@@ -38,6 +38,8 @@ Nimora 是一个极简个人网站与独立出版平台，演进自 [ibelick/nim
   npm run dev
   ```
 
+  本地提交信息检查（可选，启用一次）：`npm run hooks:install`。
+
 - **Docker Compose 部署**（内置 PostgreSQL 17）：
 
   ```bash

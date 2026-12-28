@@ -18,6 +18,8 @@
    npm ci
    ```
 
+   本地提交信息检查为可选项。需要启用时运行一次 `npm run hooks:install`，它会将当前仓库的 Git hooks 路径设为 `.githooks`。
+
 2. **创建环境变量文件**
 
    ```bash
