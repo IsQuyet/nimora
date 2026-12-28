@@ -15,7 +15,7 @@ services:
       retries: 10
 
   nimora:
-    image: ghcr.io/isquyet/nimora:${NIMORA_TAG:-latest}
+    image: "${NIMORA_TAG:+ghcr.io/isquyet/nimora:${NIMORA_TAG}}"
     build:
       context: .
       args:
