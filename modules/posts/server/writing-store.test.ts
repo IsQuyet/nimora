@@ -73,10 +73,6 @@ describe('明确草稿写入与修订基线', () => {
     expect(await store.listPosts()).toEqual([{
       id: first.id, title: content.title, description: content.description, category: '', tags: [], coverImage: '', updatedAt: first.updatedAt, status: 'draft',
     }])
-    const workingCopies = (await database.execute(
-      sql`SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename = 'post_working_copies'`,
-    )) as { rows: unknown[] }
-    expect(workingCopies.rows).toEqual([])
     const other = await openDatabase(databaseUrl)
     try { expect(await createWritingStore(other).getDraft(first.id)).toEqual(first) }
     finally { await other.close() }

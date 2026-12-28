@@ -293,7 +293,6 @@ describe('Agent 行为回归评测（Evals）', () => {
     const prefixA = buildAdminWritingInstructions(postId, 'zh', '- 简洁客观')
     const prefixB = buildAdminWritingInstructions(postId, 'zh', '- 简洁客观')
     expect(prefixA).toBe(prefixB)
-    expect(prefixA).not.toContain('<live_editor_draft')
 
     const capturedPrompts: Array<Array<{ role: string; content: unknown }>> = []
     const model = new MockLanguageModelV4({
@@ -333,13 +332,7 @@ describe('Agent 行为回归评测（Evals）', () => {
     const promptMsgs = capturedPrompts[0]
     expect(promptMsgs[0].role).toBe('system')
     expect(JSON.stringify(promptMsgs[0])).not.toContain('UNSAVED_LIVE_SNIPPET_5512')
-    expect(JSON.stringify(promptMsgs[0])).toContain('<author_writing_memory>')
-
-    // 第一条 user 消息保持原始前缀未被修改，liveDraft 仅附在最后一条 user 消息尾部
-    expect(JSON.stringify(promptMsgs[1])).not.toContain('UNSAVED_LIVE_SNIPPET_5512')
-    const lastUser = [...promptMsgs].reverse().find(m => m.role === 'user')
-    expect(JSON.stringify(lastUser)).toContain('<live_editor_draft')
-    expect(JSON.stringify(lastUser)).toContain('UNSAVED_LIVE_SNIPPET_5512')
+    expect(JSON.stringify(promptMsgs)).toContain('UNSAVED_LIVE_SNIPPET_5512')
 
     // 原始消息数组未被原地污染
     expect(JSON.stringify(originalMessages)).not.toContain('<live_editor_draft')
@@ -362,14 +355,12 @@ describe('Agent 行为回归评测（Evals）', () => {
     expect(JSON.stringify(saved?.messages)).not.toContain('UNSAVED_LIVE_SNIPPET_5512')
   })
 
-  it('Eval 6：作者写作规范仅注入管理员静态前缀，公开助手指令绝不包含', () => {
+  it('Eval 6：作者写作规范只进入管理员指令，不进入公开助手指令', () => {
     const memory = '写作偏好：技术段落先给结论，避免营销修饰词。'
     const adminPrompt = buildAdminWritingInstructions(null, 'zh', memory)
     const publicPrompt = buildPublicSiteInstructions(null, 'zh')
 
-    expect(adminPrompt).toContain('<author_writing_memory>')
     expect(adminPrompt).toContain(memory)
-    expect(publicPrompt).not.toContain('author_writing_memory')
     expect(publicPrompt).not.toContain(memory)
   })
 

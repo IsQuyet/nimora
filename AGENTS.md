@@ -26,7 +26,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   - 同层模块禁止互引；下层禁止引用上层；跨模块和跨顶层目录统一使用 `@/` 路径导入。
 - **前后端隔离**：`modules/*/server/` 仅允许服务端调用；客户端组件只能通过 `server/actions/` 或 `app/api/` 路由与服务端通信（ESLint `serverOnly` 规则强拦截）。
 - **国际化与跨模块通信**：多语言词典与无状态解析函数统一放在 `lib/i18n/`，服务端强类型请求语言解析（查 `site_preferences`）统一放在 Tier 2 `modules/preferences/server/locale.ts`（全仓非测试禁止裸 `database.execute()`，ESLint 禁止在 UI 组件里用 `locale === 'zh'/'en'` 绕过词典）；跨模块浏览器事件收口于 `lib/writing-context-bridge.ts`（禁止裸写 `new CustomEvent('nimora:...')`）；前端主题/强调色/减弱动效存储键统一由 `lib/theme-storage.ts`、`lib/theme-accent.ts`、`lib/motion-preference.ts` 维护。
-- **对称反馈、缓存失效与架构守门**：服务端后台 Action 统一走 `runAdminAction` 并使用 `.safeParse()` + `UserFacingError`（`lib/server/user-facing-error.ts`）保证不泄漏原始 `ZodError` JSON 或数据库异常；跨路由缓存失效统一收口在 `lib/server/revalidate.ts`；客户端写操作反馈与未保存离开保护分别收口于 `hooks/useActionFeedback.ts`（同步内联状态栏与 Sonner 原生叠卡通知）与 `hooks/useBeforeUnload.ts`，并由 `eslint.config.mjs` 与 `test/architecture-guards.test.ts` 全仓自动守门。
+- **后台 Action 与反馈契约**：未授权操作在触达数据库前拒绝；输入错误和内部异常转换为稳定、对用户可见的安全结果，不把验证器或数据库异常原文返回客户端。缓存失效映射统一收口在 `lib/server/revalidate.ts`；客户端写操作提供可见结果反馈，未保存离开保护收口于 `hooks/useBeforeUnload.ts`。以调用者可观察的结果验证这些契约，具体封装可随实现调整。
 
 ## 2. UI 组件存放与视觉规范
 
