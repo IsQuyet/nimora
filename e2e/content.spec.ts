@@ -3,7 +3,7 @@ import type { Page, Route } from '@playwright/test'
 import { parseMarkdownFile } from '../modules/posts/server/file-format'
 import { copies } from './recovery'
 import { createTestDraft, publishTestDraft, saveTestDraft } from '../test/post-commands'
-import { test, expect, expireSession, signIn, savingStatus, snapshot, uploadPost, withStore, withWritingStore } from './fixtures'
+import { test, expect, expireSession, isDraftWrite, signIn, savingStatus, snapshot, uploadPost, withStore, withWritingStore } from './fixtures'
 
 async function openNewDraft(page: Page) {
   await page.goto('/admin/posts/new')
@@ -50,14 +50,6 @@ async function publish(page: Page) {
   await uploadPost(page, 'publish')
   await expect(savingStatus(page)).toContainText('Post published.')
   await confirmed(page)
-}
-
-function actionRequest(route: Route, intent?: 'save' | 'publish') {
-  const request = route.request()
-  const body = request.postData() ?? ''
-  return request.method() === 'POST' && Boolean(request.headers()['next-action'])
-    && body.includes('"intent"')
-    && (intent === undefined || new RegExp(`"intent"\\s*:\\s*"${intent}"`).test(body))
 }
 
 function operationId(route: Route) {
@@ -253,7 +245,7 @@ test('提交丢响应以原回执重试，保存发布断网与远端变化均�
   const creationOperations: string[] = []
   let drop = true
   await page.route(`${runtime.origin}/**`, async route => {
-    if (!actionRequest(route, 'save')) {
+    if (!isDraftWrite(route.request(), 'save')) {
       await route.continue()
       return
     }
@@ -302,7 +294,7 @@ test('提交丢响应以原回执重试，保存发布断网与远端变化均�
     const operations: string[] = []
     const body = `# Kept during ${intent} outage`
     await page.route(`${runtime.origin}/**`, async route => {
-      if (!actionRequest(route, intent)) {
+      if (!isDraftWrite(route.request(), intent)) {
         await route.continue()
         return
       }
@@ -339,7 +331,7 @@ test('提交丢响应以原回执重试，保存发布断网与远端变化均�
   const changedOperations: string[] = []
   drop = true
   await page.route(`${runtime.origin}/**`, async route => {
-    if (!actionRequest(route, 'save')) {
+    if (!isDraftWrite(route.request(), 'save')) {
       await route.continue()
       return
     }

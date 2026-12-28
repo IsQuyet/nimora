@@ -9,7 +9,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
 import { PGlite } from '@electric-sql/pglite'
 import { PGLiteSocketServer } from '@electric-sql/pglite-socket'
-import { test as base, expect, type Page } from '@playwright/test'
+import { test as base, expect, type Page, type Request } from '@playwright/test'
 import { asc, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { initializeDatabase, withDatabase } from '../lib/server/database'
@@ -63,6 +63,13 @@ export async function switchToVisual(page: Page) {
 export async function expectSource(page: Page, markdown: string) {
   await page.getByRole('group', { name: 'Workbench view', exact: true }).getByRole('button', { name: 'Source', exact: true }).click()
   await expect(page.getByRole('textbox', { name: 'Body', exact: true })).toHaveValue(markdown)
+}
+
+export function isDraftWrite(request: Request, intent?: 'save' | 'publish') {
+  const body = request.postData() ?? ''
+  return request.method() === 'POST' && Boolean(request.headers()['next-action'])
+    && body.includes('"intent"')
+    && (intent === undefined || new RegExp(`"intent"\\s*:\\s*"${intent}"`).test(body))
 }
 
 export async function uploadPost(page: Page, intent: 'save' | 'publish') {

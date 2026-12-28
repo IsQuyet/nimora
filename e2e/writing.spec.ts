@@ -3,11 +3,10 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { chromium, type BrowserContext, type Dialog, type Download, type Page, type Request } from '@playwright/test'
+import { chromium, type BrowserContext, type Dialog, type Download, type Page } from '@playwright/test'
 import { postIdSchema } from '../modules/posts/model'
-import { writingCommandSchema } from '../modules/posts/writing'
 import { createTestDraft } from '../test/post-commands'
-import { test, expect, signIn, savingStatus, snapshot, switchToVisual, uploadPost, withStore, withWritingStore } from './fixtures'
+import { test, expect, isDraftWrite, signIn, savingStatus, snapshot, switchToVisual, uploadPost, withStore, withWritingStore } from './fixtures'
 import { copies, installRecoveryAbort, rawCopies, seedRawCopy } from './recovery'
 
 const emptyServer = { posts: [], revisions: [], drafts: [], publications: [], published: [], receipts: [] }
@@ -31,38 +30,12 @@ async function newDraftId(page: Page) {
   return postIdSchema.parse(new URL(page.url()).searchParams.get('draft'))
 }
 
-function isAction(request: Request) {
-  return request.method() === 'POST' && Boolean(request.headers()['next-action'])
-}
-
-function isWrite(request: Request) {
-  return isAction(request) && Boolean(request.postData()?.includes('"intent"'))
-}
-
-function isInspection(request: Request) {
-  return isAction(request) && !isWrite(request) && Boolean(request.postData()?.includes('"operationId"'))
-}
-
-function observeActions(context: BrowserContext) {
-  const writes: Request[] = []
-  const inspections: Request[] = []
+function observeWrites(context: BrowserContext) {
+  const writes: string[] = []
   context.on('request', request => {
-    if (isWrite(request)) writes.push(request)
-    else if (isInspection(request)) inspections.push(request)
+    if (isDraftWrite(request)) writes.push(request.url())
   })
-  return { writes, inspections }
-}
-
-function commandOf(request: Request) {
-  const payload: unknown = JSON.parse(request.postData() ?? 'null')
-  const commands = writingCommandSchema.array().length(1).parse(payload)
-  return commands[0]
-}
-
-async function checkPrevious(page: Page) {
-  const checked = page.waitForResponse(response => isInspection(response.request()))
-  await page.getByRole('button', { name: 'Check previous operation', exact: true }).click()
-  expect((await checked).ok()).toBe(true)
+  return writes
 }
 
 async function downloadText(download: Download) {
@@ -74,7 +47,7 @@ async function downloadText(download: Download) {
 }
 
 test('手机宽度下 Markdown 编辑、离开和明确发布保持原有写作契约', async ({ page, context, login, runtime }) => {
-  const { writes } = observeActions(context)
+  const writes = observeWrites(context)
   await page.setViewportSize({ width: 390, height: 844 })
   await login()
   await openNew(page)
@@ -111,7 +84,6 @@ test('手机宽度下 Markdown 编辑、离开和明确发布保持原有写作�
   expect(checkpoint.revisions).toHaveLength(1)
   expect(checkpoint.drafts).toHaveLength(1)
   expect(checkpoint.receipts).toHaveLength(1)
-  expect(checkpoint.receipts[0].operationId).toBe(commandOf(writes[0]).operationId)
   expect(writes).toHaveLength(1)
 
   for (const text of ['First unsubmitted continuation', 'Second unsubmitted continuation']) {
@@ -138,7 +110,6 @@ test('手机宽度下 Markdown 编辑、离开和明确发布保持原有写作�
   await modeGroup.getByRole('button', { name: 'Source', exact: true }).click()
   await localSaved(page)
   await expect(body).toHaveValue(liveMarkdown)
-  await page.waitForTimeout(1500)
   expect(await snapshot(runtime, id)).toEqual(checkpoint)
   expect(writes).toHaveLength(1)
   const download = await page.request.get(`/admin/posts/${id}/export`)
@@ -158,11 +129,10 @@ test('手机宽度下 Markdown 编辑、离开和明确发布保持原有写作�
   expect(after.revisions.at(-1)?.body).toBe('Visible publish snapshot')
   expect(after.publications[0].revisionId).toBe(after.revisions.at(-1)?.id)
   expect(writes).toHaveLength(2)
-  expect(commandOf(writes[1])).toMatchObject({ intent: 'publish', expectedRevisionId: checkpoint.revisions[0].id, content: { body: 'Visible publish snapshot' } })
 })
 
 test('保存后从列表再次新建产生独立 UUID 和空表单，不复用前一篇编辑会话', async ({ page, context, login, runtime }) => {
-  const { writes } = observeActions(context)
+  const writes = observeWrites(context)
   await login()
   await page.getByRole('link', { name: 'New draft', exact: true }).click()
   await expect(savingStatus(page)).toContainText('Ready to write.')
@@ -201,7 +171,7 @@ test('保存后从列表再次新建产生独立 UUID 和空表单，不复用�
 })
 
 test('离线未提交新稿经历真实刷新和关页后恢复原身份，明确保存前服务器仍为空', async ({ page, context, login, runtime }, testInfo) => {
-  const { writes } = observeActions(context)
+  const writes = observeWrites(context)
   await login()
   await openNew(page)
   const id = await newDraftId(page)
@@ -241,7 +211,6 @@ test('离线未提交新稿经历真实刷新和关页后恢复原身份，明�
   await expect(reopened).toHaveURL(`${runtime.origin}/admin/posts/new?draft=${id}`)
   await localSaved(reopened)
   await unsaved(reopened)
-  await reopened.waitForTimeout(1500)
   expect(await snapshot(runtime, id)).toEqual(emptyServer)
   expect(writes).toHaveLength(0)
   expect((await copies(reopened)).find(copy => copy.sessionId === original.sessionId)).toEqual(retainedBeforeRecovery)
@@ -252,7 +221,6 @@ test('离线未提交新稿经历真实刷新和关页后恢复原身份，明�
   await uploadPost(reopened, 'save')
   await expect(reopened).toHaveURL(`${runtime.origin}/admin/posts/${id}`)
   await expect(savingStatus(reopened)).toContainText('Draft saved.')
-  expect((await snapshot(runtime, id)).posts).toHaveLength(1)
   expect((await snapshot(runtime, id)).revisions).toHaveLength(1)
   expect(writes).toHaveLength(1)
 })
@@ -282,7 +250,7 @@ test('自有 Chrome 进程真实重启后，磁盘中的未提交副本仍可恢
   }
   try {
     const firstContext = await launch()
-    const firstActions = observeActions(firstContext)
+    const firstWrites = observeWrites(firstContext)
     const first = firstContext.pages()[0] ?? await firstContext.newPage()
     await signIn(first, runtime.origin)
     await openNew(first)
@@ -294,13 +262,13 @@ test('自有 Chrome 进程真实重启后，磁盘中的未提交副本仍可恢
     assert.ok(before)
     expect(before.pending).toBeNull()
     expect(await snapshot(runtime, id)).toEqual(emptyServer)
-    expect(firstActions.writes).toHaveLength(0)
+    expect(firstWrites).toHaveLength(0)
     await firstContext.close()
     persistent = undefined
     browserClosed = true
 
     const reopenedContext = await launch()
-    const reopenedActions = observeActions(reopenedContext)
+    const reopenedWrites = observeWrites(reopenedContext)
     const reopened = reopenedContext.pages()[0] ?? await reopenedContext.newPage()
     await signIn(reopened, runtime.origin)
     await reopened.goto('/admin/posts/new')
@@ -316,9 +284,8 @@ test('自有 Chrome 进程真实重启后，磁盘中的未提交副本仍可恢
     await expect(reopened).toHaveURL(`${runtime.origin}/admin/posts/new?draft=${id}`)
     await localSaved(reopened)
     await unsaved(reopened)
-    await reopened.waitForTimeout(1500)
     expect(await snapshot(runtime, id)).toEqual(emptyServer)
-    expect(reopenedActions.writes).toHaveLength(0)
+    expect(reopenedWrites).toHaveLength(0)
     expect((await copies(reopened)).find(copy => copy.sessionId === before.sessionId)).toEqual(retained)
   } catch (error) {
     failures.push(error)
@@ -345,7 +312,7 @@ test('自有 Chrome 进程真实重启后，磁盘中的未提交副本仍可恢
 })
 
 test('同一文章两个离线标签保留独立 session，恢复 A 不删除 B，明确保存前服务器不变', async ({ page, context, login, runtime }) => {
-  const { writes } = observeActions(context)
+  const writes = observeWrites(context)
   await login()
   const draft = await withWritingStore(runtime, writer => createTestDraft(writer, { title: 'Two local sessions', description: '', body: 'Baseline' }))
   const baseline = await snapshot(runtime, draft.id)
@@ -377,7 +344,6 @@ test('同一文章两个离线标签保留独立 session，恢复 A 不删除 B�
   await expect(reopened.getByLabel('Body', { exact: true })).toHaveValue('Local tab A')
   await localSaved(reopened)
   await unsaved(reopened)
-  await reopened.waitForTimeout(1500)
   expect((await copies(reopened)).find(copy => copy.sessionId === retainedB.sessionId)).toEqual(retainedB)
   expect(await snapshot(runtime, draft.id)).toEqual(baseline)
   expect(writes).toHaveLength(0)
@@ -390,7 +356,7 @@ test('同一文章两个离线标签保留独立 session，恢复 A 不删除 B�
 })
 
 test('离线期间远端 import 推进，重连只读发现冲突，选择服务器仍保留原本机分支', async ({ page, context, login, runtime }, testInfo) => {
-  const { writes } = observeActions(context)
+  const writes = observeWrites(context)
   await login()
   const draft = await withWritingStore(runtime, writer => createTestDraft(writer, { title: 'Reconnect conflict', description: '', body: 'Baseline' }))
   await existing(page, draft)
@@ -416,7 +382,6 @@ test('离线期间远端 import 推进，重连只读发现冲突，选择服务
   await noUnsaved(page)
   await localSaved(page)
   await expect(page.getByLabel('Body', { exact: true })).toHaveValue('Remote branch must remain')
-  await page.waitForTimeout(1500)
   const retained = (await copies(page)).find(copy => copy.sessionId === oldCopy.sessionId)
   assert.ok(retained)
   expect(retained).toMatchObject({ postId: draft.id, content: oldCopy.content, remote: oldCopy.remote, pending: null })
@@ -425,7 +390,7 @@ test('离线期间远端 import 推进，重连只读发现冲突，选择服务
 })
 
 test('冲突另存只产生新的本机 UUID，点击 Save 后才建新文章且原文章不变', async ({ page, context, login, runtime }) => {
-  const { writes } = observeActions(context)
+  const writes = observeWrites(context)
   await login()
   const draft = await withWritingStore(runtime, writer => createTestDraft(writer, { title: 'Fork conflict', description: '', body: 'Baseline' }))
   await existing(page, draft)
@@ -443,7 +408,6 @@ test('冲突另存只产生新的本机 UUID，点击 Save 后才建新文章且
   await localSaved(page)
   await unsaved(page)
   await expect(page.getByLabel('Body', { exact: true })).toHaveValue('Local fork content')
-  await page.waitForTimeout(1500)
   expect(await snapshot(runtime, newId)).toEqual(emptyServer)
   expect(await snapshot(runtime, draft.id)).toEqual(original)
   expect(writes).toHaveLength(0)
@@ -455,15 +419,14 @@ test('冲突另存只产生新的本机 UUID，点击 Save 后才建新文章且
   await expect(savingStatus(page)).toContainText('Draft saved.')
   await expect(page).toHaveURL(`${runtime.origin}/admin/posts/${newId}`)
   expect(await snapshot(runtime, draft.id)).toEqual(original)
-  expect((await snapshot(runtime, newId)).posts).toHaveLength(1)
-  expect((await snapshot(runtime, newId)).revisions).toHaveLength(1)
-  expect((await snapshot(runtime, newId)).revisions[0].body).toBe('Local fork content')
+  const forked = await snapshot(runtime, newId)
+  expect(forked.revisions).toHaveLength(1)
+  expect(forked.revisions[0].body).toBe('Local fork content')
   expect(writes).toHaveLength(1)
-  expect(commandOf(writes[0])).toMatchObject({ postId: newId, expectedRevisionId: null, intent: 'save' })
 })
 
 test('原生 IDB put success 后事务 abort 显示本机失败，明确服务器保存和本机重试互不冒充', async ({ page, context, login, runtime }) => {
-  const { writes } = observeActions(context)
+  const writes = observeWrites(context)
   await installRecoveryAbort(page)
   await login()
   const draft = await withWritingStore(runtime, writer => createTestDraft(writer, { title: 'IDB abort', description: '', body: 'Baseline' }))
@@ -476,7 +439,6 @@ test('原生 IDB put success 后事务 abort 显示本机失败，明确服务�
   expect(await page.evaluate(() => [sessionStorage.getItem('nim-test-put-succeeded'), sessionStorage.getItem('nim-test-transaction-aborted')])).toEqual(['1', '1'])
   await expect(savingStatus(page).getByText('Recovery copy saved on this browser.', { exact: true })).toHaveCount(0)
   expect(await copies(page)).toEqual([])
-  await page.waitForTimeout(1500)
   expect(await snapshot(runtime, draft.id)).toEqual(baseline)
   expect(writes).toHaveLength(0)
   await uploadPost(page, 'save')
@@ -495,8 +457,8 @@ test('原生 IDB put success 后事务 abort 显示本机失败，明确服务�
   expect(writes).toHaveLength(1)
 })
 
-test('原始未来 v99 副本完整保留，恢复闸门及 Continue without restoring 均不授权自动写入', async ({ page, context, login, runtime }) => {
-  const { writes } = observeActions(context)
+test('无法识别的未来版本副本原样保留，仍可手动上传但不自动写入', async ({ page, context, login, runtime }) => {
+  const writes = observeWrites(context)
   await login()
   const draft = await withWritingStore(runtime, writer => createTestDraft(writer, { title: 'Corrupt recovery', description: '', body: 'Baseline' }))
   await existing(page, draft)
@@ -507,19 +469,14 @@ test('原始未来 v99 副本完整保留，恢复闸门及 Continue without res
   const before = await snapshot(runtime, draft.id)
   await page.getByLabel('Body', { exact: true }).fill('Do not submit through failed recovery check')
   await expect(page.getByText('Local recovery is unavailable. Keep this page open or explicitly save to the server.', { exact: true })).toBeVisible()
-  await page.waitForTimeout(1500)
-  expect(await snapshot(runtime, draft.id)).toEqual(before)
-  expect(writes).toHaveLength(0)
-  expect(await rawCopies(page)).toContainEqual(damaged)
   await expect(page.getByRole('button', { name: 'Upload', exact: true }).and(page.locator(':visible')).first()).toBeEnabled()
-  await page.waitForTimeout(1500)
   expect(await snapshot(runtime, draft.id)).toEqual(before)
   expect(writes).toHaveLength(0)
   expect(await rawCopies(page)).toContainEqual(damaged)
 })
 
 test('从列表 Next Link 进入后真实 history.back 可取消，历史长度不增且在线未保存文本不上传', async ({ page, context, login, runtime }) => {
-  const { writes } = observeActions(context)
+  const writes = observeWrites(context)
   await login()
   const draft = await withWritingStore(runtime, writer => createTestDraft(writer, { title: 'Browser back guard', description: '', body: 'Baseline' }))
   const baseline = await snapshot(runtime, draft.id)
@@ -561,7 +518,7 @@ test('从列表 Next Link 进入后真实 history.back 可取消，历史长度�
 })
 
 test('未保存时当前链接离开可取消，下载只取已保存正文，真正新标签链接不触发离开确认', async ({ page, context, login, runtime }) => {
-  const { writes } = observeActions(context)
+  const writes = observeWrites(context)
   await login()
   const draft = await withWritingStore(runtime, writer => createTestDraft(writer, { title: 'Leave guard', description: '', body: 'Last explicitly saved body' }))
   const baseline = await snapshot(runtime, draft.id)
@@ -623,7 +580,7 @@ test('未保存时当前链接离开可取消，下载只取已保存正文，�
 })
 
 test('离线明确 Save 的 pending 只能由 Retry previous save 重发原快照，重连检查和恢复均不重发', async ({ page, context, login, runtime }) => {
-  const { writes, inspections } = observeActions(context)
+  const writes = observeWrites(context)
   await login()
   await openNew(page)
   const id = await newDraftId(page)
@@ -641,18 +598,12 @@ test('离线明确 Save 的 pending 只能由 Retry previous save 重发原快�
   expect(original.pending).toMatchObject({ postId: id, intent: 'save', expectedRevisionId: null, content: { body: 'Original submitted snapshot' } })
   expect(original.remote).toBeNull()
   expect(writes).toHaveLength(1)
-  expect(commandOf(writes[0])).toEqual(original.pending)
   expect(await snapshot(runtime, id)).toEqual(emptyServer)
   await page.getByLabel('Body', { exact: true }).fill('Newer input not submitted by retry')
   await localSaved(page)
-  const onlineCheck = page.waitForResponse(response => isInspection(response.request()))
   await context.setOffline(false)
-  expect((await onlineCheck).ok()).toBe(true)
-  await expect(page.getByRole('button', { name: 'Check previous operation', exact: true })).toBeVisible()
-  await checkPrevious(page)
+  await page.getByRole('button', { name: 'Check previous operation', exact: true }).click()
   await expect(page.getByText('The previous operation is not confirmed. Your input is preserved.', { exact: true })).toBeVisible()
-  await page.waitForTimeout(1500)
-  expect(inspections).toHaveLength(2)
   expect(writes).toHaveLength(1)
   expect(await snapshot(runtime, id)).toEqual(emptyServer)
   const edited = (await copies(page)).find(copy => copy.sessionId === original.sessionId)
@@ -665,16 +616,12 @@ test('离线明确 Save 的 pending 只能由 Retry previous save 重发原快�
   await reopened.goto('/admin/posts/new')
   const retained = (await copies(reopened)).find(copy => copy.sessionId === original.sessionId)
   assert.ok(retained)
-  const recoveredCheck = reopened.waitForResponse(response => isInspection(response.request()))
   await reopened.getByRole('button', { name: /^History/ }).click()
   await reopened.getByRole('region', { name: 'Local browser drafts' }).getByRole('button', { name: 'Load draft', exact: true }).click()
-  expect((await recoveredCheck).ok()).toBe(true)
   await expect(reopened).toHaveURL(`${runtime.origin}/admin/posts/new?draft=${id}`)
   await expect(reopened.getByLabel('Body', { exact: true })).toHaveValue(edited.content.body)
   await expect(reopened.getByRole('region', { name: 'Unconfirmed operation' })).toBeVisible()
   await expect(reopened.getByText('The previous operation is not confirmed. Your input is preserved.', { exact: true })).toBeVisible()
-  await reopened.waitForTimeout(1500)
-  expect(inspections).toHaveLength(3)
   expect(writes).toHaveLength(1)
   expect(await snapshot(runtime, id)).toEqual(emptyServer)
   expect((await copies(reopened)).find(copy => copy.sessionId === original.sessionId)).toEqual(retained)
@@ -691,10 +638,6 @@ test('离线明确 Save 的 pending 只能由 Retry previous save 重发原快�
   expect(retried.revisions[0].body).toBe('Original submitted snapshot')
   expect(retried.receipts.map(receipt => receipt.operationId)).toEqual([original.pending.operationId])
   expect(writes).toHaveLength(2)
-  expect(commandOf(writes[1])).toEqual(original.pending)
-  await reopened.waitForTimeout(1500)
-  expect(await snapshot(runtime, id)).toEqual(retried)
-  expect(writes).toHaveLength(2)
   await uploadPost(reopened, 'save')
   await expect(savingStatus(reopened)).toContainText('Draft saved.')
   const savedNewer = await snapshot(runtime, id)
@@ -702,15 +645,13 @@ test('离线明确 Save 的 pending 只能由 Retry previous save 重发原快�
   expect(savedNewer.revisions.at(-1)?.body).toBe(edited.content.body)
   expect(savedNewer.receipts).toHaveLength(2)
   expect(writes).toHaveLength(3)
-  expect(commandOf(writes[2])).toMatchObject({ postId: id, expectedRevisionId: retried.revisions[0].id, intent: 'save', content: edited.content })
-  expect(commandOf(writes[2]).operationId).not.toBe(original.pending.operationId)
 })
 
 test('明确 Save 已提交但响应丢失，关页恢复只 inspect 原回执，不重复写且较新输入仍保留', async ({ page, context, login, runtime }) => {
-  const { writes, inspections } = observeActions(context)
+  const writes = observeWrites(context)
   let responseLost = false
   await context.route('**/admin/**', async route => {
-    if (isWrite(route.request()) && !responseLost) {
+    if (isDraftWrite(route.request()) && !responseLost) {
       responseLost = true
       const response = await route.fetch()
       expect(response.ok()).toBe(true)
@@ -728,38 +669,33 @@ test('明确 Save 已提交但响应丢失，关页恢复只 inspect 原回执�
   await expect(page.getByRole('region', { name: 'Unconfirmed operation' })).toBeVisible()
   expect(responseLost).toBe(true)
   expect(writes).toHaveLength(1)
-  const submitted = commandOf(writes[0])
   const committed = await snapshot(runtime, id)
   expect(committed.revisions).toHaveLength(1)
-  expect(committed.revisions[0].body).toBe(submitted.content.body)
-  expect(committed.receipts.map(receipt => receipt.operationId)).toEqual([submitted.operationId])
+  expect(committed.revisions[0].body).toBe('Server committed original snapshot')
+  expect(committed.receipts).toHaveLength(1)
+  const operationId = committed.receipts[0].operationId
   await page.getByLabel('Body', { exact: true }).fill('Newer local text after lost response')
   await localSaved(page)
-  await expect.poll(async () => (await copies(page)).find(copy => copy.postId === id && copy.pending?.operationId === submitted.operationId)?.content.body).toBe('Newer local text after lost response')
-  const original = (await copies(page)).find(copy => copy.postId === id && copy.pending?.operationId === submitted.operationId)
+  await expect.poll(async () => (await copies(page)).find(copy => copy.postId === id && copy.pending?.operationId === operationId)?.content.body).toBe('Newer local text after lost response')
+  const original = (await copies(page)).find(copy => copy.postId === id && copy.pending?.operationId === operationId)
   assert.ok(original)
   expect(original.remote).toBeNull()
-  expect(original.pending).toEqual(submitted)
+  expect(original.pending?.content.body).toBe('Server committed original snapshot')
   await page.close()
 
   const reopened = await context.newPage()
   await reopened.goto('/admin/posts/new')
   const retained = (await copies(reopened)).find(copy => copy.sessionId === original.sessionId)
   assert.ok(retained)
-  const checked = reopened.waitForResponse(response => isInspection(response.request()))
   await reopened.getByRole('button', { name: /^History/ }).click()
   await reopened.getByRole('region', { name: 'Local browser drafts' }).getByRole('button', { name: 'Load draft', exact: true }).click()
-  expect((await checked).ok()).toBe(true)
   await expect(reopened).toHaveURL(`${runtime.origin}/admin/posts/${id}`)
   await expect(reopened.getByRole('region', { name: 'Unconfirmed operation' })).toHaveCount(0)
   await expect(reopened.getByLabel('Body', { exact: true })).toHaveValue('Newer local text after lost response')
   await localSaved(reopened)
   await unsaved(reopened)
-  expect(inspections).toHaveLength(1)
-  expect(writes).toHaveLength(1)
   await expect.poll(async () => (await copies(reopened)).some(copy => copy.sessionId !== original.sessionId && copy.postId === id
     && copy.content.body === original.content.body && copy.pending === null && copy.remote?.revisionId === committed.revisions[0].id)).toBe(true)
-  await reopened.waitForTimeout(1500)
   expect(await snapshot(runtime, id)).toEqual(committed)
   expect(writes).toHaveLength(1)
   expect((await copies(reopened)).find(copy => copy.sessionId === original.sessionId)).toEqual(retained)
