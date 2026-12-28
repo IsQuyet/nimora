@@ -47,6 +47,24 @@ export async function snapshot(runtime: Runtime, id: string) {
   }), runtime.databaseUrl)
 }
 
+export function savingStatus(page: Page) {
+  return page.getByLabel('Saving status', { exact: true }).filter({ visible: true })
+}
+
+export async function switchToVisual(page: Page) {
+  const visual = page.getByRole('group', { name: 'Workbench view', exact: true }).getByRole('button', { name: 'Visual', exact: true })
+  await visual.click()
+  await expect(visual).toHaveAttribute('aria-pressed', 'true')
+  const body = page.getByRole('textbox', { name: 'Body', exact: true })
+  await expect(body).toBeEditable()
+  return body
+}
+
+export async function expectSource(page: Page, markdown: string) {
+  await page.getByRole('group', { name: 'Workbench view', exact: true }).getByRole('button', { name: 'Source', exact: true }).click()
+  await expect(page.getByRole('textbox', { name: 'Body', exact: true })).toHaveValue(markdown)
+}
+
 export async function uploadPost(page: Page, intent: 'save' | 'publish') {
   await page.getByRole('button', { name: 'Upload', exact: true }).and(page.locator(':visible')).first().click()
   const dialog = page.getByRole('dialog', { name: 'Upload changes' })

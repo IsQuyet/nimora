@@ -1,28 +1,6 @@
 import { type Page } from '@playwright/test'
-import { recoveryCopySchema } from '../modules/posts/writing'
 import { createTestDraft } from '../test/post-commands'
-import { test, expect, snapshot, uploadPost, withWritingStore } from './fixtures'
-
-async function localBody(page: Page) {
-  const records = await page.evaluate(async () => {
-    const database = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open('nim-writing-recovery')
-      request.onsuccess = () => resolve(request.result)
-      request.onerror = () => reject(request.error)
-    })
-    try {
-      return await new Promise<unknown[]>((resolve, reject) => {
-        const transaction = database.transaction('copies', 'readonly')
-        const request = transaction.objectStore('copies').getAll()
-        let result: unknown[] = []
-        request.onsuccess = () => { result = request.result }
-        transaction.oncomplete = () => resolve(result)
-        transaction.onabort = () => reject(transaction.error)
-      })
-    } finally { database.close() }
-  })
-  return recoveryCopySchema.array().parse(records).at(-1)?.content.body ?? null
-}
+import { test, expect, savingStatus, snapshot, expectSource, switchToVisual, uploadPost, withWritingStore } from './fixtures'
 
 async function textPoint(page: Page, needle: string, offset: number) {
   return page.getByRole('textbox', { name: 'Body', exact: true }).evaluate((content, target) => {
@@ -74,13 +52,6 @@ const clickCases = [
   },
 ]
 
-async function switchToVisual(page: Page) {
-  await page.getByRole('group', { name: 'Workbench view', exact: true }).getByRole('button', { name: 'Visual', exact: true }).click()
-  const body = page.getByRole('textbox', { name: 'Body', exact: true })
-  await expect(body).toHaveClass(/\bprose\b/)
-  return body
-}
-
 for (const input of [
   { name: '鼠标', touch: false, viewport: { width: 1280, height: 900 } },
   { name: '触摸', touch: true, viewport: { width: 390, height: 844 } },
@@ -99,14 +70,14 @@ for (const input of [
         await login()
         const draft = await withWritingStore(runtime, writer => createTestDraft(writer, { title: 'WYSIWYG click', description: '', body: scenario.source }))
         await page.goto(`/admin/posts/${draft.id}`)
-        await expect(page.getByText('No unsaved changes.', { exact: true })).toBeVisible()
+        await expect(savingStatus(page)).toContainText('No unsaved changes.')
         const baseline = await snapshot(runtime, draft.id)
         await switchToVisual(page)
 
         await pointAtText(page, scenario.needle, scenario.offset)
         await expect.poll(() => caretState(page)).toMatchObject({ focused: true, collapsed: true, inside: true })
         await page.keyboard.insertText('Ω')
-        await expect.poll(() => localBody(page)).toBe(scenario.expected)
+        await expectSource(page, scenario.expected)
         expect(await snapshot(runtime, draft.id)).toEqual(baseline)
       })
     }
@@ -126,7 +97,7 @@ for (const input of [
 
       const draft = await withWritingStore(runtime, writer => createTestDraft(writer, { title: 'Rich Tiptap', description: '', body: richMarkdown }))
       await page.goto(`/admin/posts/${draft.id}`)
-      await expect(page.getByText('No unsaved changes.', { exact: true })).toBeVisible()
+      await expect(savingStatus(page)).toContainText('No unsaved changes.')
 
       // 默认纯源码视图展示原始 UTF-8 Markdown，切换 Preview 可 1:1 预览公式、Alert 与注脚
       await expect(page.getByRole('textbox', { name: 'Body', exact: true })).toHaveValue(richMarkdown)
@@ -152,7 +123,7 @@ for (const input of [
       await page.keyboard.type('Verify task round-trip')
 
       await uploadPost(page, 'save')
-      await expect(page.getByText('Draft saved.', { exact: true })).toBeVisible()
+      await expect(savingStatus(page)).toContainText('Draft saved.')
       const saved = await snapshot(runtime, draft.id)
       expect(saved.revisions.at(-1)?.body).toContain('$$E = mc^2$$')
       expect(saved.revisions.at(-1)?.body).toContain('> [!NOTE]')
@@ -175,7 +146,7 @@ test('中文输入法（CDP Input.imeSetComposition）组合态不吞字、不�
     createTestDraft(writer, { title: 'IME Composition E2E', description: '', body: '前文' }),
   )
   await page.goto(`/admin/posts/${draft.id}`)
-  await expect(page.getByText('No unsaved changes.', { exact: true })).toBeVisible()
+  await expect(savingStatus(page)).toContainText('No unsaved changes.')
 
   const visual = await switchToVisual(page)
   await visual.click()
@@ -202,7 +173,7 @@ test('中文输入法（CDP Input.imeSetComposition）组合态不吞字、不�
   })
   await cdp.send('Input.insertText', { text: '中文输入法测试' })
 
-  await expect.poll(() => localBody(page)).toBe('前文中文输入法测试')
+  await expect(visual).toHaveText('前文中文输入法测试')
 
   // 继续换行并进行第二段中文组合上屏，再保存确认持久化无损
   await page.keyboard.press('Enter')
@@ -219,9 +190,9 @@ test('中文输入法（CDP Input.imeSetComposition）组合态不吞字、不�
   await cdp.send('Input.insertText', { text: '第二段正常提交' })
   await cdp.detach()
 
-  await expect.poll(() => localBody(page)).toContain('第二段正常提交')
+  await expect(visual).toContainText('第二段正常提交')
   await uploadPost(page, 'save')
-  await expect(page.getByText('Draft saved.', { exact: true })).toBeVisible()
+  await expect(savingStatus(page)).toContainText('Draft saved.')
 
   const saved = await snapshot(runtime, draft.id)
   expect(saved.revisions.at(-1)?.body).toContain('前文中文输入法测试')

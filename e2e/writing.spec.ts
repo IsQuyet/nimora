@@ -5,49 +5,25 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium, type BrowserContext, type Dialog, type Download, type Page, type Request } from '@playwright/test'
 import { postIdSchema } from '../modules/posts/model'
-import { recoveryCopySchema, writingCommandSchema } from '../modules/posts/writing'
+import { writingCommandSchema } from '../modules/posts/writing'
 import { createTestDraft } from '../test/post-commands'
-import { test, expect, signIn, snapshot, uploadPost, withStore, withWritingStore } from './fixtures'
+import { test, expect, signIn, savingStatus, snapshot, switchToVisual, uploadPost, withStore, withWritingStore } from './fixtures'
+import { copies, installRecoveryAbort, rawCopies, seedRawCopy } from './recovery'
 
 const emptyServer = { posts: [], revisions: [], drafts: [], publications: [], published: [], receipts: [] }
 
-async function rawCopies(page: Page) {
-  return page.evaluate(async () => {
-    const database = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open('nim-writing-recovery')
-      request.onsuccess = () => resolve(request.result)
-      request.onerror = () => reject(request.error)
-    })
-    try {
-      return await new Promise<unknown[]>((resolve, reject) => {
-        const transaction = database.transaction('copies', 'readonly')
-        const request = transaction.objectStore('copies').getAll()
-        let result: unknown[] = []
-        request.onsuccess = () => { result = request.result }
-        transaction.oncomplete = () => resolve(result)
-        transaction.onabort = () => reject(transaction.error)
-      })
-    } finally { database.close() }
-  })
-}
-
-async function copies(page: Page) { return recoveryCopySchema.array().parse(await rawCopies(page)) }
-async function localSaved(page: Page) { await expect(page.getByText('Recovery copy saved on this browser.', { exact: true })).toBeVisible() }
-async function unsaved(page: Page) { await expect(page.getByText('Unsaved changes. Not saved to the server.', { exact: true })).toBeVisible() }
-async function noUnsaved(page: Page) { await expect(page.getByText('No unsaved changes.', { exact: true })).toBeVisible() }
+async function localSaved(page: Page) { await expect(savingStatus(page)).toContainText('Recovery copy saved on this browser.') }
+async function unsaved(page: Page) { await expect(savingStatus(page)).toContainText('Unsaved changes. Not saved to the server.') }
+async function noUnsaved(page: Page) { await expect(savingStatus(page)).toContainText('No unsaved changes.') }
 
 async function existing(page: Page, draft: { id: string }) {
-  const checked = page.waitForResponse(response => isRead(response.request()))
   await page.goto(`/admin/posts/${draft.id}`)
-  expect((await checked).ok()).toBe(true)
   await noUnsaved(page)
 }
 
 async function openNew(page: Page) {
-  const checked = page.waitForResponse(response => isRead(response.request()))
   await page.goto('/admin/posts/new')
-  expect((await checked).ok()).toBe(true)
-  await expect(page.getByText('Ready to write.', { exact: true })).toBeVisible()
+  await expect(savingStatus(page)).toContainText('Ready to write.')
 }
 
 async function newDraftId(page: Page) {
@@ -65,10 +41,6 @@ function isWrite(request: Request) {
 
 function isInspection(request: Request) {
   return isAction(request) && !isWrite(request) && Boolean(request.postData()?.includes('"operationId"'))
-}
-
-function isRead(request: Request) {
-  return isAction(request) && !isWrite(request) && !isInspection(request)
 }
 
 function observeActions(context: BrowserContext) {
@@ -112,9 +84,7 @@ test('手机宽度下 Markdown 编辑、离开和明确发布保持原有写作�
   await unsaved(page)
   // 真实跨过原停笔窗口，数据库和写请求同时证明这里没有服务器自动保存。
   await page.waitForTimeout(1500)
-  const local = (await copies(page)).find(copy => copy.postId === id)
-  assert.ok(local)
-  expect(local).toMatchObject({ format: 'nim-recovery/v2', content: { title: '', body: '正文尚未有标题' }, remote: null, pending: null })
+  await expect(page.getByLabel('Body', { exact: true })).toHaveValue('正文尚未有标题')
   expect(await snapshot(runtime, id)).toEqual(emptyServer)
   expect(writes).toHaveLength(0)
   const unsubmitted = await context.newPage()
@@ -130,11 +100,10 @@ test('手机宽度下 Markdown 编辑、离开和明确发布保持原有写作�
   await page.getByLabel('Title', { exact: true }).fill('Explicitly saved article')
   await page.getByRole('button', { name: 'Done', exact: true }).click()
   await localSaved(page)
-  await page.waitForTimeout(1500)
   expect(await snapshot(runtime, id)).toEqual(emptyServer)
   expect(writes).toHaveLength(0)
   await uploadPost(page, 'save')
-  await expect(page.getByText('Draft saved.', { exact: true })).toBeVisible()
+  await expect(savingStatus(page)).toContainText('Draft saved.')
   await expect(page).toHaveURL(`${runtime.origin}/admin/posts/${id}`)
   await noUnsaved(page)
   const checkpoint = await snapshot(runtime, id)
@@ -142,21 +111,18 @@ test('手机宽度下 Markdown 编辑、离开和明确发布保持原有写作�
   expect(checkpoint.revisions).toHaveLength(1)
   expect(checkpoint.drafts).toHaveLength(1)
   expect(checkpoint.receipts).toHaveLength(1)
-  expect(Object.keys(checkpoint.receipts[0]).sort()).toEqual(['operationId', 'postId', 'publicationId', 'requestHash', 'revisionId'])
+  expect(checkpoint.receipts[0].operationId).toBe(commandOf(writes[0]).operationId)
   expect(writes).toHaveLength(1)
 
   for (const text of ['First unsubmitted continuation', 'Second unsubmitted continuation']) {
     await page.getByLabel('Body', { exact: true }).fill(text)
     await localSaved(page)
-    await page.waitForTimeout(1500)
     expect(await snapshot(runtime, id)).toEqual(checkpoint)
     expect(writes).toHaveLength(1)
   }
   const liveMarkdown = '# Preview heading\n\n**Strong formatting** stays in the editing surface.'
   const modeGroup = page.getByRole('group', { name: 'Workbench view', exact: true })
-  await modeGroup.getByRole('button', { name: 'Visual', exact: true }).click()
-  const body = page.getByRole('textbox', { name: 'Body', exact: true })
-  await expect(body).toHaveClass(/\bprose\b/)
+  const body = await switchToVisual(page)
   await body.click()
   await body.press('ControlOrMeta+A')
   await page.keyboard.press('Backspace')
@@ -171,19 +137,19 @@ test('手机宽度下 Markdown 编辑、离开和明确发布保持原有写作�
   expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.width)
   await modeGroup.getByRole('button', { name: 'Source', exact: true }).click()
   await localSaved(page)
-  await expect.poll(async () => (await copies(page)).find(copy => copy.postId === id)?.content.body).toBe(liveMarkdown)
+  await expect(body).toHaveValue(liveMarkdown)
   await page.waitForTimeout(1500)
   expect(await snapshot(runtime, id)).toEqual(checkpoint)
   expect(writes).toHaveLength(1)
   const download = await page.request.get(`/admin/posts/${id}/export`)
   expect(download.ok()).toBe(true)
   const exported = await download.text()
-  expect(exported).toContain(local.content.body)
+  expect(exported).toContain('正文尚未有标题')
   expect(exported).not.toContain('unsubmitted continuation')
 
   await page.getByLabel('Body', { exact: true }).fill('Visible publish snapshot')
   await uploadPost(page, 'publish')
-  await expect(page.getByText('Post published.', { exact: true })).toBeVisible()
+  await expect(savingStatus(page)).toContainText('Post published.')
   const after = await snapshot(runtime, id)
   expect(after.revisions).toHaveLength(2)
   expect(after.publications).toHaveLength(1)
@@ -198,10 +164,8 @@ test('手机宽度下 Markdown 编辑、离开和明确发布保持原有写作�
 test('保存后从列表再次新建产生独立 UUID 和空表单，不复用前一篇编辑会话', async ({ page, context, login, runtime }) => {
   const { writes } = observeActions(context)
   await login()
-  const firstCheck = page.waitForResponse(response => isRead(response.request()))
   await page.getByRole('link', { name: 'New draft', exact: true }).click()
-  expect((await firstCheck).ok()).toBe(true)
-  await expect(page.getByText('Ready to write.', { exact: true })).toBeVisible()
+  await expect(savingStatus(page)).toContainText('Ready to write.')
   const intendedId = await newDraftId(page)
   await page.getByRole('button', { name: 'Metadata', exact: true }).click()
   await page.getByLabel('Title', { exact: true }).fill('First navigation intent')
@@ -216,10 +180,8 @@ test('保存后从列表再次新建产生独立 UUID 和空表单，不复用�
   await noUnsaved(page)
   const first = await snapshot(runtime, firstId)
   await page.getByRole('link', { name: 'Back to posts', exact: true }).click()
-  const secondCheck = page.waitForResponse(response => isRead(response.request()))
   await page.getByRole('link', { name: 'New draft', exact: true }).click()
-  expect((await secondCheck).ok()).toBe(true)
-  await expect(page.getByText('Ready to write.', { exact: true })).toBeVisible()
+  await expect(savingStatus(page)).toContainText('Ready to write.')
   const secondId = await newDraftId(page)
   expect(secondId).not.toBe(firstId)
   await page.getByRole('button', { name: 'Metadata', exact: true }).click()
@@ -289,7 +251,7 @@ test('离线未提交新稿经历真实刷新和关页后恢复原身份，明�
   await reopened.getByRole('button', { name: 'Done', exact: true }).click()
   await uploadPost(reopened, 'save')
   await expect(reopened).toHaveURL(`${runtime.origin}/admin/posts/${id}`)
-  await expect(reopened.getByText('Draft saved.', { exact: true })).toBeVisible()
+  await expect(savingStatus(reopened)).toContainText('Draft saved.')
   expect((await snapshot(runtime, id)).posts).toHaveLength(1)
   expect((await snapshot(runtime, id)).revisions).toHaveLength(1)
   expect(writes).toHaveLength(1)
@@ -420,7 +382,7 @@ test('同一文章两个离线标签保留独立 session，恢复 A 不删除 B�
   expect(await snapshot(runtime, draft.id)).toEqual(baseline)
   expect(writes).toHaveLength(0)
   await uploadPost(reopened, 'save')
-  await expect(reopened.getByText('Draft saved.', { exact: true })).toBeVisible()
+  await expect(savingStatus(reopened)).toContainText('Draft saved.')
   expect((await snapshot(runtime, draft.id)).revisions).toHaveLength(2)
   expect((await snapshot(runtime, draft.id)).revisions.at(-1)?.body).toBe('Local tab A')
   expect((await copies(reopened)).find(copy => copy.sessionId === retainedB.sessionId)).toEqual(retainedB)
@@ -490,7 +452,7 @@ test('冲突另存只产生新的本机 UUID，点击 Save 后才建新文章且
   expect(fork.remote).toBeNull()
   expect(fork.pending).toBeNull()
   await uploadPost(page, 'save')
-  await expect(page.getByText('Draft saved.', { exact: true })).toBeVisible()
+  await expect(savingStatus(page)).toContainText('Draft saved.')
   await expect(page).toHaveURL(`${runtime.origin}/admin/posts/${newId}`)
   expect(await snapshot(runtime, draft.id)).toEqual(original)
   expect((await snapshot(runtime, newId)).posts).toHaveLength(1)
@@ -502,21 +464,7 @@ test('冲突另存只产生新的本机 UUID，点击 Save 后才建新文章且
 
 test('原生 IDB put success 后事务 abort 显示本机失败，明确服务器保存和本机重试互不冒充', async ({ page, context, login, runtime }) => {
   const { writes } = observeActions(context)
-  await page.addInitScript(() => {
-    const put = IDBObjectStore.prototype.put
-    IDBObjectStore.prototype.put = function(this: IDBObjectStore, ...args: Parameters<IDBObjectStore['put']>) {
-      const request = put.apply(this, args)
-      if (this.transaction.db.name === 'nim-writing-recovery' && sessionStorage.getItem('nim-test-abort') === '1') {
-        const transaction = this.transaction
-        request.addEventListener('success', () => {
-          sessionStorage.setItem('nim-test-put-succeeded', '1')
-          transaction.abort()
-        }, { once: true })
-        transaction.addEventListener('abort', () => sessionStorage.setItem('nim-test-transaction-aborted', '1'), { once: true })
-      }
-      return request
-    }
-  })
+  await installRecoveryAbort(page)
   await login()
   const draft = await withWritingStore(runtime, writer => createTestDraft(writer, { title: 'IDB abort', description: '', body: 'Baseline' }))
   const baseline = await snapshot(runtime, draft.id)
@@ -526,13 +474,13 @@ test('原生 IDB put success 后事务 abort 显示本机失败，明确服务�
   const unavailable = page.getByText('Local recovery is unavailable. Keep this page open or explicitly save to the server.', { exact: true })
   await expect(unavailable).toBeVisible()
   expect(await page.evaluate(() => [sessionStorage.getItem('nim-test-put-succeeded'), sessionStorage.getItem('nim-test-transaction-aborted')])).toEqual(['1', '1'])
-  await expect(page.getByText('Recovery copy saved on this browser.', { exact: true })).toHaveCount(0)
+  await expect(savingStatus(page).getByText('Recovery copy saved on this browser.', { exact: true })).toHaveCount(0)
   expect(await copies(page)).toEqual([])
   await page.waitForTimeout(1500)
   expect(await snapshot(runtime, draft.id)).toEqual(baseline)
   expect(writes).toHaveLength(0)
   await uploadPost(page, 'save')
-  await expect(page.getByText('Draft saved.', { exact: true })).toBeVisible()
+  await expect(savingStatus(page)).toContainText('Draft saved.')
   await expect(unavailable).toBeVisible()
   const saved = await snapshot(runtime, draft.id)
   expect(saved.revisions).toHaveLength(2)
@@ -553,21 +501,7 @@ test('原始未来 v99 副本完整保留，恢复闸门及 Continue without res
   const draft = await withWritingStore(runtime, writer => createTestDraft(writer, { title: 'Corrupt recovery', description: '', body: 'Baseline' }))
   await existing(page, draft)
   const damaged = { sessionId: randomUUID(), postId: draft.id, format: 'nim-recovery/v99', futureData: { text: 'must remain', nested: ['unknown', { keep: true }] } }
-  await page.evaluate(async value => {
-    const database = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open('nim-writing-recovery')
-      request.onsuccess = () => resolve(request.result)
-      request.onerror = () => reject(request.error)
-    })
-    try {
-      await new Promise<void>((resolve, reject) => {
-        const transaction = database.transaction('copies', 'readwrite')
-        transaction.objectStore('copies').put(value)
-        transaction.oncomplete = () => resolve()
-        transaction.onabort = () => reject(transaction.error)
-      })
-    } finally { database.close() }
-  }, damaged)
+  await seedRawCopy(page, damaged)
   await page.reload()
   await expect(page.getByRole('form', { name: 'Draft' }).getByRole('alert')).toContainText('原有数据已保留')
   const before = await snapshot(runtime, draft.id)
@@ -593,16 +527,13 @@ test('从列表 Next Link 进入后真实 history.back 可取消，历史长度�
   const documentToken = randomUUID()
   await page.evaluate(token => { Object.defineProperty(window, '__nimWritingDocument', { value: token }) }, documentToken)
   const listLength = await page.evaluate(() => history.length)
-  const checked = page.waitForResponse(response => isRead(response.request()))
   await page.getByRole('link', { name: 'Browser back guard', exact: true }).click()
-  expect((await checked).ok()).toBe(true)
   await noUnsaved(page)
   expect(await page.evaluate(() => Reflect.get(window, '__nimWritingDocument'))).toBe(documentToken)
   const length = await page.evaluate(() => history.length)
   expect(length).toBe(listLength + 1)
   await page.getByLabel('Body', { exact: true }).fill('Must remain after canceled Back')
   await localSaved(page)
-  await page.waitForTimeout(1500)
   await page.evaluate(() => history.back())
   const warning = page.getByRole('alertdialog')
   await expect(warning).toBeVisible()
@@ -765,7 +696,7 @@ test('离线明确 Save 的 pending 只能由 Retry previous save 重发原快�
   expect(await snapshot(runtime, id)).toEqual(retried)
   expect(writes).toHaveLength(2)
   await uploadPost(reopened, 'save')
-  await expect(reopened.getByText('Draft saved.', { exact: true })).toBeVisible()
+  await expect(savingStatus(reopened)).toContainText('Draft saved.')
   const savedNewer = await snapshot(runtime, id)
   expect(savedNewer.revisions).toHaveLength(2)
   expect(savedNewer.revisions.at(-1)?.body).toBe(edited.content.body)

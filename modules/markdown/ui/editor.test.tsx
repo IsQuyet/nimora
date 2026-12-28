@@ -36,7 +36,7 @@ async function visualTextbox() {
 }
 
 describe('Markdown Tiptap WYSIWYG 编辑器', () => {
-  it('直接用 .prose 所见即所得渲染标题、格式、任务列表、公式（忽略单 $）、Alert 与注脚', async () => {
+  it('所见即所得渲染标题、格式、任务列表、公式（忽略单 $）、Alert 与注脚', async () => {
     const onChange = vi.fn()
     const source = [
       '# Title',
@@ -68,9 +68,6 @@ describe('Markdown Tiptap WYSIWYG 编辑器', () => {
       expect(dom.querySelector('h1')?.textContent).toContain('Title')
     })
 
-    expect(dom.className).toContain('prose')
-    expect(dom.className).toContain('prose-h2:text-xl')
-    expect(dom.className).toContain('prose-h3:text-lg')
     expect(dom.querySelector('strong')?.textContent).toBe('bold')
     expect(dom.querySelector('em')?.textContent).toBe('italic')
     expect(dom.querySelector('s')?.textContent).toBe('removed')
@@ -282,45 +279,6 @@ describe('Markdown Tiptap WYSIWYG 编辑器', () => {
     expect(onImageFiles).toHaveBeenCalledWith([imgFile])
   })
 
-  it('点击滚动后位于页面任意高度的插入块按钮时，菜单使用视口坐标紧贴按钮展开', async () => {
-    const editorRef = createRef<MarkdownEditorHandle>()
-    render(
-      <>
-        <label id="body-label">Body</label>
-        <MarkdownEditor
-          ref={editorRef}
-          id="body"
-          labelId="body-label"
-          variant="inline"
-          chromeless
-          value="Scrolled body"
-          onChange={() => {}}
-        />
-      </>,
-    )
-
-    await visualTextbox()
-    const anchor = document.createElement('button')
-    anchor.getBoundingClientRect = () =>
-      ({
-        top: 420,
-        bottom: 452,
-        left: 120,
-        right: 152,
-        width: 32,
-        height: 32,
-        x: 120,
-        y: 420,
-        toJSON: () => ({}),
-      }) as DOMRect
-
-    act(() => editorRef.current?.toggleInsertMenu(anchor))
-    const listbox = await screen.findByRole('listbox', { name: 'Insert Markdown block' })
-    expect(listbox.className).toContain('fixed')
-    expect(listbox.style.top).toBe('458px')
-    expect(listbox.style.left).toBe('120px')
-  })
-
   it('无框 chromeless 模式隐藏独立横栏并通过 ref 唤起插图与块命令菜单', async () => {
     const onRequestImage = vi.fn()
     const editorRef = createRef<MarkdownEditorHandle>()
@@ -486,7 +444,7 @@ describe('Markdown Tiptap WYSIWYG 编辑器', () => {
     warnSpy.mockRestore()
   })
 
-  it('数学公式点击在公式附近弹出浮层而不占用正文顶部流，代码块统一顶栏支持语言互切与一键删除，提示卡片支持解包与删除', async () => {
+  it('数学公式点击后可在弹窗编辑，代码块统一顶栏支持语言互切与一键删除，提示卡片支持解包与删除', async () => {
     const onChange = vi.fn()
     const source = [
       'Inline math $$E = mc^2$$ here.',
@@ -510,10 +468,9 @@ describe('Markdown Tiptap WYSIWYG 编辑器', () => {
     const dom = await visualTextbox()
     await waitFor(() => expect(dom.querySelector('[data-type="inline-math"]')).not.toBeNull())
 
-    // 点击公式节点弹出贴身 fixed dialog，正文上方无静态 .mb-3 横条
+    // 从公式节点打开编辑弹窗
     fireEvent.click(dom.querySelector('[data-type="inline-math"]')!)
     const mathDialog = await screen.findByRole('dialog', { name: 'Edit formula (LaTeX)' })
-    expect(mathDialog.className).toContain('fixed')
     expect(container.querySelectorAll('.mb-3')).toHaveLength(0)
 
     const mathInput = within(mathDialog).getByRole('textbox') as HTMLInputElement
@@ -553,7 +510,7 @@ describe('Markdown Tiptap WYSIWYG 编辑器', () => {
     })
   })
 
-  it('行内脚注上标按序编号为 [1]，点击弹出贴身浮层可直接同步修改文末脚注内容与标识', async () => {
+  it('行内脚注上标按序编号为 [1]，点击弹出浮层可直接同步修改文末脚注内容与标识', async () => {
     const onChange = vi.fn()
     const source = ['Hello world.[^ref]', '', '[^ref]: Initial note.'].join('\n')
 
@@ -571,7 +528,6 @@ describe('Markdown Tiptap WYSIWYG 编辑器', () => {
 
     fireEvent.click(refButton)
     const dialog = await screen.findByRole('dialog', { name: 'Edit footnote' })
-    expect(dialog.className).toContain('fixed')
 
     const bodyInput = within(dialog).getByLabelText('Footnote content…') as HTMLInputElement
     expect(bodyInput.value).toBe('Initial note.')

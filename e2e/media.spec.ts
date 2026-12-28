@@ -8,44 +8,26 @@ import { mediaAssets } from '../modules/media/server/schema'
 import { postPublicationMedia } from '../modules/posts/server/schema'
 import { mediaUploadResponseSchema } from '../modules/media/model'
 import { openDatabase } from '../lib/server/database'
-import { test, expect, snapshot, uploadPost, withWritingStore } from './fixtures'
+import { test, expect, savingStatus, snapshot, expectSource, switchToVisual, uploadPost, withWritingStore } from './fixtures'
 import { createTestDraft } from '../test/post-commands'
 
 let pngBytes: Buffer
 
 test.beforeAll(async () => { pngBytes = await createTestImage() })
 
-async function localCopy(page: Page, postId: string) {
-  return page.evaluate(async id => {
-    const database = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open('nim-writing-recovery')
-      request.onsuccess = () => resolve(request.result)
-      request.onerror = () => reject(request.error)
-    })
-    try {
-      return await new Promise<unknown | null>((resolve, reject) => {
-        const transaction = database.transaction('copies', 'readonly')
-        const request = transaction.objectStore('copies').index('postId').getAll(id)
-        let result: unknown[] = []
-        request.onsuccess = () => { result = request.result }
-        request.onerror = () => reject(request.error)
-        transaction.oncomplete = () => resolve(result.at(-1) ?? null)
-        transaction.onabort = () => reject(transaction.error)
-      })
-    } finally { database.close() }
-  }, postId)
-}
-
-async function switchToVisual(page: Page) {
-  await page.getByRole('group', { name: 'Workbench view', exact: true }).getByRole('button', { name: 'Visual', exact: true }).click()
-  const body = page.getByRole('textbox', { name: 'Body', exact: true })
-  await expect(body).toHaveClass(/\bprose\b/)
-  return body
-}
-
 async function openImageAndSelectFile(page: Page, name: string) {
-  await page.getByRole('button', { name: 'Insert', exact: true }).click()
-  await page.getByRole('option', { name: /Image/ }).click()
+  const insert = page.getByRole('button', { name: 'Insert', exact: true })
+  await insert.click()
+  const menu = page.getByRole('listbox', { name: 'Insert Markdown block' })
+  await expect(menu).toBeInViewport()
+  const anchor = await insert.boundingBox()
+  const box = await menu.boundingBox()
+  if (!anchor || !box) throw new Error('插入按钮或菜单不可见')
+  // 允许菜单向上或向下展开，不限定定位方式、精确间距和内部包装层。
+  expect(box.x).toBeLessThan(anchor.x + anchor.width)
+  expect(box.x + box.width).toBeGreaterThan(anchor.x)
+  expect(Math.max(box.y - anchor.y - anchor.height, anchor.y - box.y - box.height)).toBeLessThan(anchor.height)
+  await menu.getByRole('option', { name: /Image/ }).click()
   const dialog = page.getByRole('dialog', { name: 'Insert image' })
   await expect(dialog).toBeVisible()
   await dialog.getByLabel('Choose image', { exact: true }).setInputFiles({
@@ -72,7 +54,7 @@ test('上传图片在光标处插入原生 Markdown，仅发布时关联公开�
   await login()
   const draft = await withWritingStore(runtime, writer => createTestDraft(writer, { title: 'Image article', description: '', body: 'Before after' }))
   await page.goto(`/admin/posts/${draft.id}`)
-  await expect(page.getByText('No unsaved changes.', { exact: true })).toBeVisible()
+  await expect(savingStatus(page)).toContainText('No unsaved changes.')
   const baseline = await snapshot(runtime, draft.id)
   const body = await switchToVisual(page)
   await body.press('ControlOrMeta+End')
@@ -87,7 +69,8 @@ test('上传图片在光标处插入原生 Markdown，仅发布时关联公开�
   const mediaId = result.media.id
   const mediaUrl = result.media.url
   await expect(body.locator(`img[src="${mediaUrl}"]`)).toBeVisible()
-  await expect.poll(() => localCopy(page, draft.id)).toMatchObject({ content: { body: `Before after ![tiny](${mediaUrl})` } })
+  await expectSource(page, `Before after ![tiny](${mediaUrl})`)
+  await switchToVisual(page)
   expect(await snapshot(runtime, draft.id)).toEqual(baseline)
 
   const anonymous = await browser.newContext()
@@ -98,7 +81,7 @@ test('上传图片在光标处插入原生 Markdown，仅发布时关联公开�
   } finally { await anonymous.close() }
 
   await uploadPost(page, 'publish')
-  await expect(page.getByText('Post published.', { exact: true })).toBeVisible()
+  await expect(savingStatus(page)).toContainText('Post published.')
   const published = await snapshot(runtime, draft.id)
   expect(published.revisions.at(-1)?.body).toBe(`Before after ![tiny](${mediaUrl})`)
 
@@ -133,7 +116,7 @@ test('上传期间继续输入并移动光标，响应仍插入跟随原文移�
   await login()
   const draft = await withWritingStore(runtime, writer => createTestDraft(writer, { title: 'Typing during upload', description: '', body: 'Before after' }))
   await page.goto(`/admin/posts/${draft.id}`)
-  await expect(page.getByText('No unsaved changes.', { exact: true })).toBeVisible()
+  await expect(savingStatus(page)).toContainText('No unsaved changes.')
   const baseline = await snapshot(runtime, draft.id)
   const body = await switchToVisual(page)
   await body.press('ControlOrMeta+End')
@@ -160,7 +143,7 @@ test('上传期间继续输入并移动光标，响应仍插入跟随原文移�
     await page.keyboard.press('ControlOrMeta+Home')
   } finally { release.resolve() }
   await expect(body.locator(`img[src="${mediaUrl}"]`)).toBeVisible()
-  await expect.poll(() => localCopy(page, draft.id)).toMatchObject({ content: { body: `Prefix Before after ![tiny](${mediaUrl})` } })
+  await expectSource(page, `Prefix Before after ![tiny](${mediaUrl})`)
   expect(await snapshot(runtime, draft.id)).toEqual(baseline)
 })
 
@@ -168,7 +151,7 @@ test('服务器已接收但响应中断时，只有明确重试才核对同一�
   await login()
   const draft = await withWritingStore(runtime, writer => createTestDraft(writer, { title: 'Retry image', description: '', body: 'Before after' }))
   await page.goto(`/admin/posts/${draft.id}`)
-  await expect(page.getByText('No unsaved changes.', { exact: true })).toBeVisible()
+  await expect(savingStatus(page)).toContainText('No unsaved changes.')
   const baseline = await snapshot(runtime, draft.id)
   const body = await switchToVisual(page)
   await body.press('ControlOrMeta+End')
@@ -192,7 +175,7 @@ test('服务器已接收但响应中断时，只有明确重试才核对同一�
   const url = `/media/${uploadedIds[0]}`
   await expect(body.locator(`img[src="${url}"]`)).toBeVisible()
   expect(uploadedIds).toEqual([uploadedIds[0], uploadedIds[0]])
-  await expect.poll(() => localCopy(page, draft.id)).toMatchObject({ content: { body: `Before after ![tiny](${url})` } })
+  await expectSource(page, `Before after ![tiny](${url})`)
   expect(await snapshot(runtime, draft.id)).toEqual(baseline)
   const database = await openDatabase(runtime.databaseUrl)
   try {
@@ -204,7 +187,7 @@ test('服务器已接收但响应中断时，只有明确重试才核对同一�
 test('上传成功但正文未保存时，图片保持私有且正文仍为本机内容', async ({ page, browser, login, runtime }) => {
   await login()
   await page.goto('/admin/posts/new')
-  await expect(page.getByText('Ready to write.', { exact: true })).toBeVisible()
+  await expect(savingStatus(page)).toContainText('Ready to write.')
   const postId = postIdSchema.parse(new URL(page.url()).searchParams.get('draft'))
   await page.getByRole('button', { name: 'Metadata', exact: true }).click()
   await page.getByLabel('Title', { exact: true }).fill('Private image draft')
@@ -214,7 +197,7 @@ test('上传成功但正文未保存时，图片保持私有且正文仍为本�
   const upload = mediaUploadResponseSchema.parse(await (await uploadedResponse).json())
   if (upload.status !== 'success') throw new Error('The upload must succeed.')
   expect(upload.media.url).toBe(`/media/${upload.media.id}`)
-  await expect(page.getByText('Recovery copy saved on this browser.', { exact: true })).toBeVisible()
+  await expect(savingStatus(page)).toContainText('Recovery copy saved on this browser.')
   await expect(page.getByRole('textbox', { name: 'Body', exact: true })).toHaveValue(new RegExp(`!\\[tiny\\]\\(${upload.media.url.replace('/', '\\/')}\\)`))
   expect(await snapshot(runtime, postId)).toEqual({ posts: [], revisions: [], drafts: [], publications: [], published: [], receipts: [] })
   const anonymous = await browser.newContext()
@@ -227,7 +210,7 @@ test('上传成功但正文未保存时，图片保持私有且正文仍为本�
 test('后台媒体库展示引用关系，并仅允许删除未被引用的图片', async ({ page, context, login, runtime }) => {
   await login()
   await page.goto('/admin/posts/new')
-  await expect(page.getByText('Ready to write.', { exact: true })).toBeVisible()
+  await expect(savingStatus(page)).toContainText('Ready to write.')
 
   // 上传第一张图片并发布文章（应显示 Published 引用且不可删除）
   await page.getByRole('button', { name: 'Metadata', exact: true }).click()
@@ -239,11 +222,11 @@ test('后台媒体库展示引用关系，并仅允许删除未被引用的图�
   if (used.status !== 'success') throw new Error('Expected first upload to succeed.')
   await expect(page.getByRole('dialog', { name: 'Insert image' })).toBeHidden()
   await uploadPost(page, 'publish')
-  await expect(page.getByText('Post published.', { exact: true })).toBeVisible()
+  await expect(savingStatus(page)).toContainText('Post published.')
 
   // 上传第二张图片但不保存/发布正文（应显示 Not referenced 且可删除）
   await page.goto('/admin/posts/new')
-  await expect(page.getByText('Ready to write.', { exact: true })).toBeVisible()
+  await expect(savingStatus(page)).toContainText('Ready to write.')
   const orphanResponse = page.waitForResponse(response => response.url().endsWith('/api/admin/media') && response.request().method() === 'POST')
   await openSourceImageAndSelectFile(page, 'orphan.png')
   const orphan = mediaUploadResponseSchema.parse(await (await orphanResponse).json())

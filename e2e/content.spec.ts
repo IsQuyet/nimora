@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import type { Page, Route } from '@playwright/test'
 import { parseMarkdownFile } from '../modules/posts/server/file-format'
-import { recoveryCopySchema } from '../modules/posts/writing'
+import { copies } from './recovery'
 import { createTestDraft, publishTestDraft, saveTestDraft } from '../test/post-commands'
-import { test, expect, expireSession, signIn, snapshot, uploadPost, withStore, withWritingStore } from './fixtures'
+import { test, expect, expireSession, signIn, savingStatus, snapshot, uploadPost, withStore, withWritingStore } from './fixtures'
 
 async function openNewDraft(page: Page) {
   await page.goto('/admin/posts/new')
-  const status = page.getByLabel('Saving status')
+  const status = savingStatus(page)
   await expect(status).toContainText('Ready to write.')
   await expect(page.getByRole('button', { name: 'Upload', exact: true }).first()).toBeEnabled()
 }
@@ -31,47 +31,24 @@ async function createDraft(page: Page, title: string, body = '# First snapshot')
 }
 
 async function confirmed(page: Page) {
-  const status = page.getByLabel('Saving status')
+  const status = savingStatus(page)
   await expect(status).toContainText('No unsaved changes.')
   await expect(status).toContainText('Recovery copy saved on this browser.')
 }
 
-async function localBodies(page: Page, postId: string) {
-  const records = await page.evaluate(async () => {
-    const database = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open('nim-writing-recovery')
-      request.onsuccess = () => resolve(request.result)
-      request.onerror = () => reject(request.error)
-    })
-    try {
-      return await new Promise<unknown[]>((resolve, reject) => {
-        const transaction = database.transaction('copies', 'readonly')
-        const request = transaction.objectStore('copies').getAll()
-        let result: unknown[] = []
-        request.onsuccess = () => { result = request.result }
-        transaction.oncomplete = () => resolve(result)
-        transaction.onabort = () => reject(transaction.error)
-      })
-    } finally { database.close() }
-  })
-  return recoveryCopySchema.array().parse(records)
-    .filter(copy => copy.postId === postId)
-    .map(copy => copy.content.body)
-}
-
 async function expectLocalBody(page: Page, postId: string, body: string) {
-  await expect.poll(() => localBodies(page, postId)).toContain(body)
+  await expect.poll(() => copies(page)).toContainEqual(expect.objectContaining({ postId, content: expect.objectContaining({ body }) }))
 }
 
 async function save(page: Page) {
   await uploadPost(page, 'save')
-  await expect(page.getByText('Draft saved.', { exact: true })).toBeVisible()
+  await expect(savingStatus(page)).toContainText('Draft saved.')
   await confirmed(page)
 }
 
 async function publish(page: Page) {
   await uploadPost(page, 'publish')
-  await expect(page.getByText('Post published.', { exact: true })).toBeVisible()
+  await expect(savingStatus(page)).toContainText('Post published.')
   await confirmed(page)
 }
 
@@ -139,7 +116,7 @@ test('旧编辑基线拒绝覆盖，过期会话重登后原标签页仍能保�
   const id = await createDraft(page, 'Concurrent post')
   const stale = await context.newPage()
   await stale.goto(`/admin/posts/${id}`)
-  await expect(stale.getByLabel('Saving status')).toContainText('No unsaved changes.')
+  await expect(savingStatus(stale)).toContainText('No unsaved changes.')
   await fillRawMarkdownBody(page, '# Current saved revision')
   await save(page)
   const before = await snapshot(runtime, id)
@@ -158,7 +135,7 @@ test('旧编辑基线拒绝覆盖，过期会话重登后原标签页仍能保�
   const signingIn = await context.newPage()
   await signIn(signingIn, runtime.origin)
   await page.getByRole('button', { name: 'Retry previous save', exact: true }).click()
-  await expect(page.getByText('Draft saved.', { exact: true })).toBeVisible()
+  await expect(savingStatus(page)).toContainText('Draft saved.')
   await confirmed(page)
   expect((await snapshot(runtime, id)).revisions.at(-1)?.body).toBe('# Keep this after expiry')
 })
@@ -299,7 +276,7 @@ test('提交丢响应以原回执重试，保存发布断网与远端变化均�
   } finally {
     dropResponse.resolve()
   }
-  await expect(page.getByLabel('Saving status')).toContainText('The previous operation is not confirmed. Your input is preserved.')
+  await expect(savingStatus(page)).toContainText('The previous operation is not confirmed. Your input is preserved.')
   const created = await withStore(runtime, async store => (await store.listPosts()).filter(post => post.title === 'Lost response creation'))
   expect(created).toHaveLength(1)
   await expectLocalBody(page, created[0].id, continuedBody)
@@ -311,7 +288,7 @@ test('提交丢响应以原回执重试，保存发布断网与远端变化均�
 
   await page.getByRole('button', { name: 'Check previous operation', exact: true }).click()
   await expect(page).toHaveURL(`${runtime.origin}/admin/posts/${created[0].id}`)
-  await expect(page.getByLabel('Saving status')).toContainText('Unsaved changes. Not saved to the server.')
+  await expect(savingStatus(page)).toContainText('Unsaved changes. Not saved to the server.')
   await expectLocalBody(page, created[0].id, continuedBody)
   expect(creationOperations).toEqual([creationOperations[0]])
   expect(await snapshot(runtime, created[0].id)).toEqual(before)
@@ -338,12 +315,12 @@ test('提交丢响应以原回执重试，保存发布断网与远端变化均�
     })
     await fillRawMarkdownBody(page, body)
     await uploadPost(page, intent)
-    await expect(page.getByLabel('Saving status')).toContainText('The previous operation is not confirmed. Your input is preserved.')
+    await expect(savingStatus(page)).toContainText('The previous operation is not confirmed. Your input is preserved.')
     await expectLocalBody(page, created[0].id, body)
     const beforeAttempt = await rejected.promise
     expect(await snapshot(runtime, created[0].id)).toEqual(beforeAttempt)
     await page.getByRole('button', { name: intent === 'save' ? 'Retry previous save' : 'Retry previous publish', exact: true }).click()
-    await expect(page.getByText(intent === 'save' ? 'Draft saved.' : 'Post published.', { exact: true })).toBeVisible()
+    await expect(savingStatus(page)).toContainText(intent === 'save' ? 'Draft saved.' : 'Post published.')
     await confirmed(page)
     const accepted = await snapshot(runtime, created[0].id)
     expect(operations).toEqual([operations[0], operations[0]])
@@ -375,7 +352,7 @@ test('提交丢响应以原回执重试，保存发布断网与远端变化均�
     } else await route.continue()
   })
   await uploadPost(page, 'save')
-  await expect(page.getByLabel('Saving status')).toContainText('The previous operation is not confirmed. Your input is preserved.')
+  await expect(savingStatus(page)).toContainText('The previous operation is not confirmed. Your input is preserved.')
   const changed = await withStore(runtime, async store => (await store.listPosts()).filter(post => post.title === 'Changed response creation'))
   expect(changed).toHaveLength(1)
   expect((await snapshot(runtime, changed[0].id)).revisions).toHaveLength(1)
@@ -401,7 +378,7 @@ test('提交丢响应以原回执重试，保存发布断网与远端变化均�
     context.waitForEvent('page'),
     conflict.getByRole('link', { name: 'Review server draft in a new tab', exact: true }).click(),
   ])
-  const reviewStatus = review.getByLabel('Saving status')
+  const reviewStatus = savingStatus(review)
   await expect(reviewStatus).toContainText('No unsaved changes.')
   await expect(review.getByLabel('Body', { exact: true })).toHaveValue(/Remote import after response loss/)
   await expectLocalBody(page, changed[0].id, localBody)
@@ -428,12 +405,12 @@ test('公开 Markdown 多语言高亮并安全渲染，不请求 WASM', async ({
 
   const expectedCode = ['fn main() {}', 'SELECT title FROM posts;', 'echo "$HOME"', '<Widget />']
   expect(await publicPage.locator('pre code').allTextContents()).toEqual(expectedCode)
-  await expect(publicPage.locator('.prose script, .prose widget')).toHaveCount(0)
+  await expect(publicPage.getByRole('main').locator('script, widget')).toHaveCount(0)
   expect(await publicPage.evaluate(() => Object.hasOwn(globalThis, '__nimMarkdownExecuted'))).toBe(false)
   const samples = [{ index: 0, keyword: 'fn' }, { index: 1, keyword: 'SELECT' }, { index: 2, keyword: 'echo' }]
   for (const sample of samples) {
     const block = publicPage.locator('pre code').nth(sample.index)
-    const token = block.locator('span[style]').filter({ hasText: new RegExp(`^${sample.keyword}$`) })
+    const token = block.locator('*').filter({ hasText: new RegExp(`^${sample.keyword}$`) })
     const color = await token.evaluate(element => getComputedStyle(element).color)
     expect(color).not.toBe(await block.evaluate(element => getComputedStyle(element).color))
   }
@@ -506,7 +483,7 @@ test('Mermaid 方案 B：缺缓存时按需懒加载兜底出图，编辑器发�
   await page.getByRole('button', { name: 'Edit inline', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Exit editing', exact: true })).toBeVisible()
   await uploadPost(page, 'publish')
-  await expect(page.getByText('Post published.', { exact: true })).toBeVisible()
+  await expect(savingStatus(page)).toContainText('Post published.')
   await page.getByRole('button', { name: 'Exit editing', exact: true }).click()
   await expect(page.locator('img[alt="Mermaid diagram"]')).toHaveCount(2)
 

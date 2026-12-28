@@ -1,4 +1,4 @@
-import { expect, test, snapshot, uploadPost, withWritingStore } from './fixtures'
+import { expect, test, savingStatus, snapshot, switchToVisual, uploadPost, withWritingStore } from './fixtures'
 import { createTestDraft, publishTestDraft } from '../test/post-commands'
 
 test('编辑区实时展示 Gutter 变更标记并通过历史抽屉预览差异，不写入服务器', async ({ page, login, runtime }) => {
@@ -12,12 +12,10 @@ test('编辑区实时展示 Gutter 变更标记并通过历史抽屉预览差异
     return publishTestDraft(writer, draft)
   })
   await page.goto(`/admin/posts/${published.id}`)
-  await expect(page.getByText('No unsaved changes.', { exact: true })).toBeVisible()
+  await expect(savingStatus(page)).toContainText('No unsaved changes.')
   const baseline = await snapshot(runtime, published.id)
 
-  await page.getByRole('group', { name: 'Workbench view', exact: true }).getByRole('button', { name: 'Visual', exact: true }).click()
-  const body = page.getByRole('textbox', { name: 'Body', exact: true })
-  await expect(body).toHaveClass(/\bprose\b/)
+  const body = await switchToVisual(page)
   await body.click()
   await body.press('ControlOrMeta+A')
   await page.keyboard.press('Backspace')
@@ -29,7 +27,7 @@ test('编辑区实时展示 Gutter 变更标记并通过历史抽屉预览差异
   await expect(page.locator('[data-diff-gutter="modify"]').first()).toBeVisible()
   await expect(page.locator('[data-diff-gutter="add"]').first()).toBeVisible()
   await expect(page.locator('[data-diff-gutter="delete"]').first()).toBeAttached()
-  await expect(page.getByText('Unsaved changes. Not saved to the server.', { exact: true })).toBeVisible()
+  await expect(savingStatus(page)).toContainText('Unsaved changes. Not saved to the server.')
 
   await page.getByRole('button', { name: /^History/ }).click()
   const drawer = page.getByRole('dialog')
@@ -53,7 +51,7 @@ test('后台历史工作台默认展示 GitHub 左右源码对比并支持切换
   const body = page.getByRole('textbox', { name: 'Body', exact: true })
   await body.fill('# Updated body\n\nNew text line')
   await uploadPost(page, 'save')
-  await expect(page.getByText('Draft saved.')).toBeVisible()
+  await expect(savingStatus(page)).toContainText('Draft saved.')
 
   await page.goto(`/admin/posts/${published.id}/history`)
   const comparison = page.getByRole('region', { name: 'Rendered version comparison' })
