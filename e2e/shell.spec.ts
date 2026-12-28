@@ -61,16 +61,12 @@ test('桌面端唯一 ⚙️ 偏好浮层与移动端抽屉底部直出偏好区
   await expect(page.locator('html')).toHaveClass(/dark/)
   await expect(page.getByRole('button', { name: '恢复默认: 主题', exact: true })).toBeVisible()
 
-  // 默认开启色相强调（205°），支持关闭切回纯中性（色带禁用）以及重新开启调色
+  // 站长可以更改默认值。显式切换两种状态，随后用访客自选色验证跨端持久化。
   const hueSlider = page.getByRole('slider', { name: '强调色色相角度' })
   const accentSwitch = page.getByRole('switch', { name: '强调色', exact: true })
-  await expect(accentSwitch).toHaveAttribute('aria-checked', 'true')
-  await expect(hueSlider).toBeEnabled()
-  await accentSwitch.click()
-  await expect(accentSwitch).toHaveAttribute('aria-checked', 'false')
+  await accentSwitch.uncheck()
   await expect(hueSlider).toBeDisabled()
-  await accentSwitch.click()
-  await expect(accentSwitch).toHaveAttribute('aria-checked', 'true')
+  await accentSwitch.check()
   await expect(hueSlider).toBeEnabled()
   await hueSlider.fill('165')
   await expect(page.locator('html')).toHaveAttribute('data-accent', 'hue')
@@ -121,7 +117,7 @@ test('桌面端唯一 ⚙️ 偏好浮层与移动端抽屉底部直出偏好区
   await mobileAccentSwitch.click()
   await expect(mobileAccentSwitch).toHaveAttribute('aria-checked', 'true')
   await expect(page.locator('html')).toHaveAttribute('data-accent', 'hue')
-  expect(await page.evaluate(() => document.documentElement.style.getPropertyValue('--accent-hue'))).toBe('165')
+  await expect(hueSlider).toHaveValue('165')
   await mobileAccentSwitch.click()
   await expect(page.locator('html')).not.toHaveAttribute('data-accent', 'hue')
   await drawer.getByRole('radiogroup', { name: '减弱动效' }).getByRole('radio', { name: '关闭', exact: true }).click()
