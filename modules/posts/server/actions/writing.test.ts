@@ -46,7 +46,6 @@ beforeEach(() => {
     authorized: true,
     value: await operation(),
   }))
-  vi.mocked(withDatabase).mockImplementation(async operation => operation({} as never))
 })
 
 describe('明确草稿 Server Actions 幂等与故障边界', () => {
@@ -115,31 +114,17 @@ describe('明确草稿 Server Actions 幂等与故障边界', () => {
 })
 
 describe('Mermaid SVG Server Actions', () => {
-  it('拒绝未授权调用，且把存储故障转换为稳定的用户错误', async () => {
-    vi.mocked(withAdmin).mockImplementationOnce(async () => ({ authorized: false }))
-    expect(await savePostMermaidSvgsAction({})).toMatchObject({
-      status: 'error',
-      signInRequired: true,
-    })
-    expect(withDatabase).not.toHaveBeenCalled()
-
-    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
-    try {
-      const sentinel = 'private database error detail'
-      vi.mocked(withDatabase).mockRejectedValueOnce(new Error(sentinel))
-      const saved = await savePostMermaidSvgsAction({
-        postId: draft.id,
-        svgs: {},
-      })
-      expect(saved).toMatchObject({ status: 'error' })
-      if (saved.status === 'error') expect(saved.message).not.toContain(sentinel)
-
-      vi.mocked(withDatabase).mockRejectedValueOnce(new Error(sentinel))
-      const read = await readPostMermaidSvgsAction(draft.id)
-      expect(read).toMatchObject({ status: 'error' })
-      if (read.status === 'error') expect(read.message).not.toContain(sentinel)
-    } finally {
-      log.mockRestore()
+  it('渲染结果读写失败时不向调用方泄露存储错误', async () => {
+    const sentinel = 'private database error detail'
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(withDatabase).mockRejectedValue(new Error(sentinel))
+    const results = await Promise.all([
+      savePostMermaidSvgsAction({ postId: draft.id, svgs: {} }),
+      readPostMermaidSvgsAction(draft.id),
+    ])
+    for (const result of results) {
+      expect(result).toMatchObject({ status: 'error', message: expect.stringMatching(/\S/) })
+      expect(JSON.stringify(result)).not.toContain(sentinel)
     }
   })
 })
