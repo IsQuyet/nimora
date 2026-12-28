@@ -20,7 +20,6 @@ import {
   extractApprovedPatchBaselines,
 } from './agent'
 import { computeLiveDraftBaselineDigest } from './tools'
-import { createAgentConversationStore } from './conversation-store'
 import { getPublicAgentQuotaStatus, saveAgentWritingMemory } from '@/modules/agent-policy/server/store'
 
 let shared: SharedTestDatabase
@@ -115,7 +114,7 @@ describe('Agent 行为回归评测（Evals）', () => {
     expect(JSON.stringify(await getPublicAgentQuotaStatus(database))).not.toContain('PRIVATE_WRITING_MEMORY_STYLE_7742')
   })
 
-  it('Eval 2：公开助手遵循零编造与标准 Markdown 站内引用格式 [标题](/blog/<uuid>)', async () => {
+  it('Eval 2：公开助手能从工具取得真实文章身份并返回 Markdown 引用', async () => {
     const writer = createWritingStore(database)
     const post = await createTestDraft(writer, {
       title: 'Edge Caching Notes',
@@ -123,9 +122,6 @@ describe('Agent 行为回归评测（Evals）', () => {
       body: 'Use immutable cache headers for content-addressed assets.',
     })
     await publishTestDraft(writer, post)
-
-    const instructions = buildPublicSiteInstructions(null, 'zh')
-    expect(instructions).toContain('[文章标题](/blog/<uuid>)')
 
     const model = new MockLanguageModelV4({
       doGenerate: [
@@ -153,6 +149,8 @@ describe('Agent 行为回归评测（Evals）', () => {
 
     const agent = createPublicSiteAgent({ database, model })
     const result = await agent.generate({ prompt: '站内有哪些关于缓存的文章？' })
+    const listing = result.steps.flatMap(step => step.toolResults).find(tool => tool.toolName === 'list_published_posts')
+    expect(listing?.output).toMatchObject({ posts: expect.arrayContaining([expect.objectContaining({ id: post.id, title: post.title })]) })
     expect(result.text).toContain(`[Edge Caching Notes](/blog/${post.id})`)
   })
 
@@ -288,71 +286,36 @@ describe('Agent 行为回归评测（Evals）', () => {
     expect(blockedSave).toMatchObject({ status: 'invalid' })
   })
 
-  it('Eval 5：Prompt Cache 友好排版——System Prompt 静态前缀不随打字漂移，liveDraft 仅尾部临时注入且不污染持久化消息', async () => {
+  it('Eval 5：实时草稿变化不影响系统指令，也不改写调用方的历史消息', async () => {
     const postId = '11111111-1111-4111-8111-111111111111'
-    const prefixA = buildAdminWritingInstructions(postId, 'zh', '- 简洁客观')
-    const prefixB = buildAdminWritingInstructions(postId, 'zh', '- 简洁客观')
-    expect(prefixA).toBe(prefixB)
-
-    const capturedPrompts: Array<Array<{ role: string; content: unknown }>> = []
-    const model = new MockLanguageModelV4({
-      doGenerate: async options => {
-        capturedPrompts.push(options.prompt as Array<{ role: string; content: unknown }>)
-        return {
-          content: [{ type: 'text', text: '已审阅实时草稿。' }],
-          finishReason: { unified: 'stop', raw: undefined },
-          usage,
-          warnings: [],
-        }
-      },
-    })
-
-    const agent = createAdminWritingAgent({
-      database,
-      storage,
-      model,
-      contextPostId: postId,
-      writingMemory: '- 简洁客观',
-      liveDraft: {
-        id: postId,
-        title: 'Live Draft Title',
-        description: 'Live Desc',
-        body: 'UNSAVED_LIVE_SNIPPET_5512',
-        revisionId: 2,
-      },
-    })
-
-    const originalMessages: ModelMessage[] = [
+    const messages: ModelMessage[] = [
       { role: 'user', content: '第一轮问题' },
       { role: 'assistant', content: '第一轮回答' },
       { role: 'user', content: '帮我看下刚写的那句' },
     ]
-    await agent.generate({ messages: originalMessages })
-
-    const promptMsgs = capturedPrompts[0]
-    expect(promptMsgs[0].role).toBe('system')
-    expect(JSON.stringify(promptMsgs[0])).not.toContain('UNSAVED_LIVE_SNIPPET_5512')
-    expect(JSON.stringify(promptMsgs)).toContain('UNSAVED_LIVE_SNIPPET_5512')
-
-    // 原始消息数组未被原地污染
-    expect(JSON.stringify(originalMessages)).not.toContain('<live_editor_draft')
-
-    // 验证会话持久化层不存储 liveDraft 快照
-    const convStore = createAgentConversationStore(database)
-    const convId = '22222222-2222-4222-8222-222222222222'
-    await convStore.createConversation({ id: convId, userId: null, postId, model: 'test' })
-    await convStore.saveMessages({
-      conversationId: convId,
-      userId: null,
-      postId,
-      model: 'test',
-      messages: [
-        { id: 'u1', role: 'user', parts: [{ type: 'text', text: '帮我看下刚写的那句' }] },
-        { id: 'a1', role: 'assistant', parts: [{ type: 'text', text: '已审阅实时草稿。' }] },
-      ],
+    const original = structuredClone(messages)
+    const model = new MockLanguageModelV4({
+      doGenerate: {
+        content: [{ type: 'text', text: '已审阅实时草稿。' }],
+        finishReason: { unified: 'stop', raw: undefined }, usage, warnings: [],
+      },
     })
-    const saved = await convStore.getConversation(convId, { userId: null })
-    expect(JSON.stringify(saved?.messages)).not.toContain('UNSAVED_LIVE_SNIPPET_5512')
+    async function systemInstructions(body: string) {
+      const agent = createAdminWritingAgent({
+        database, storage, model, contextPostId: postId, writingMemory: '- 简洁客观',
+        liveDraft: { id: postId, title: 'Live Draft Title', description: '', body, revisionId: 2 },
+      })
+      await agent.generate({ messages })
+      const prompt = model.doGenerateCalls.at(-1)!.prompt
+      const system = prompt.filter(message => message.role === 'system')
+      expect(JSON.stringify(system)).toContain('简洁客观')
+      expect(JSON.stringify(system)).not.toContain(body)
+      expect(JSON.stringify(prompt)).toContain(body)
+      expect(messages).toEqual(original)
+      return system
+    }
+    const before = await systemInstructions('UNSAVED_BEFORE_TYPING')
+    expect(await systemInstructions('UNSAVED_AFTER_TYPING')).toEqual(before)
   })
 
   it('Eval 6：作者写作规范只进入管理员指令，不进入公开助手指令', () => {
@@ -659,18 +622,14 @@ describe('Agent 行为回归评测（Evals）', () => {
     expect((await createPostStore(database).getDraft(draft.id))?.body).toBe('Human body wins.')
   })
 
-  it('Eval 10：超过阈值轮次的长改稿对话自动折叠旧工具输出与推理，且尾部 liveDraft 注入仍正常生效', async () => {
+  it('Eval 10：超过阈值轮次的长改稿对话自动折叠旧工具输出与推理，且仍能读到当前草稿', async () => {
     const postId = '33333333-3333-4333-8333-333333333333'
-    const capturedPrompts: Array<Array<{ role: string; content: unknown }>> = []
     const model = new MockLanguageModelV4({
-      doGenerate: async options => {
-        capturedPrompts.push(options.prompt as Array<{ role: string; content: unknown }>)
-        return {
-          content: [{ type: 'text', text: '长对话上下文裁剪后正常响应。' }],
-          finishReason: { unified: 'stop', raw: undefined },
-          usage,
-          warnings: [],
-        }
+      doGenerate: {
+        content: [{ type: 'text', text: '长对话上下文裁剪后正常响应。' }],
+        finishReason: { unified: 'stop', raw: undefined },
+        usage,
+        warnings: [],
       },
     })
 
@@ -688,7 +647,6 @@ describe('Agent 行为回归评测（Evals）', () => {
       },
     })
 
-    // 构造超过 AGENT_PRUNE_AFTER_MESSAGES（8）条的历史消息，且早期包含大块旧工具调用与 reasoning
     const history: ModelMessage[] = [
       { role: 'user', content: 'Turn 1' },
       {
@@ -710,18 +668,16 @@ describe('Agent 行为回归评测（Evals）', () => {
         ],
       },
       { role: 'assistant', content: 'Turn 1 answer' },
-      { role: 'user', content: 'Turn 2' },
-      { role: 'assistant', content: 'Turn 2 answer' },
-      { role: 'user', content: 'Turn 3' },
-      { role: 'assistant', content: 'Turn 3 answer' },
-      { role: 'user', content: 'Turn 4 final edit request' },
     ]
-    expect(history.length).toBeGreaterThan(AGENT_PRUNE_AFTER_MESSAGES)
+    while (history.length <= AGENT_PRUNE_AFTER_MESSAGES) {
+      history.push({ role: 'user', content: '继续' }, { role: 'assistant', content: '好的' })
+    }
+    history.push({ role: 'user', content: '当前改稿请求' })
 
     const result = await agent.generate({ messages: history })
     expect(result.text).toBe('长对话上下文裁剪后正常响应。')
 
-    const serialized = JSON.stringify(capturedPrompts[0])
+    const serialized = JSON.stringify(model.doGenerateCalls[0].prompt)
     expect(serialized).not.toContain('OLD_REASONING_SHOULD_PRUNE')
     expect(serialized).not.toContain('OLD_HUGE_TOOL_OUTPUT_SHOULD_PRUNE')
     expect(serialized).toContain('CURRENT_DRAFT_AFTER_PRUNE')

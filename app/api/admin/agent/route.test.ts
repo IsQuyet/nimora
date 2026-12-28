@@ -1,12 +1,12 @@
 // @vitest-environment node
 import { randomUUID } from 'node:crypto'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { simulateReadableStream, ToolLoopAgent } from 'ai'
+import { simulateReadableStream } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
 import { closeDatabaseConnections, openDatabase } from '@/lib/server/database'
 import { startSharedTestDatabase, type SharedTestDatabase } from '@/test/pglite-db'
 import { createAgentConversationStore } from '@/modules/agent/server/conversation-store'
-import * as agentModule from '@/modules/agent/server/agent'
+import * as llmRuntime from '@/modules/llm/server/runtime'
 import {
   importLlmModelsForProvider,
   saveLlmProvider,
@@ -155,41 +155,25 @@ describe('管理员 Agent Route Handler 与会话接口', () => {
       }),
     })
 
-    vi.spyOn(agentModule, 'createAdminWritingAgent').mockImplementation(({ onStepCompleted, onRunCompleted }) =>
-      new ToolLoopAgent({
-        model: mockModel,
-        async onStepFinish({ stepNumber, usage }) {
-          await onStepCompleted?.({
-            stepNumber: stepNumber ?? 1,
-            inputTokens: usage.inputTokens ?? 0,
-            outputTokens: usage.outputTokens ?? 0,
-          })
-        },
-        async onEnd({ steps, usage, stoppedBy }) {
-          await onRunCompleted?.({
-            stepCount: steps.length,
-            inputTokens: usage.inputTokens ?? 0,
-            outputTokens: usage.outputTokens ?? 0,
-            stoppedBy: stoppedBy ?? 'model',
-          })
-        },
-      }) as unknown as ReturnType<typeof agentModule.createAdminWritingAgent>,
-    )
-
+    // 只替换外部模型，保留真实 Agent 的上下文注入、计量和落库路径。
+    const resolveTarget = llmRuntime.resolveConfiguredModelTarget
+    vi.spyOn(llmRuntime, 'resolveConfiguredModelTarget').mockImplementation(async (...args) => {
+      const target = await resolveTarget(...args)
+      return target && { ...target, languageModel: mockModel }
+    })
+    const postId = randomUUID()
+    const liveDraft = { id: postId, title: '', description: '', body: 'UNSAVED_LIVE_SNIPPET', revisionId: null }
     const response = await POST(
-      makeRequest({ conversationId, reasoning: 'high', ...samplePayload }),
+      makeRequest({ conversationId, postId, liveDraft, reasoning: 'high', ...samplePayload }),
     )
     expect(response.status).toBe(200)
-    expect(agentModule.createAdminWritingAgent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        reasoning: 'high',
-      }),
-    )
     expect(response.headers.get('content-type')).toContain('text/event-stream')
     expect(response.headers.get('x-agent-conversation-id')).toBe(conversationId)
 
     const text = await response.text()
     expect(text).toContain('Hello from Nimora Agent.')
+    expect(mockModel.doStreamCalls[0].reasoning).toBe('high')
+    expect(JSON.stringify(mockModel.doStreamCalls[0].prompt)).toContain(liveDraft.body)
 
     await closeDatabaseConnections()
     const db = await openDatabase(filename)
@@ -198,6 +182,7 @@ describe('管理员 Agent Route Handler 与会话接口', () => {
       expect(saved).not.toBeNull()
       expect(saved?.conversation.title).toBe('帮我规划博客结构')
       expect(saved?.messages).toHaveLength(2)
+      expect(JSON.stringify(saved?.messages)).not.toContain(liveDraft.body)
       expect(saved?.runs).toHaveLength(1)
       expect(saved?.runs[0]).toMatchObject({ stepCount: 1, inputTokens: 10, outputTokens: 6 })
     } finally {
