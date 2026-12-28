@@ -2,12 +2,22 @@
 import { randomUUID } from 'node:crypto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { revalidatePostMutation } from '@/lib/server/revalidate'
+import { withAdmin } from '@/modules/auth/server/admin'
+import { withDatabase } from '@/lib/server/database'
 import { withAdminWritingStore } from '../admin'
 import type { DraftPost } from '../../model'
 import type { WritingCommand, WritingStore } from '../../writing'
-import { inspectDraftOperationAction, readDraftAction, writeDraftAction } from './writing'
+import {
+  inspectDraftOperationAction,
+  readDraftAction,
+  readPostMermaidSvgsAction,
+  savePostMermaidSvgsAction,
+  writeDraftAction,
+} from './writing'
 
 vi.mock('../admin', () => ({ withAdminWritingStore: vi.fn() }))
+vi.mock('@/modules/auth/server/admin', () => ({ withAdmin: vi.fn() }))
+vi.mock('@/lib/server/database', () => ({ withDatabase: vi.fn() }))
 vi.mock('@/lib/server/revalidate', () => ({ revalidatePostMutation: vi.fn() }))
 
 const content = { title: 'Title', description: '', body: 'Body', category: '', tags: [], coverImage: '', customPublishedAt: null }
@@ -32,6 +42,11 @@ beforeEach(() => {
   store.getDraft.mockResolvedValue(draft)
   store.inspect.mockResolvedValue({ status: 'success', value: acknowledgement })
   vi.mocked(withAdminWritingStore).mockImplementation(async operation => ({ authorized: true, value: await operation(store) }))
+  vi.mocked(withAdmin).mockImplementation(async operation => ({
+    authorized: true,
+    value: await operation(),
+  }))
+  vi.mocked(withDatabase).mockImplementation(async operation => operation({} as never))
 })
 
 describe('明确草稿 Server Actions 幂等与故障边界', () => {
@@ -93,6 +108,36 @@ describe('明确草稿 Server Actions 幂等与故障边界', () => {
         .toMatchObject({ status: 'error', message: expect.stringContaining('Could not check') })
       expect(store.write).not.toHaveBeenCalled()
       expect(revalidatePostMutation).not.toHaveBeenCalled()
+    } finally {
+      log.mockRestore()
+    }
+  })
+})
+
+describe('Mermaid SVG Server Actions', () => {
+  it('拒绝未授权调用，且把存储故障转换为稳定的用户错误', async () => {
+    vi.mocked(withAdmin).mockImplementationOnce(async () => ({ authorized: false }))
+    expect(await savePostMermaidSvgsAction({})).toMatchObject({
+      status: 'error',
+      signInRequired: true,
+    })
+    expect(withDatabase).not.toHaveBeenCalled()
+
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const sentinel = 'private database error detail'
+      vi.mocked(withDatabase).mockRejectedValueOnce(new Error(sentinel))
+      const saved = await savePostMermaidSvgsAction({
+        postId: draft.id,
+        svgs: {},
+      })
+      expect(saved).toMatchObject({ status: 'error' })
+      if (saved.status === 'error') expect(saved.message).not.toContain(sentinel)
+
+      vi.mocked(withDatabase).mockRejectedValueOnce(new Error(sentinel))
+      const read = await readPostMermaidSvgsAction(draft.id)
+      expect(read).toMatchObject({ status: 'error' })
+      if (read.status === 'error') expect(read.message).not.toContain(sentinel)
     } finally {
       log.mockRestore()
     }

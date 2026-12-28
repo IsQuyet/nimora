@@ -1,7 +1,7 @@
 'use server'
 
 import { z } from 'zod'
-import { withDatabase } from '@/lib/server/database'
+import { withDatabase, type AppDatabase } from '@/lib/server/database'
 import { revalidatePostMutation, revalidatePostReadingPage } from '@/lib/server/revalidate'
 import { withAdmin } from '@/modules/auth/server/admin'
 import { postIdSchema } from '../../model'
@@ -10,6 +10,10 @@ import { getPostMermaidSvgs, savePostMermaidSvgs } from '../store'
 import type { MermaidSvgMap } from '@/modules/markdown/mermaid-static'
 import { operationIdentitySchema, writingCommandSchema, type ReceiptFeedback, type WritingFeedback, type WritingTransport } from '../../writing'
 import { runAdminAction } from './run'
+
+function withAdminPostDatabase<T>(operation: (database: AppDatabase) => Promise<T> | T) {
+  return withAdmin(() => withDatabase(operation))
+}
 
 export async function writeDraftAction(input: unknown): Promise<WritingFeedback> {
   return runAdminAction(withAdminWritingStore, {
@@ -70,39 +74,45 @@ const saveMermaidSvgsInputSchema = z.object({
 export async function savePostMermaidSvgsAction(
   input: unknown,
 ): Promise<{ status: 'success'; saved: number } | { status: 'error'; message: string; signInRequired?: boolean }> {
-  const result = await withAdmin(async () => {
-    const parsed = saveMermaidSvgsInputSchema.safeParse(input)
-    if (!parsed.success) {
-      return {
-        status: 'error' as const,
-        message: parsed.error.issues[0]?.message ?? 'Invalid Mermaid SVG payload.',
+  return runAdminAction(
+    withAdminPostDatabase,
+    {
+      unauthorizedMessage: 'Sign in as admin first.',
+      errorLog: '[posts:mermaid] Failed to save rendered diagrams:',
+      errorMessage: 'Could not save rendered diagrams. Try again.',
+    },
+    async database => {
+      const parsed = saveMermaidSvgsInputSchema.safeParse(input)
+      if (!parsed.success) {
+        return {
+          status: 'error' as const,
+          message: parsed.error.issues[0]?.message ?? 'Invalid Mermaid SVG payload.',
+        }
       }
-    }
-    const saved = await withDatabase(database =>
-      savePostMermaidSvgs(database, parsed.data.postId, parsed.data.svgs),
-    )
-    revalidatePostReadingPage(parsed.data.postId)
-    return { status: 'success' as const, saved }
-  })
-  if (!result.authorized) {
-    return { status: 'error', message: 'Sign in as admin first.', signInRequired: true }
-  }
-  return result.value
+      const saved = await savePostMermaidSvgs(database, parsed.data.postId, parsed.data.svgs)
+      revalidatePostReadingPage(parsed.data.postId)
+      return { status: 'success' as const, saved }
+    },
+  )
 }
 
 export async function readPostMermaidSvgsAction(
   postId: unknown,
 ): Promise<{ status: 'success'; svgs: MermaidSvgMap } | { status: 'error'; message: string; signInRequired?: boolean }> {
-  const result = await withAdmin(async () => {
-    const parsed = postIdSchema.safeParse(postId)
-    if (!parsed.success) {
-      return { status: 'error' as const, message: 'Invalid post ID.' }
-    }
-    const svgs = await withDatabase(database => getPostMermaidSvgs(database, parsed.data))
-    return { status: 'success' as const, svgs }
-  })
-  if (!result.authorized) {
-    return { status: 'error', message: 'Sign in as admin first.', signInRequired: true }
-  }
-  return result.value
+  return runAdminAction(
+    withAdminPostDatabase,
+    {
+      unauthorizedMessage: 'Sign in as admin first.',
+      errorLog: '[posts:mermaid] Failed to read rendered diagrams:',
+      errorMessage: 'Could not read rendered diagrams. Try again.',
+    },
+    async database => {
+      const parsed = postIdSchema.safeParse(postId)
+      if (!parsed.success) {
+        return { status: 'error' as const, message: 'Invalid post ID.' }
+      }
+      const svgs = await getPostMermaidSvgs(database, parsed.data)
+      return { status: 'success' as const, svgs }
+    },
+  )
 }
