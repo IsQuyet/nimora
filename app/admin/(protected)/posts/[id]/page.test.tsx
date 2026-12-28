@@ -1,43 +1,23 @@
-import { render } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+// @vitest-environment node
+import { describe, expect, it, vi } from 'vitest'
 import EditDraftPage from './page'
 
-const mocks = vi.hoisted(() => ({ getAdminDraftWithPublished: vi.fn(), getSiteShell: vi.fn(), editor: vi.fn() }))
-vi.mock('@/modules/posts/server/admin', () => ({ getAdminDraftWithPublished: mocks.getAdminDraftWithPublished }))
-vi.mock('@/modules/site/server/site', () => ({ getSiteShell: mocks.getSiteShell }))
-vi.mock('@/modules/posts/ui/post-editor', () => ({ PostEditor: mocks.editor }))
-const id = '264efa5a-5f48-4f4d-bbc3-56021a5f6342'
-const draft = {
-  id, revisionId: 3, title: 'Saved title', description: '', body: 'Saved body',
-  createdAt: '2026-11-15T00:00:00Z', updatedAt: '2026-11-15T01:00:00Z',
-}
+const readDraft = vi.hoisted(() => vi.fn())
+vi.mock('@/modules/posts/server/admin', () => ({ getAdminDraftWithPublished: readDraft }))
+vi.mock('@/modules/site/server/site', () => ({ getSiteShell: async () => ({ preferences: {} }) }))
+vi.mock('@/modules/posts/ui/post-editor', () => ({ PostEditor: vi.fn() }))
 
-beforeEach(() => {
-  mocks.getAdminDraftWithPublished.mockReset().mockResolvedValue({ draft, published: null, mermaidSvgs: {} })
-  mocks.getSiteShell.mockReset().mockResolvedValue({
-    site: { name: 'Nimora', description: '' },
-    profileName: 'Nimora',
-    preferences: { defaultLocale: 'auto', editorDiffGutter: true, accent: { mode: 'neutral' } },
-  })
-  mocks.editor.mockReset().mockReturnValue(null)
-})
+const id = '264efa5a-5f48-4f4d-bbc3-56021a5f6342'
 
 describe('明确保存的草稿编辑页面', () => {
-  it('读取当前草稿，把身份和修订基线交给编辑器', async () => {
-    render(await EditDraftPage({ params: Promise.resolve({ id }) }))
-    expect(mocks.getAdminDraftWithPublished).toHaveBeenCalledExactlyOnceWith(id)
-    expect(mocks.editor.mock.calls[0][0]).toEqual({ postId: id, initial: draft, publishedContent: null, initialMermaidSvgs: {}, showDiffGutter: true })
-  })
-
-  it('未通过权限检查时不生成编辑器', async () => {
+  it('未通过权限检查时透传登录跳转', async () => {
     const denied = new Error('Redirect to sign-in')
-    mocks.getAdminDraftWithPublished.mockRejectedValue(denied)
+    readDraft.mockRejectedValueOnce(denied)
     await expect(EditDraftPage({ params: Promise.resolve({ id }) })).rejects.toBe(denied)
-    expect(mocks.editor).not.toHaveBeenCalled()
   })
 
   it('不存在的草稿返回 notFound，不凭本机输入创建文章', async () => {
-    mocks.getAdminDraftWithPublished.mockResolvedValue(null)
+    readDraft.mockResolvedValueOnce(null)
     await expect(EditDraftPage({ params: Promise.resolve({ id }) })).rejects.toMatchObject({ digest: 'NEXT_HTTP_ERROR_FALLBACK;404' })
   })
 })

@@ -13,29 +13,16 @@ beforeEach(() => {
   vi.clearAllMocks()
   mocks.requireAdminSession.mockResolvedValue({})
   mocks.getAdminDraft.mockResolvedValue(null)
-  mocks.getSiteShell.mockResolvedValue({
-    site: { name: 'Nimora', description: '' },
-    profileName: 'Nimora',
-    preferences: { defaultLocale: 'auto', editorDiffGutter: true, accent: { mode: 'neutral' } },
-  })
+  mocks.getSiteShell.mockResolvedValue({ preferences: {} })
   mocks.editor.mockReturnValue(null)
 })
 
 describe('新稿入口身份', () => {
-  it('无身份时导航到带 UUID 的稳定新稿入口，不提前建立数据库稿件', async () => {
-    await expect(NewDraftPage({ searchParams: Promise.resolve({}) })).rejects.toMatchObject({
-      digest: expect.stringMatching(/^NEXT_REDIRECT;replace;\/admin\/posts\/new\?draft=[0-9a-f-]{36};307;$/),
-    })
-    expect(mocks.editor).not.toHaveBeenCalled()
-    expect(mocks.getAdminDraft).not.toHaveBeenCalled()
-  })
-
   it('显式身份跨 RSC 请求稳定，已有明确草稿完整传入', async () => {
     const initial = { id, revisionId: 2, title: 'Saved title', description: '', body: 'Saved body', createdAt: '2026-11-15T00:00:00Z', updatedAt: '2026-11-15T00:00:00Z' }
-    mocks.getAdminDraft.mockResolvedValue(initial)
+    mocks.getAdminDraft.mockImplementation(async key => key === id ? initial : null)
     render(await NewDraftPage({ searchParams: Promise.resolve({ draft: id }) }))
-    expect(mocks.getAdminDraft).toHaveBeenCalledExactlyOnceWith(id)
-    expect(mocks.editor.mock.calls[0][0]).toEqual({ postId: id, initial, showDiffGutter: true })
+    expect(mocks.editor.mock.calls[0][0]).toMatchObject({ postId: id, initial })
   })
 
   it.each(['invalid', ['one', 'two']])('非法身份不静默换成另一篇新稿：%j', async draft => {

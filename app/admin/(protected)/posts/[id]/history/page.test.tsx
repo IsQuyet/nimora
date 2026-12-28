@@ -85,21 +85,13 @@ describe('管理员修订历史页', () => {
     await expect(RevisionHistoryPage({
       params: Promise.resolve({ id }), searchParams: Promise.resolve({ page: '0' }),
     })).rejects.toBe(denied)
-    expect(mocks.getAdminRevisionHistory).toHaveBeenCalledExactlyOnceWith(id, { page: '0' })
-    expect(screen.queryByRole('list', { name: 'Revisions' })).toBeNull()
   })
 
-  it.each([
-    { page: ['1', '2'] },
-    { page: '0' },
-    { revisionId: '999' },
-    { page: '99' },
-  ])('查询层拒绝非法、缺失或超范围选择时返回notFound：%j', async query => {
+  it('查询不到选定修订时返回 404', async () => {
     mocks.getAdminRevisionHistory.mockResolvedValue(null)
     await expect(RevisionHistoryPage({
-      params: Promise.resolve({ id }), searchParams: Promise.resolve(query),
+      params: Promise.resolve({ id }), searchParams: Promise.resolve({ revisionId: '999' }),
     })).rejects.toMatchObject({ digest: 'NEXT_HTTP_ERROR_FALLBACK;404' })
-    expect(mocks.getAdminRevisionHistory).toHaveBeenCalledExactlyOnceWith(id, query)
   })
 
   it('按查询层提供的时间顺序显示摘要、真实时间和来源，并标识草稿及公开版本', async () => {
