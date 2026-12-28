@@ -118,12 +118,28 @@
 
 ### Docker Compose
 
-仓库自带 [Dockerfile](./Dockerfile) 与 [compose.yaml](./compose.yaml)（PostgreSQL 17 + Nimora）：
+[compose.yaml](./compose.yaml) 同时启动 PostgreSQL 17 和 Nimora。使用 GHCR 镜像时，VPS 只需 `compose.yaml` 和 `.env`。首次部署可复制 `.env.example` 为 `.env`，设置 `SITE_URL`、后台登录变量和 `NIMORA_TAG`。已有部署请沿用原目录、项目名和环境变量，以复用数据卷。
+
+| 发布来源（CI 验证通过后） | `NIMORA_TAG` |
+| --- | --- |
+| 推送到 `main` | `main` |
+| 推送正式版本 `v1.0.0` | `1.0.0` 和 `latest`（默认值，仅正式版本更新） |
+| Actions → CI → Run workflow，选择分支并勾选 `publish_image` | 分支名中的 `/` 换成 `-`，如 `feature-editor` |
+| 每次发布 | `sha-` 加提交号前 7 位，如 `sha-a8f29c1` |
+
+首次正式发布前请显式选择已发布的标签。分支须包含此工作流；避免使用替换后同名的分支。PR 只验证，不发布。若同时勾选 `run_e2e`，端到端测试也须通过。
 
 ```bash
-cp .env.example .env
-# 编辑 .env，填写 SITE_URL 及后台登录环境变量
-docker compose up -d --build
+# 私有包先用有读取权限的账号执行 docker login ghcr.io
+docker compose pull && docker compose up -d --no-build --pull never
+```
+
+切换或回退时修改 `.env` 中的 `NIMORA_TAG`，重新执行上述命令。提交标签便于定位，严格锁定产物请用镜像 digest。切换镜像不会回退数据库迁移，跨版本前先备份并确认数据兼容。
+
+从源码构建时使用仓库内的 [Dockerfile](./Dockerfile)，指定本地标签以免覆盖已拉取的版本：
+
+```bash
+NIMORA_TAG=local docker compose up -d --build
 ```
 
 ### 裸机 Node.js + 反向代理

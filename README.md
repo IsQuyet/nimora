@@ -44,8 +44,9 @@ Nimora 是一个极简个人网站与独立出版平台，演进自 [ibelick/nim
 
   ```bash
   cp .env.example .env
-  # 在 .env 中填写 SITE_URL 及后台登录变量后启动
-  docker compose up -d --build
+  # 在 .env 中填写 SITE_URL、后台登录变量和已发布的 NIMORA_TAG
+  docker compose pull && docker compose up -d --no-build --pull never
+  # 或在源码目录构建：NIMORA_TAG=local docker compose up -d --build
   ```
 
 > 完整的环境变量说明、VPS 裸机反代配置、文章批量/单篇导入导出与常用开发脚本清单，请查阅 **[安装与部署指南](./INSTALLATION.md)**。
