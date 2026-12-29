@@ -90,9 +90,11 @@ function canonicalizeAstNode(node: AstNode): Record<string, unknown> {
   const out: Record<string, unknown> = { type: node.type }
 
   if (typeof node.value === 'string') {
-    out.value = node.type === 'code' || node.type === 'math' || node.type === 'inlineMath'
-      ? normalizeWhitespace(node.value).trim()
-      : normalizeWhitespace(node.value)
+    // 代码块对缩进敏感（如 Python / YAML），保留原样缩进不 trim；公式仍忽略首尾空白。
+    out.value =
+      node.type === 'math' || node.type === 'inlineMath'
+        ? normalizeWhitespace(node.value).trim()
+        : normalizeWhitespace(node.value)
   }
   if (typeof node.depth === 'number') out.depth = node.depth
   if (node.lang) out.lang = node.lang.trim().toLowerCase()

@@ -98,17 +98,23 @@ describe('服务端请求语言解析（与站点默认语言同步）', () => {
       expect(await store.getPreferences()).toEqual({
         defaultLocale: 'auto',
         editorDiffGutter: true,
+        diffDefaultView: 'rendered',
+        diffFoldUnchanged: true,
         accent: { mode: 'neutral' },
       })
 
       const saved = await store.savePreferences({
         defaultLocale: 'zh',
         editorDiffGutter: false,
+        diffDefaultView: 'source',
+        diffFoldUnchanged: false,
         accent: { mode: 'hue', hue: 205 },
       })
       expect(saved).toEqual({
         defaultLocale: 'zh',
         editorDiffGutter: false,
+        diffDefaultView: 'source',
+        diffFoldUnchanged: false,
         accent: { mode: 'hue', hue: 205 },
       })
       expect(await store.getPreferences()).toEqual(saved)
@@ -116,11 +122,15 @@ describe('服务端请求语言解析（与站点默认语言同步）', () => {
       await store.savePreferences({
         defaultLocale: 'en',
         editorDiffGutter: true,
+        diffDefaultView: 'rendered',
+        diffFoldUnchanged: true,
         accent: { mode: 'neutral' },
       })
       expect(await store.getPreferences()).toEqual({
         defaultLocale: 'en',
         editorDiffGutter: true,
+        diffDefaultView: 'rendered',
+        diffFoldUnchanged: true,
         accent: { mode: 'neutral' },
       })
     } finally {

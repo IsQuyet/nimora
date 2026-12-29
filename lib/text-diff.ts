@@ -58,6 +58,11 @@ export type BlockDiffEntry =
       block: MarkdownBlock
     }
   | {
+      kind: 'format'
+      oldBlock: MarkdownBlock
+      newBlock: MarkdownBlock
+    }
+  | {
       kind: 'add'
       block: MarkdownBlock
     }
@@ -86,6 +91,7 @@ export type MarkdownBlockDiffResult = {
   addedBlocks: number
   removedBlocks: number
   modifiedBlocks: number
+  formatOnlyBlocks?: number
   hasChanges: boolean
   truncated?: boolean
 }
@@ -916,7 +922,7 @@ function pairModifiedEntries(entries: BlockDiffEntry[]): {
   let idx = 0
 
   while (idx < entries.length) {
-    if (entries[idx].kind === 'context') {
+    if (entries[idx].kind === 'context' || entries[idx].kind === 'format') {
       paired.push(entries[idx])
       idx += 1
       continue
@@ -924,7 +930,7 @@ function pairModifiedEntries(entries: BlockDiffEntry[]): {
 
     const removes: Extract<BlockDiffEntry, { kind: 'remove' }>[] = []
     const adds: Extract<BlockDiffEntry, { kind: 'add' }>[] = []
-    while (idx < entries.length && entries[idx].kind !== 'context') {
+    while (idx < entries.length && entries[idx].kind !== 'context' && entries[idx].kind !== 'format') {
       const current = entries[idx]
       if (current.kind === 'remove') removes.push(current)
       else if (current.kind === 'add') adds.push(current)
@@ -1088,9 +1094,16 @@ export function computeBlockDiffFromBlocks(
     }
   }
 
+  let formatOnlyBlocks = 0
   const rawEntries: BlockDiffEntry[] = ops.map(op => {
     if (op.kind === 'context') {
-      return { kind: 'context', block: oldBlocks[op.oldIndex] }
+      const oldBlock = oldBlocks[op.oldIndex]
+      const newBlock = newBlocks[op.newIndex]
+      if (oldBlock.raw !== newBlock.raw) {
+        formatOnlyBlocks += 1
+        return { kind: 'format', oldBlock, newBlock }
+      }
+      return { kind: 'context', block: newBlock }
     }
     if (op.kind === 'remove') {
       return { kind: 'remove', block: oldBlocks[op.oldIndex] }
@@ -1101,8 +1114,9 @@ export function computeBlockDiffFromBlocks(
   const { entries, addedBlocks, removedBlocks, modifiedBlocks } =
     pairModifiedEntries(rawEntries)
   const hasChanges = addedBlocks > 0 || removedBlocks > 0 || modifiedBlocks > 0
+  const hasAnyVisibleDiff = hasChanges || formatOnlyBlocks > 0
 
-  const hunks = hasChanges
+  const hunks = hasAnyVisibleDiff
     ? foldContextHunks(entries, contextBlocks)
     : oldBlocks.length > 0
       ? [
@@ -1120,6 +1134,7 @@ export function computeBlockDiffFromBlocks(
     addedBlocks,
     removedBlocks,
     modifiedBlocks,
+    formatOnlyBlocks,
     hasChanges,
   }
 }

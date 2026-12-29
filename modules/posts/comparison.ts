@@ -1,13 +1,15 @@
 import { z } from 'zod'
 import { actionFailureSchema } from '@/modules/auth/failure'
-import { publishedPostSchema } from './model'
+import { serverPostSchema } from './model'
 
-export const publishedPostReadSchema = z.discriminatedUnion('status', [
-  z.object({
-    status: z.literal('success'),
-    value: publishedPostSchema.nullable(),
-  }).strict(),
+export const serverPostReadSchema = z.discriminatedUnion('status', [
+  z
+    .object({
+      status: z.literal('success'),
+      value: serverPostSchema.nullable(),
+    })
+    .strict(),
   actionFailureSchema,
 ])
 
-export type PublishedPostRead = z.infer<typeof publishedPostReadSchema>
+export type ServerPostRead = z.infer<typeof serverPostReadSchema>

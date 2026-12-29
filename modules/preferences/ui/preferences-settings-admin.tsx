@@ -121,6 +121,49 @@ export function PreferencesSettingsAdmin({ initial }: { initial: SitePreferences
           />
         </div>
 
+        <div className="flex flex-col gap-3 border-t pt-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1">
+            <Label htmlFor="pref-diff-default-view" className="font-medium">
+              {t.siteSettings.diffDefaultViewLabel}
+            </Label>
+            <p className="text-sm text-muted-foreground">{t.siteSettings.diffDefaultViewHint}</p>
+          </div>
+          <Select
+            value={preferences.diffDefaultView}
+            onValueChange={nextValue =>
+              setPreferences(current => ({
+                ...current,
+                diffDefaultView: nextValue === 'source' ? 'source' : 'rendered',
+              }))
+            }
+          >
+            <SelectTrigger id="pref-diff-default-view" className="w-full shrink-0 sm:w-56">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="rendered">{t.siteSettings.diffDefaultViewRendered}</SelectItem>
+              <SelectItem value="source">{t.siteSettings.diffDefaultViewSource}</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="flex items-start justify-between gap-4 border-t pt-5">
+          <div className="space-y-1">
+            <Label htmlFor="pref-diff-fold-unchanged" className="cursor-pointer font-medium">
+              {t.siteSettings.diffFoldUnchangedLabel}
+            </Label>
+            <p className="text-sm text-muted-foreground">{t.siteSettings.diffFoldUnchangedHint}</p>
+          </div>
+          <Switch
+            id="pref-diff-fold-unchanged"
+            checked={preferences.diffFoldUnchanged}
+            onCheckedChange={checked =>
+              setPreferences(current => ({ ...current, diffFoldUnchanged: checked }))
+            }
+            className="mt-0.5 shrink-0"
+          />
+        </div>
+
         <div className="space-y-3 border-t pt-5">
           <div className="space-y-1">
             <Label className="font-medium">{t.siteSettings.defaultAccentLabel}</Label>

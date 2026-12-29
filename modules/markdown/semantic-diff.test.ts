@@ -41,6 +41,15 @@ describe('AST 语义规范化与顶级块级 Diff', () => {
     expect(diff.addedBlocks).toBe(0)
     expect(diff.removedBlocks).toBe(0)
     expect(diff.modifiedBlocks).toBe(0)
+    expect(diff.formatOnlyBlocks).toBeGreaterThan(0)
+  })
+
+  it('代码块缩进变化被视为真实语义改动，不会被错误折叠', () => {
+    const before = '```python\n    return 1\n```'
+    const after = '```python\nreturn 1\n```'
+    expect(areMarkdownSemanticallyEqual(before, after)).toBe(false)
+    const diff = computeSemanticBlockDiff(before, after)
+    expect(diff.hasChanges).toBe(true)
   })
 
   it('真实语义改动（段落文字变化、新增块、删除块、代码块 meta 变更）能准确按顶级块识别', () => {

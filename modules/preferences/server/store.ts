@@ -30,6 +30,8 @@ export function createSitePreferencesStore(database: AppDatabase): SitePreferenc
     return {
       defaultLocale: normalizeLocalePreference(row.defaultLocale),
       editorDiffGutter: row.editorDiffGutter,
+      diffDefaultView: row.diffDefaultView === 'source' ? 'source' : 'rendered',
+      diffFoldUnchanged: row.diffFoldUnchanged,
       accent: normalizeAccentTheme(
         row.accentMode === 'hue' && typeof row.accentHue === 'number'
           ? { mode: 'hue', hue: row.accentHue }
@@ -53,6 +55,8 @@ export function createSitePreferencesStore(database: AppDatabase): SitePreferenc
         key: SITE_PREFERENCES_KEY,
         defaultLocale: parsed.defaultLocale,
         editorDiffGutter: parsed.editorDiffGutter,
+        diffDefaultView: parsed.diffDefaultView,
+        diffFoldUnchanged: parsed.diffFoldUnchanged,
         accentMode: accent.mode,
         accentHue: accent.mode === 'hue' ? accent.hue : null,
         updatedAt: now,
@@ -62,6 +66,8 @@ export function createSitePreferencesStore(database: AppDatabase): SitePreferenc
         set: {
           defaultLocale: parsed.defaultLocale,
           editorDiffGutter: parsed.editorDiffGutter,
+          diffDefaultView: parsed.diffDefaultView,
+          diffFoldUnchanged: parsed.diffFoldUnchanged,
           accentMode: accent.mode,
           accentHue: accent.mode === 'hue' ? accent.hue : null,
           updatedAt: now,
@@ -71,6 +77,8 @@ export function createSitePreferencesStore(database: AppDatabase): SitePreferenc
     return {
       defaultLocale: parsed.defaultLocale,
       editorDiffGutter: parsed.editorDiffGutter,
+      diffDefaultView: parsed.diffDefaultView,
+      diffFoldUnchanged: parsed.diffFoldUnchanged,
       accent,
     }
   }
