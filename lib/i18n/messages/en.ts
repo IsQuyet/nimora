@@ -370,10 +370,12 @@ export const enMessages = {
     approveSaveDraft: 'Approve & save draft',
     deny: 'Deny',
     denyReason: 'Author declined to save this draft.',
-    createdDraft: 'Created draft',
-    savedDraft: 'Saved draft',
+    createdDraft: 'Created private post',
+    savedDraft: 'Saved',
+    appliedToEditor: 'Applied changes to the active editor (not pushed or published)',
+    applyToEditorBtn: 'Re-apply to editor',
     openInEditor: 'Open in editor',
-    revisionHistory: 'Revision history',
+    revisionHistory: 'Version history',
     stoppedByUser: 'Generation stopped by user.',
     requestFailed: 'Agent request failed. Check your API configuration and try again.',
     voiceInput: 'Voice input',
@@ -424,6 +426,12 @@ export const enMessages = {
     defaultLocaleHint: 'Used when visitors have not explicitly chosen a language.',
     editorDiffGutterLabel: 'Editor diff gutter markers',
     editorDiffGutterHint: 'Show green, amber, and red change indicators beside edited blocks and source lines while editing (enabled by default).',
+    diffDefaultViewLabel: 'Default article diff view',
+    diffDefaultViewHint: 'Choose whether article comparisons open in rendered block view or raw source diff by default.',
+    diffDefaultViewRendered: 'Rendered diff',
+    diffDefaultViewSource: 'Source diff',
+    diffFoldUnchangedLabel: 'Fold unchanged context by default',
+    diffFoldUnchangedHint: 'Collapse unchanged blocks in article diffs by default (can always be toggled per comparison).',
     defaultAccentLabel: 'Default accent color',
     defaultAccentHint: 'Sets the default OKLCH accent hue for new visitors (visitors can still customize their own preference locally from the header).',
     defaultAccentPreviewBtn: 'Primary action',
@@ -832,6 +840,60 @@ export const enMessages = {
     historyDockLabel: 'Revision quick actions',
     openRevisionsDrawer: 'History',
     revisionsDrawerDesc: 'Select any revision snapshot to compare or restore into the current draft.',
+    // Unified writing model: visibility, 3-version truncate rollback, 5-slot local drafts, block+source diff
+    visibilityPublic: 'Public',
+    visibilityPrivate: 'Private',
+    makePublicBtn: 'Make public',
+    makePrivateBtn: 'Make private',
+    visibilityUpdatedPublic: 'Article is now public.',
+    visibilityUpdatedPrivate: 'Article is now private.',
+    dateLabel: 'Date',
+    dateReset: 'Clear date',
+    versionIdBadge: (shortId: string) => shortId,
+    currentVersionBadge: 'Current',
+    versionCountSummary: (count: number) => `${count} retained ${count === 1 ? 'version' : 'versions'} (max 3)`,
+    rollbackBtn: 'Roll back to this version',
+    rollingBackBtn: 'Rolling back…',
+    rollbackConfirmTitle: 'Truncate newer versions and roll back?',
+    rollbackConfirmDesc: (shortId: string, dropCount: number) =>
+      `Rolling back to ${shortId} permanently removes ${dropCount} newer ${dropCount === 1 ? 'version' : 'versions'}. This cannot be undone.`,
+    rollbackSuccess: 'Rolled back to selected version.',
+    localDraftsHeading: 'Local drafts',
+    localDraftsCount: (count: number, max: number) => `${count} / ${max}`,
+    localDraftsEmpty: 'No saved local drafts on this device.',
+    saveLocalDraftBtn: 'Save local draft',
+    saveAsLocalDraftBtn: 'Save as new draft',
+    localDraftSaved: 'Saved to local drafts.',
+    localDraftFullTitle: 'Local draft box is full (5 / 5)',
+    localDraftFullDesc: 'Choose an existing draft to overwrite, or delete one first.',
+    overwriteDraftBtn: 'Overwrite',
+    openDraftBtn: 'Open',
+    exportDraftBtn: 'Export .md',
+    pushBtn: 'Push',
+    pushingBtn: 'Pushing…',
+    pushDialogTitle: 'Push to server',
+    pushDialogDesc: 'Create a new article or replace an existing server article.',
+    pushModeCreate: 'New article',
+    pushModeReplace: 'Replace existing article',
+    pushTargetLabel: 'Target article',
+    pushTargetNoticePublic: 'This target article is currently PUBLIC — pushing updates it immediately.',
+    pushTargetNoticePrivate: 'This target article is currently PRIVATE.',
+    pushSuccessCreated: 'Article created.',
+    pushSuccessUpdated: 'Article updated.',
+    pushNoChanges: 'Already matches the server version (no new version created).',
+    pushConflictNotice: 'The target article changed on the server. Review the latest content before pushing again.',
+    unsavedExitTitle: 'Unsaved edits',
+    unsavedExitDesc: 'Save to local drafts before leaving, or discard your unsaved changes.',
+    saveAndExitBtn: 'Save draft & exit',
+    discardAndExitBtn: 'Discard changes',
+    diffFormatOnlyBadge: 'Format only',
+    diffFormatOnlyNotice: (count: number) =>
+      `${count} ${count === 1 ? 'block has' : 'blocks have'} Markdown formatting changes only (identical rendered output).`,
+    diffShowBlockSource: 'View source diff',
+    diffHideBlockSource: 'Hide source diff',
+    diffVersionBaselineSummary: (shortId: string) => `Comparing against version ${shortId}`,
+    confirmReplaceImportBtn: 'Confirm & replace existing article',
+    importVisibilityLabel: 'Visibility for new article',
   },
   searchPage: {
     title: 'Search',
@@ -956,7 +1018,7 @@ export const enMessages = {
     rebuildingMermaidCache: 'Rendering…',
     mermaidCacheRebuilt: (saved: number) => `Mermaid cache updated (${saved}).`,
     mermaidCacheRebuildError: 'Failed to rebuild Mermaid cache.',
-    frontmatterLabel: 'nimora-post/v1 frontmatter',
+    frontmatterLabel: 'nimora-post/v2 frontmatter',
     lifecycleSectionLabel: 'Files & lifecycle',
     exportDraftFile: 'Export draft .md',
     exportPublishedFile: 'Export published .md',
@@ -1585,6 +1647,8 @@ export type Messages = {
     denyReason: string
     createdDraft: string
     savedDraft: string
+    appliedToEditor: string
+    applyToEditorBtn: string
     openInEditor: string
     revisionHistory: string
     stoppedByUser: string
@@ -1635,6 +1699,12 @@ export type Messages = {
     defaultLocaleHint: string
     editorDiffGutterLabel: string
     editorDiffGutterHint: string
+    diffDefaultViewLabel: string
+    diffDefaultViewHint: string
+    diffDefaultViewRendered: string
+    diffDefaultViewSource: string
+    diffFoldUnchangedLabel: string
+    diffFoldUnchangedHint: string
     defaultAccentLabel: string
     defaultAccentHint: string
     defaultAccentPreviewBtn: string
@@ -2019,6 +2089,57 @@ export type Messages = {
     historyDockLabel: string
     openRevisionsDrawer: string
     revisionsDrawerDesc: string
+    visibilityPublic: string
+    visibilityPrivate: string
+    makePublicBtn: string
+    makePrivateBtn: string
+    visibilityUpdatedPublic: string
+    visibilityUpdatedPrivate: string
+    dateLabel: string
+    dateReset: string
+    versionIdBadge: (shortId: string) => string
+    currentVersionBadge: string
+    versionCountSummary: (count: number) => string
+    rollbackBtn: string
+    rollingBackBtn: string
+    rollbackConfirmTitle: string
+    rollbackConfirmDesc: (shortId: string, dropCount: number) => string
+    rollbackSuccess: string
+    localDraftsHeading: string
+    localDraftsCount: (count: number, max: number) => string
+    localDraftsEmpty: string
+    saveLocalDraftBtn: string
+    saveAsLocalDraftBtn: string
+    localDraftSaved: string
+    localDraftFullTitle: string
+    localDraftFullDesc: string
+    overwriteDraftBtn: string
+    openDraftBtn: string
+    exportDraftBtn: string
+    pushBtn: string
+    pushingBtn: string
+    pushDialogTitle: string
+    pushDialogDesc: string
+    pushModeCreate: string
+    pushModeReplace: string
+    pushTargetLabel: string
+    pushTargetNoticePublic: string
+    pushTargetNoticePrivate: string
+    pushSuccessCreated: string
+    pushSuccessUpdated: string
+    pushNoChanges: string
+    pushConflictNotice: string
+    unsavedExitTitle: string
+    unsavedExitDesc: string
+    saveAndExitBtn: string
+    discardAndExitBtn: string
+    diffFormatOnlyBadge: string
+    diffFormatOnlyNotice: (count: number) => string
+    diffShowBlockSource: string
+    diffHideBlockSource: string
+    diffVersionBaselineSummary: (shortId: string) => string
+    confirmReplaceImportBtn: string
+    importVisibilityLabel: string
   }
   searchPage: {
     title: string

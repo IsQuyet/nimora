@@ -111,7 +111,7 @@ describe('Markdown 上传表单会话', () => {
     expect(link.getAttribute('href')).toBe('/login')
     expect(link.getAttribute('target')).toBe('_blank')
     expect(input.files?.[0]).toBe(file)
-    submit()
+    await act(async () => submit())
     expect((await screen.findByRole('alert')).textContent).toBe('Retry result.')
     expect(action.mock.calls[1][0]).toEqual(signIn)
     expect(action.mock.calls[1][1].get('newPostId')).toBe(newPostId)

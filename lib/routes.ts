@@ -14,11 +14,11 @@ export const BLOG_PATH_PREFIX = '/blog/'
 // 修订历史页上，选中修订的详情所在的页内锚点。
 export const REVISION_DETAILS_ANCHOR = 'revision'
 
-type RevisionSelection = { page: number; revisionId: number; baseRevisionId?: number }
+type VersionSelection = { versionId: string; baseVersionId?: string }
 
-function revisionQuery({ page, revisionId, baseRevisionId }: RevisionSelection) {
-  const params = new URLSearchParams({ page: String(page), revisionId: String(revisionId) })
-  if (baseRevisionId !== undefined) params.set('baseRevisionId', String(baseRevisionId))
+function versionQuery({ versionId, baseVersionId }: VersionSelection) {
+  const params = new URLSearchParams({ versionId })
+  if (baseVersionId !== undefined) params.set('baseVersionId', baseVersionId)
   return params.toString()
 }
 
@@ -65,12 +65,9 @@ export const routes = {
     newDraft: (id: string) => route(`/admin/posts/new?draft=${id}`),
     post: (id: string) => route(`/admin/posts/${id}`),
     postHistory: (id: string) => route(`/admin/posts/${id}/history`),
-    /** 修订列表的某一页，保持已选中的修订。 */
-    postHistoryPage: (id: string, selection: RevisionSelection) =>
-      route(`/admin/posts/${id}/history?${revisionQuery(selection)}`),
-    /** 选中一条修订，并定位到它的详情。 */
-    postRevision: (id: string, selection: RevisionSelection) =>
-      route(`/admin/posts/${id}/history?${revisionQuery(selection)}#${REVISION_DETAILS_ANCHOR}`),
+    /** 选中一个保留版本，并定位到它的详情。 */
+    postVersion: (id: string, selection: VersionSelection) =>
+      route(`/admin/posts/${id}/history?${versionQuery(selection)}#${REVISION_DETAILS_ANCHOR}`),
     postExport: (id: string) => route(`/admin/posts/${id}/export`),
     mediaUpload: route('/api/admin/media'),
     mediaPresign: route('/api/admin/media/presign'),

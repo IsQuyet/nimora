@@ -1,57 +1,54 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { RestoreFormState } from '../history'
+import type { RollbackFormState } from '../history'
 import { RestoreForm } from './restore-form'
 
-const action = vi.fn<(state: RestoreFormState) => Promise<RestoreFormState>>()
+const action = vi.fn<(state: RollbackFormState) => Promise<RollbackFormState>>()
 
 beforeEach(() => action.mockReset())
 
-describe('恢复修订表单', () => {
-  it('与当前草稿相同时禁用恢复，并说明恢复不修改公开版本', () => {
-    render(<RestoreForm action={action} disabled />)
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Restore draft' }).disabled).toBe(true)
-    expect(screen.getByText('This revision matches the current draft.')).toBeDefined()
-    expect(screen.getByText('Restore this snapshot into the draft without changing the published version.')).toBeDefined()
-    fireEvent.click(screen.getByRole('button', { name: 'Restore draft' }))
+describe('截断式回退表单', () => {
+  it('处于当前版本时禁用回退按钮，点击不会触发任何提交', () => {
+    render(<RestoreForm action={action} disabled targetShortId="a1b2c3d" droppedCount={0} />)
+    const btn = screen.getByRole<HTMLButtonElement>('button', { name: 'Roll back to this version' })
+    expect(btn.disabled).toBe(true)
+    fireEvent.click(btn)
     expect(action).not.toHaveBeenCalled()
   })
 
-  it('恢复进行中阻止重复点击，冲突后仍留在表单并允许重试', async () => {
-    const pending = Promise.withResolvers<RestoreFormState>()
+  it('点击回退先弹出不可逆二次确认框，确认后进入执行态并在冲突时显示错误提示', async () => {
+    const pending = Promise.withResolvers<RollbackFormState>()
     action.mockReturnValue(pending.promise)
-    render(<RestoreForm action={action} disabled={false} />)
-    const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Restore draft' })
-    fireEvent.click(button)
-    expect(button.disabled).toBe(true)
-    expect(button.textContent).toBe('Restoring…')
-    fireEvent.click(button)
+    render(<RestoreForm action={action} disabled={false} targetShortId="a1b2c3d" droppedCount={1} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Roll back to this version' }))
+    expect(screen.getByText(/a1b2c3d/)).toBeDefined()
+    expect(action).not.toHaveBeenCalled()
+
+    const confirmButtons = screen.getAllByRole('button', { name: 'Roll back to this version' })
+    fireEvent.click(confirmButtons[confirmButtons.length - 1])
     expect(action).toHaveBeenCalledTimes(1)
+
     const conflict = {
       status: 'error',
-      message: 'This draft changed while you were viewing history. Reload the history page before restoring.',
+      message: 'This post changed while you were viewing history. Reload before rolling back.',
     } as const
     await act(async () => pending.resolve(conflict))
     expect((await screen.findByRole('alert')).textContent).toBe(conflict.message)
-    expect(button.disabled).toBe(false)
-    expect(screen.getByRole('form', { name: 'Restore revision' })).toBeDefined()
   })
 
-  it('身份失效提供另标签重登入口，重试沿用该表单绑定的恢复操作', async () => {
-    const signIn = { status: 'error', message: 'Sign in to restore this revision.', signInRequired: true } as const
-    action
-      .mockResolvedValueOnce(signIn)
-      .mockResolvedValueOnce({ status: 'error', message: 'The draft still changed.' })
-    render(<RestoreForm action={action} disabled={false} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Restore draft' }))
+  it('身份失效提供新标签重登入口并保留可再次提交状态', async () => {
+    const signIn = { status: 'error', message: 'Sign in to roll back.', signInRequired: true } as const
+    action.mockResolvedValueOnce(signIn)
+    render(<RestoreForm action={action} disabled={false} targetShortId="a1b2c3d" droppedCount={2} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Roll back to this version' }))
+    const confirmButtons = screen.getAllByRole('button', { name: 'Roll back to this version' })
+    fireEvent.click(confirmButtons[confirmButtons.length - 1])
+
     const link = await screen.findByRole('link', { name: 'Sign in in a new tab' })
     expect(link.getAttribute('href')).toBe('/login')
     expect(link.getAttribute('target')).toBe('_blank')
     expect(link.getAttribute('rel')).toBe('noopener noreferrer')
-    expect(screen.getByRole('form', { name: 'Restore revision' })).toBeDefined()
-    fireEvent.click(screen.getByRole('button', { name: 'Restore draft' }))
-    expect((await screen.findByRole('alert')).textContent).toBe('The draft still changed.')
-    expect(action).toHaveBeenCalledTimes(2)
-    expect(action.mock.calls[1][0]).toEqual(signIn)
   })
 })

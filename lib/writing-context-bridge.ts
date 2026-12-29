@@ -1,19 +1,19 @@
 /**
- * 编辑器未保存草稿状态与全站 AI 抽屉之间的轻量实时事件桥。
+ * 编辑器当前内容与全站 AI 抽屉之间的轻量实时事件桥。
  * 放在 lib/ 层避免 posts 与 agent 之间产生反向依赖。
  */
 
 export const WRITING_DRAFT_CONTEXT_EVENT = 'nimora:writing-context-updated'
 export const AGENT_INLINE_ASK_EVENT = 'nimora:agent-inline-ask'
-export const AGENT_DRAFT_SAVED_EVENT = 'nimora:draft-saved'
+export const AGENT_PROPOSAL_APPLY_EVENT = 'nimora:agent-proposal-apply'
 export const AGENT_SETTINGS_UPDATED_EVENT = 'nimora:agent-settings-updated'
 
 export type LiveWritingDraftContext = {
   id: string
   title: string
-  description: string
+  date: string | null
   body: string
-  revisionId: number | null
+  versionId: string | null
 } | null
 
 export type AgentInlineAskPayload = {
@@ -22,8 +22,10 @@ export type AgentInlineAskPayload = {
   prompt?: string
 }
 
-export type AgentDraftSavedPayload = {
-  postId: string
+export type AgentProposalApplyPayload = {
+  postId: string | null
+  title?: string
+  body: string
 }
 
 let currentLiveContext: LiveWritingDraftContext = null
@@ -57,11 +59,12 @@ export function requestAgentInlineAsk(payload: AgentInlineAskPayload) {
   )
 }
 
-export function notifyAgentDraftSaved(postId: string) {
+/** 将用户批准的 AI 改稿结果落入当前编辑区（不自动 Push 或公开）。 */
+export function applyAgentProposalToEditor(payload: AgentProposalApplyPayload) {
   if (typeof window === 'undefined') return
   window.dispatchEvent(
-    new CustomEvent<AgentDraftSavedPayload>(AGENT_DRAFT_SAVED_EVENT, {
-      detail: { postId },
+    new CustomEvent<AgentProposalApplyPayload>(AGENT_PROPOSAL_APPLY_EVENT, {
+      detail: payload,
     }),
   )
 }

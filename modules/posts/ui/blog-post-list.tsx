@@ -5,14 +5,14 @@ import { AnimatedBackground } from '@/components/motion/animated-background'
 import { Badge } from '@/components/ui/badge'
 import { formatDate, type Locale } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
-import type { PublishedPostSummary } from '../model'
+import type { PublicPostSummary } from '../model'
 
-/** 公开博客文章列表：与首页 Recent writing 保持一致的滑动背景高亮与整卡点击体验。 */
+/** 公开博客文章列表：直接展示正文派生摘要与单一文章日期。 */
 export function BlogPostList({
   posts,
   locale,
 }: {
-  posts: PublishedPostSummary[]
+  posts: PublicPostSummary[]
   locale: Locale
 }) {
   return (
@@ -32,8 +32,8 @@ export function BlogPostList({
             <div className="relative w-full rounded-2xl px-3 py-5 outline-offset-2 outline-ring has-[h2_a:focus-visible]:outline-2">
               <div className="canvas-grid gap-y-3">
                 <div className="col-span-full flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm text-muted-foreground md:col-span-2 md:flex-col md:pt-0.5">
-                  <time dateTime={post.publishedAt}>
-                    {formatDate(post.publishedAt, locale)}
+                  <time dateTime={post.date}>
+                    {formatDate(post.date, locale)}
                   </time>
                   {post.category && (
                     <Badge asChild variant="outline" className="relative z-10 font-normal text-muted-foreground hover:bg-background hover:text-foreground">
@@ -52,8 +52,8 @@ export function BlogPostList({
                       {post.title}
                     </Link>
                   </h2>
-                  {post.description && (
-                    <p className="text-sm leading-relaxed text-muted-foreground">{post.description}</p>
+                  {post.excerpt && (
+                    <p className="text-sm leading-relaxed text-muted-foreground">{post.excerpt}</p>
                   )}
                   {post.tags.length > 0 && (
                     <div className="flex flex-wrap gap-1.5 pt-0.5">

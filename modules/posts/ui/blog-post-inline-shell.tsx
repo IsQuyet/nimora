@@ -9,17 +9,18 @@ import { isAdminViewer } from '@/modules/auth/model'
 import type { MarkdownHeading } from '@/modules/markdown/headings'
 import type { MermaidSvgMap } from '@/modules/markdown/mermaid-static'
 import { TableOfContents } from '@/modules/markdown/ui/toc'
-import type { DraftPost, PostContent } from '../model'
-import { readDraftAction, savePostMermaidSvgsAction } from '../server/actions/writing'
+import type { PostContent, ServerPost } from '../model'
+import { readPostAction, savePostMermaidSvgsAction } from '../server/actions/writing'
 import { ArticleHeader } from './article-header'
 import { CopyLinkDockButton, InlineEditDockButton } from './post-actions'
 import { StickyPostHeader } from './sticky-post-header'
 
 type ArticleProps = {
   postId: string
-  publishedAt: string
   publishedContent: PostContent
   showDiffGutter?: boolean
+  diffDefaultView?: 'rendered' | 'source'
+  diffFoldUnchanged?: boolean
   hasMissingMermaidCache?: boolean
   mermaidSvgs: MermaidSvgMap
   headings: MarkdownHeading[]
@@ -30,7 +31,7 @@ type ArticleProps = {
 
 type AuthorWorkspace = {
   Loader: typeof import('./inline-post-loader').InlinePostLoader
-  draft: DraftPost | null
+  post: ServerPost | null
 }
 
 export function BlogPostInlineShell(props: ArticleProps) {
@@ -53,17 +54,21 @@ function AuthorArticle(props: ArticleProps) {
   useEffect(() => {
     let active = true
     async function prepare() {
-      const [loaded, draft] = await Promise.all([import('./inline-post-loader'), readDraftAction(postId)])
+      const [loaded, fetched] = await Promise.all([import('./inline-post-loader'), readPostAction(postId)])
       if (!active) return
-      if (draft.status !== 'success') {
+      if (fetched.status !== 'success') {
         setFailed(true)
         return
       }
       await loaded.warmInlineEditorCodeBlocks(firstBody.current)
-      if (active) setWorkspace({ Loader: loaded.InlinePostLoader, draft: draft.value })
+      if (active) setWorkspace({ Loader: loaded.InlinePostLoader, post: fetched.value })
     }
-    void prepare().catch(() => { if (active) setFailed(true) })
-    return () => { active = false }
+    void prepare().catch(() => {
+      if (active) setFailed(true)
+    })
+    return () => {
+      active = false
+    }
   }, [postId, attempt])
 
   useEffect(() => {
@@ -74,22 +79,29 @@ function AuthorArticle(props: ArticleProps) {
       .then(svgs => {
         if (active && Object.keys(svgs).length) return savePostMermaidSvgsAction({ postId, svgs })
       })
-      .catch(() => { /* 缓存失败时仍可由展示节点直接渲染。 */ })
-    return () => { active = false }
+      .catch(() => {})
+    return () => {
+      active = false
+    }
   }, [hasMissingMermaidCache, postId, publishedContent.body])
 
   if (!workspace) {
-    return <ReadingArticle {...props} error={failed ? t.posts.loadingInlineError : undefined}
-      onRetry={failed ? () => { setFailed(false); retry(value => value + 1) } : undefined} />
+    return (
+      <ReadingArticle
+        {...props}
+        error={failed ? t.posts.loadingInlineError : undefined}
+        onRetry={failed ? () => { setFailed(false); retry(value => value + 1) } : undefined}
+      />
+    )
   }
   return (
     <workspace.Loader
       postId={postId}
-      initial={workspace.draft}
+      initial={workspace.post}
       initialMermaidSvgs={props.mermaidSvgs}
-      publishedAt={props.publishedAt}
-      publishedContent={publishedContent}
       showDiffGutter={props.showDiffGutter}
+      diffDefaultView={props.diffDefaultView}
+      diffFoldUnchanged={props.diffFoldUnchanged}
       footerSlot={props.footerSlot}
       editing={editing}
       readingDock={<ReadingDock comments={props.commentDockSlot} onEdit={() => setEditing(true)} />}
@@ -110,16 +122,36 @@ function ReadingDock({ comments, onEdit }: { comments?: ReactNode; onEdit?: () =
   )
 }
 
-function ReadingArticle({ publishedAt, publishedContent, headings, articleSlot, footerSlot, commentDockSlot, error, onRetry }:
-  ArticleProps & { error?: string; onRetry?: () => void }) {
+function ReadingArticle({
+  publishedContent,
+  headings,
+  articleSlot,
+  footerSlot,
+  commentDockSlot,
+  error,
+  onRetry,
+}: ArticleProps & { error?: string; onRetry?: () => void }) {
   const headerRef = useRef<HTMLElement>(null)
   return (
     <>
-      <Panes split="reading" hideSideOnMobile side={headings.length > 0 ? (
-        <div className="md:min-h-0 md:overflow-y-auto md:pb-6"><TableOfContents headings={headings} /></div>
-      ) : null}>
+      <Panes
+        split="reading"
+        hideSideOnMobile
+        side={
+          headings.length > 0 ? (
+            <div className="md:min-h-0 md:overflow-y-auto md:pb-6">
+              <TableOfContents headings={headings} />
+            </div>
+          ) : null
+        }
+      >
         <div className="max-w-160">
-          <ArticleHeader headerRef={headerRef} content={publishedContent} date={publishedContent.customPublishedAt ?? publishedAt} inline />
+          <ArticleHeader
+            headerRef={headerRef}
+            content={publishedContent}
+            date={publishedContent.date}
+            inline
+          />
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           {articleSlot}
           {footerSlot}

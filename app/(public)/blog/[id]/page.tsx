@@ -2,15 +2,16 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { Canvas } from '@/components/layout/canvas'
 import { ScrollProgress } from '@/components/motion/scroll-progress'
+import { routes } from '@/lib/routes'
 import { getPublishedCommentsForPost } from '@/modules/comments/server/public'
 import {
   PostCommentsDockTrigger,
   PostCommentsDrawer,
   PostCommentsProvider,
 } from '@/modules/comments/ui/post-comments'
-import { MarkdownContent } from '@/modules/markdown/server/content'
 import { extractMarkdownHeadings } from '@/modules/markdown/headings'
 import { extractMermaidBlocks, hashMermaidSource } from '@/modules/markdown/mermaid-static'
+import { MarkdownContent } from '@/modules/markdown/server/content'
 import { MarkdownProse } from '@/modules/markdown/ui/prose'
 import {
   getBlogPost,
@@ -20,23 +21,20 @@ import {
 import { BlogPostInlineShell } from '@/modules/posts/ui/blog-post-inline-shell'
 import { PostReadingFooter } from '@/modules/posts/ui/post-reading-footer'
 import { getRequestLocale } from '@/modules/preferences/server/locale'
-import { routes } from '@/lib/routes'
 import { getSiteShell } from '@/modules/site/server/site'
 
 type BlogPostPageProps = {
   params: Promise<{ id: string }>
 }
 
-export async function generateMetadata({
-  params,
-}: BlogPostPageProps): Promise<Metadata> {
+export async function generateMetadata({ params }: BlogPostPageProps): Promise<Metadata> {
   const { id } = await params
   const post = await getBlogPost(id)
   if (!post) notFound()
 
   return {
     title: post.title,
-    description: post.description,
+    description: post.excerpt,
     alternates: { canonical: routes.post(post.id) },
   }
 }
@@ -47,7 +45,6 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
   if (!post) notFound()
   const headings = extractMarkdownHeadings(post.body)
   const initialComments = await getPublishedCommentsForPost(post.id)
-  // 同一文章的缓存中可能还存有未公开版本的图，只传当前公开正文引用的部分。
   const cache = await getBlogPostMermaidSvgs(post.id)
   const hashes = extractMermaidBlocks(post.body).map(hashMermaidSource)
   const mermaidSvgs = Object.fromEntries(hashes.filter(hash => cache[hash]).map(hash => [hash, cache[hash]]))
@@ -64,17 +61,17 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
           <BlogPostInlineShell
             postId={post.id}
             mermaidSvgs={mermaidSvgs}
-            publishedAt={post.publishedAt}
             showDiffGutter={preferences.editorDiffGutter !== false}
+            diffDefaultView={preferences.diffDefaultView}
+            diffFoldUnchanged={preferences.diffFoldUnchanged}
             hasMissingMermaidCache={hasMissingMermaidCache}
             publishedContent={{
               title: post.title,
-              description: post.description,
+              date: post.date,
               body: post.body,
               category: post.category,
               tags: post.tags,
               coverImage: post.coverImage,
-              customPublishedAt: post.customPublishedAt,
             }}
             headings={headings}
             articleSlot={

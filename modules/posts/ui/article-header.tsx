@@ -52,9 +52,6 @@ export function ArticleHeader({ headerRef, content, date, inline, onEdit }: {
           {content.tags.map(tag => <li key={tag}>{badge(tag, `#${tag}`, 'secondary')}</li>)}
         </ul>
       )}
-      {content.description && (
-        <p className="relative text-muted-foreground">{content.description}{editButton(content.description)}</p>
-      )}
       {content.coverImage && isValidCoverImage(content.coverImage) && (
         <div className="relative mt-2 overflow-hidden rounded-xl border border-border bg-muted">
           <img src={content.coverImage} alt={content.title} className="max-h-96 w-full object-cover" />

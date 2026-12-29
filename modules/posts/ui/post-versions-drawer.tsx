@@ -1,93 +1,103 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { CheckIcon, DownloadIcon, ExternalLinkIcon, EyeIcon, FileTextIcon, HistoryIcon, RotateCcwIcon, Trash2Icon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import Link from 'next/link'
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetTitle,
-} from '@/components/ui/sheet'
+  DownloadIcon,
+  ExternalLinkIcon,
+  EyeIcon,
+  FileTextIcon,
+  HistoryIcon,
+  RotateCcwIcon,
+  Trash2Icon,
+} from 'lucide-react'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
+import { useActionFeedback } from '@/hooks/useActionFeedback'
 import { formatDate, useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
-import { countBodyCharacters } from '@/lib/text-diff'
-import type { PostRevisionHistory, PostRevisionSummary } from '../history'
-import { samePostContent, type DraftPost, type PostContent, type PostRevision } from '../model'
+import type { PostVersionHistory } from '../history'
+import type { LocalDraft } from '../local-drafts'
 import {
-  listRevisionDrawerAction,
-  readRevisionSnapshotAction,
+  formatShortVersionId,
+  MAX_LOCAL_DRAFTS,
+  normalizePostContent,
+  type PostContent,
+  type PostVersion,
+  type ServerPost,
+} from '../model'
+import {
+  listVersionDrawerAction,
+  readVersionSnapshotAction,
+  rollbackVersionInlineAction,
 } from '../server/actions/history'
-import type { RecoveryCopy } from '../writing'
 import { GitHubSourceDiff, MarkdownVisualBlockDiff } from './version-comparison'
 
 type PostVersionsDrawerProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
-  postId: string
-  hasRemote: boolean
-  currentContent?: PostContent
-  serverDraft?: DraftPost | null
-  showServerDraft?: boolean
-  localCopies: readonly RecoveryCopy[]
-  onRecoverLocal: (copy: RecoveryCopy) => void
-  onDeleteLocal: (sessionId: string) => void
-  onLoadRevision: (content: PostContent) => void
-}
-
-function contentFromFields(source: PostContent): PostContent {
-  return {
-    title: source.title,
-    description: source.description,
-    body: source.body,
-    category: source.category,
-    tags: [...source.tags],
-    coverImage: source.coverImage,
-    customPublishedAt: source.customPublishedAt,
-  }
+  serverPost: ServerPost | null
+  currentContent: PostContent
+  localDrafts: readonly LocalDraft[]
+  activeLocalDraftId: string | null
+  diffDefaultView?: 'rendered' | 'source'
+  diffFoldUnchanged?: boolean
+  onOpenLocalDraft: (draft: LocalDraft) => void
+  onDeleteLocalDraft: (draftId: string) => void
+  onExportLocalDraft: (draft: LocalDraft) => void
+  onLoadContentIntoEditor: (content: PostContent) => void
+  onRolledBack: (post: ServerPost) => void
 }
 
 export function PostVersionsDrawer({
   open,
   onOpenChange,
-  postId,
-  hasRemote,
+  serverPost,
   currentContent,
-  serverDraft = null,
-  showServerDraft = false,
-  localCopies,
-  onRecoverLocal,
-  onDeleteLocal,
-  onLoadRevision,
+  localDrafts,
+  activeLocalDraftId,
+  diffDefaultView = 'rendered',
+  diffFoldUnchanged = true,
+  onOpenLocalDraft,
+  onDeleteLocalDraft,
+  onExportLocalDraft,
+  onLoadContentIntoEditor,
+  onRolledBack,
 }: PostVersionsDrawerProps) {
   const { locale, t } = useI18n()
-  const [history, setHistory] = useState<PostRevisionHistory | null>(null)
+  const { notify } = useActionFeedback()
+  const [history, setHistory] = useState<PostVersionHistory | null>(null)
   const [loadingList, setLoadingList] = useState(false)
   const [listError, setListError] = useState<string | null>(null)
-  const [snapshots, setSnapshots] = useState<Record<number, PostRevision>>({})
-  const [expandedRevisionId, setExpandedRevisionId] = useState<number | null>(null)
-  const [previewMode, setPreviewMode] = useState<'visual' | 'source' | 'raw'>('visual')
-  const [busyRevisionId, setBusyRevisionId] = useState<number | null>(null)
-  const [revisionError, setRevisionError] = useState<string | null>(null)
-
-  const sourceLabels: Record<PostRevisionSummary['source'], string> = {
-    create: t.posts.sourceCreate,
-    save: t.posts.sourceSave,
-    publish: t.posts.sourcePublish,
-    import: t.posts.sourceImport,
-    restore: t.posts.sourceRestore,
-    migration: t.posts.sourceMigration,
-  }
+  const [snapshots, setSnapshots] = useState<Record<string, PostVersion>>({})
+  const [expandedVersionId, setExpandedVersionId] = useState<string | null>(null)
+  const [expandedDraftId, setExpandedDraftId] = useState<string | null>(null)
+  const [previewModeOverride, setPreviewModeOverride] = useState<'rendered' | 'source' | null>(null)
+  const previewMode = previewModeOverride ?? diffDefaultView
+  const [busyVersionId, setBusyVersionId] = useState<string | null>(null)
+  const [pendingRollback, setPendingRollback] = useState<{ versionId: string; shortId: string; dropped: number } | null>(null)
+  const [rollingBack, setRollingBack] = useState(false)
 
   useEffect(() => {
-    if (!open || !hasRemote) return
+    if (!open || !serverPost) return
     let active = true
     void Promise.resolve().then(async () => {
       if (!active) return
       setLoadingList(true)
       setListError(null)
       try {
-        const result = await listRevisionDrawerAction(postId)
+        const result = await listVersionDrawerAction(serverPost.id)
         if (!active) return
         if (result.status === 'success') {
           setHistory(result.value)
@@ -103,443 +113,190 @@ export function PostVersionsDrawer({
     return () => {
       active = false
     }
-  }, [hasRemote, open, postId, t.posts.loadPublishedError])
+  }, [open, serverPost, t.posts.loadPublishedError])
 
-  async function ensureSnapshot(revisionId: number): Promise<PostRevision | null> {
-    const cached = snapshots[revisionId]
+  async function ensureSnapshot(versionId: string): Promise<PostVersion | null> {
+    if (!serverPost) return null
+    const cached = snapshots[versionId]
     if (cached) return cached
 
-    setBusyRevisionId(revisionId)
-    setRevisionError(null)
+    setBusyVersionId(versionId)
     try {
-      const result = await readRevisionSnapshotAction(postId, revisionId)
+      const result = await readVersionSnapshotAction(serverPost.id, versionId)
       if (result.status !== 'success') {
-        setRevisionError(result.message)
+        notify({ status: 'error', message: result.message })
         return null
       }
-      setSnapshots(prev => ({ ...prev, [revisionId]: result.value }))
+      setSnapshots(prev => ({ ...prev, [versionId]: result.value }))
       return result.value
     } catch {
-      setRevisionError(t.posts.loadPublishedError)
+      notify({ status: 'error', message: t.posts.loadPublishedError })
       return null
     } finally {
-      setBusyRevisionId(null)
+      setBusyVersionId(null)
     }
   }
 
-  async function handleTogglePreview(revisionId: number) {
-    if (expandedRevisionId === revisionId) {
-      setExpandedRevisionId(null)
+  async function handleToggleVersionPreview(versionId: string) {
+    if (expandedVersionId === versionId) {
+      setExpandedVersionId(null)
       return
     }
-    const snapshot = await ensureSnapshot(revisionId)
-    if (snapshot) {
-      setExpandedRevisionId(revisionId)
-    }
+    const snap = await ensureSnapshot(versionId)
+    if (snap) setExpandedVersionId(versionId)
   }
 
-  async function handleApplyRevision(revisionId: number) {
-    const snapshot = await ensureSnapshot(revisionId)
-    if (!snapshot) return
-    onLoadRevision(contentFromFields(snapshot))
+  async function handleLoadVersion(versionId: string) {
+    const snap = await ensureSnapshot(versionId)
+    if (!snap) return
+    onLoadContentIntoEditor(normalizePostContent(snap))
     onOpenChange(false)
   }
 
-  const displayServerDraft =
-    showServerDraft &&
-    serverDraft &&
-    (!currentContent || !samePostContent(serverDraft, currentContent))
-      ? serverDraft
-      : null
+  async function handleConfirmRollback() {
+    if (!serverPost || !pendingRollback || rollingBack) return
+    setRollingBack(true)
+    try {
+      const result = await rollbackVersionInlineAction(serverPost.id, {
+        targetVersionId: pendingRollback.versionId,
+        expectedVersionId: serverPost.currentVersionId,
+        expectedWriteGeneration: serverPost.writeGeneration,
+      })
+      if (result.status !== 'success') {
+        notify({ status: 'error', message: result.message })
+        return
+      }
+      setPendingRollback(null)
+      notify({ status: 'success', message: t.posts.rollbackSuccess })
+      onRolledBack(result.value)
+      onOpenChange(false)
+    } catch {
+      notify({ status: 'error', message: t.common.operationFailed })
+    } finally {
+      setRollingBack(false)
+    }
+  }
+
+  const versionIds = history?.versions.map(v => v.id) ?? []
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent
-        side="right"
-        className="w-[min(94vw,34rem)] gap-0 p-0"
-      >
-        <div className="space-y-1 border-b border-border px-4 py-3.5 pr-12 sm:px-5">
-          <div className="flex flex-wrap items-center gap-2">
-            <SheetTitle className="h-auto px-0 text-base">
-              {t.posts.versionsDrawerTitle}
+    <>
+      <Sheet open={open} onOpenChange={onOpenChange}>
+        <SheetContent side="right" className="w-[min(94vw,36rem)] gap-0 p-0">
+          <div className="space-y-1 border-b border-border px-5 py-4 pr-12">
+            <SheetTitle className="flex items-center gap-2 text-base font-medium">
+              <HistoryIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+              <span>{t.posts.versionsDrawerBtn}</span>
             </SheetTitle>
-            {currentContent && (
-              <span className="rounded-full border border-border px-2 py-0.5 text-[11px] font-mono text-muted-foreground tabular-nums">
-                {t.posts.charCountLabel(countBodyCharacters(currentContent.body))}
-              </span>
-            )}
+            <SheetDescription className="text-xs text-muted-foreground">
+              {t.posts.localDraftsHeading} ({t.posts.localDraftsCount(localDrafts.length, MAX_LOCAL_DRAFTS)})
+              {history ? ` · ${t.posts.versionCountSummary(history.versions.length)}` : ''}
+            </SheetDescription>
           </div>
-          <SheetDescription className="text-xs text-muted-foreground">
-            {t.posts.versionsDrawerDesc}
-          </SheetDescription>
-        </div>
 
-        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-4 py-4 sm:px-5">
-            {displayServerDraft && (
-              <section aria-label={t.posts.serverDraftSection} className="space-y-3">
-                <h3 className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                  <FileTextIcon className="size-3.5" />
-                  <span>{t.posts.serverDraftSection}</span>
+          <div className="flex-1 space-y-6 overflow-y-auto px-5 py-4">
+            {/* 1. 全局本地草稿箱（最多 5 份） */}
+            <section className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  {t.posts.localDraftsHeading}
                 </h3>
-                <div className="space-y-2.5 rounded-lg border border-border bg-background/60 p-3">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-foreground">
-                          {t.posts.serverDraftBadge}
-                        </span>
-                        <span className="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">
-                          {t.posts.revisionNumber(displayServerDraft.revisionId)}
-                        </span>
-                        <span className="text-sm font-medium text-foreground">
-                          {displayServerDraft.title || t.posts.untitledDraft}
-                        </span>
-                      </div>
-                      <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                        <time dateTime={displayServerDraft.updatedAt}>
-                          {formatDate(displayServerDraft.updatedAt, locale, 'short')}
-                        </time>
-                        <span aria-hidden="true">·</span>
-                        <span className="font-mono tabular-nums">
-                          {t.posts.charCountLabel(countBodyCharacters(displayServerDraft.body))}
-                        </span>
-                      </p>
-                    </div>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        onLoadRevision(contentFromFields(displayServerDraft))
-                        onOpenChange(false)
-                      }}
-                    >
-                      <CheckIcon />
-                      {t.posts.loadServerDraftBtn}
-                    </Button>
-                  </div>
-                  {currentContent && (
-                    <details>
-                      <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground">
-                        {t.posts.previewRevisionBtn}
-                      </summary>
-                      <div className="mt-2 space-y-2 rounded-md border border-border bg-muted/20 p-2.5">
-                        <div className="flex justify-end">
-                          <div className="inline-flex items-center rounded-full border border-border bg-background/80 p-0.5">
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant={previewMode === 'visual' ? 'default' : 'ghost'}
-                              aria-pressed={previewMode === 'visual'}
-                              onClick={() => setPreviewMode('visual')}
-                              className="h-6 px-2 text-[11px]"
-                            >
-                              {t.posts.diffVisualMode}
-                            </Button>
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant={previewMode === 'source' ? 'default' : 'ghost'}
-                              aria-pressed={previewMode === 'source'}
-                              onClick={() => setPreviewMode('source')}
-                              className="h-6 px-2 text-[11px]"
-                            >
-                              {t.posts.diffSourceMode}
-                            </Button>
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant={previewMode === 'raw' ? 'default' : 'ghost'}
-                              aria-pressed={previewMode === 'raw'}
-                              onClick={() => setPreviewMode('raw')}
-                              className="h-6 px-2 text-[11px]"
-                            >
-                              {t.posts.diffRawFallback}
-                            </Button>
-                          </div>
-                        </div>
-                        {previewMode === 'visual' ? (
-                          <div className="max-h-56 overflow-y-auto pr-1">
-                            <MarkdownVisualBlockDiff
-                              before={currentContent.body}
-                              after={displayServerDraft.body}
-                              compact
-                            />
-                          </div>
-                        ) : previewMode === 'source' ? (
-                          <div className="max-h-56 overflow-y-auto pr-1">
-                            <GitHubSourceDiff
-                              before={currentContent.body}
-                              after={displayServerDraft.body}
-                              compact
-                              unifiedOnly
-                            />
-                          </div>
-                        ) : (
-                          <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-md border border-border bg-muted/40 p-2 text-xs">
-                            {displayServerDraft.body || t.posts.noBody}
-                          </pre>
-                        )}
-                      </div>
-                    </details>
-                  )}
-                </div>
-              </section>
-            )}
-
-            <section aria-label={t.posts.localDraftsSection} className="space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                  <FileTextIcon className="size-3.5" />
-                  <span>{t.posts.localDraftsSection}</span>
-                </h3>
-              </div>
-              {localCopies.length === 0 ? (
-                <p className="rounded-lg border border-dashed border-border px-3 py-2.5 text-xs text-muted-foreground">
-                  {t.posts.noLocalDrafts}
-                </p>
-              ) : (
-                <ul className="space-y-2.5">
-                  {localCopies.map(copy => (
-                    <li
-                      key={copy.sessionId}
-                      className="space-y-2.5 rounded-lg border border-border bg-background/60 p-3"
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div className="min-w-0 space-y-1">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-foreground">
-                              {t.posts.localDraftBadge}
-                            </span>
-                            <span className="text-sm font-medium text-foreground">
-                              {copy.content.title || t.posts.untitledDraft}
-                            </span>
-                          </div>
-                          <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                            <time dateTime={copy.updatedAt}>
-                              {formatDate(copy.updatedAt, locale, 'short')}
-                            </time>
-                            <span aria-hidden="true">·</span>
-                            <span className="font-mono tabular-nums">
-                              {t.posts.charCountLabel(countBodyCharacters(copy.content.body))}
-                            </span>
-                          </p>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-1.5">
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() => {
-                              onRecoverLocal(copy)
-                              onOpenChange(false)
-                            }}
-                          >
-                            <RotateCcwIcon />
-                            {t.posts.loadLocalDraftBtn}
-                          </Button>
-                          <Button
-                            type="button"
-                            size="icon-sm"
-                            variant="ghost"
-                            aria-label={t.posts.deleteLocalCopy}
-                            title={t.posts.deleteLocalCopy}
-                            onClick={() => onDeleteLocal(copy.sessionId)}
-                          >
-                            <Trash2Icon className="text-muted-foreground" />
-                          </Button>
-                        </div>
-                      </div>
-                      <details>
-                        <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground">
-                          {t.posts.reviewLocalText}
-                        </summary>
-                        <pre className="mt-2 max-h-36 overflow-auto whitespace-pre-wrap rounded-md border border-border bg-muted/40 p-2.5 text-xs">
-                          {copy.content.body || t.posts.noBody}
-                        </pre>
-                      </details>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-
-            <section aria-label={t.posts.serverRevisionsSection} className="space-y-3 border-t border-border pt-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                  <HistoryIcon className="size-3.5" />
-                  <span>{t.posts.serverRevisionsSection}</span>
-                </h3>
-                {hasRemote && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button asChild size="sm" variant="outline" className="h-7 px-2.5 text-xs">
-                      <a href={routes.admin.postExport(postId)} download>
-                        <DownloadIcon className="size-3.5" aria-hidden="true" />
-                        <span>{t.posts.downloadSavedDraft}</span>
-                      </a>
-                    </Button>
-                    <Button asChild size="sm" variant="outline" className="h-7 px-2.5 text-xs">
-                      <a href={routes.admin.postHistory(postId)}>
-                        <ExternalLinkIcon className="size-3.5" aria-hidden="true" />
-                        <span>{t.posts.openFullHistoryPage}</span>
-                      </a>
-                    </Button>
-                  </div>
-                )}
+                <span className="font-mono text-xs text-muted-foreground">
+                  {t.posts.localDraftsCount(localDrafts.length, MAX_LOCAL_DRAFTS)}
+                </span>
               </div>
 
-              {!hasRemote ? (
-                <p className="rounded-lg border border-dashed border-border px-3 py-2.5 text-xs text-muted-foreground">
-                  {t.posts.noServerRevisions}
-                </p>
-              ) : loadingList ? (
-                <p className="text-xs text-muted-foreground">{t.posts.loadingRevisions}</p>
-              ) : listError ? (
-                <p role="alert" className="text-xs text-destructive">{listError}</p>
-              ) : !history || history.revisions.length === 0 ? (
-                <p className="rounded-lg border border-dashed border-border px-3 py-2.5 text-xs text-muted-foreground">
-                  {t.posts.noServerRevisions}
+              {localDrafts.length === 0 ? (
+                <p className="rounded-lg border border-dashed border-border px-3 py-4 text-center text-xs text-muted-foreground">
+                  {t.posts.localDraftsEmpty}
                 </p>
               ) : (
-                <ul className="space-y-2.5">
-                  {history.revisions.map(rev => {
-                    const isDraft = rev.id === history.draft.revisionId
-                    const isPublished = rev.id === history.published?.revisionId
-                    const preview = snapshots[rev.id]
-                    const expanded = expandedRevisionId === rev.id
-                    const busy = busyRevisionId === rev.id
-
+                <ul className="space-y-2">
+                  {localDrafts.map(draft => {
+                    const isActive = draft.id === activeLocalDraftId
+                    const expanded = expandedDraftId === draft.id
                     return (
                       <li
-                        key={rev.id}
-                        className={
-                          expanded
-                            ? 'space-y-2 rounded-lg border border-foreground/40 bg-accent/30 p-3 transition-colors'
-                            : 'space-y-2 rounded-lg border border-border bg-background/60 p-3 transition-colors'
-                        }
+                        key={draft.id}
+                        className="space-y-2 rounded-xl border border-border/80 bg-muted/20 p-3"
                       >
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <div className="min-w-0 space-y-1">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="rounded-full border border-border px-2 py-0.5 text-xs font-medium text-foreground">
-                                {t.posts.revisionNumber(rev.id)}
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="flex items-center gap-1.5">
+                              <FileTextIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                              <span className="truncate text-sm font-medium text-foreground">
+                                {draft.content.title || t.posts.untitled}
                               </span>
-                              {isDraft && (
-                                <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-foreground">
-                                  {t.posts.lastSavedRevision}
-                                </span>
+                              {isActive && (
+                                <Badge variant="secondary" className="text-[11px] font-normal">
+                                  {t.posts.currentVersionBadge}
+                                </Badge>
                               )}
-                              {isPublished && (
-                                <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-foreground">
-                                  {t.posts.currentlyPublishedRevision}
-                                </span>
-                              )}
-                              <span className="text-sm font-medium text-foreground">
-                                {rev.title || t.posts.untitled}
-                              </span>
                             </div>
-                            <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground sm:text-sm">
-                              <span>{sourceLabels[rev.source]}</span>
-                              <span aria-hidden="true">·</span>
-                              <span className="font-mono text-xs tabular-nums">
-                                {t.posts.charCountLabel(rev.charCount)}
-                              </span>
-                              <span aria-hidden="true">·</span>
-                              <time dateTime={rev.createdAt}>
-                                {formatDate(rev.createdAt, locale, 'short')}
-                              </time>
+                            <p className="text-xs text-muted-foreground">
+                              {formatDate(draft.updatedAt, locale, 'short')}
+                              {draft.content.date ? ` · ${draft.content.date}` : ''}
                             </p>
                           </div>
-                          <div className="flex shrink-0 items-center gap-1.5">
+                          <div className="flex shrink-0 items-center gap-1">
                             <Button
                               type="button"
+                              variant="outline"
                               size="sm"
-                              variant="ghost"
-                              disabled={busy}
-                              aria-pressed={expanded}
-                              aria-expanded={expanded}
-                              onClick={() => void handleTogglePreview(rev.id)}
+                              className="h-7 px-2 text-xs"
+                              onClick={() => {
+                                onOpenLocalDraft(draft)
+                                onOpenChange(false)
+                              }}
                             >
-                              <EyeIcon />
-                              {t.posts.previewRevisionBtn}
+                              {t.posts.openDraftBtn}
                             </Button>
                             <Button
                               type="button"
-                              size="sm"
-                              variant="outline"
-                              disabled={busy}
-                              onClick={() => void handleApplyRevision(rev.id)}
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={t.posts.diffVisualMode}
+                              onClick={() => setExpandedDraftId(expanded ? null : draft.id)}
                             >
-                              <CheckIcon />
-                              {t.posts.applyRevisionBtn}
+                              <EyeIcon className="size-3.5" />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={t.posts.exportDraftBtn}
+                              onClick={() => onExportLocalDraft(draft)}
+                            >
+                              <DownloadIcon className="size-3.5" />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={t.common.delete}
+                              className="text-muted-foreground hover:text-destructive"
+                              onClick={() => onDeleteLocalDraft(draft.id)}
+                            >
+                              <Trash2Icon className="size-3.5" />
                             </Button>
                           </div>
                         </div>
 
-                        {expanded && preview && (
-                          <div className="space-y-2 rounded-md border border-border bg-background/80 p-3">
-                            {currentContent && (
-                              <div className="flex items-center justify-between gap-2 border-b border-border/70 pb-2">
-                                <span className="text-xs text-muted-foreground">
-                                  {preview.title !== currentContent.title
-                                    ? `${t.posts.fieldTitle}: ${currentContent.title || t.posts.untitled} → ${preview.title || t.posts.untitled}`
-                                    : t.posts.comparisonSectionLabel}
-                                </span>
-                                <div className="inline-flex items-center rounded-full border border-border bg-muted/40 p-0.5">
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant={previewMode === 'visual' ? 'default' : 'ghost'}
-                                    aria-pressed={previewMode === 'visual'}
-                                    onClick={() => setPreviewMode('visual')}
-                                    className="h-6 px-2 text-[11px]"
-                                  >
-                                    {t.posts.diffVisualMode}
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant={previewMode === 'source' ? 'default' : 'ghost'}
-                                    aria-pressed={previewMode === 'source'}
-                                    onClick={() => setPreviewMode('source')}
-                                    className="h-6 px-2 text-[11px]"
-                                  >
-                                    {t.posts.diffSourceMode}
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant={previewMode === 'raw' ? 'default' : 'ghost'}
-                                    aria-pressed={previewMode === 'raw'}
-                                    onClick={() => setPreviewMode('raw')}
-                                    className="h-6 px-2 text-[11px]"
-                                  >
-                                    {t.posts.diffRawFallback}
-                                  </Button>
-                                </div>
-                              </div>
-                            )}
-                            {currentContent && previewMode === 'visual' ? (
-                              <div className="max-h-64 overflow-y-auto pr-1">
-                                <MarkdownVisualBlockDiff
-                                  before={currentContent.body}
-                                  after={preview.body}
-                                  compact
-                                />
-                              </div>
-                            ) : currentContent && previewMode === 'source' ? (
-                              <div className="max-h-64 overflow-y-auto pr-1">
-                                <GitHubSourceDiff
-                                  before={currentContent.body}
-                                  after={preview.body}
-                                  compact
-                                  unifiedOnly
-                                />
-                              </div>
+                        {expanded && (
+                          <div className="border-t border-border/60 pt-2">
+                            {previewMode === 'source' ? (
+                              <GitHubSourceDiff
+                                before={draft.content.body}
+                                after={currentContent.body}
+                                compact
+                                defaultShowAllContext={!diffFoldUnchanged}
+                              />
                             ) : (
-                              <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-md border border-border bg-muted/40 p-2.5 text-xs">
-                                {preview.body || t.posts.noBody}
-                              </pre>
+                              <MarkdownVisualBlockDiff
+                                before={draft.content.body}
+                                after={currentContent.body}
+                                defaultShowAllContext={!diffFoldUnchanged}
+                              />
                             )}
                           </div>
                         )}
@@ -548,12 +305,175 @@ export function PostVersionsDrawer({
                   })}
                 </ul>
               )}
-              {revisionError && (
-                <p role="alert" className="text-xs text-destructive">{revisionError}</p>
-              )}
             </section>
+
+            {/* 2. 服务器文章有限版本历史（最多 3 份，支持截断回退） */}
+            {serverPost && (
+              <section className="space-y-3 border-t border-border/70 pt-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                    {t.posts.revisionHistoryTitle}
+                  </h3>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="quiet"
+                      size="text"
+                      className="text-xs"
+                      onClick={() => setPreviewModeOverride(previewMode === 'rendered' ? 'source' : 'rendered')}
+                    >
+                      {previewMode === 'rendered' ? t.posts.diffSourceMode : t.posts.diffVisualMode}
+                    </Button>
+                    <Button asChild variant="quiet" size="text" className="text-xs">
+                      <Link href={routes.admin.postHistory(serverPost.id)} onClick={() => onOpenChange(false)}>
+                        <span>{t.editor.openFullHistory}</span>
+                        <ExternalLinkIcon className="size-3" aria-hidden="true" />
+                      </Link>
+                    </Button>
+                  </div>
+                </div>
+
+                {loadingList && <p className="text-xs text-muted-foreground">{t.common.loading}</p>}
+                {listError && <p role="alert" className="text-xs text-destructive">{listError}</p>}
+
+                {history && (
+                  <ol className="space-y-2">
+                    {history.versions.map((version, index) => {
+                      const shortId = formatShortVersionId(version.id, versionIds)
+                      const isCurrent = version.id === history.post.currentVersionId
+                      const expanded = expandedVersionId === version.id
+                      const snap = snapshots[version.id]
+                      const busy = busyVersionId === version.id
+
+                      return (
+                        <li
+                          key={version.id}
+                          className="space-y-2 rounded-xl border border-border/80 bg-background p-3"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0 space-y-0.5">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
+                                  {shortId}
+                                </code>
+                                <span className="truncate text-sm font-medium text-foreground">
+                                  {version.title}
+                                </span>
+                                {isCurrent && (
+                                  <Badge variant="secondary" className="text-[11px] font-normal">
+                                    {t.posts.currentVersionBadge}
+                                  </Badge>
+                                )}
+                              </div>
+                              <p className="text-xs text-muted-foreground">
+                                {formatDate(version.createdAt, locale, 'short')} · {t.posts.charCountLabel(version.charCount)}
+                              </p>
+                            </div>
+                            <div className="flex shrink-0 items-center gap-1">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                disabled={busy}
+                                className="h-7 px-2 text-xs"
+                                onClick={() => void handleToggleVersionPreview(version.id)}
+                              >
+                                <EyeIcon className="size-3.5" />
+                                <span>{t.posts.diffVisualMode}</span>
+                              </Button>
+                              {!isCurrent && (
+                                <>
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={busy}
+                                    className="h-7 px-2 text-xs"
+                                    onClick={() => void handleLoadVersion(version.id)}
+                                  >
+                                    {t.posts.openDraftBtn}
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    disabled={busy}
+                                    className="h-7 px-2 text-xs text-destructive hover:text-destructive"
+                                    onClick={() =>
+                                      setPendingRollback({
+                                        versionId: version.id,
+                                        shortId,
+                                        dropped: index,
+                                      })
+                                    }
+                                  >
+                                    <RotateCcwIcon className="size-3.5" />
+                                    <span>{t.posts.rollbackBtn}</span>
+                                  </Button>
+                                </>
+                              )}
+                            </div>
+                          </div>
+
+                          {expanded && snap && (
+                            <div className="border-t border-border/60 pt-2">
+                              {previewMode === 'source' ? (
+                                <GitHubSourceDiff
+                                  before={snap.body}
+                                  after={currentContent.body}
+                                  compact
+                                  defaultShowAllContext={!diffFoldUnchanged}
+                                />
+                              ) : (
+                                <MarkdownVisualBlockDiff
+                                  before={snap.body}
+                                  after={currentContent.body}
+                                  defaultShowAllContext={!diffFoldUnchanged}
+                                />
+                              )}
+                            </div>
+                          )}
+                        </li>
+                      )
+                    })}
+                  </ol>
+                )}
+              </section>
+            )}
           </div>
-      </SheetContent>
-    </Sheet>
+        </SheetContent>
+      </Sheet>
+
+      <AlertDialog
+        open={pendingRollback !== null}
+        onOpenChange={openState => {
+          if (!openState && !rollingBack) setPendingRollback(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t.posts.rollbackConfirmTitle}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {pendingRollback
+                ? t.posts.rollbackConfirmDesc(pendingRollback.shortId, pendingRollback.dropped)
+                : ''}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={rollingBack}>{t.common.cancel}</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={rollingBack}
+              onClick={event => {
+                event.preventDefault()
+                void handleConfirmRollback()
+              }}
+            >
+              {rollingBack ? t.posts.rollingBackBtn : t.posts.rollbackBtn}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   )
 }

@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Textarea } from '@/components/ui/textarea'
 import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import { createUuid } from '@/lib/uuid'
@@ -24,24 +23,6 @@ type PostMetadataFormProps = {
 }
 
 const ALLOWED_COVER_MIME = new Set<string>(mediaImageFormats.map(item => item.mediaType))
-
-function pad2(n: number): string {
-  return String(n).padStart(2, '0')
-}
-
-function toDatetimeLocalValue(iso: string | null): string {
-  if (!iso) return ''
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return ''
-  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}T${pad2(date.getHours())}:${pad2(date.getMinutes())}`
-}
-
-function fromDatetimeLocalValue(raw: string): string | null {
-  const trimmed = raw.trim()
-  if (!trimmed) return null
-  const parsed = new Date(trimmed)
-  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString()
-}
 
 export function PostMetadataForm({ prefix, value, onChange }: PostMetadataFormProps) {
   const { t } = useI18n()
@@ -139,20 +120,6 @@ export function PostMetadataForm({ prefix, value, onChange }: PostMetadataFormPr
         />
       </div>
 
-      <div className="space-y-1.5">
-        <Label htmlFor={`${prefix}-description`}>
-          {t.editor.descriptionLabel}
-        </Label>
-        <Textarea
-          id={`${prefix}-description`}
-          name="description"
-          rows={2}
-          value={value.description}
-          onChange={event => onChange({ description: event.target.value })}
-          placeholder={t.editor.descriptionPlaceholder}
-        />
-      </div>
-
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor={`${prefix}-category`}>
@@ -169,28 +136,28 @@ export function PostMetadataForm({ prefix, value, onChange }: PostMetadataFormPr
 
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">
-            <Label htmlFor={`${prefix}-publish-time`}>
-              {t.posts.publishTimeLabel}
+            <Label htmlFor={`${prefix}-date`}>
+              {t.posts.dateLabel}
             </Label>
-            {value.customPublishedAt && (
+            {value.date && (
               <Button
                 type="button"
                 variant="quiet"
                 size="text"
-                onClick={() => onChange({ customPublishedAt: null })}
+                onClick={() => onChange({ date: null })}
                 className="text-sm"
               >
                 <RotateCcwIcon className="size-4" />
-                {t.posts.publishTimeReset}
+                {t.posts.dateReset}
               </Button>
             )}
           </div>
           <Input
-            id={`${prefix}-publish-time`}
-            name="customPublishedAt"
-            type="datetime-local"
-            value={toDatetimeLocalValue(value.customPublishedAt)}
-            onChange={event => onChange({ customPublishedAt: fromDatetimeLocalValue(event.target.value) })}
+            id={`${prefix}-date`}
+            name="date"
+            type="date"
+            value={value.date ?? ''}
+            onChange={event => onChange({ date: event.target.value.trim() || null })}
           />
         </div>
       </div>

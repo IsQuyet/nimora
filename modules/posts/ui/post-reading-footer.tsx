@@ -47,12 +47,6 @@ function RelationIndicator({
   )
 }
 
-/**
- * 文章阅读页文末双区块（纯服务端渲染、零客户端 JS）：
- * 1. 基于站内链接图谱自动生成的「站内关联」（相互提及 / 文中提及 / 提及本文，无关联时自动隐藏）；
- * 2. 与博客列表排序严格一致的「较新一篇 / 较早一篇」全端左右对称翻页导航（边界一侧展示淡雅占位）。
- * 交互样式与首页 Recent writing、博客列表保持完全一致：纯中性文字 + 柔和 bg-accent 悬停底色。
- */
 export function PostReadingFooter({ footer, locale }: PostReadingFooterProps) {
   const { connections, newer, older } = footer
   if (connections.length === 0 && !newer && !older) {
@@ -92,10 +86,10 @@ export function PostReadingFooter({ footer, locale }: PostReadingFooterProps) {
                   <span className="flex shrink-0 items-center gap-2.5">
                     <RelationIndicator relation={connection.relation} labels={relationLabels} />
                     <time
-                      dateTime={connection.publishedAt}
+                      dateTime={connection.date}
                       className="text-xs text-muted-foreground tabular-nums"
                     >
-                      {formatDate(connection.publishedAt, locale)}
+                      {formatDate(connection.date, locale)}
                     </time>
                   </span>
                 </Link>
@@ -123,8 +117,8 @@ export function PostReadingFooter({ footer, locale }: PostReadingFooterProps) {
                 <span className="line-clamp-2 text-sm font-medium text-foreground">
                   {newer.title}
                 </span>
-                <time dateTime={newer.publishedAt} className="text-xs text-muted-foreground tabular-nums">
-                  {formatDate(newer.publishedAt, locale)}
+                <time dateTime={newer.date} className="text-xs text-muted-foreground tabular-nums">
+                  {formatDate(newer.date, locale)}
                 </time>
               </Link>
             ) : (
@@ -152,8 +146,8 @@ export function PostReadingFooter({ footer, locale }: PostReadingFooterProps) {
                 <span className="line-clamp-2 text-sm font-medium text-foreground">
                   {older.title}
                 </span>
-                <time dateTime={older.publishedAt} className="text-xs text-muted-foreground tabular-nums">
-                  {formatDate(older.publishedAt, locale)}
+                <time dateTime={older.date} className="text-xs text-muted-foreground tabular-nums">
+                  {formatDate(older.date, locale)}
                 </time>
               </Link>
             ) : (

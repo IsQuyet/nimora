@@ -2,7 +2,6 @@ import { normalizeAccentTheme } from '@/lib/theme-accent'
 import { getPublicAgentRuntimeStatus } from '@/modules/agent-policy/server/runtime-status'
 import { SiteAgentDrawer } from '@/modules/agent/ui/site-agent-drawer'
 import { requireAdminSession } from '@/modules/auth/server/auth'
-import { WritingSessionsProvider } from '@/modules/posts/ui/writing-sessions'
 import { PreferencesMenu } from '@/modules/preferences/ui/preferences-menu'
 import { getSiteShell } from '@/modules/site/server/site'
 import { AdminHeader } from '@/modules/system/ui/admin-header'
@@ -19,24 +18,22 @@ export default async function ProtectedAdminLayout({ children }: { children: Rea
   const siteAccent = normalizeAccentTheme(preferences.accent)
 
   return (
-    <WritingSessionsProvider>
-      <div className="flex min-h-screen flex-col">
-        <AdminHeader
-          siteTitle={profileName}
-          user={{ name: session.user.name, image: session.user.image }}
-          agentSlot={
-            <SiteAgentDrawer
-              databaseConfigured={agentRuntime.databaseConfigured}
-              publicChatEnabled={agentRuntime.publicChatEnabled}
-              publicConfigured={agentRuntime.publicConfigured}
-              publicModel={agentRuntime.publicModel}
-              publicModels={agentRuntime.publicModels}
-            />
-          }
-          preferencesSlot={<PreferencesMenu defaultAccent={siteAccent} />}
-        />
-        <div className="flex-1">{children}</div>
-      </div>
-    </WritingSessionsProvider>
+    <div className="flex min-h-screen flex-col">
+      <AdminHeader
+        siteTitle={profileName}
+        user={{ name: session.user.name, image: session.user.image }}
+        agentSlot={
+          <SiteAgentDrawer
+            databaseConfigured={agentRuntime.databaseConfigured}
+            publicChatEnabled={agentRuntime.publicChatEnabled}
+            publicConfigured={agentRuntime.publicConfigured}
+            publicModel={agentRuntime.publicModel}
+            publicModels={agentRuntime.publicModels}
+          />
+        }
+        preferencesSlot={<PreferencesMenu defaultAccent={siteAccent} />}
+      />
+      <div className="flex-1">{children}</div>
+    </div>
   )
 }

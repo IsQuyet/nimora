@@ -1,38 +1,51 @@
 'use client'
 
-import { useActionState } from 'react'
+import { startTransition, useActionState, useState } from 'react'
 import { Loader2Icon, RotateCcwIcon } from 'lucide-react'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { useActionStateToast } from '@/hooks/useActionFeedback'
 import { useI18n } from '@/lib/i18n'
-import type { RestoreFormState } from '../history'
 import { routes } from '@/lib/routes'
+import type { RollbackFormState } from '../history'
 
 type RestoreFormProps = {
-  action: (state: RestoreFormState) => Promise<RestoreFormState>
+  action: (state: RollbackFormState) => Promise<RollbackFormState>
   disabled: boolean
+  targetShortId: string
+  droppedCount: number
 }
 
-export function RestoreForm({ action, disabled }: RestoreFormProps) {
+/** 截断式版本回退表单：明确展示将被移除的较新版本数量，二次确认后执行。 */
+export function RestoreForm({ action, disabled, targetShortId, droppedCount }: RestoreFormProps) {
   const { t } = useI18n()
+  const [confirmOpen, setConfirmOpen] = useState(false)
   const [state, formAction, pending] = useActionState(action, { status: 'idle' })
 
   useActionStateToast(state)
 
   return (
-    <form action={formAction} aria-label={t.posts.restoreFormLabel} className="space-y-3">
-      <p className="text-sm text-muted-foreground">
-        {t.posts.restoreDesc}
-      </p>
-      <Button type="submit" disabled={disabled || pending} aria-busy={pending}>
+    <div className="space-y-3">
+      <Button
+        type="button"
+        variant="outline"
+        disabled={disabled || pending}
+        aria-busy={pending}
+        onClick={() => setConfirmOpen(true)}
+      >
         {pending ? <Loader2Icon className="animate-spin" /> : <RotateCcwIcon />}
-        {pending ? t.posts.restoring : t.posts.restoreDraftBtn}
+        {pending ? t.posts.rollingBackBtn : t.posts.rollbackBtn}
       </Button>
-      {disabled && (
-        <p className="text-sm text-muted-foreground">
-          {t.posts.matchesCurrentDraft}
-        </p>
-      )}
+
       {state.status === 'error' && (
         <p role="alert" className="text-sm text-destructive">
           {state.message}
@@ -51,6 +64,36 @@ export function RestoreForm({ action, disabled }: RestoreFormProps) {
           )}
         </p>
       )}
-    </form>
+
+      <AlertDialog
+        open={confirmOpen}
+        onOpenChange={open => {
+          if (!open && !pending) setConfirmOpen(false)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t.posts.rollbackConfirmTitle}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t.posts.rollbackConfirmDesc(targetShortId, droppedCount)}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={pending}>{t.common.cancel}</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={pending}
+              onClick={event => {
+                event.preventDefault()
+                setConfirmOpen(false)
+                startTransition(() => formAction())
+              }}
+            >
+              {t.posts.rollbackBtn}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
   )
 }

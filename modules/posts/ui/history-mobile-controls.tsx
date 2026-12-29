@@ -2,87 +2,66 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { ArrowDownIcon, ArrowUpIcon, ChevronLeftIcon, ChevronRightIcon, HistoryIcon } from 'lucide-react'
+import { ArrowDownIcon, ArrowUpIcon, HistoryIcon } from 'lucide-react'
 import { FloatingDock, FloatingDockButton, FloatingDockDivider } from '@/components/layout/floating-dock'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { formatDate, useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import { cn } from '@/lib/utils'
-import type { PostRevisionSummary } from '../history'
+import type { PostVersionSummary } from '../history'
+import { formatShortVersionId } from '../model'
 import { useHistoryWorkbenchNavigation } from './history-navigation'
 
 type HistoryMobileControlsProps = {
   postId: string
-  revisions: readonly PostRevisionSummary[]
-  selectedRevisionId: number
-  baseRevisionId?: number
-  draftRevisionId: number
-  publishedRevisionId: number | null
-  page: number
-  pageCount: number
-  revisionCount: number
+  versions: readonly PostVersionSummary[]
+  selectedVersionId: string
+  baseVersionId?: string
+  currentVersionId: string
 }
 
-/**
- * 移动端修订历史快捷控制台：
- * - 在底部 Dock 内同步 GitHub Diff 变更块的「上一处 / i / N / 下一处」跳转，并搭配右侧历史抽屉（含字数与基线切换）。
- */
 export function HistoryMobileControls({
   postId,
-  revisions,
-  selectedRevisionId,
-  baseRevisionId,
-  draftRevisionId,
-  publishedRevisionId,
-  page,
-  pageCount,
-  revisionCount,
+  versions,
+  selectedVersionId,
+  baseVersionId,
+  currentVersionId,
 }: HistoryMobileControlsProps) {
   const { locale, t } = useI18n()
   const [open, setOpen] = useState(false)
   const workbenchNav = useHistoryWorkbenchNavigation()
   const activeHunk = workbenchNav?.activeIndex ?? -1
   const totalHunks = workbenchNav?.totalHunks ?? 0
-
-  const sourceLabels: Record<PostRevisionSummary['source'], string> = {
-    create: t.posts.sourceCreate,
-    save: t.posts.sourceSave,
-    publish: t.posts.sourcePublish,
-    import: t.posts.sourceImport,
-    restore: t.posts.sourceRestore,
-    migration: t.posts.sourceMigration,
-  }
+  const allIds = versions.map(v => v.id)
 
   return (
     <>
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="right" className="w-[min(88vw,24rem)] gap-0 p-0">
           <div className="space-y-1 border-b border-border px-4 py-3.5 pr-12">
-            <SheetTitle className="text-sm font-medium">
-              {t.posts.revisionHistoryTitle}
-            </SheetTitle>
+            <SheetTitle className="text-sm font-medium">{t.posts.revisionHistoryTitle}</SheetTitle>
             <SheetDescription className="text-xs text-muted-foreground">
-              {t.posts.revisionsDrawerDesc}
+              {t.posts.versionCountSummary(versions.length)}
             </SheetDescription>
           </div>
 
           <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4">
             <ol className="border-l">
-              {revisions.map(revision => {
-                const selected = revision.id === selectedRevisionId
+              {versions.map(version => {
+                const selected = version.id === selectedVersionId
+                const shortId = formatShortVersionId(version.id, allIds)
                 return (
                   <li
-                    key={revision.id}
+                    key={version.id}
                     className={cn(
-                      'relative -ml-px space-y-1 rounded-r-xl border-l-2 py-2.5 pr-3 pl-4 transition-colors outline-offset-2 outline-ring hover:bg-accent/50 has-focus-visible:bg-accent/50 has-[>a:focus-visible]:outline-2',
+                      'relative -ml-px space-y-1 rounded-r-xl border-l-2 py-2.5 pr-3 pl-4 transition-colors outline-offset-2 outline-ring hover:bg-accent/50',
                       selected ? 'border-foreground bg-accent/40' : 'border-transparent',
                     )}
                   >
                     <Link
-                      href={routes.admin.postRevision(postId, {
-                        page,
-                        revisionId: revision.id,
-                        baseRevisionId,
+                      href={routes.admin.postVersion(postId, {
+                        versionId: version.id,
+                        baseVersionId,
                       })}
                       aria-current={selected ? 'true' : undefined}
                       onClick={() => setOpen(false)}
@@ -91,27 +70,22 @@ export function HistoryMobileControls({
                         selected ? 'text-foreground' : 'text-muted-foreground',
                       )}
                     >
-                      {revision.title || t.posts.untitled}
+                      {version.title || t.posts.untitled}
                     </Link>
                     <div className="flex flex-wrap gap-x-2.5 gap-y-0.5 text-xs text-muted-foreground">
-                      <span>{t.posts.revisionNumber(revision.id)}</span>
-                      <span>{sourceLabels[revision.source]}</span>
-                      <span className="font-mono tabular-nums">{t.posts.charCountLabel(revision.charCount)}</span>
-                      <span>{formatDate(revision.createdAt, locale, 'short')}</span>
-                      {revision.id === draftRevisionId && (
-                        <span className="text-foreground">{t.posts.lastSavedRevision}</span>
+                      <code className="font-mono">{shortId}</code>
+                      <span className="font-mono tabular-nums">{t.posts.charCountLabel(version.charCount)}</span>
+                      <span>{formatDate(version.createdAt, locale, 'short')}</span>
+                      {version.id === currentVersionId && (
+                        <span className="text-foreground">{t.posts.currentVersionBadge}</span>
                       )}
-                      {revision.id === publishedRevisionId && (
-                        <span className="text-foreground">{t.posts.currentlyPublishedRevision}</span>
-                      )}
-                      {revision.id === baseRevisionId ? (
+                      {version.id === baseVersionId ? (
                         <span className="text-foreground">{t.posts.diffCurrentBaselineBadge}</span>
                       ) : (
                         <Link
-                          href={routes.admin.postRevision(postId, {
-                            page,
-                            revisionId: selectedRevisionId,
-                            baseRevisionId: revision.id,
+                          href={routes.admin.postVersion(postId, {
+                            versionId: selectedVersionId,
+                            baseVersionId: version.id,
                           })}
                           onClick={() => setOpen(false)}
                           className="relative z-10 underline underline-offset-4 hover:text-foreground"
@@ -124,44 +98,6 @@ export function HistoryMobileControls({
                 )
               })}
             </ol>
-
-            {pageCount > 1 && (
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-sm">
-                {page > 1 ? (
-                  <Link
-                    href={routes.admin.postHistoryPage(postId, {
-                      page: page - 1,
-                      revisionId: selectedRevisionId,
-                      baseRevisionId,
-                    })}
-                    onClick={() => setOpen(false)}
-                    className="inline-flex items-center gap-1 underline underline-offset-4"
-                  >
-                    <ChevronLeftIcon className="size-4" aria-hidden="true" />
-                    <span>{t.posts.previousPage}</span>
-                  </Link>
-                ) : (
-                  <span />
-                )}
-                <span className="text-xs text-muted-foreground">{t.posts.pageOf(page, pageCount)}</span>
-                {page < pageCount ? (
-                  <Link
-                    href={routes.admin.postHistoryPage(postId, {
-                      page: page + 1,
-                      revisionId: selectedRevisionId,
-                      baseRevisionId,
-                    })}
-                    onClick={() => setOpen(false)}
-                    className="inline-flex items-center gap-1 underline underline-offset-4"
-                  >
-                    <span>{t.posts.nextPage}</span>
-                    <ChevronRightIcon className="size-4" aria-hidden="true" />
-                  </Link>
-                ) : (
-                  <span />
-                )}
-              </div>
-            )}
           </div>
         </SheetContent>
       </Sheet>
@@ -192,7 +128,7 @@ export function HistoryMobileControls({
         <FloatingDockButton
           icon={<HistoryIcon />}
           label={t.posts.openRevisionsDrawer}
-          badge={revisionCount}
+          badge={versions.length}
           onClick={() => setOpen(true)}
         />
       </FloatingDock>

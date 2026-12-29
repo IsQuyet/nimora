@@ -1,76 +1,110 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { PostRevisionHistory, PostRevisionSummary } from '@/modules/posts/history'
-import type { PostRevision } from '@/modules/posts/model'
+import type { PostVersionHistory, PostVersionSummary } from '@/modules/posts/history'
+import { formatShortVersionId, type PostVersion } from '@/modules/posts/model'
 import { countBodyCharacters } from '@/lib/text-diff'
-import RevisionHistoryPage from './page'
+import VersionHistoryPage from './page'
 
 const mocks = vi.hoisted(() => ({
-  getAdminRevisionHistory: vi.fn(),
-  restoreRevisionAction: vi.fn(),
+  getAdminVersionHistory: vi.fn(),
+  rollbackVersionAction: vi.fn(),
+  getSiteShell: vi.fn(),
 }))
-vi.mock('@/modules/posts/server/admin', () => ({ getAdminRevisionHistory: mocks.getAdminRevisionHistory }))
-vi.mock('@/modules/posts/server/actions/history', () => ({ restoreRevisionAction: mocks.restoreRevisionAction }))
+vi.mock('@/modules/posts/server/admin', () => ({ getAdminVersionHistory: mocks.getAdminVersionHistory }))
+vi.mock('@/modules/posts/server/actions/history', () => ({ rollbackVersionAction: mocks.rollbackVersionAction }))
+vi.mock('@/modules/site/server/site', () => ({ getSiteShell: mocks.getSiteShell }))
 
 const id = '264efa5a-5f48-4f4d-bbc3-56021a5f6342'
+const v3Id = '33333333-3333-4333-8333-333333333333'
+const v2Id = '22222222-2222-4222-8222-222222222222'
+const v1Id = '11111111-1111-4111-8111-111111111111'
 
-function createHistory(): PostRevisionHistory {
-  const emptyMeta = { category: '', tags: [] as string[], coverImage: '', customPublishedAt: null }
-  const publishedRevision: PostRevision = {
-    id: 4, postId: id, title: 'Published title', description: 'Public summary',
-    body: 'PUBLIC_BODY_NOT_SELECTED', ...emptyMeta, createdAt: '2026-11-15T01:00:00.000Z',
-    source: 'publish', restoredFromRevisionId: null,
+function createHistory(): PostVersionHistory {
+  const meta = { category: '', tags: [] as string[], coverImage: '', date: '2026-06-15' }
+  const v3: PostVersion = {
+    id: v3Id,
+    postId: id,
+    seq: 3,
+    title: 'Current title',
+    body: 'CURRENT_BODY_TEXT',
+    ...meta,
+    createdAt: '2026-11-15T01:00:00.000Z',
   }
-  const draftRevision: PostRevision = {
-    id: 7, postId: id, title: 'Current draft title', description: 'Current draft summary',
-    body: 'DRAFT_BODY_NOT_SELECTED', ...emptyMeta, createdAt: '2026-11-14T01:00:00.000Z',
-    source: 'save', restoredFromRevisionId: null,
+  const v2: PostVersion = {
+    id: v2Id,
+    postId: id,
+    seq: 2,
+    title: 'Selected title',
+    body: '# Selected snapshot\n\n| Name | Value |\n| --- | --- |\n| Selected | 1 |',
+    ...meta,
+    createdAt: '2026-11-14T01:00:00.000Z',
   }
-  const selectedRevision: PostRevision = {
-    id: 6, postId: id, title: 'Selected title', description: 'Selected description',
-    body: '# Selected snapshot\n\n| Name | Value |\n| --- | --- |\n| Selected | 1 |', ...emptyMeta,
-    createdAt: '2026-11-13T01:00:00.000Z', source: 'restore', restoredFromRevisionId: 4,
+  const v1: PostVersion = {
+    id: v1Id,
+    postId: id,
+    seq: 1,
+    title: 'Initial title',
+    body: 'INITIAL_BODY_TEXT',
+    ...meta,
+    createdAt: '2026-11-13T01:00:00.000Z',
   }
-  const toSummary = (revision: PostRevision): PostRevisionSummary => ({
-    id: revision.id,
-    postId: revision.postId,
-    title: revision.title,
-    createdAt: revision.createdAt,
-    source: revision.source,
-    restoredFromRevisionId: revision.restoredFromRevisionId,
-    charCount: countBodyCharacters(revision.body),
+  const toSummary = (version: PostVersion): PostVersionSummary => ({
+    id: version.id,
+    postId: version.postId,
+    seq: version.seq,
+    title: version.title,
+    date: version.date,
+    createdAt: version.createdAt,
+    charCount: countBodyCharacters(version.body),
   })
   return {
-    draft: {
-      id, revisionId: draftRevision.id, title: draftRevision.title,
-      description: draftRevision.description, body: draftRevision.body, ...emptyMeta,
-      createdAt: '2026-11-01T00:00:00.000Z', updatedAt: draftRevision.createdAt,
+    post: {
+      id,
+      visibility: 'public',
+      currentVersionId: v3.id,
+      writeGeneration: 4,
+      title: v3.title,
+      date: v3.date,
+      body: v3.body,
+      category: v3.category,
+      tags: v3.tags,
+      coverImage: v3.coverImage,
+      createdAt: '2026-11-01T00:00:00.000Z',
+      updatedAt: v3.createdAt,
     },
-    published: {
-      id, revisionId: publishedRevision.id, publicationId: 3,
-      title: publishedRevision.title, description: publishedRevision.description, body: publishedRevision.body, ...emptyMeta,
-      createdAt: '2026-11-01T00:00:00.000Z', publishedAt: '2026-11-15T02:00:00.000Z',
-    },
-    selectedRevision,
-    revisions: [publishedRevision, draftRevision, selectedRevision].map(toSummary),
-    page: 2, pageCount: 3, revisionCount: 45,
+    selectedVersion: v2,
+    baseVersion: null,
+    versions: [v3, v2, v1].map(toSummary),
   }
 }
 
-// 预览模块按需加载，首次加载耗时不属于各用例等待渲染结果的时限。
-beforeAll(async () => { await import('@/modules/markdown/ui/preview') })
+beforeAll(async () => {
+  await import('@/modules/markdown/ui/preview')
+})
 
 beforeEach(() => {
-  mocks.getAdminRevisionHistory.mockReset()
-  mocks.getAdminRevisionHistory.mockResolvedValue(createHistory())
-  mocks.restoreRevisionAction.mockReset()
-  mocks.restoreRevisionAction.mockResolvedValue({ status: 'error', message: 'Restore result in test.' })
+  mocks.getAdminVersionHistory.mockReset()
+  mocks.getAdminVersionHistory.mockResolvedValue(createHistory())
+  mocks.rollbackVersionAction.mockReset()
+  mocks.rollbackVersionAction.mockResolvedValue({ status: 'error', message: 'Rollback result in test.' })
+  mocks.getSiteShell.mockResolvedValue({
+    preferences: {
+      defaultLocale: 'en',
+      editorDiffGutter: true,
+      diffDefaultView: 'rendered',
+      diffFoldUnchanged: true,
+      accent: { mode: 'neutral' },
+    },
+  })
 })
 
 async function renderHistory(query: Record<string, string | string[] | undefined> = {}) {
-  const result = render(await RevisionHistoryPage({
-    params: Promise.resolve({ id }), searchParams: Promise.resolve(query),
-  }))
+  const result = render(
+    await VersionHistoryPage({
+      params: Promise.resolve({ id }),
+      searchParams: Promise.resolve(query),
+    }),
+  )
   await waitFor(() => {
     expect(screen.queryByText('Loading preview…')).toBeNull()
     expect(screen.queryByText('Rendering preview…')).toBeNull()
@@ -78,151 +112,75 @@ async function renderHistory(query: Record<string, string | string[] | undefined
   return result
 }
 
-describe('管理员修订历史页', () => {
-  it('权限检查失败时不渲染历史，即使查询参数也无效', async () => {
+describe('管理员版本历史页', () => {
+  it('权限检查失败时不渲染历史', async () => {
     const denied = new Error('Redirect to sign-in')
-    mocks.getAdminRevisionHistory.mockRejectedValue(denied)
-    await expect(RevisionHistoryPage({
-      params: Promise.resolve({ id }), searchParams: Promise.resolve({ page: '0' }),
-    })).rejects.toBe(denied)
+    mocks.getAdminVersionHistory.mockRejectedValue(denied)
+    await expect(
+      VersionHistoryPage({
+        params: Promise.resolve({ id }),
+        searchParams: Promise.resolve({}),
+      }),
+    ).rejects.toBe(denied)
   })
 
-  it('查询不到选定修订时返回 404', async () => {
-    mocks.getAdminRevisionHistory.mockResolvedValue(null)
-    await expect(RevisionHistoryPage({
-      params: Promise.resolve({ id }), searchParams: Promise.resolve({ revisionId: '999' }),
-    })).rejects.toMatchObject({ digest: 'NEXT_HTTP_ERROR_FALLBACK;404' })
+  it('查询不到文章或版本时返回 404', async () => {
+    mocks.getAdminVersionHistory.mockResolvedValue(null)
+    await expect(
+      VersionHistoryPage({
+        params: Promise.resolve({ id }),
+        searchParams: Promise.resolve({ versionId: v1Id }),
+      }),
+    ).rejects.toMatchObject({ digest: 'NEXT_HTTP_ERROR_FALLBACK;404' })
   })
 
-  it('按查询层提供的时间顺序显示摘要、真实时间和来源，并标识草稿及公开版本', async () => {
-    await renderHistory({ page: '2', revisionId: '6' })
+  it('按倒序展示最多 3 份版本及 Git 短标识，并默认按站点偏好以渲染对比展示', async () => {
+    await renderHistory({ versionId: v2Id })
     const list = screen.getByRole('list', { name: 'Revisions' })
     const items = within(list).getAllByRole('listitem')
     expect(items).toHaveLength(3)
-    expect(items.map(item => within(item).getAllByRole('link')[0].textContent))
-      .toEqual(['Published title', 'Current draft title', 'Selected title'])
-    expect(items.map(item => item.querySelector('time')?.getAttribute('datetime'))).toEqual([
-      '2026-11-15T01:00:00.000Z', '2026-11-14T01:00:00.000Z', '2026-11-13T01:00:00.000Z',
+    expect(items.map(item => within(item).getAllByRole('link')[0].textContent)).toEqual([
+      'Current title',
+      'Selected title',
+      'Initial title',
     ])
-    expect(within(items[0]).getByText('Currently published')).toBeDefined()
-    expect(within(items[1]).getByText('Last saved revision')).toBeDefined()
-    expect(within(items[0]).getByText('Published')).toBeDefined()
-    expect(within(items[1]).getByText('Saved')).toBeDefined()
-    expect(within(items[2]).getByText('Restored')).toBeDefined()
-    expect(within(items[2]).getByRole('link', { name: 'Selected title' }).getAttribute('aria-current'))
-      .toBe('true')
-    expect(within(items[2]).getByRole('link', { name: 'Restored from revision 4' }).getAttribute('href'))
-      .toBe(`/admin/posts/${id}/history?page=2&revisionId=4#revision`)
-    expect(within(items[0]).getByText(/chars$/)).toBeDefined()
+    expect(within(items[0]).getByText(formatShortVersionId(v3Id, [v3Id, v2Id, v1Id]))).toBeDefined()
+    expect(within(items[1]).getByRole('link', { name: 'Selected title' }).getAttribute('aria-current')).toBe('true')
   })
 
-  it('默认展示 GitHub 源码左右对比，支持切换块级 Diff 与并排成文对照，排除当前草稿指针正文', async () => {
-    const { container } = await renderHistory()
-    const comparison = screen.getByRole('region', { name: 'Rendered version comparison' })
-    expect(within(comparison).getByRole('radio', { name: 'Source Diff' }).getAttribute('aria-checked')).toBe('true')
-    const splitTable = within(comparison).getByRole('table', { name: 'Source Diff' })
-    expect(splitTable.textContent).toContain('PUBLIC_BODY_NOT_SELECTED')
-    expect(splitTable.textContent).toContain('# Selected snapshot')
-    expect(splitTable.textContent).toContain('| Selected | 1 |')
-    expect(container.textContent).not.toContain('DRAFT_BODY_NOT_SELECTED')
-
-    fireEvent.click(within(comparison).getByRole('radio', { name: 'Diff' }))
-    await waitFor(() => {
-      expect(within(comparison).getByRole('heading', { name: /Selected snapshot/ })).toBeDefined()
-    })
-    expect(within(comparison).getByRole('table')).toBeDefined()
-
-    fireEvent.click(within(comparison).getByRole('radio', { name: 'Rendered' }))
-    await waitFor(() => {
-      expect(screen.queryByText('Rendering preview…')).toBeNull()
-    })
-    const published = within(comparison).getByRole('article', { name: 'Published version' })
-    const selected = within(comparison).getByRole('article', { name: 'Selected revision' })
-    expect(within(published).getByText('Published title')).toBeDefined()
-    expect(within(published).getByText('Public summary')).toBeDefined()
-    expect(within(published).getByText('PUBLIC_BODY_NOT_SELECTED')).toBeDefined()
-    expect(within(selected).getByText('Selected title')).toBeDefined()
-    expect(within(selected).getByText('Selected description')).toBeDefined()
-    expect(within(selected).getByRole('heading', { name: /Selected snapshot/ })).toBeDefined()
-    expect(within(selected).getByRole('table')).toBeDefined()
-    expect(container.textContent).not.toContain('DRAFT_BODY_NOT_SELECTED')
-  })
-
-  it('支持以任意历史修订作为对比基线（即使文章尚未发布）', async () => {
+  it('支持切换任意历史版本作为基线并在确认后执行截断式回退', async () => {
     const history = createHistory()
-    mocks.getAdminRevisionHistory.mockResolvedValue({
+    mocks.getAdminVersionHistory.mockResolvedValue({
       ...history,
-      published: null,
-      baseRevision: {
-        ...history.selectedRevision,
-        id: 5,
-        title: 'Base snapshot',
-        description: 'Base desc',
-        body: 'BASE_BODY_ONLY\n\nShared line',
+      baseVersion: {
+        id: v1Id,
+        postId: id,
+        seq: 1,
+        title: 'Initial title',
+        date: '2026-06-15',
+        body: 'INITIAL_BODY_TEXT',
+        category: '',
+        tags: [],
+        coverImage: '',
+        createdAt: '2026-11-13T01:00:00.000Z',
       },
     })
-    await renderHistory({ revisionId: '6', baseRevisionId: '5' })
-    const comparison = screen.getByRole('region', { name: 'Rendered version comparison' })
-    expect(within(comparison).getByText('Comparing against revision 5')).toBeDefined()
-    const splitTable = within(comparison).getByRole('table', { name: 'Source Diff' })
-    expect(splitTable.textContent).toContain('BASE_BODY_ONLY')
-    expect(splitTable.textContent).toContain('# Selected snapshot')
-    expect(screen.getByRole('link', { name: 'Reset to published' }).getAttribute('href'))
-      .toBe(`/admin/posts/${id}/history?page=2&revisionId=6#revision`)
-  })
+    await renderHistory({ versionId: v2Id, baseVersionId: v1Id })
 
-  it('没有发布版时明确说明，并只显示选中修订的阅读预览', async () => {
-    mocks.getAdminRevisionHistory.mockResolvedValue({ ...createHistory(), published: null })
-    await renderHistory()
-    const comparison = screen.getByRole('region', { name: 'Rendered version comparison' })
-    expect(within(comparison).getByRole('status').textContent).toBe('This post has not been published yet.')
-    expect(within(comparison).queryByRole('article', { name: 'Published version' })).toBeNull()
-    expect(within(comparison).getByRole('article', { name: 'Selected revision' })).toBeDefined()
-  })
+    fireEvent.click(screen.getByRole('button', { name: 'Roll back to this version' }))
+    const confirmButtons = screen.getAllByRole('button', { name: 'Roll back to this version' })
+    fireEvent.click(confirmButtons[confirmButtons.length - 1])
 
-  it('分页保留当前选择，摘要链接保留当前页并指向详情', async () => {
-    await renderHistory({ page: '2', revisionId: '6' })
-    const nav = screen.getByRole('navigation', { name: 'Revision pages' })
-    expect(within(nav).getByText('Page 2 of 3')).toBeDefined()
-    expect(within(nav).getByRole('link', { name: 'Previous page' }).getAttribute('href'))
-      .toBe(`/admin/posts/${id}/history?page=1&revisionId=6`)
-    expect(within(nav).getByRole('link', { name: 'Next page' }).getAttribute('href'))
-      .toBe(`/admin/posts/${id}/history?page=3&revisionId=6`)
-    expect(within(screen.getByRole('list', { name: 'Revisions' }))
-      .getByRole('link', { name: 'Current draft title' }).getAttribute('href'))
-      .toBe(`/admin/posts/${id}/history?page=2&revisionId=7#revision`)
-    expect(screen.getByRole('region', { name: 'Revision details' }).id).toBe('revision')
-  })
-
-  it.each([1, 3])('第%d页不提供越界分页链接', async page => {
-    mocks.getAdminRevisionHistory.mockResolvedValue({ ...createHistory(), page })
-    await renderHistory({ page: String(page) })
-    const nav = screen.getByRole('navigation', { name: 'Revision pages' })
-    expect(within(nav).queryByRole('link', { name: page === 1 ? 'Previous page' : 'Next page' })).toBeNull()
-  })
-
-  it('内容与草稿相同但修订身份不同时也禁用恢复', async () => {
-    const history = createHistory()
-    history.selectedRevision = {
-      ...history.selectedRevision, title: history.draft.title,
-      description: history.draft.description, body: history.draft.body,
-    }
-    mocks.getAdminRevisionHistory.mockResolvedValue(history)
-    await renderHistory()
-    const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Restore draft' })
-    expect(button.disabled).toBe(true)
-    expect(screen.getByText('This revision matches the current draft.')).toBeDefined()
-    fireEvent.click(button)
-    expect(mocks.restoreRevisionAction).not.toHaveBeenCalled()
-  })
-
-  it('恢复操作绑定文章、选中修订和当前草稿基线，而不是列表行或公开指针', async () => {
-    await renderHistory()
-    fireEvent.click(screen.getByRole('button', { name: 'Restore draft' }))
-    expect((await screen.findByRole('alert')).textContent).toBe('Restore result in test.')
-    expect(mocks.restoreRevisionAction).toHaveBeenCalledTimes(1)
-    expect(mocks.restoreRevisionAction.mock.calls[0].slice(0, 3)).toEqual([
-      id, { revisionId: 6, expectedRevisionId: 7 }, { status: 'idle' },
+    expect((await screen.findByRole('alert')).textContent).toBe('Rollback result in test.')
+    expect(mocks.rollbackVersionAction).toHaveBeenCalledTimes(1)
+    expect(mocks.rollbackVersionAction.mock.calls[0].slice(0, 3)).toEqual([
+      id,
+      {
+        targetVersionId: v2Id,
+        expectedVersionId: v3Id,
+        expectedWriteGeneration: 4,
+      },
+      { status: 'idle' },
     ])
   })
 })

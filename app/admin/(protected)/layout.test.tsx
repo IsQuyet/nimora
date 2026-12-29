@@ -18,11 +18,6 @@ vi.mock('@/modules/site/server/site', () => ({
 vi.mock('@/modules/agent-policy/server/runtime-status', () => ({
   getPublicAgentRuntimeStatus: mocks.getPublicAgentRuntimeStatus,
 }))
-vi.mock('@/modules/posts/ui/writing-sessions', () => ({
-  WritingSessionsProvider: ({ children }: { children: ReactNode }) => (
-    <div data-testid="writing-sessions-provider">{children}</div>
-  ),
-}))
 vi.mock('@/modules/agent/ui/site-agent-drawer', () => ({
   SiteAgentDrawer: () => <div data-testid="site-agent-drawer" />,
 }))
@@ -75,7 +70,7 @@ describe('ProtectedAdminLayout 物理默认拒绝后台边界', () => {
     expect(mocks.getPublicAgentRuntimeStatus).not.toHaveBeenCalled()
   })
 
-  it('管理员会话校验通过后才挂载独立后台顶栏、写作会话容器与子页面', async () => {
+  it('管理员会话校验通过后才挂载独立后台顶栏与子页面', async () => {
     mocks.requireAdminSession.mockResolvedValue({
       session: { id: 's1' },
       user: { id: 'u1', name: 'Owner', image: 'https://avatars.githubusercontent.com/u/1?v=4' },
@@ -89,6 +84,5 @@ describe('ProtectedAdminLayout 物理默认拒绝后台边界', () => {
     expect(screen.getByTestId('site-agent-drawer')).toBeDefined()
     expect(screen.getByTestId('preferences-menu')).toBeDefined()
     expect(screen.getByText('Overview body')).toBeDefined()
-    expect(screen.getByTestId('writing-sessions-provider')).toBeDefined()
   })
 })
