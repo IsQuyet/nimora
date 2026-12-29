@@ -29,12 +29,12 @@ test('管理员在文章阅读页直接就地编辑并发布更新，且全站 A
 
   // 阅读态主栏边界基准（等待流式 Suspense 替换完成后再测量）
   await expect(page.getByRole('heading', { name: 'Inline Read Title', level: 1 })).toBeVisible()
-  const readingMainBox = await page.locator('[data-pane="main"]').boundingBox()
+  const readingMainBox = await page.locator('[data-pane="main"]').filter({ visible: true }).boundingBox()
 
   await page.getByRole('button', { name: 'Edit inline', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Exit editing', exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Inline Read Title', level: 1 })).toBeVisible()
-  const editingMainBox = await page.locator('[data-pane="main"]').boundingBox()
+  const editingMainBox = await page.locator('[data-pane="main"]').filter({ visible: true }).boundingBox()
   expect(editingMainBox?.x).toBe(readingMainBox?.x)
   expect(editingMainBox?.width).toBe(readingMainBox?.width)
   await expect(page.getByRole('button', { name: 'View & comment', exact: true })).toHaveCount(0)
