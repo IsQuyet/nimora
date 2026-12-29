@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { BalancedGridMaxCols } from '@/lib/balanced-grid'
 import type { PublishedGalleryItem } from '@/modules/gallery/model'
-import type { PublishedPostSummary } from '@/modules/posts/model'
+import type { PublicPostSummary } from '@/modules/posts/model'
 import type { ProfileInfo, ProjectEntry, WorkExperienceEntry } from './site-model'
 
 export const HOME_SECTION_KEYS = ['writing', 'gallery', 'projects', 'experience'] as const
@@ -132,7 +132,7 @@ export type HomepageData = {
   profile: ProfileInfo
   writing: {
     section: HomeSectionConfig & { sectionKey: 'writing' }
-    posts: PublishedPostSummary[]
+    posts: PublicPostSummary[]
   }
   sections: HomepageFullWidthSection[]
 }

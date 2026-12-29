@@ -38,8 +38,10 @@ export async function listSiteAdminMedia(database: AppDatabase, storage: MediaSt
 
     return assets.map(asset => {
       const postReferences = Array.from(postsByMedia.get(asset.id)?.values() ?? []).sort((left, right) => {
-        if (left.inPublished !== right.inPublished) return left.inPublished ? -1 : 1
-        if (left.inDraft !== right.inDraft) return left.inDraft ? -1 : 1
+        const leftPublic = left.visibility === 'public' && left.inCurrentVersion
+        const rightPublic = right.visibility === 'public' && right.inCurrentVersion
+        if (leftPublic !== rightPublic) return leftPublic ? -1 : 1
+        if (left.inCurrentVersion !== right.inCurrentVersion) return left.inCurrentVersion ? -1 : 1
         return left.title.localeCompare(right.title)
       })
       const galleryReferences = galleryByMedia.get(asset.id) ?? []

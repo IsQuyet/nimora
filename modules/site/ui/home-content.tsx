@@ -242,7 +242,9 @@ export function HomeContent({ data }: HomeContentProps) {
                   >
                     <div className="flex flex-col space-y-1">
                       <h3 className="font-medium text-foreground">{post.title}</h3>
-                      <p className="line-clamp-2 text-sm text-muted-foreground">{post.description}</p>
+                      {post.excerpt && (
+                        <p className="line-clamp-2 text-sm text-muted-foreground">{post.excerpt}</p>
+                      )}
                     </div>
                   </Link>
                 ))}

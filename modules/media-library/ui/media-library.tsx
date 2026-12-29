@@ -188,17 +188,18 @@ export function MediaLibrary({ items }: { items: SiteMediaItem[] }) {
                           {ref.title}
                         </Link>
                         <span className="flex shrink-0 items-center gap-2 text-muted-foreground">
-                          {ref.inDraft && <span>{t.mediaAdmin.statusDraft}</span>}
-                          {ref.inPublished ? (
+                          {ref.visibility === 'public' && ref.inCurrentVersion ? (
                             <Link
                               href={routes.post(ref.postId)}
                               className="text-foreground underline underline-offset-4 transition-colors hover:text-muted-foreground"
                             >
-                              {t.mediaAdmin.statusPublished}
+                              {t.posts.visibilityPublic}
                             </Link>
-                          ) : ref.publicationCount > 0 ? (
-                            <span>{t.mediaAdmin.historyCount(ref.publicationCount)}</span>
-                          ) : null}
+                          ) : ref.inCurrentVersion ? (
+                            <span>{t.posts.visibilityPrivate}</span>
+                          ) : (
+                            <span>{t.mediaAdmin.historyCount(ref.versionCount)}</span>
+                          )}
                         </span>
                       </li>
                     ))}

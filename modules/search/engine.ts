@@ -13,11 +13,10 @@ import { MAX_SEARCH_QUERY_LENGTH } from './model'
 export type SearchablePost = {
   id: string
   title: string
-  description: string
   category?: string
   tags?: string[]
   body: string
-  publishedAt: string
+  date: string
 }
 
 type MatchInterval = { start: number; end: number }
@@ -215,29 +214,21 @@ export function executeSiteSearch({
   const postHits: SearchPostHit[] = []
   for (const post of posts) {
     const plainBody = stripMarkdownForSearch(post.body)
-    const secondaryFields = [
-      post.description,
-      post.category ?? '',
-      ...(post.tags ?? []),
-    ].filter(Boolean)
+    const secondaryFields = [post.category ?? '', ...(post.tags ?? [])].filter(Boolean)
     const score = scoreTextFields(queryLower, termsLower, post.title, secondaryFields, plainBody)
     if (score === null) continue
 
-    const descMatched = collectMatches(post.description, terms).length > 0
-    const bodyMatched = collectMatches(plainBody, terms).length > 0
-    const excerptSource = bodyMatched || !post.description ? plainBody : post.description
+    const excerpt = plainBody.length > 140 ? `${plainBody.slice(0, 140).trimEnd()}…` : plainBody
 
     postHits.push({
       kind: 'post',
       id: post.id,
       title: post.title,
-      description: post.description,
-      publishedAt: post.publishedAt,
+      excerpt,
+      publishedAt: post.date,
       href: routes.post(post.id),
       titleSegments: highlightSegments(post.title, terms),
-      excerptSegments: descMatched && !bodyMatched
-        ? highlightSegments(post.description, terms)
-        : buildExcerptSegments(excerptSource, terms),
+      excerptSegments: buildExcerptSegments(plainBody, terms),
       score,
     })
   }

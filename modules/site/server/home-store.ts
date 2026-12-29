@@ -146,7 +146,7 @@ export function createHomeStore(database: AppDatabase): HomeStore {
     // 顺序读取以兼容 PGlite 单连接串行约束，并复用同请求已缓存的站点配置
     const sections = await readSections(database)
     const curatedBySection = await readItems(database)
-    const publishedPosts = await createPostStore(database).listPublishedPosts()
+    const publishedPosts = await createPostStore(database).listPublicPosts()
     const publishedGallery = await createGalleryStore(database).listPublished()
     const siteConfig = prefetchedSiteConfig ?? (await createSiteStore(database).getConfig())
 
@@ -226,7 +226,7 @@ export function createHomeStore(database: AppDatabase): HomeStore {
     const galleryStore = createGalleryStore(database)
     const sections = await readSections(database)
     const curatedBySection = await readItems(database)
-    const publishedPosts = await createPostStore(database).listPublishedPosts()
+    const publishedPosts = await createPostStore(database).listPublicPosts()
     const allGallery = await galleryStore.listAll()
     const publishedGallery = allGallery.filter(
       (item): item is PublishedGalleryItem => item.status === 'published' && item.publishedAt !== null,
@@ -305,7 +305,7 @@ export function createHomeStore(database: AppDatabase): HomeStore {
       availablePosts: publishedPosts.map(post => ({
         id: post.id,
         title: post.title,
-        publishedAt: post.publishedAt,
+        publishedAt: post.date,
       })),
       availableGallery: publishedGallery.map(item => ({
         id: item.id,

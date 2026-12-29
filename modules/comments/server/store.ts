@@ -4,7 +4,7 @@ import { and, asc, desc, eq, inArray, or } from 'drizzle-orm'
 import type { AppDatabase } from '@/lib/server/database'
 import type { UserControlStatus } from '@/modules/auth/model'
 import { account, user, userControls } from '@/modules/auth/server/schema'
-import { postPublications, postPublished, postRevisions } from '@/modules/posts/server/schema'
+import { posts, postVersions } from '@/modules/posts/server/schema'
 import {
   COMMENT_COOLDOWN_SECONDS,
   createCommentInputSchema,
@@ -223,9 +223,9 @@ export function createCommentStore(database: AppDatabase) {
       }
 
       const [publishedPost] = await tx
-        .select({ postId: postPublished.postId })
-        .from(postPublished)
-        .where(eq(postPublished.postId, parsed.postId))
+        .select({ id: posts.id })
+        .from(posts)
+        .where(and(eq(posts.id, parsed.postId), eq(posts.visibility, 'public')))
         .limit(1)
       if (!publishedPost) {
         return { status: 'not_found', message: 'This post does not exist or is not published.' }
@@ -514,14 +514,13 @@ export function createCommentStore(database: AppDatabase) {
         authorName: user.name,
         authorImage: user.image,
         controlStatus: userControls.status,
-        postTitle: postRevisions.title,
+        postTitle: postVersions.title,
       })
       .from(postComments)
       .innerJoin(user, eq(postComments.userId, user.id))
       .leftJoin(userControls, eq(userControls.userId, postComments.userId))
-      .leftJoin(postPublished, eq(postPublished.postId, postComments.postId))
-      .leftJoin(postPublications, eq(postPublications.id, postPublished.publicationId))
-      .leftJoin(postRevisions, eq(postRevisions.id, postPublications.revisionId))
+      .leftJoin(posts, eq(posts.id, postComments.postId))
+      .leftJoin(postVersions, eq(postVersions.id, posts.currentVersionId))
 
     const filtered =
       options.status && options.status !== 'all'

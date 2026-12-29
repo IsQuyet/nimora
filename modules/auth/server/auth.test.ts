@@ -11,7 +11,7 @@ import { closeDatabaseConnections, initializeDatabase, openDatabase, type AppDat
 import { startSharedTestDatabase, type SharedTestDatabase } from '@/test/pglite-db'
 import { session as sessions } from './schema'
 import { createWritingStore } from '@/modules/posts/server/writing-store'
-import { createTestDraft } from '@/test/post-commands'
+import { createTestPost } from '@/test/post-commands'
 
 async function queryRows<T = Record<string, unknown>>(db: AppDatabase, statement: SQL): Promise<T[]> {
   return ((await db.execute(statement)) as { rows: T[] }).rows
@@ -449,38 +449,43 @@ describe('管理员认证与数据库会话', () => {
     }
   })
 
-  it('会话过期后保存返回重登提示，已保存正文保持不变', async () => {
+  it('会话过期后 Push 返回重登提示，已保存内容与版本保持不变', async () => {
     await finishSignIn(await beginSignIn())
     const orm = await openDatabase(databaseUrl)
-    const original = { title: 'Saved title', description: '', body: '# Saved body\r\n' }
+    const original = { title: 'Saved title', date: '2026-06-15', body: '# Saved body\r\n' }
     let id: string
-    let expectedRevisionId: number
+    let expectedVersionId: string
+    let expectedWriteGeneration: number
     let receipts: unknown[]
     try {
-      const draft = await createTestDraft(createWritingStore(orm), original)
-      id = draft.id
-      expectedRevisionId = draft.revisionId
+      const post = await createTestPost(createWritingStore(orm), original)
+      id = post.id
+      expectedVersionId = post.currentVersionId
+      expectedWriteGeneration = post.writeGeneration
       receipts = await queryRows(orm, sql`SELECT * FROM post_write_receipts WHERE post_id = ${id}`)
     } finally {
       await orm.close()
     }
     await database.execute(sql`UPDATE session SET "expiresAt" = ${new Date(Date.now() - 1)}`)
-    const { writeDraftAction } = await import('@/modules/posts/server/actions/writing')
+    const { pushPostAction } = await import('@/modules/posts/server/actions/writing')
 
-    expect(await writeDraftAction({
-      postId: id, operationId: randomUUID(), intent: 'save',
-      content: { ...original, body: '# Unsaved body' }, expectedRevisionId,
+    expect(await pushPostAction({
+      postId: id,
+      operationId: randomUUID(),
+      content: { ...original, body: '# Unsaved body' },
+      expectedVersionId,
+      expectedWriteGeneration,
     })).toEqual({
       status: 'error',
-      message: 'Sign in to save or publish this draft.',
+      message: 'Sign in to push this article.',
       signInRequired: true,
     })
     expect((await queryRows(database, sql`
-      SELECT r.title, r.description, r.body FROM post_revisions r
-      INNER JOIN post_drafts d ON d.revision_id = r.id WHERE d.post_id = ${id}
+      SELECT v.title, v.date, v.body FROM post_versions v
+      INNER JOIN posts p ON p.current_version_id = v.id WHERE p.id = ${id}
     `))[0]).toEqual(original)
-    expect((await queryRows(database, sql`SELECT revision_id FROM post_drafts WHERE post_id = ${id}`))[0])
-      .toEqual({ revision_id: expectedRevisionId })
+    expect((await queryRows(database, sql`SELECT current_version_id FROM posts WHERE id = ${id}`))[0])
+      .toEqual({ current_version_id: expectedVersionId })
     expect(await queryRows(database, sql`SELECT * FROM post_write_receipts WHERE post_id = ${id}`)).toEqual(receipts)
   })
 

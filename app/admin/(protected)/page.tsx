@@ -36,8 +36,8 @@ export default async function AdminOverviewPage() {
     recentRuns,
   } = overview
 
-  const publishedPostCount = posts.filter(post => post.status !== 'draft').length
-  const pendingDraftCount = posts.filter(post => post.status !== 'published').length
+  const publishedPostCount = posts.filter(post => post.visibility === 'public').length
+  const privatePostCount = posts.filter(post => post.visibility === 'private').length
   const publishedGalleryCount = galleryItems.filter(item => item.status === 'published').length
   const enabledModels = models.filter(model => model.enabled)
   const defaultModel = enabledModels.find(model => model.isDefault) ?? enabledModels[0] ?? null
@@ -48,7 +48,7 @@ export default async function AdminOverviewPage() {
       href: routes.admin.posts,
       label: t.admin.posts,
       value: String(posts.length),
-      detail: t.admin.overviewPostsDetail(publishedPostCount, pendingDraftCount),
+      detail: t.admin.overviewPostsDetail(publishedPostCount, privatePostCount),
     },
     {
       id: 'media',
@@ -136,7 +136,7 @@ export default async function AdminOverviewPage() {
           recentPosts={posts.slice(0, 5).map(post => ({
             id: post.id,
             title: post.title,
-            status: post.status,
+            visibility: post.visibility,
             updatedAt: post.updatedAt,
           }))}
           recentRuns={recentRuns.slice(0, 5).map(run => ({

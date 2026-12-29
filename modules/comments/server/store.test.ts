@@ -67,12 +67,12 @@ async function seedUser(id: string, githubId?: string) {
 
 async function seedPublishedPost() {
   const postId = randomUUID()
-  const result = await createWritingStore(db).write({
+  const result = await createWritingStore(db).push({
     postId,
     operationId: randomUUID(),
-    expectedRevisionId: null,
-    intent: 'publish',
-    content: { title: 'Commentable Post', description: 'Desc', body: 'Hello world' },
+    expectedVersionId: null,
+    visibility: 'public',
+    content: { title: 'Commentable Post', date: null, body: 'Hello world' },
   })
   if (result.status !== 'success') throw new Error('Failed to seed published post')
   return postId
@@ -165,12 +165,12 @@ describe('原生纯文本评论仓储（modules/comments/server/store.ts）', ()
     const bobId = await seedUser('bob-2', 'gh-bob-2')
     const postId = await seedPublishedPost()
     const draftId = randomUUID()
-    await createWritingStore(db).write({
+    await createWritingStore(db).push({
       postId: draftId,
       operationId: randomUUID(),
-      expectedRevisionId: null,
-      intent: 'save',
-      content: { title: 'Draft Only', description: '', body: 'secret' },
+      expectedVersionId: null,
+      visibility: 'private',
+      content: { title: 'Private Only', date: null, body: 'secret' },
     })
 
     // 未发布草稿不可评论

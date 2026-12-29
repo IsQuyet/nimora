@@ -46,7 +46,7 @@ export type OverviewStatusCard = {
 export type OverviewRecentPost = {
   id: string
   title: string
-  status: PostSummary['status']
+  visibility: PostSummary['visibility']
   updatedAt: string
 }
 
@@ -106,10 +106,9 @@ export function AdminOverviewPanels({
 }) {
   const { t: allMessages } = useI18n()
   const t = allMessages.admin
-  const postStatusLabels: Record<PostSummary['status'], string> = {
-    draft: allMessages.posts.statusDraft,
-    published: allMessages.posts.statusPublished,
-    modified: allMessages.posts.statusModified,
+  const postVisibilityLabels: Record<PostSummary['visibility'], string> = {
+    public: allMessages.posts.visibilityPublic,
+    private: allMessages.posts.visibilityPrivate,
   }
 
   return (
@@ -239,10 +238,10 @@ export function AdminOverviewPanels({
                       <span className="flex min-w-0 items-center gap-2">
                         <span className="truncate font-medium text-foreground">{post.title}</span>
                         <Badge
-                          variant={post.status === 'published' ? 'secondary' : 'outline'}
+                          variant={post.visibility === 'public' ? 'secondary' : 'outline'}
                           className="shrink-0 px-1.5 py-0 text-[11px]"
                         >
-                          {postStatusLabels[post.status]}
+                          {postVisibilityLabels[post.visibility]}
                         </Badge>
                       </span>
                       <time

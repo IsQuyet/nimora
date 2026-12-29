@@ -8,7 +8,8 @@ import sharp from 'sharp'
 import { getAdminSession } from '@/modules/auth/server/auth'
 import { closeDatabaseConnections, openDatabase } from '@/lib/server/database'
 import { startSharedTestDatabase, type SharedTestDatabase } from '@/test/pglite-db'
-import { createTestDraft, publishTestDraft, saveTestDraft } from '@/test/post-commands'
+import { createTestPost, pushTestUpdate } from '@/test/post-commands'
+import { createPostStore } from '@/modules/posts/server/store'
 import { createTestAdminSession } from '@/test/admin-session'
 import { createTestImage } from '@/test/media-fixtures'
 import { prepareMediaUpload } from '@/modules/media/server/upload'
@@ -57,10 +58,12 @@ async function upload(id: string) {
     const input = await prepareMediaUpload({ id, originalName: 'tiny.png', declaredType: 'image/png', bytes })
     if (input.status !== 'success') throw new Error('Fixture must be a valid PNG.')
     await createMediaStore(database, createFileMediaStorage(join(directory, 'media'))).upload(input.value)
-    const draft = await createTestDraft(createWritingStore(database), {
-      title: 'Media post', description: '', body: `![tiny](/media/${id})`,
-    })
-    return { draft, media: input.value }
+    const post = await createTestPost(
+      createWritingStore(database),
+      { title: 'Media post', body: `![tiny](/media/${id})` },
+      { visibility: 'private' },
+    )
+    return { post, media: input.value }
   } finally { await database.close() }
 }
 
@@ -82,11 +85,11 @@ describe('媒体公开读取 Route Handler', () => {
     expect(Buffer.from(await admin.arrayBuffer())).toEqual(Buffer.from(media.bytes))
   })
 
-  it('发布后可匿名读取无源元数据的 WebP，ETag 对应实际存储字节', async () => {
+  it('公开后可匿名读取无源元数据的 WebP，ETag 对应实际存储字节', async () => {
     const id = randomUUID()
-    const { draft, media } = await upload(id)
+    const { post, media } = await upload(id)
     const database = await openDatabase(filename)
-    try { await publishTestDraft(createWritingStore(database), draft) } finally { await database.close() }
+    try { await createPostStore(database).setVisibility(post.id, 'public') } finally { await database.close() }
     vi.mocked(getAdminSession).mockResolvedValue(null)
     const response = await GET(mediaRequest(id), { params: Promise.resolve({ id }) })
     expect(response.status).toBe(200)
@@ -104,18 +107,19 @@ describe('媒体公开读取 Route Handler', () => {
     expect(await cached.text()).toBe('')
   })
 
-  it('新发布版移除图片不会撤回已经公开的历史媒体', async () => {
+  it('新版本移除图片后仅保留历史引用保护，匿名请求不再暴露已撤下图片', async () => {
     const id = randomUUID()
-    const { draft } = await upload(id)
+    const { post } = await upload(id)
     const database = await openDatabase(filename)
     try {
+      const store = createPostStore(database)
       const writer = createWritingStore(database)
-      await publishTestDraft(writer, draft)
-      const next = await saveTestDraft(writer, draft, { title: draft.title, description: '', body: 'No image' })
-      await publishTestDraft(writer, next)
+      const pub = await store.setVisibility(post.id, 'public')
+      if (pub.status !== 'success') throw new Error('Expected public visibility')
+      await pushTestUpdate(writer, pub.value, { title: post.title, body: 'No image' })
     } finally { await database.close() }
     vi.mocked(getAdminSession).mockResolvedValue(null)
-    expect((await GET(mediaRequest(id), { params: Promise.resolve({ id }) })).status).toBe(200)
+    expect((await GET(mediaRequest(id), { params: Promise.resolve({ id }) })).status).toBe(404)
   })
 
   it('缺失、不完整或无效媒体保持一致的 404', async () => {

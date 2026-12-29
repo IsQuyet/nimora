@@ -12,7 +12,7 @@ import { createMediaStore } from '@/modules/media/server/store'
 import { prepareMediaUpload } from '@/modules/media/server/upload'
 import { createWritingStore } from '@/modules/posts/server/writing-store'
 import { createTestImage } from '@/test/media-fixtures'
-import { createTestDraft, publishTestDraft, saveTestDraft } from '@/test/post-commands'
+import { createTestPost } from '@/test/post-commands'
 import { GET } from './route'
 
 vi.mock('next/server', () => ({ connection: vi.fn(async () => {}) }))
@@ -62,23 +62,19 @@ async function uploadPhoto(name: string) {
 }
 
 describe('公开站内检索 Route Handler', () => {
-  it('严格只搜已发布文章与已发布画廊，绝不泄漏草稿和未发布编辑', async () => {
+  it('严格只搜公开文章与已发布画廊，绝不泄漏私有文章', async () => {
     const writer = createWritingStore(database)
-    await createTestDraft(writer, {
-      title: 'Secret draft',
-      description: 'Hidden',
-      body: 'SecretKeyword only inside private draft.',
-    })
-    const live = await createTestDraft(writer, {
+    await createTestPost(
+      writer,
+      {
+        title: 'Secret private post',
+        body: 'SecretKeyword only inside private article.',
+      },
+      { visibility: 'private' },
+    )
+    await createTestPost(writer, {
       title: 'Public article',
-      description: 'Published summary',
-      body: 'Contains SearchToken inside published revision.',
-    })
-    const published = await publishTestDraft(writer, live)
-    await saveTestDraft(writer, { ...live, revisionId: published.revisionId }, {
-      title: 'Public article',
-      description: 'Published summary',
-      body: 'Contains DraftOnlyEditToken in uncommitted draft revision.',
+      body: 'Contains SearchToken inside public version.',
     })
 
     const draftMedia = await uploadPhoto('draft.png')
@@ -107,9 +103,6 @@ describe('公开站内检索 Route Handler', () => {
 
     const secretResponse = await GET(new Request('http://localhost:3000/api/search?q=SecretKeyword'))
     expect((await secretResponse.json()).hits).toEqual([])
-
-    const draftEditResponse = await GET(new Request('http://localhost:3000/api/search?q=DraftOnlyEditToken'))
-    expect((await draftEditResponse.json()).hits).toEqual([])
 
     const matchResponse = await GET(new Request('http://localhost:3000/api/search?q=SearchToken'))
     expect(matchResponse.headers.get('cache-control')).toBe('no-store')

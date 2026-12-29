@@ -29,7 +29,7 @@ export type SearchPostHit = {
   kind: 'post'
   id: string
   title: string
-  description: string
+  excerpt: string
   publishedAt: string
   href: Route<`/blog/${string}`>
   titleSegments: SearchSnippetSegment[]

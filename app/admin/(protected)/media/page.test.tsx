@@ -54,9 +54,9 @@ function makeItems(): SiteMediaItem[] {
       postReferences: [{
         postId,
         title: 'Referenced post',
-        inDraft: true,
-        inPublished: true,
-        publicationCount: 1,
+        visibility: 'public',
+        inCurrentVersion: true,
+        versionCount: 1,
       }],
       galleryReferences: [],
     },
@@ -152,7 +152,7 @@ describe('管理员媒体管理页', () => {
     const deleteButton = within(cards[0]).getByRole('button', { name: 'Delete' })
 
     expect(within(cards[1]).getByRole('link', { name: 'Referenced post' }).getAttribute('href')).toBe(`/admin/posts/${postId}`)
-    expect(within(cards[1]).getByRole('link', { name: 'Published' }).getAttribute('href')).toBe(`/blog/${postId}`)
+    expect(within(cards[1]).getByRole('link', { name: 'Public' }).getAttribute('href')).toBe(`/blog/${postId}`)
     expect(within(cards[1]).queryByRole('button', { name: 'Delete' })).toBeNull()
 
     expect(within(cards[2]).getByRole('link', { name: 'Gallery: Harbor Dawn' }).getAttribute('href')).toBe('/admin/media')

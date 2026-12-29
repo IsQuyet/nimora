@@ -12,7 +12,7 @@ import { createMediaStore } from '@/modules/media/server/store'
 import { prepareMediaUpload } from '@/modules/media/server/upload'
 import { createWritingStore } from '@/modules/posts/server/writing-store'
 import { createTestImage } from '@/test/media-fixtures'
-import { createTestDraft, publishTestDraft } from '@/test/post-commands'
+import { createTestPost } from '@/test/post-commands'
 import { parseSiteConfigBundle, serializeSiteConfigBundle } from '../site-model'
 import { createHomeStore } from './home-store'
 import { createSiteStore } from './site-store'
@@ -97,8 +97,8 @@ describe('首页独立策展存储', () => {
       workExperience: SAMPLE_EXPERIENCE,
     })
     const writer = createWritingStore(database)
-    const postA = await publishTestDraft(writer, await createTestDraft(writer, { title: 'Post A', description: '', body: 'A' }))
-    const postB = await publishTestDraft(writer, await createTestDraft(writer, { title: 'Post B', description: '', body: 'B' }))
+    const postA = await createTestPost(writer, { title: 'Post A', body: 'A' })
+    const postB = await createTestPost(writer, { title: 'Post B', body: 'B' })
 
     const photo1 = await createPublishedPhoto('Photo 1')
     const photo2 = await createPublishedPhoto('Photo 2')

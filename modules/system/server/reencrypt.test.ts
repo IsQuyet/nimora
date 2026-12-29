@@ -256,7 +256,7 @@ describe('AUTH_SECRET 密钥轮换与自托管文件原地热轮换（system/ree
     expect(first.gallerySeeded).toBe(false)
     expect(first.importedPosts).toBeGreaterThanOrEqual(2)
 
-    const postsBeforeDelete = await createPostStore(db).listPublishedPosts()
+    const postsBeforeDelete = await createPostStore(db).listPublicPosts()
     expect(postsBeforeDelete.length).toBeGreaterThanOrEqual(2)
     const siteConfig = await createSiteStore(db).getConfig()
     expect(siteConfig.projects.length).toBeGreaterThan(0)
@@ -272,7 +272,7 @@ describe('AUTH_SECRET 密钥轮换与自托管文件原地热轮换（system/ree
     expect(second.gallerySeeded).toBe(true)
     expect(second.importedGallery).toBeGreaterThanOrEqual(3)
 
-    const postsAfterSecond = await createPostStore(db).listPublishedPosts()
+    const postsAfterSecond = await createPostStore(db).listPublicPosts()
     expect(postsAfterSecond).toHaveLength(postsBeforeDelete.length - 1)
 
     // 管理员删除画廊条目后，再次执行也不会重新写入示例画廊。

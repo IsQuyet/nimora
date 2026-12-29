@@ -7,16 +7,14 @@ const samplePosts = [
   {
     id: '11111111-1111-4111-8111-111111111111',
     title: '为什么想找一款记账软件，最后却让我思考起了数据的开放？',
-    description: '个人财务数据的可携带性与 Next.js 实践。',
     body: '![cover](/media/22222222-2222-4222-8222-222222222222)\n\n正文讨论 Next.js 应用里的记账流水导出与授权边界。',
-    publishedAt: '2026-11-20T00:00:00.000Z',
+    date: '2026-11-20',
   },
   {
     id: '33333333-3333-4333-8333-333333333333',
     title: 'Random notes',
-    description: 'A long rambling note',
     body: '记账 记账 记账 记账 记账 repeated only in the body without that framework.',
-    publishedAt: '2026-11-22T00:00:00.000Z',
+    date: '2026-11-22',
   },
 ]
 
