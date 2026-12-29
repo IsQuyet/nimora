@@ -1,4 +1,4 @@
-import { createTestDraft } from '../test/post-commands'
+import { createTestPost } from '../test/post-commands'
 import { expect, test, withWritingStore } from './fixtures'
 
 const desktop = { width: 1280, height: 800 }
@@ -14,11 +14,11 @@ test('未登录访客不显示顶栏 Agent 入口且访问设置页跳转登录'
 
 test('管理员可通过 Settings → Agent 配置页面与顶栏抽屉联动并自动识别当前文章上下文', async ({ page, login, runtime }) => {
   const draft = await withWritingStore(runtime, writer =>
-    createTestDraft(writer, {
-      title: 'Agent E2E Context Draft',
-      description: 'Context verification',
-      body: '# Context Body',
-    }),
+    createTestPost(
+      writer,
+      { title: 'Agent E2E Context Draft', body: '# Context Body' },
+      { visibility: 'private' },
+    ),
   )
 
   await login()

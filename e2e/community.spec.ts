@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { z } from 'zod'
 import { expect, signIn, test, withWritingStore } from './fixtures'
-import { createTestDraft, publishTestDraft } from '../test/post-commands'
+import { createTestPost } from '../test/post-commands'
 
 async function signInAsMember(page: import('@playwright/test').Page, origin: string, callbackURL: string) {
   const response = await page.request.post(`${origin}/api/auth/sign-in/social`, {
@@ -20,14 +20,12 @@ test('普通 GitHub 用户评论（默认仅本人与作者可见）到管理员
   page,
   runtime,
 }) => {
-  const post = await withWritingStore(runtime, async writer => {
-    const draft = await createTestDraft(writer, {
+  const post = await withWritingStore(runtime, writer =>
+    createTestPost(writer, {
       title: 'Community E2E Article',
-      description: 'Testing member auth, quota and comments',
       body: 'Published post body for comments.',
-    })
-    return publishTestDraft(writer, draft)
-  })
+    }),
+  )
 
   const postPath = `/blog/${post.id}`
 
@@ -45,7 +43,7 @@ test('普通 GitHub 用户评论（默认仅本人与作者可见）到管理员
   await commentsSection.getByRole('button', { name: 'Post comment', exact: true }).click()
 
   await expect(commentsSection.getByText('这是一条仅作者和本人可见的评论 **raw**')).toBeVisible()
-  await expect(commentsSection.getByText('Visible to you & author')).toBeVisible()
+  await expect(commentsSection.getByText('Visible to you & author', { exact: true })).toBeVisible()
 
   // 2. 匿名访客访问 /admin 时直接跳转登录页且不闪现后台导航，打开文章也看不到未精选评论
   const guestContext = await browser.newContext()
@@ -99,7 +97,7 @@ test('普通 GitHub 用户评论（默认仅本人与作者可见）到管理员
   // 4. 管理员在 Settings -> System 注册供应商与模型，再到 Settings -> Agent 开启公开只读与断路器，匿名与已登录访客均可免门禁打开 AI 抽屉
   await adminPage.goto(`${runtime.origin}/admin/settings/system`)
   await expect(adminPage.getByRole('heading', { level: 1 })).toBeVisible()
-  await adminPage.getByLabel('OpenAI API key', { exact: true }).fill('sk-e2e-public-placeholder')
+  await adminPage.getByLabel('OpenAI API key', { exact: true }).first().fill('sk-e2e-public-placeholder')
   await adminPage.getByRole('button', { name: 'Save', exact: true }).first().click()
   await expect(adminPage.getByText('Saved OpenAI.')).toBeVisible()
 

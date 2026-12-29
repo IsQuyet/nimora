@@ -1,19 +1,17 @@
-import { expect, test, savingStatus, snapshot, switchToVisual, uploadPost, withWritingStore } from './fixtures'
-import { createTestDraft, publishTestDraft } from '../test/post-commands'
+import { expect, pushPost, snapshot, switchToVisual, test, withWritingStore } from './fixtures'
+import { createTestPost } from '../test/post-commands'
 
-test('编辑区实时展示 Gutter 变更标记并通过历史抽屉预览差异，不写入服务器', async ({ page, login, runtime }) => {
+test('编辑区实时展示 Gutter 变更标记并通过历史抽屉预览块级差异，不写入服务器', async ({ page, login, runtime }) => {
   await login()
-  const published = await withWritingStore(runtime, async writer => {
-    const draft = await createTestDraft(writer, {
+  const post = await withWritingStore(runtime, writer =>
+    createTestPost(writer, {
       title: 'Published title',
-      description: 'Published summary',
-      body: '# Published body\n\nKeep line\n\nRemoved block\n\n| Name | Value |\n| --- | --- |\n| Old | 1 |',
-    })
-    return publishTestDraft(writer, draft)
-  })
-  await page.goto(`/admin/posts/${published.id}`)
-  await expect(savingStatus(page)).toContainText('No unsaved changes.')
-  const baseline = await snapshot(runtime, published.id)
+      body: '## Published body\n\nKeep line\n\nRemoved block\n\n| Name | Value |\n| --- | --- |\n| Old | 1 |',
+    }),
+  )
+  await page.goto(`/admin/posts/${post.id}`)
+  await expect(page.getByRole('textbox', { name: 'Body', exact: true })).toBeVisible()
+  const baseline = await snapshot(runtime, post.id)
 
   const body = await switchToVisual(page)
   await body.click()
@@ -21,45 +19,53 @@ test('编辑区实时展示 Gutter 变更标记并通过历史抽屉预览差异
   await page.keyboard.press('Backspace')
   await body.evaluate(el => {
     const dt = new DataTransfer()
-    dt.setData('text/plain', '# Current body\n\nKeep line\n\n| Name | Value |\n| --- | --- |\n| New | 2 |\n\nAdded line')
+    dt.setData('text/plain', '## Current body\n\nKeep line\n\n| Name | Value |\n| --- | --- |\n| New | 2 |\n\nAdded line')
     el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }))
   })
   await expect(page.locator('[data-diff-gutter="modify"]').first()).toBeVisible()
   await expect(page.locator('[data-diff-gutter="add"]').first()).toBeVisible()
   await expect(page.locator('[data-diff-gutter="delete"]').first()).toBeAttached()
-  await expect(savingStatus(page)).toContainText('Unsaved changes. Not saved to the server.')
 
   await page.getByRole('button', { name: /^History/ }).click()
   const drawer = page.getByRole('dialog')
-  await expect(drawer.getByRole('button', { name: 'Preview', exact: true })).toBeVisible()
-  await drawer.getByRole('button', { name: 'Preview', exact: true }).click()
-  await expect(drawer.getByRole('button', { name: 'Source', exact: true }).last()).toBeVisible()
-  expect(await snapshot(runtime, published.id)).toEqual(baseline)
+  await expect(drawer.getByRole('button', { name: 'Visual', exact: true })).toBeVisible()
+  await drawer.getByRole('button', { name: 'Visual', exact: true }).click()
+  await expect(drawer.getByRole('button', { name: 'View source diff', exact: true }).first()).toBeVisible()
+  expect(await snapshot(runtime, post.id)).toEqual(baseline)
 })
 
-test('后台历史工作台默认展示 GitHub 左右源码对比并支持切换成文对照', async ({ page, login, runtime }) => {
+test('版本历史工作台默认渲染块级对比，支持单块展开源码 Diff 与整篇切换源码视图', async ({
+  page,
+  login,
+  runtime,
+}) => {
   await login()
-  const published = await withWritingStore(runtime, async writer => {
-    const draft = await createTestDraft(writer, {
+  const post = await withWritingStore(runtime, writer =>
+    createTestPost(writer, {
       title: 'Published title',
-      description: 'Published summary',
-      body: '# Published body\n\nOld text line',
-    })
-    return publishTestDraft(writer, draft)
-  })
-  await page.goto(`/admin/posts/${published.id}`)
-  const body = page.getByRole('textbox', { name: 'Body', exact: true })
-  await body.fill('# Updated body\n\nNew text line')
-  await uploadPost(page, 'save')
-  await expect(savingStatus(page)).toContainText('Draft saved.')
+      body: '## First section\n\nOld text line\n\nUnchanged tail.',
+    }),
+  )
+  await page.goto(`/admin/posts/${post.id}`)
+  await page.getByRole('textbox', { name: 'Body', exact: true }).fill('## First section\n\nNew text line\n\nUnchanged tail.')
+  await pushPost(page)
+  await expect(page.getByText('Article updated.', { exact: true }).first()).toBeVisible()
 
-  await page.goto(`/admin/posts/${published.id}/history`)
-  const comparison = page.getByRole('region', { name: 'Rendered version comparison' })
-  const splitTable = comparison.getByRole('table', { name: 'Source Diff' })
-  await expect(splitTable).toContainText('Old text line')
-  await expect(splitTable).toContainText('New text line')
+  await page.goto(`/admin/posts/${post.id}/history`)
+  const list = page.getByRole('list', { name: 'Revisions' })
+  // 选择旧版本与当前版本对比
+  await list.locator(':scope > li').nth(1).getByRole('link').first().click()
+  const comparison = page.getByRole('region', { name: 'Compared' })
+  await expect(comparison).toContainText('Old')
+  await expect(comparison).toContainText('New')
+  await expect(comparison).toContainText('text line')
 
-  await comparison.getByRole('radio', { name: 'Rendered', exact: true }).click()
-  await expect(comparison.getByRole('article', { name: 'Published version' })).toContainText('Old text line')
-  await expect(comparison.getByRole('article', { name: 'Selected revision' })).toContainText('New text line')
+  // 单块展开源码 Diff，其余块维持渲染态
+  const toggleBtn = comparison.getByRole('button', { name: 'View source diff', exact: true }).first()
+  await toggleBtn.click()
+  await expect(comparison.getByRole('button', { name: 'Hide source diff', exact: true }).first()).toBeVisible()
+
+  // 切换到整篇源码 Diff 视图
+  await comparison.getByRole('radio', { name: 'Source', exact: true }).click()
+  await expect(comparison.locator('table').first()).toContainText('Old text line')
 })

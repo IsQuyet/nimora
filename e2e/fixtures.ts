@@ -15,7 +15,7 @@ import { z } from 'zod'
 import { initializeDatabase, withDatabase } from '../lib/server/database'
 import { initializeAuthSecret } from '../modules/auth/server/master-secret'
 import { createPostStore, type PostStore } from '../modules/posts/server/store'
-import { postDrafts, postPublications, postPublished, postRevisions, posts, postWriteReceipts } from '../modules/posts/server/schema'
+import { posts, postVersionMedia, postVersions, postWriteReceipts } from '../modules/posts/server/schema'
 import { session } from '../modules/auth/server/schema'
 import { createWritingStore } from '../modules/posts/server/writing-store'
 import type { WritingStore } from '../modules/posts/writing'
@@ -39,16 +39,10 @@ export function withWritingStore<T>(runtime: Runtime, operation: (store: Writing
 export async function snapshot(runtime: Runtime, id: string) {
   return withDatabase(async database => ({
     posts: await database.select().from(posts).where(eq(posts.id, id)),
-    revisions: await database.select().from(postRevisions).where(eq(postRevisions.postId, id)).orderBy(asc(postRevisions.id)),
-    drafts: await database.select().from(postDrafts).where(eq(postDrafts.postId, id)),
-    publications: await database.select().from(postPublications).where(eq(postPublications.postId, id)).orderBy(asc(postPublications.id)),
-    published: await database.select().from(postPublished).where(eq(postPublished.postId, id)),
+    versions: await database.select().from(postVersions).where(eq(postVersions.postId, id)).orderBy(asc(postVersions.seq)),
+    media: await database.select().from(postVersionMedia).where(eq(postVersionMedia.postId, id)),
     receipts: await database.select().from(postWriteReceipts).where(eq(postWriteReceipts.postId, id)).orderBy(asc(postWriteReceipts.operationId)),
   }), runtime.databaseUrl)
-}
-
-export function savingStatus(page: Page) {
-  return page.getByLabel('Saving status', { exact: true }).filter({ visible: true })
 }
 
 export async function switchToVisual(page: Page) {
@@ -65,17 +59,30 @@ export async function expectSource(page: Page, markdown: string) {
   await expect(page.getByRole('textbox', { name: 'Body', exact: true })).toHaveValue(markdown)
 }
 
-export function isDraftWrite(request: Request, intent?: 'save' | 'publish') {
+export function isPushRequest(request: Request) {
   const body = request.postData() ?? ''
-  return request.method() === 'POST' && Boolean(request.headers()['next-action'])
-    && body.includes('"intent"')
-    && (intent === undefined || new RegExp(`"intent"\\s*:\\s*"${intent}"`).test(body))
+  return request.method() === 'POST' && Boolean(request.headers()['next-action']) && body.includes('"operationId"')
 }
 
-export async function uploadPost(page: Page, intent: 'save' | 'publish') {
-  await page.getByRole('button', { name: 'Upload', exact: true }).and(page.locator(':visible')).first().click()
-  const dialog = page.getByRole('dialog', { name: 'Upload changes' })
-  await dialog.getByRole('button', { name: intent === 'save' ? /^Record/ : /^Publish/ }).click()
+export async function pushPost(
+  page: Page,
+  options: { mode?: 'create' | 'replace'; visibility?: 'public' | 'private' } = {},
+) {
+  await page.getByRole('button', { name: 'Push', exact: true }).and(page.locator(':visible')).first().click()
+  const dialog = page.getByRole('dialog', { name: 'Push to server' })
+  await expect(dialog).toBeVisible()
+  if (options.mode === 'create') {
+    await dialog.getByRole('button', { name: 'New article', exact: true }).click()
+  } else if (options.mode === 'replace') {
+    await dialog.getByRole('button', { name: 'Replace existing article', exact: true }).click()
+  }
+  if (options.visibility === 'private' || options.visibility === 'public') {
+    await dialog.getByRole('combobox', { name: 'Visibility for new article', exact: true }).click()
+    await page
+      .getByRole('option', { name: options.visibility === 'private' ? 'Private' : 'Public', exact: true })
+      .click()
+  }
+  await dialog.getByRole('button', { name: 'Push', exact: true }).click()
   await expect(dialog).toBeHidden()
 }
 

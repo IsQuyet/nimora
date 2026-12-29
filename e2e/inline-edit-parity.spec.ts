@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import { parseMarkdownFile } from '../modules/posts/server/file-format'
-import { createTestDraft, publishTestDraft } from '../test/post-commands'
+import { createTestPost } from '../test/post-commands'
 import { expect, signIn, test, withWritingStore } from './fixtures'
 
 type SectionMetrics = {
@@ -85,16 +85,15 @@ test('阅读态与就地编辑态全篇逐块布局零跳动审计', async ({ pa
   const raw = readFileSync(join(process.cwd(), 'content/blog/markdown-syntax-guide.md'), 'utf8')
   const parsed = parseMarkdownFile(raw)
   if (!parsed.success) throw new Error(parsed.message)
-  const post = await withWritingStore(runtime, async writer => {
-    const draft = await createTestDraft(writer, {
+  const post = await withWritingStore(runtime, writer =>
+    createTestPost(writer, {
       title: parsed.data.title,
-      description: parsed.data.description,
+      date: parsed.data.date,
       body: parsed.data.body,
       category: parsed.data.category,
       tags: parsed.data.tags,
-    })
-    return publishTestDraft(writer, draft)
-  })
+    }),
+  )
 
   await page.goto(runtime.origin)
   await signIn(page, runtime.origin)

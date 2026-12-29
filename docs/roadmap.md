@@ -15,10 +15,10 @@
    - 断点按窗口尺寸等级设定（`sm` 600 / `md` 840 / `lg` 1200 / `xl` 1600）；颜色统一使用 `app/globals.css` 中的语义变量，由 ESLint 禁止在界面代码里直接写色板字面色。
    - 导航遵循唯一性规则：同一栏目任一时刻只在一处显示（桌面页头放精选栏目，其余与手机端全部栏目进左侧抽屉）。
 
-3. **写作、修订与媒体边界**
-   - 文章 ID 统一使用系统生成的 UUID，修改标题不改变文章地址；文件导入仅按元数据 `id` 决定覆盖目标草稿，不直接发布（格式契约 `nimora-post/v1`）。
-   - 本机（IndexedDB）持续保存写作恢复副本（含离线编辑与多标签隔离），服务端内容与修订历史只由保存、导入、恢复历史、发布等明确动作改变；每条修订保存完整快照，恢复只追加新修订。
-   - 未发布图片仅管理员可读；发布时由 `remark-rehype` AST 解析实际引用的站内图片与站内文章链接，分别登记到 `post_publication_media` 与 `post_publication_links`。
+3. **写作、版本与媒体边界**
+   - 文章 ID 统一使用系统生成的 UUID，修改标题不改变文章地址；文件协议 `nimora-post/v2` 采用原生 Markdown 优先（H1 与 `title` 双向补全、5 项作者元数据，移除独立 `description` 与双轨发布时间），带已有 `id` 导入须经确认替换。
+   - 浏览器本地草稿箱（IndexedDB `nim-local-drafts`）全局最多保留 5 份独立完整文章，由作者显式保存与 Push（新建公开/私有或替换任意服务器文章），不自动留稿；服务端取消独立草稿表，统一为 `posts`（`visibility: 'public' | 'private'`）+ 每篇最多 3 份 `post_versions`（UUID 短 ID、截断式回退）。
+   - 仅当前公开版本引用的图片允许匿名读取，任意保留版本引用的图片均受删除保护（`post_version_media`），站内关联索引由 `post_links` 维护。
 
 4. **认证、存储与平台兼容层**
    - 首版采用 GitHub 单管理员登录（Better Auth + PostgreSQL 会话，按 `ADMIN_GITHUB_ID` 授权），后续扩展普通登录用户用于分配受控免费额度；表结构与迁移统一由 Drizzle PostgreSQL schema（`modules/*/server/schema.ts` + `./drizzle`）管理。
@@ -26,7 +26,7 @@
      - 由 `lib/server/platform.ts` 统一区分 `self-hosted`（有持久本地盘）与 `serverless`（无持久本地盘）并隔离具体平台环境变量。
      - 启动阶段真正强依赖的外部配置收敛为**数据库与身份/加密锚点**：`self-hosted` 支持零配置本地 `.data/`（嵌入式 PGlite、媒体存储、会话密钥）；`serverless` 只需配置 `DATABASE_URL`、登录鉴权与根密钥 `AUTH_SECRET`（未配置数据库时首页与各公开入口展示明确的待配置提示，不伪造静态内容）。
      - **外接第三方服务配置入库计划**：R2/S3 对象存储连接参数（媒体文件本身仍存 R2/S3 或本地盘，入库的是连接配置）与 AI 供应商配置均不再长期依赖大量环境变量，统一由服务端加密入库并通过管理后台图形化配置、热生效。
-   - **`content/` 可观察数据结构与一次性 Seed**：`content/site.json`（`nimora-site/v1`）、`content/blog/*.md`（`nimora-post/v1`）与 `content/gallery/`（`nimora-gallery/v1`）在全新空库首次初始化时一次性写入数据库（由 `site_settings.bootstrap_seed` 标记防复活），日常作为人类可读样本与导入导出格式。
+   - **`content/` 可观察数据结构与一次性 Seed**：`content/site.json`（`nimora-site/v1`）、`content/blog/*.md`（`nimora-post/v2`）与 `content/gallery/`（`nimora-gallery/v1`）在全新空库首次初始化时一次性写入数据库（由 `site_settings.bootstrap_seed` 标记防复活），日常作为人类可读样本与导入导出格式。
 
 5. **当前阶段开发原则**
    - 当前仍处于自用与架构演进期（`0.1.0`），优先保持代码与数据库基线简洁干净，不提前背负冗余的外部兼容双轨。

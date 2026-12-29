@@ -1,6 +1,6 @@
 import { createTestImage } from '../test/media-fixtures'
 import { addPhoto } from './gallery'
-import { createTestDraft, publishTestDraft } from '../test/post-commands'
+import { createTestPost } from '../test/post-commands'
 import { test, expect, withWritingStore } from './fixtures'
 
 let pngBytes: Buffer
@@ -11,17 +11,18 @@ test.beforeAll(async () => {
 
 test('跨内容站内搜索支持页头 Ctrl+K 弹窗与独立 /search 页面，且隔离草稿内容', async ({ page, browser, login, runtime }) => {
   await withWritingStore(runtime, async writer => {
-    await createTestDraft(writer, {
-      title: 'Private Secret Draft 记账',
-      description: 'Hidden',
-      body: 'SecretDraftKeyword only visible to drafts.',
-    })
-    const live = await createTestDraft(writer, {
+    await createTestPost(
+      writer,
+      {
+        title: 'Private Secret Draft 记账',
+        body: 'SecretDraftKeyword only visible to private articles.',
+      },
+      { visibility: 'private' },
+    )
+    return createTestPost(writer, {
       title: '记账数据与 Next.js',
-      description: '公开文章关于 Next.js 与个人记账。',
       body: '这里详细讨论 记账 数据迁移与 Next.js 渲染边界。',
     })
-    return publishTestDraft(writer, live)
   })
 
   await login()

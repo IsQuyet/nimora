@@ -1,702 +1,127 @@
-import assert from 'node:assert/strict'
-import { randomUUID } from 'node:crypto'
-import { existsSync, mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { chromium, type BrowserContext, type Dialog, type Download, type Page } from '@playwright/test'
-import { postIdSchema } from '../modules/posts/model'
-import { createTestDraft } from '../test/post-commands'
-import { test, expect, isDraftWrite, signIn, savingStatus, snapshot, switchToVisual, uploadPost, withStore, withWritingStore } from './fixtures'
-import { copies, installRecoveryAbort, rawCopies, seedRawCopy } from './recovery'
+import { createTestPost } from '../test/post-commands'
+import { expect, isPushRequest, pushPost, snapshot, test, withStore, withWritingStore } from './fixtures'
 
-const emptyServer = { posts: [], revisions: [], drafts: [], publications: [], published: [], receipts: [] }
+test('不主动保存绝不写入服务器或自动留稿；Ctrl+S 存入全局 5 份本地草稿箱且满 5 份显式选覆盖', async ({
+  page,
+  context,
+  login,
+}) => {
+  const pushRequests: string[] = []
+  context.on('request', req => {
+    if (isPushRequest(req)) pushRequests.push(req.url())
+  })
 
-async function localSaved(page: Page) { await expect(savingStatus(page)).toContainText('Recovery copy saved on this browser.') }
-async function unsaved(page: Page) { await expect(savingStatus(page)).toContainText('Unsaved changes. Not saved to the server.') }
-async function noUnsaved(page: Page) { await expect(savingStatus(page)).toContainText('No unsaved changes.') }
-
-async function existing(page: Page, draft: { id: string }) {
-  await page.goto(`/admin/posts/${draft.id}`)
-  await noUnsaved(page)
-}
-
-async function openNew(page: Page) {
+  await login()
   await page.goto('/admin/posts/new')
-  await expect(savingStatus(page)).toContainText('Ready to write.')
-}
 
-async function newDraftId(page: Page) {
-  await expect(page).toHaveURL(/\/admin\/posts\/new\?draft=[0-9a-f-]{36}$/)
-  return postIdSchema.parse(new URL(page.url()).searchParams.get('draft'))
-}
+  // 随手输入不保存，不触发任何 Push 请求也不自动写入草稿箱
+  await page.getByLabel('Body', { exact: true }).fill('Temporary unsubmitted scratchpad')
+  await page.waitForTimeout(600)
+  expect(pushRequests).toHaveLength(0)
 
-function observeWrites(context: BrowserContext) {
-  const writes: string[] = []
-  context.on('request', request => {
-    if (isDraftWrite(request)) writes.push(request.url())
-  })
-  return writes
-}
-
-async function downloadText(download: Download) {
-  const stream = await download.createReadStream()
-  assert.ok(stream)
-  let text = ''
-  for await (const chunk of stream) text += chunk.toString()
-  return text
-}
-
-test('手机宽度下 Markdown 编辑、离开和明确发布保持原有写作契约', async ({ page, context, login, runtime }) => {
-  const writes = observeWrites(context)
-  await page.setViewportSize({ width: 390, height: 844 })
-  await login()
-  await openNew(page)
-  const id = await newDraftId(page)
-  await page.getByLabel('Body', { exact: true }).fill('正文尚未有标题')
-  await localSaved(page)
-  await unsaved(page)
-  // 真实跨过原停笔窗口，数据库和写请求同时证明这里没有服务器自动保存。
-  await page.waitForTimeout(1500)
-  await expect(page.getByLabel('Body', { exact: true })).toHaveValue('正文尚未有标题')
-  expect(await snapshot(runtime, id)).toEqual(emptyServer)
-  expect(writes).toHaveLength(0)
-  const unsubmitted = await context.newPage()
-  try {
-    await unsubmitted.goto(`${runtime.origin}/blog/${id}`)
-    await expect(unsubmitted.getByRole('heading', { name: 'Page not found', exact: true })).toBeVisible()
-  } finally {
-    await unsubmitted.close()
-  }
-  expect((await page.request.get(`/admin/posts/${id}/export`)).status()).toBe(404)
-
-  await page.getByRole('button', { name: 'Metadata', exact: true }).click()
-  await page.getByLabel('Title', { exact: true }).fill('Explicitly saved article')
-  await page.getByRole('button', { name: 'Done', exact: true }).click()
-  await localSaved(page)
-  expect(await snapshot(runtime, id)).toEqual(emptyServer)
-  expect(writes).toHaveLength(0)
-  await uploadPost(page, 'save')
-  await expect(savingStatus(page)).toContainText('Draft saved.')
-  await expect(page).toHaveURL(`${runtime.origin}/admin/posts/${id}`)
-  await noUnsaved(page)
-  const checkpoint = await snapshot(runtime, id)
-  expect(checkpoint.posts).toHaveLength(1)
-  expect(checkpoint.revisions).toHaveLength(1)
-  expect(checkpoint.drafts).toHaveLength(1)
-  expect(checkpoint.receipts).toHaveLength(1)
-  expect(writes).toHaveLength(1)
-
-  for (const text of ['First unsubmitted continuation', 'Second unsubmitted continuation']) {
-    await page.getByLabel('Body', { exact: true }).fill(text)
-    await localSaved(page)
-    expect(await snapshot(runtime, id)).toEqual(checkpoint)
-    expect(writes).toHaveLength(1)
-  }
-  const liveMarkdown = '# Preview heading\n\n**Strong formatting** stays in the editing surface.'
-  const modeGroup = page.getByRole('group', { name: 'Workbench view', exact: true })
-  const body = await switchToVisual(page)
-  await body.click()
-  await body.press('ControlOrMeta+A')
-  await page.keyboard.press('Backspace')
-  await body.evaluate((el, text) => {
-    const dt = new DataTransfer()
-    dt.setData('text/plain', text)
-    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }))
-  }, liveMarkdown)
-  await expect(body.locator('h1')).toContainText('Preview heading')
-  await expect(body.locator('strong')).toContainText('Strong formatting')
-  const dimensions = await page.evaluate(() => ({ width: window.innerWidth, scrollWidth: document.documentElement.scrollWidth }))
-  expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.width)
-  await modeGroup.getByRole('button', { name: 'Source', exact: true }).click()
-  await localSaved(page)
-  await expect(body).toHaveValue(liveMarkdown)
-  expect(await snapshot(runtime, id)).toEqual(checkpoint)
-  expect(writes).toHaveLength(1)
-  const download = await page.request.get(`/admin/posts/${id}/export`)
-  expect(download.ok()).toBe(true)
-  const exported = await download.text()
-  expect(exported).toContain('正文尚未有标题')
-  expect(exported).not.toContain('unsubmitted continuation')
-
-  await page.getByLabel('Body', { exact: true }).fill('Visible publish snapshot')
-  await uploadPost(page, 'publish')
-  await expect(savingStatus(page)).toContainText('Post published.')
-  const after = await snapshot(runtime, id)
-  expect(after.revisions).toHaveLength(2)
-  expect(after.publications).toHaveLength(1)
-  expect(after.published).toHaveLength(1)
-  expect(after.receipts).toHaveLength(2)
-  expect(after.revisions.at(-1)?.body).toBe('Visible publish snapshot')
-  expect(after.publications[0].revisionId).toBe(after.revisions.at(-1)?.id)
-  expect(writes).toHaveLength(2)
-})
-
-test('保存后从列表再次新建产生独立 UUID 和空表单，不复用前一篇编辑会话', async ({ page, context, login, runtime }) => {
-  const writes = observeWrites(context)
-  await login()
-  await page.getByRole('link', { name: 'New draft', exact: true }).click()
-  await expect(savingStatus(page)).toContainText('Ready to write.')
-  const intendedId = await newDraftId(page)
-  await page.getByRole('button', { name: 'Metadata', exact: true }).click()
-  await page.getByLabel('Title', { exact: true }).fill('First navigation intent')
-  await page.getByRole('button', { name: 'Done', exact: true }).click()
-  await page.getByLabel('Body', { exact: true }).fill('First document text')
-  await uploadPost(page, 'save')
-  // replace 完成后才从路径读取已保存身份，不能把 new 当成文章 ID。
-  await expect(page).toHaveURL(/\/admin\/posts\/[0-9a-f-]{36}$/)
-  const firstId = postIdSchema.parse(new URL(page.url()).pathname.split('/').at(-1))
-  expect(firstId).toBe(intendedId)
-  await localSaved(page)
-  await noUnsaved(page)
-  const first = await snapshot(runtime, firstId)
-  await page.getByRole('link', { name: 'Back to posts', exact: true }).click()
-  await page.getByRole('link', { name: 'New draft', exact: true }).click()
-  await expect(savingStatus(page)).toContainText('Ready to write.')
-  const secondId = await newDraftId(page)
-  expect(secondId).not.toBe(firstId)
-  await page.getByRole('button', { name: 'Metadata', exact: true }).click()
-  await expect(page.getByLabel('Title', { exact: true })).toHaveValue('')
-  await expect(page.getByLabel('Description', { exact: true })).toHaveValue('')
-  await page.getByLabel('Title', { exact: true }).fill('Second navigation intent')
-  await page.getByRole('button', { name: 'Done', exact: true }).click()
-  await expect(page.getByLabel('Body', { exact: true })).toHaveValue('')
-  expect(await snapshot(runtime, secondId)).toEqual(emptyServer)
-  expect(writes).toHaveLength(1)
-  await uploadPost(page, 'save')
-  await expect(page).toHaveURL(`${runtime.origin}/admin/posts/${secondId}`)
-  await noUnsaved(page)
-  expect(await snapshot(runtime, firstId)).toEqual(first)
-  expect((await snapshot(runtime, secondId)).revisions).toHaveLength(1)
-  expect(writes).toHaveLength(2)
-})
-
-test('离线未提交新稿经历真实刷新和关页后恢复原身份，明确保存前服务器仍为空', async ({ page, context, login, runtime }, testInfo) => {
-  const writes = observeWrites(context)
-  await login()
-  await openNew(page)
-  const id = await newDraftId(page)
-  await context.setOffline(true)
-  await page.getByLabel('Body', { exact: true }).fill('离线未完成的新稿')
-  await localSaved(page)
-  await unsaved(page)
-  const original = (await copies(page)).find(copy => copy.postId === id)
-  assert.ok(original)
-  expect(original.remote).toBeNull()
-  expect(original.pending).toBeNull()
-  expect(await snapshot(runtime, id)).toEqual(emptyServer)
-  expect(writes).toHaveLength(0)
-  await page.setViewportSize({ width: 390, height: 844 })
-  await page.screenshot({ path: testInfo.outputPath('offline-new-draft-mobile.png'), fullPage: true })
-  await page.getByLabel('Body', { exact: true }).click()
-  const warning = page.waitForEvent('dialog')
-  const reload = page.reload({ timeout: 10_000 }).then(() => null, error => error)
-  const leaving = await warning
-  expect(leaving.type()).toBe('beforeunload')
-  await leaving.accept()
-  const failedReload: unknown = await reload
-  if (failedReload !== null) expect(String(failedReload)).toContain('ERR_INTERNET_DISCONNECTED')
-  await page.close()
-  await context.setOffline(false)
-  const reopened = await context.newPage()
-  await reopened.goto('/admin/posts/new')
-  // 源页已经关闭。此刻才建立全等基线，排除关闭前合法本机 put 更新时间的影响。
-  const retainedBeforeRecovery = (await copies(reopened)).find(copy => copy.sessionId === original.sessionId)
-  assert.ok(retainedBeforeRecovery)
-  expect(retainedBeforeRecovery).toMatchObject({ postId: id, content: original.content, remote: null, pending: null })
-  await reopened.getByRole('button', { name: /^History/ }).click()
-  const recovery = reopened.getByRole('region', { name: 'Local browser drafts' })
-  await expect(recovery).toContainText('Untitled draft')
-  await recovery.getByRole('button', { name: 'Load draft', exact: true }).click()
-  await expect(reopened.getByLabel('Body', { exact: true })).toHaveValue(original.content.body)
-  await expect(reopened).toHaveURL(`${runtime.origin}/admin/posts/new?draft=${id}`)
-  await localSaved(reopened)
-  await unsaved(reopened)
-  expect(await snapshot(runtime, id)).toEqual(emptyServer)
-  expect(writes).toHaveLength(0)
-  expect((await copies(reopened)).find(copy => copy.sessionId === original.sessionId)).toEqual(retainedBeforeRecovery)
-  expect((await copies(reopened)).filter(copy => copy.postId === id).every(copy => copy.pending === null)).toBe(true)
-  await reopened.getByRole('button', { name: 'Metadata', exact: true }).click()
-  await reopened.getByLabel('Title', { exact: true }).fill('Recovered new draft')
-  await reopened.getByRole('button', { name: 'Done', exact: true }).click()
-  await uploadPost(reopened, 'save')
-  await expect(reopened).toHaveURL(`${runtime.origin}/admin/posts/${id}`)
-  await expect(savingStatus(reopened)).toContainText('Draft saved.')
-  expect((await snapshot(runtime, id)).revisions).toHaveLength(1)
-  expect(writes).toHaveLength(1)
-})
-
-test('自有 Chrome 进程真实重启后，磁盘中的未提交副本仍可恢复而不写服务器', async ({ runtime }, testInfo) => {
-  test.setTimeout(90_000)
-  const directory = mkdtempSync(join(tmpdir(), 'nim-writing-profile-'))
-  let persistent: BrowserContext | undefined
-  let browserClosed = true
-  const errors: string[] = []
-  const failures: unknown[] = []
-  async function launch() {
-    // launch 若失败且无法确认进程退出，也保留 profile，不推定它已安全释放。
-    browserClosed = false
-    const opened = await chromium.launchPersistentContext(directory, { channel: 'chrome', headless: true, baseURL: runtime.origin })
-    persistent = opened
-    const tracked = new Set<Page>()
-    const observe = (page: Page) => {
-      if (tracked.has(page)) return
-      tracked.add(page)
-      page.on('pageerror', error => errors.push(error.message))
-    }
-    opened.on('page', observe)
-    for (const page of opened.pages()) observe(page)
-    await opened.setExtraHTTPHeaders({ 'x-forwarded-for': runtime.nextAddress() })
-    return opened
-  }
-  try {
-    const firstContext = await launch()
-    const firstWrites = observeWrites(firstContext)
-    const first = firstContext.pages()[0] ?? await firstContext.newPage()
-    await signIn(first, runtime.origin)
-    await openNew(first)
-    const id = await newDraftId(first)
-    await firstContext.setOffline(true)
-    await first.getByLabel('Body', { exact: true }).fill('Survives a real browser restart')
-    await localSaved(first)
-    const before = (await copies(first)).find(copy => copy.postId === id)
-    assert.ok(before)
-    expect(before.pending).toBeNull()
-    expect(await snapshot(runtime, id)).toEqual(emptyServer)
-    expect(firstWrites).toHaveLength(0)
-    await firstContext.close()
-    persistent = undefined
-    browserClosed = true
-
-    const reopenedContext = await launch()
-    const reopenedWrites = observeWrites(reopenedContext)
-    const reopened = reopenedContext.pages()[0] ?? await reopenedContext.newPage()
-    await signIn(reopened, runtime.origin)
-    await reopened.goto('/admin/posts/new')
-    await newDraftId(reopened)
-    const retained = (await copies(reopened)).find(copy => copy.sessionId === before.sessionId)
-    assert.ok(retained)
-    expect(retained).toMatchObject({ postId: id, content: before.content, remote: null, pending: null })
-    await reopened.getByRole('button', { name: /^History/ }).click()
-    const recovery = reopened.getByRole('region', { name: 'Local browser drafts' })
-    await expect(recovery).toBeVisible()
-    await recovery.getByRole('button', { name: 'Load draft', exact: true }).click()
-    await expect(reopened.getByLabel('Body', { exact: true })).toHaveValue(before.content.body)
-    await expect(reopened).toHaveURL(`${runtime.origin}/admin/posts/new?draft=${id}`)
-    await localSaved(reopened)
-    await unsaved(reopened)
-    expect(await snapshot(runtime, id)).toEqual(emptyServer)
-    expect(reopenedWrites).toHaveLength(0)
-    expect((await copies(reopened)).find(copy => copy.sessionId === before.sessionId)).toEqual(retained)
-  } catch (error) {
-    failures.push(error)
-  } finally {
-    try {
-      if (persistent) {
-        await persistent.close()
-        persistent = undefined
-        browserClosed = true
-      }
-    } catch (error) { failures.push(error) }
-    // 仅在自有浏览器明确退出后删除它的磁盘 profile，关闭失败则保留。
-    if (browserClosed) {
-      try { rmSync(directory, { recursive: true }) } catch (error) { failures.push(error) }
-    }
-    if (errors.length) failures.push(new Error(`Persistent Chrome pageerror: ${errors.join('\n')}`))
-    await testInfo.attach('persistent-profile-cleanup.json', {
-      body: JSON.stringify({ browserClosed, profileRemoved: !existsSync(directory), retainedProfile: existsSync(directory) ? directory : null, errors }),
-      contentType: 'application/json',
-    })
-  }
-  if (failures.length === 1) throw failures[0]
-  if (failures.length > 1) throw new AggregateError(failures, 'Chrome 持久化恢复或清理失败。')
-})
-
-test('同一文章两个离线标签保留独立 session，恢复 A 不删除 B，明确保存前服务器不变', async ({ page, context, login, runtime }) => {
-  const writes = observeWrites(context)
-  await login()
-  const draft = await withWritingStore(runtime, writer => createTestDraft(writer, { title: 'Two local sessions', description: '', body: 'Baseline' }))
-  const baseline = await snapshot(runtime, draft.id)
-  await existing(page, draft)
-  const other = await context.newPage()
-  await existing(other, draft)
-  await context.setOffline(true)
-  await page.getByLabel('Body', { exact: true }).fill('Local tab A')
-  await other.getByLabel('Body', { exact: true }).fill('Local tab B')
-  await localSaved(page)
-  await localSaved(other)
-  const stored = (await copies(page)).filter(copy => copy.postId === draft.id)
-  expect(stored.map(copy => copy.content.body).sort()).toEqual(['Local tab A', 'Local tab B'])
-  expect(new Set(stored.map(copy => copy.sessionId)).size).toBe(2)
-  expect(stored.every(copy => copy.pending === null && copy.remote?.revisionId === draft.revisionId)).toBe(true)
-  expect(await snapshot(runtime, draft.id)).toEqual(baseline)
-  expect(writes).toHaveLength(0)
-  await page.close()
-  await other.close()
-  await context.setOffline(false)
-  const reopened = await context.newPage()
-  await reopened.goto(`/admin/posts/${draft.id}`)
-  const retainedB = (await copies(reopened)).find(copy => copy.content.body === 'Local tab B')
-  assert.ok(retainedB)
-  await reopened.getByRole('button', { name: /^History/ }).click()
-  const recovery = reopened.getByRole('region', { name: 'Local browser drafts' })
-  await expect(recovery.getByRole('button', { name: 'Load draft', exact: true })).toHaveCount(2)
-  await recovery.getByRole('listitem').filter({ hasText: 'Local tab A' }).getByRole('button', { name: 'Load draft', exact: true }).click()
-  await expect(reopened.getByLabel('Body', { exact: true })).toHaveValue('Local tab A')
-  await localSaved(reopened)
-  await unsaved(reopened)
-  expect((await copies(reopened)).find(copy => copy.sessionId === retainedB.sessionId)).toEqual(retainedB)
-  expect(await snapshot(runtime, draft.id)).toEqual(baseline)
-  expect(writes).toHaveLength(0)
-  await uploadPost(reopened, 'save')
-  await expect(savingStatus(reopened)).toContainText('Draft saved.')
-  expect((await snapshot(runtime, draft.id)).revisions).toHaveLength(2)
-  expect((await snapshot(runtime, draft.id)).revisions.at(-1)?.body).toBe('Local tab A')
-  expect((await copies(reopened)).find(copy => copy.sessionId === retainedB.sessionId)).toEqual(retainedB)
-  expect(writes).toHaveLength(1)
-})
-
-test('离线期间远端 import 推进，重连只读发现冲突，选择服务器仍保留原本机分支', async ({ page, context, login, runtime }, testInfo) => {
-  const writes = observeWrites(context)
-  await login()
-  const draft = await withWritingStore(runtime, writer => createTestDraft(writer, { title: 'Reconnect conflict', description: '', body: 'Baseline' }))
-  await existing(page, draft)
-  await context.setOffline(true)
-  await page.getByLabel('Body', { exact: true }).fill('Offline branch that must remain')
-  await localSaved(page)
-  const oldCopy = (await copies(page)).find(copy => copy.content.body === 'Offline branch that must remain')
-  assert.ok(oldCopy)
-  expect(oldCopy.pending).toBeNull()
-  await withStore(runtime, store => store.importDraft({ id: draft.id, title: 'Remote import', description: '', body: 'Remote branch must remain' }))
-  const remote = await snapshot(runtime, draft.id)
-  await context.setOffline(false)
-  const conflict = page.getByRole('region', { name: 'Draft conflict' })
-  await expect(conflict).toBeVisible()
-  await expect(page.getByLabel('Body', { exact: true })).toHaveValue(oldCopy.content.body)
-  await conflict.getByText('Review server text', { exact: true }).click()
-  await expect(conflict).toContainText('Remote branch must remain')
-  expect(await snapshot(runtime, draft.id)).toEqual(remote)
-  expect(writes).toHaveLength(0)
-  await page.setViewportSize({ width: 390, height: 844 })
-  await page.screenshot({ path: testInfo.outputPath('reconnect-conflict-mobile.png'), fullPage: true })
-  await conflict.getByRole('button', { name: 'Use server draft', exact: true }).click()
-  await noUnsaved(page)
-  await localSaved(page)
-  await expect(page.getByLabel('Body', { exact: true })).toHaveValue('Remote branch must remain')
-  const retained = (await copies(page)).find(copy => copy.sessionId === oldCopy.sessionId)
-  assert.ok(retained)
-  expect(retained).toMatchObject({ postId: draft.id, content: oldCopy.content, remote: oldCopy.remote, pending: null })
-  expect(await snapshot(runtime, draft.id)).toEqual(remote)
-  expect(writes).toHaveLength(0)
-})
-
-test('冲突另存只产生新的本机 UUID，点击 Save 后才建新文章且原文章不变', async ({ page, context, login, runtime }) => {
-  const writes = observeWrites(context)
-  await login()
-  const draft = await withWritingStore(runtime, writer => createTestDraft(writer, { title: 'Fork conflict', description: '', body: 'Baseline' }))
-  await existing(page, draft)
-  await context.setOffline(true)
-  await page.getByLabel('Body', { exact: true }).fill('Local fork content')
-  await localSaved(page)
-  await withStore(runtime, store => store.importDraft({ id: draft.id, title: draft.title, description: draft.description, body: 'Remote replacement' }))
-  const original = await snapshot(runtime, draft.id)
-  await context.setOffline(false)
-  const conflict = page.getByRole('region', { name: 'Draft conflict' })
-  await expect(conflict).toBeVisible()
-  await conflict.getByRole('button', { name: 'Keep local text as a new draft', exact: true }).click()
-  const newId = await newDraftId(page)
-  expect(newId).not.toBe(draft.id)
-  await localSaved(page)
-  await unsaved(page)
-  await expect(page.getByLabel('Body', { exact: true })).toHaveValue('Local fork content')
-  expect(await snapshot(runtime, newId)).toEqual(emptyServer)
-  expect(await snapshot(runtime, draft.id)).toEqual(original)
-  expect(writes).toHaveLength(0)
-  const fork = (await copies(page)).find(copy => copy.postId === newId)
-  assert.ok(fork)
-  expect(fork.remote).toBeNull()
-  expect(fork.pending).toBeNull()
-  await uploadPost(page, 'save')
-  await expect(savingStatus(page)).toContainText('Draft saved.')
-  await expect(page).toHaveURL(`${runtime.origin}/admin/posts/${newId}`)
-  expect(await snapshot(runtime, draft.id)).toEqual(original)
-  const forked = await snapshot(runtime, newId)
-  expect(forked.revisions).toHaveLength(1)
-  expect(forked.revisions[0].body).toBe('Local fork content')
-  expect(writes).toHaveLength(1)
-})
-
-test('原生 IDB put success 后事务 abort 显示本机失败，明确服务器保存和本机重试互不冒充', async ({ page, context, login, runtime }) => {
-  const writes = observeWrites(context)
-  await installRecoveryAbort(page)
-  await login()
-  const draft = await withWritingStore(runtime, writer => createTestDraft(writer, { title: 'IDB abort', description: '', body: 'Baseline' }))
-  const baseline = await snapshot(runtime, draft.id)
-  await existing(page, draft)
-  await page.evaluate(() => sessionStorage.setItem('nim-test-abort', '1'))
-  await page.getByLabel('Body', { exact: true }).fill('Explicit save despite aborted local transaction')
-  const unavailable = page.getByText('Local recovery is unavailable. Keep this page open or explicitly save to the server.', { exact: true })
-  await expect(unavailable).toBeVisible()
-  expect(await page.evaluate(() => [sessionStorage.getItem('nim-test-put-succeeded'), sessionStorage.getItem('nim-test-transaction-aborted')])).toEqual(['1', '1'])
-  await expect(savingStatus(page).getByText('Recovery copy saved on this browser.', { exact: true })).toHaveCount(0)
-  expect(await copies(page)).toEqual([])
-  expect(await snapshot(runtime, draft.id)).toEqual(baseline)
-  expect(writes).toHaveLength(0)
-  await uploadPost(page, 'save')
-  await expect(savingStatus(page)).toContainText('Draft saved.')
-  await expect(unavailable).toBeVisible()
-  const saved = await snapshot(runtime, draft.id)
-  expect(saved.revisions).toHaveLength(2)
-  expect(saved.revisions.at(-1)?.body).toBe('Explicit save despite aborted local transaction')
-  expect(writes).toHaveLength(1)
-  expect(await copies(page)).toEqual([])
-  await page.evaluate(() => sessionStorage.removeItem('nim-test-abort'))
-  await page.getByRole('button', { name: 'Retry local recovery', exact: true }).click()
-  await localSaved(page)
-  expect((await copies(page))[0]).toMatchObject({ content: { body: 'Explicit save despite aborted local transaction' }, pending: null, remote: { revisionId: saved.revisions.at(-1)?.id } })
-  expect(await snapshot(runtime, draft.id)).toEqual(saved)
-  expect(writes).toHaveLength(1)
-})
-
-test('无法识别的未来版本副本原样保留，仍可手动上传但不自动写入', async ({ page, context, login, runtime }) => {
-  const writes = observeWrites(context)
-  await login()
-  const draft = await withWritingStore(runtime, writer => createTestDraft(writer, { title: 'Corrupt recovery', description: '', body: 'Baseline' }))
-  await existing(page, draft)
-  const damaged = { sessionId: randomUUID(), postId: draft.id, format: 'nim-recovery/v99', futureData: { text: 'must remain', nested: ['unknown', { keep: true }] } }
-  await seedRawCopy(page, damaged)
-  await page.reload()
-  await expect(page.getByRole('form', { name: 'Draft' }).getByRole('alert')).toContainText('原有数据已保留')
-  const before = await snapshot(runtime, draft.id)
-  await page.getByLabel('Body', { exact: true }).fill('Do not submit through failed recovery check')
-  await expect(page.getByText('Local recovery is unavailable. Keep this page open or explicitly save to the server.', { exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Upload', exact: true }).and(page.locator(':visible')).first()).toBeEnabled()
-  expect(await snapshot(runtime, draft.id)).toEqual(before)
-  expect(writes).toHaveLength(0)
-  expect(await rawCopies(page)).toContainEqual(damaged)
-})
-
-test('从列表 Next Link 进入后真实 history.back 可取消，历史长度不增且在线未保存文本不上传', async ({ page, context, login, runtime }) => {
-  const writes = observeWrites(context)
-  await login()
-  const draft = await withWritingStore(runtime, writer => createTestDraft(writer, { title: 'Browser back guard', description: '', body: 'Baseline' }))
-  const baseline = await snapshot(runtime, draft.id)
-  await page.goto('/admin/posts')
-  const documentToken = randomUUID()
-  await page.evaluate(token => { Object.defineProperty(window, '__nimWritingDocument', { value: token }) }, documentToken)
-  const listLength = await page.evaluate(() => history.length)
-  await page.getByRole('link', { name: 'Browser back guard', exact: true }).click()
-  await noUnsaved(page)
-  expect(await page.evaluate(() => Reflect.get(window, '__nimWritingDocument'))).toBe(documentToken)
-  const length = await page.evaluate(() => history.length)
-  expect(length).toBe(listLength + 1)
-  await page.getByLabel('Body', { exact: true }).fill('Must remain after canceled Back')
-  await localSaved(page)
-  await page.evaluate(() => history.back())
-  const warning = page.getByRole('alertdialog')
-  await expect(warning).toBeVisible()
-  const surfaceColor = await warning.evaluate(element => getComputedStyle(element).backgroundColor)
-  const actionColor = await warning.getByRole('button', { name: 'Leave page', exact: true }).evaluate(element => getComputedStyle(element).backgroundColor)
-  expect(surfaceColor).not.toBe('rgba(0, 0, 0, 0)')
-  expect(actionColor).not.toBe('rgba(0, 0, 0, 0)')
+  await page.getByRole('button', { name: /^History/ }).click()
+  const drawer = page.getByRole('dialog')
+  await expect(drawer.getByText('No saved local drafts on this device.')).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(warning).toHaveCount(0)
-  await expect(page).toHaveURL(`${runtime.origin}/admin/posts/${draft.id}`)
-  await expect(page.getByLabel('Body', { exact: true })).toHaveValue('Must remain after canceled Back')
-  expect(await page.evaluate(() => history.length)).toBe(length)
-  expect(await page.evaluate(() => Reflect.get(window, '__nimWritingDocument'))).toBe(documentToken)
-  expect(await snapshot(runtime, draft.id)).toEqual(baseline)
-  expect(writes).toHaveLength(0)
 
-  await page.evaluate(() => history.back())
-  await expect(warning).toBeVisible()
-  await warning.getByRole('button', { name: 'Leave page', exact: true }).click()
-  await expect(page).toHaveURL(`${runtime.origin}/admin/posts`)
-  expect(await page.evaluate(() => history.length)).toBe(length)
-  expect(await page.evaluate(() => Reflect.get(window, '__nimWritingDocument'))).toBe(documentToken)
-  expect(await snapshot(runtime, draft.id)).toEqual(baseline)
-  expect(writes).toHaveLength(0)
-})
-
-test('未保存时当前链接离开可取消，下载只取已保存正文，真正新标签链接不触发离开确认', async ({ page, context, login, runtime }) => {
-  const writes = observeWrites(context)
-  await login()
-  const draft = await withWritingStore(runtime, writer => createTestDraft(writer, { title: 'Leave guard', description: '', body: 'Last explicitly saved body' }))
-  const baseline = await snapshot(runtime, draft.id)
-  await existing(page, draft)
-  await page.getByLabel('Body', { exact: true }).fill('Protected unsubmitted local text')
-  await localSaved(page)
-  const warning = page.getByRole('alertdialog')
-  await page.getByRole('link', { name: 'Back to posts', exact: true }).click()
-  await expect(warning).toBeVisible()
-  await warning.getByRole('button', { name: 'Stay on page', exact: true }).click()
-  await expect(warning).toHaveCount(0)
-  await expect(page).toHaveURL(`${runtime.origin}/admin/posts/${draft.id}`)
-  await expect(page.getByLabel('Body', { exact: true })).toHaveValue('Protected unsubmitted local text')
-  expect(await snapshot(runtime, draft.id)).toEqual(baseline)
-
-  const unexpectedDialogs: string[] = []
-  const dismissUnexpected = (opened: Dialog) => {
-    unexpectedDialogs.push(opened.type())
-    void opened.dismiss()
+  // 显式保存 5 份独立完整本地草稿（一视同仁校验标题），服务器仍无任何写请求
+  for (let i = 1; i <= 5; i += 1) {
+    await page.goto('/admin/posts/new')
+    await page.getByRole('button', { name: 'Metadata', exact: true }).click()
+    await page.getByLabel('Title', { exact: true }).fill(`Local Draft ${i}`)
+    await page.getByRole('button', { name: 'Done', exact: true }).click()
+    await page.getByLabel('Body', { exact: true }).fill(`Local body content ${i}`)
+    await page.keyboard.press('ControlOrMeta+s')
+    await expect(page.getByText('Saved to local drafts.', { exact: true }).first()).toBeVisible()
   }
-  page.on('dialog', dismissUnexpected)
+  expect(pushRequests).toHaveLength(0)
+
+  // 新开页尝试保存第 6 份 -> 弹出满 5 份选择框，显式覆盖其中一份
+  await page.goto('/admin/posts/new')
+  await page.getByRole('button', { name: 'Metadata', exact: true }).click()
+  await page.getByLabel('Title', { exact: true }).fill('Sixth Draft')
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  await page.getByLabel('Body', { exact: true }).fill('Sixth draft body')
+  await page.keyboard.press('ControlOrMeta+s')
+
+  const fullDialog = page.getByRole('dialog', { name: 'Local draft box is full (5 / 5)' })
+  await expect(fullDialog).toBeVisible()
+  await fullDialog.getByRole('button', { name: 'Overwrite', exact: true }).first().click()
+  await expect(fullDialog).toBeHidden()
+  await expect(page.getByText('Saved to local drafts.', { exact: true }).first()).toBeVisible()
+  expect(pushRequests).toHaveLength(0)
+
+  // 刷新后草稿箱仍保留 5 份且可载入编辑器
+  await page.reload()
+  await page.getByRole('button', { name: /^History/ }).click()
+  const historyDrawer = page.getByRole('dialog')
+  await expect(historyDrawer.getByText('Sixth Draft')).toBeVisible()
+  await historyDrawer.getByRole('button', { name: 'Open', exact: true }).first().click()
+  await expect(page.getByLabel('Body', { exact: true })).toHaveValue('Sixth draft body')
+  expect(pushRequests).toHaveLength(0)
+})
+
+test('任意本地草稿可自由 Push 为新建私密文章或替换任意已有服务器文章（保留目标 UUID 与可见性）', async ({
+  page,
+  browser,
+  login,
+  runtime,
+}) => {
+  const initialPostIds = new Set((await withStore(runtime, store => store.listPosts())).map(p => p.id))
+  const existing = await withWritingStore(runtime, writer =>
+    createTestPost(writer, {
+      title: 'Existing Public Target',
+      date: '2025-05-01',
+      body: 'Original target body.',
+    }),
+  )
+
+  await login()
+  await page.goto('/admin/posts/new')
+  await page.getByRole('button', { name: 'Metadata', exact: true }).click()
+  await page.getByLabel('Title', { exact: true }).fill('Independent Private Draft')
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  await page.getByLabel('Body', { exact: true }).fill('Fresh content to push.')
+
+  // 1. 先 Push 为新私密文章，匿名访客无法访问且不泄露内容
+  await pushPost(page, { mode: 'create', visibility: 'private' })
+  await expect(page).toHaveURL(/\/admin\/posts\/[0-9a-f-]{36}$/)
+  const privateId = new URL(page.url()).pathname.split('/').at(-1)!
+  const anon = await browser.newContext()
   try {
-    await page.getByRole('button', { name: /^History/ }).click()
-    const downloading = page.waitForEvent('download')
-    await page.getByRole('link', { name: 'Download saved draft', exact: true }).click()
-    const download = await downloading
-    expect(download.suggestedFilename()).toBe(`${draft.id}.md`)
-    const source = await downloadText(download)
-    expect(source).toContain('Last explicitly saved body')
-    expect(source).not.toContain('Protected unsubmitted local text')
-    await page.keyboard.press('Escape')
-    await expect(page.getByRole('dialog')).toBeHidden()
-    expect(await snapshot(runtime, draft.id)).toEqual(baseline)
-    expect(writes).toHaveLength(0)
+    const anonPage = await anon.newPage()
+    await anonPage.goto(`${runtime.origin}/blog/${privateId}`)
+    await expect(anonPage.getByRole('heading', { name: 'Page not found', exact: true })).toBeVisible()
+    await expect(anonPage.locator('body')).not.toContainText('Fresh content to push.')
+  } finally {
+    await anon.close()
+  }
 
-    await context.setOffline(true)
-    await withStore(runtime, store => store.importDraft({ id: draft.id, title: draft.title, description: draft.description, body: 'Separate server update' }))
-    const remote = await snapshot(runtime, draft.id)
-    await context.setOffline(false)
-    const conflict = page.getByRole('region', { name: 'Draft conflict' })
-    await expect(conflict).toBeVisible()
-    const opening = page.waitForEvent('popup')
-    await conflict.getByRole('link', { name: 'Review server draft in a new tab', exact: true }).click()
-    const popup = await opening
-    await expect(popup).toHaveURL(`${runtime.origin}/admin/posts/${draft.id}`)
-    await expect(popup.getByRole('form', { name: 'Draft' })).toBeVisible()
-    await popup.close()
-    expect(unexpectedDialogs).toEqual([])
-    await expect(page.getByLabel('Body', { exact: true })).toHaveValue('Protected unsubmitted local text')
-    expect(await snapshot(runtime, draft.id)).toEqual(remote)
-    expect(writes).toHaveLength(0)
-    await page.getByRole('link', { name: 'Back to posts', exact: true }).click()
-    await expect(warning).toBeVisible()
-    await warning.getByRole('button', { name: 'Leave page', exact: true }).click()
-    await expect(page).toHaveURL(`${runtime.origin}/admin/posts`)
-    expect(await snapshot(runtime, draft.id)).toEqual(remote)
-    expect(writes).toHaveLength(0)
-  } finally { page.off('dialog', dismissUnexpected) }
-})
-
-test('离线明确 Save 的 pending 只能由 Retry previous save 重发原快照，重连检查和恢复均不重发', async ({ page, context, login, runtime }) => {
-  const writes = observeWrites(context)
-  await login()
-  await openNew(page)
-  const id = await newDraftId(page)
+  // 2. 在新建页用一份新内容显式替换已有公开文章 existing：保留目标 UUID、公开状态与原有日期
+  await page.goto('/admin/posts/new')
   await page.getByRole('button', { name: 'Metadata', exact: true }).click()
-  await page.getByLabel('Title', { exact: true }).fill('Pending explicit save')
+  await page.getByLabel('Title', { exact: true }).fill('Replaced Target Title')
   await page.getByRole('button', { name: 'Done', exact: true }).click()
-  await page.getByLabel('Body', { exact: true }).fill('Original submitted snapshot')
-  await localSaved(page)
-  await context.setOffline(true)
-  await uploadPost(page, 'save')
-  await expect(page.getByRole('region', { name: 'Unconfirmed operation' })).toBeVisible()
-  await localSaved(page)
-  const original = (await copies(page)).find(copy => copy.postId === id && copy.pending !== null)
-  assert.ok(original?.pending)
-  expect(original.pending).toMatchObject({ postId: id, intent: 'save', expectedRevisionId: null, content: { body: 'Original submitted snapshot' } })
-  expect(original.remote).toBeNull()
-  expect(writes).toHaveLength(1)
-  expect(await snapshot(runtime, id)).toEqual(emptyServer)
-  await page.getByLabel('Body', { exact: true }).fill('Newer input not submitted by retry')
-  await localSaved(page)
-  await context.setOffline(false)
-  await page.getByRole('button', { name: 'Check previous operation', exact: true }).click()
-  await expect(page.getByText('The previous operation is not confirmed. Your input is preserved.', { exact: true })).toBeVisible()
-  expect(writes).toHaveLength(1)
-  expect(await snapshot(runtime, id)).toEqual(emptyServer)
-  const edited = (await copies(page)).find(copy => copy.sessionId === original.sessionId)
-  assert.ok(edited)
-  expect(edited.content.body).toBe('Newer input not submitted by retry')
-  expect(edited.pending).toEqual(original.pending)
-  await page.close()
+  await page.getByLabel('Body', { exact: true }).fill('Replacement body content.')
 
-  const reopened = await context.newPage()
-  await reopened.goto('/admin/posts/new')
-  const retained = (await copies(reopened)).find(copy => copy.sessionId === original.sessionId)
-  assert.ok(retained)
-  await reopened.getByRole('button', { name: /^History/ }).click()
-  await reopened.getByRole('region', { name: 'Local browser drafts' }).getByRole('button', { name: 'Load draft', exact: true }).click()
-  await expect(reopened).toHaveURL(`${runtime.origin}/admin/posts/new?draft=${id}`)
-  await expect(reopened.getByLabel('Body', { exact: true })).toHaveValue(edited.content.body)
-  await expect(reopened.getByRole('region', { name: 'Unconfirmed operation' })).toBeVisible()
-  await expect(reopened.getByText('The previous operation is not confirmed. Your input is preserved.', { exact: true })).toBeVisible()
-  expect(writes).toHaveLength(1)
-  expect(await snapshot(runtime, id)).toEqual(emptyServer)
-  expect((await copies(reopened)).find(copy => copy.sessionId === original.sessionId)).toEqual(retained)
+  await page.getByRole('button', { name: 'Push', exact: true }).first().click()
+  const dialog = page.getByRole('dialog', { name: 'Push to server' })
+  await dialog.getByRole('button', { name: 'Replace existing article', exact: true }).click()
+  await dialog.getByRole('combobox', { name: 'Target article', exact: true }).click()
+  await page.getByRole('option', { name: /Existing Public Target/ }).click()
+  await expect(dialog.getByText(/This target article is currently PUBLIC/)).toBeVisible()
+  await dialog.getByRole('button', { name: 'Push', exact: true }).click()
+  await expect(dialog).toBeHidden()
 
-  await reopened.getByRole('button', { name: 'Retry previous save', exact: true }).click()
-  await expect(reopened).toHaveURL(`${runtime.origin}/admin/posts/${id}`)
-  await expect(reopened.getByRole('region', { name: 'Unconfirmed operation' })).toHaveCount(0)
-  await unsaved(reopened)
-  await localSaved(reopened)
-  await expect(reopened.getByLabel('Body', { exact: true })).toHaveValue(edited.content.body)
-  const retried = await snapshot(runtime, id)
-  expect(retried.posts).toHaveLength(1)
-  expect(retried.revisions).toHaveLength(1)
-  expect(retried.revisions[0].body).toBe('Original submitted snapshot')
-  expect(retried.receipts.map(receipt => receipt.operationId)).toEqual([original.pending.operationId])
-  expect(writes).toHaveLength(2)
-  await uploadPost(reopened, 'save')
-  await expect(savingStatus(reopened)).toContainText('Draft saved.')
-  const savedNewer = await snapshot(runtime, id)
-  expect(savedNewer.revisions).toHaveLength(2)
-  expect(savedNewer.revisions.at(-1)?.body).toBe(edited.content.body)
-  expect(savedNewer.receipts).toHaveLength(2)
-  expect(writes).toHaveLength(3)
-})
+  const updated = await snapshot(runtime, existing.id)
+  expect(updated.posts[0].visibility).toBe('public')
+  expect(updated.versions).toHaveLength(2)
+  expect(updated.versions[1].title).toBe('Replaced Target Title')
+  expect(updated.versions[1].date).toBe('2025-05-01')
+  expect(updated.versions[1].body).toBe('Replacement body content.')
 
-test('明确 Save 已提交但响应丢失，关页恢复只 inspect 原回执，不重复写且较新输入仍保留', async ({ page, context, login, runtime }) => {
-  const writes = observeWrites(context)
-  let responseLost = false
-  await context.route('**/admin/**', async route => {
-    if (isDraftWrite(route.request()) && !responseLost) {
-      responseLost = true
-      const response = await route.fetch()
-      expect(response.ok()).toBe(true)
-      await route.abort('failed')
-    } else await route.continue()
-  })
-  await login()
-  await openNew(page)
-  const id = await newDraftId(page)
-  await page.getByRole('button', { name: 'Metadata', exact: true }).click()
-  await page.getByLabel('Title', { exact: true }).fill('Committed without response')
-  await page.getByRole('button', { name: 'Done', exact: true }).click()
-  await page.getByLabel('Body', { exact: true }).fill('Server committed original snapshot')
-  await uploadPost(page, 'save')
-  await expect(page.getByRole('region', { name: 'Unconfirmed operation' })).toBeVisible()
-  expect(responseLost).toBe(true)
-  expect(writes).toHaveLength(1)
-  const committed = await snapshot(runtime, id)
-  expect(committed.revisions).toHaveLength(1)
-  expect(committed.revisions[0].body).toBe('Server committed original snapshot')
-  expect(committed.receipts).toHaveLength(1)
-  const operationId = committed.receipts[0].operationId
-  await page.getByLabel('Body', { exact: true }).fill('Newer local text after lost response')
-  await localSaved(page)
-  await expect.poll(async () => (await copies(page)).find(copy => copy.postId === id && copy.pending?.operationId === operationId)?.content.body).toBe('Newer local text after lost response')
-  const original = (await copies(page)).find(copy => copy.postId === id && copy.pending?.operationId === operationId)
-  assert.ok(original)
-  expect(original.remote).toBeNull()
-  expect(original.pending?.content.body).toBe('Server committed original snapshot')
-  await page.close()
-
-  const reopened = await context.newPage()
-  await reopened.goto('/admin/posts/new')
-  const retained = (await copies(reopened)).find(copy => copy.sessionId === original.sessionId)
-  assert.ok(retained)
-  await reopened.getByRole('button', { name: /^History/ }).click()
-  await reopened.getByRole('region', { name: 'Local browser drafts' }).getByRole('button', { name: 'Load draft', exact: true }).click()
-  await expect(reopened).toHaveURL(`${runtime.origin}/admin/posts/${id}`)
-  await expect(reopened.getByRole('region', { name: 'Unconfirmed operation' })).toHaveCount(0)
-  await expect(reopened.getByLabel('Body', { exact: true })).toHaveValue('Newer local text after lost response')
-  await localSaved(reopened)
-  await unsaved(reopened)
-  await expect.poll(async () => (await copies(reopened)).some(copy => copy.sessionId !== original.sessionId && copy.postId === id
-    && copy.content.body === original.content.body && copy.pending === null && copy.remote?.revisionId === committed.revisions[0].id)).toBe(true)
-  expect(await snapshot(runtime, id)).toEqual(committed)
-  expect(writes).toHaveLength(1)
-  expect((await copies(reopened)).find(copy => copy.sessionId === original.sessionId)).toEqual(retained)
+  const addedPostIds = (await withStore(runtime, store => store.listPosts()))
+    .map(p => p.id)
+    .filter(id => !initialPostIds.has(id))
+  expect(addedPostIds.sort()).toEqual([existing.id, privateId].sort())
 })

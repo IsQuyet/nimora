@@ -1,6 +1,6 @@
 import { type Page } from '@playwright/test'
-import { createTestDraft } from '../test/post-commands'
-import { test, expect, savingStatus, snapshot, expectSource, switchToVisual, uploadPost, withWritingStore } from './fixtures'
+import { createTestPost } from '../test/post-commands'
+import { test, expect, snapshot, expectSource, switchToVisual, pushPost, withWritingStore } from './fixtures'
 
 async function textPoint(page: Page, needle: string, offset: number) {
   return page.getByRole('textbox', { name: 'Body', exact: true }).evaluate((content, target) => {
@@ -68,9 +68,11 @@ for (const input of [
     for (const scenario of clickCases) {
       test(`所见即所得渲染并支持点击${scenario.name}原地精确输入`, async ({ page, login, runtime }) => {
         await login()
-        const draft = await withWritingStore(runtime, writer => createTestDraft(writer, { title: 'WYSIWYG click', description: '', body: scenario.source }))
+        const draft = await withWritingStore(runtime, writer =>
+          createTestPost(writer, { title: 'WYSIWYG click', body: scenario.source }, { visibility: 'private' }),
+        )
         await page.goto(`/admin/posts/${draft.id}`)
-        await expect(savingStatus(page)).toContainText('No unsaved changes.')
+        await expect(page.getByRole('textbox', { name: 'Body', exact: true })).toBeVisible()
         const baseline = await snapshot(runtime, draft.id)
         await switchToVisual(page)
 
@@ -95,9 +97,11 @@ for (const input of [
         '[^1]: Footnote body.',
       ].join('\n')
 
-      const draft = await withWritingStore(runtime, writer => createTestDraft(writer, { title: 'Rich Tiptap', description: '', body: richMarkdown }))
+      const draft = await withWritingStore(runtime, writer =>
+        createTestPost(writer, { title: 'Rich Tiptap', body: richMarkdown }, { visibility: 'private' }),
+      )
       await page.goto(`/admin/posts/${draft.id}`)
-      await expect(savingStatus(page)).toContainText('No unsaved changes.')
+      await expect(page.getByRole('textbox', { name: 'Body', exact: true })).toBeVisible()
 
       // 默认纯源码视图展示原始 UTF-8 Markdown，切换 Preview 可 1:1 预览公式、Alert 与注脚
       await expect(page.getByRole('textbox', { name: 'Body', exact: true })).toHaveValue(richMarkdown)
@@ -122,13 +126,13 @@ for (const input of [
       await page.getByRole('option', { name: /Task list/ }).dispatchEvent('mousedown')
       await page.keyboard.type('Verify task round-trip')
 
-      await uploadPost(page, 'save')
-      await expect(savingStatus(page)).toContainText('Draft saved.')
+      await pushPost(page)
+      await expect(page.getByText('Article updated.', { exact: true }).first()).toBeVisible()
       const saved = await snapshot(runtime, draft.id)
-      expect(saved.revisions.at(-1)?.body).toContain('$$E = mc^2$$')
-      expect(saved.revisions.at(-1)?.body).toContain('> [!NOTE]')
-      expect(saved.revisions.at(-1)?.body).toContain('[^1]: Footnote body.')
-      expect(saved.revisions.at(-1)?.body).toContain('- [ ] Verify task round-trip')
+      expect(saved.versions.at(-1)?.body).toContain('$$E = mc^2$$')
+      expect(saved.versions.at(-1)?.body).toContain('> [!NOTE]')
+      expect(saved.versions.at(-1)?.body).toContain('[^1]: Footnote body.')
+      expect(saved.versions.at(-1)?.body).toContain('- [ ] Verify task round-trip')
     })
   })
 }
@@ -143,10 +147,10 @@ test('中文输入法（CDP Input.imeSetComposition）组合态不吞字、不�
 
   await login()
   const draft = await withWritingStore(runtime, writer =>
-    createTestDraft(writer, { title: 'IME Composition E2E', description: '', body: '前文' }),
+    createTestPost(writer, { title: 'IME Composition E2E', body: '前文' }, { visibility: 'private' }),
   )
   await page.goto(`/admin/posts/${draft.id}`)
-  await expect(savingStatus(page)).toContainText('No unsaved changes.')
+  await expect(page.getByRole('textbox', { name: 'Body', exact: true })).toBeVisible()
 
   const visual = await switchToVisual(page)
   await visual.click()
@@ -191,10 +195,10 @@ test('中文输入法（CDP Input.imeSetComposition）组合态不吞字、不�
   await cdp.detach()
 
   await expect(visual).toContainText('第二段正常提交')
-  await uploadPost(page, 'save')
-  await expect(savingStatus(page)).toContainText('Draft saved.')
+  await pushPost(page)
+  await expect(page.getByText('Article updated.', { exact: true }).first()).toBeVisible()
 
   const saved = await snapshot(runtime, draft.id)
-  expect(saved.revisions.at(-1)?.body).toContain('前文中文输入法测试')
-  expect(saved.revisions.at(-1)?.body).toContain('第二段正常提交')
+  expect(saved.versions.at(-1)?.body).toContain('前文中文输入法测试')
+  expect(saved.versions.at(-1)?.body).toContain('第二段正常提交')
 })

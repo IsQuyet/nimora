@@ -1,19 +1,17 @@
-import { expect, signIn, test, uploadPost, withWritingStore } from './fixtures'
-import { createTestDraft, publishTestDraft } from '../test/post-commands'
+import { expect, pushPost, signIn, test, withWritingStore } from './fixtures'
+import { createTestPost } from '../test/post-commands'
 
-test('管理员在文章阅读页直接就地编辑并发布更新，且全站 AI 抽屉实时感知编辑草稿上下文', async ({
+test('管理员在文章阅读页直接就地编辑并 Push 更新，且全站 AI 抽屉实时感知编辑上下文', async ({
   browser,
   page,
   runtime,
 }) => {
-  const post = await withWritingStore(runtime, async writer => {
-    const draft = await createTestDraft(writer, {
+  const post = await withWritingStore(runtime, writer =>
+    createTestPost(writer, {
       title: 'Inline Read Title',
-      description: 'Initial reading summary',
       body: '## Overview\n\nOriginal published body.',
-    })
-    return publishTestDraft(writer, draft)
-  })
+    }),
+  )
 
   // 未登录访客只读阅读页，看不到 Edit inline
   const guestContext = await browser.newContext()
@@ -27,7 +25,8 @@ test('管理员在文章阅读页直接就地编辑并发布更新，且全站 A
   await signIn(page, runtime.origin)
   await page.goto(`${runtime.origin}/blog/${post.id}`)
 
-  // 阅读态主栏边界基准（等待流式 Suspense 替换完成后再测量）
+  // 阅读态主栏边界基准（等待就地编辑入口就绪后再测量）
+  await expect(page.getByRole('button', { name: 'Edit inline', exact: true })).toBeVisible({ timeout: 15_000 })
   await expect(page.getByRole('heading', { name: 'Inline Read Title', level: 1 })).toBeVisible()
   const readingMainBox = await page.locator('[data-pane="main"]').filter({ visible: true }).boundingBox()
 
@@ -58,8 +57,8 @@ test('管理员在文章阅读页直接就地编辑并发布更新，且全站 A
   await expect(page.getByRole('dialog').getByText('Updated Inline Title')).toBeVisible()
   await page.keyboard.press('Escape')
 
-  await uploadPost(page, 'publish')
-  await expect(page.getByText('Post published.', { exact: true })).toBeVisible()
+  await pushPost(page)
+  await expect(page.getByText('Article updated.', { exact: true }).first()).toBeVisible()
 
   await page.getByRole('button', { name: 'Exit editing', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Updated Inline Title', level: 1 })).toBeVisible()
