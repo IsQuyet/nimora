@@ -22,7 +22,6 @@ import {
   Loader2Icon,
   MoreHorizontalIcon,
   PenLineIcon,
-  PencilIcon,
   PlusIcon,
   RefreshCwIcon,
   RotateCcwIcon,
@@ -62,11 +61,11 @@ import {
   FloatingDockStatus,
 } from '@/components/layout/floating-dock'
 import { Panes } from '@/components/layout/panes'
-import { Badge } from '@/components/ui/badge'
+import { ArticleHeader } from './article-header'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { useSettled } from '@/hooks/useSettled'
-import { formatDate, useI18n } from '@/lib/i18n'
+import { useI18n } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import { createUuid } from '@/lib/uuid'
 import { cn } from '@/lib/utils'
@@ -84,7 +83,7 @@ import { MarkdownProse } from '@/modules/markdown/ui/prose'
 import { TableOfContents } from '@/modules/markdown/ui/toc'
 import { formatMarkdownImage, mediaImageFormats } from '@/modules/media/model'
 import { uploadMediaFile } from '@/modules/media/upload-client'
-import { isValidCoverImage, samePostContent, type DraftPost, type PostContent } from '../model'
+import { samePostContent, type DraftPost, type PostContent } from '../model'
 import { inspectDraftOperationAction, readDraftAction, savePostMermaidSvgsAction, writeDraftAction } from '../server/actions/writing'
 import type { WritingTransport } from '../writing'
 import { AdminPostManagementRail, buildFrontmatterPreview } from './admin-post-management-rail'
@@ -105,10 +104,9 @@ export type PostEditorProps = {
   publishedContent?: PostContent | null
   initialMermaidSvgs?: MermaidSvgMap
   showDiffGutter?: boolean
-  initialBodyMinHeight?: number
-  initialScrollY?: number
   footerSlot?: ReactNode
-  onEditorReady?: () => void
+  editing?: boolean
+  readingDock?: ReactNode
   onExitInline?: () => void
 }
 
@@ -130,20 +128,19 @@ export function PostEditor({
   publishedContent = null,
   initialMermaidSvgs,
   showDiffGutter = true,
-  initialBodyMinHeight = 0,
-  initialScrollY,
   footerSlot,
-  onEditorReady,
+  editing = true,
+  readingDock,
   onExitInline,
 }: PostEditorProps) {
   const isInline = surface === 'inline'
-  const { locale, t } = useI18n()
+  const reading = isInline && !editing
+  const { t } = useI18n()
   const prefix = useId()
   const router = useRouter()
   const headerRef = useRef<HTMLElement>(null)
   const markdownEditorRef = useRef<MarkdownEditorHandle>(null)
   const sourceEditorRef = useRef<SourceEditorHandle>(null)
-  const lastRefreshedRevisionRef = useRef<number | null>(initial?.revisionId ?? null)
   const pendingMermaidSyncRef = useRef<Promise<void> | null>(null)
 
   const [adminView, setAdminView] = useState<AdminWorkbenchView>('source')
@@ -155,11 +152,7 @@ export function PostEditor({
   const [versionsDrawerOpen, setVersionsDrawerOpen] = useState(false)
   const [copiedMarkdown, setCopiedMarkdown] = useState(false)
   const [copiedFullMarkdown, setCopiedFullMarkdown] = useState(false)
-  const [editorReady, setEditorReady] = useState(false)
-  const [holdBodyMinHeight, setHoldBodyMinHeight] = useState(() => initialBodyMinHeight > 0)
   const [mermaidSvgs, setMermaidSvgs] = useState<MermaidSvgMap | undefined>(initialMermaidSvgs)
-  const bodyContainerRef = useRef<HTMLDivElement>(null)
-
   const { session, snapshot } = useWritingSession({
     postId,
     initial,
@@ -169,40 +162,6 @@ export function PostEditor({
     persistDebounceMs: 250,
   })
   const { content, remote, candidates, feedback, lastConfirmed, pending } = snapshot
-  const initialBodyRef = useRef(content.body)
-
-  // 就地编辑切入初期保留阅读态实测最小高度，防止冷启动未缓存 Mermaid/图片异步撑开前页底滚动位被浏览器夹断；
-  // 一旦用户修改正文、容器自然达到目标高度或超过保护窗即自动释放。
-  useEffect(() => {
-    if (!holdBodyMinHeight || initialBodyMinHeight <= 0) return
-    if (content.body !== initialBodyRef.current) {
-      setHoldBodyMinHeight(false)
-      return
-    }
-    if (!editorReady) return
-
-    const checkHeight = () => {
-      const prose = bodyContainerRef.current?.querySelector('.ProseMirror')
-      if (prose && prose.getBoundingClientRect().height >= initialBodyMinHeight - 4) {
-        setHoldBodyMinHeight(false)
-      }
-    }
-    checkHeight()
-    const timer = window.setTimeout(() => setHoldBodyMinHeight(false), 1200)
-    if (typeof ResizeObserver === 'undefined') {
-      return () => window.clearTimeout(timer)
-    }
-    const prose = bodyContainerRef.current?.querySelector('.ProseMirror')
-    if (!prose) {
-      return () => window.clearTimeout(timer)
-    }
-    const observer = new ResizeObserver(checkHeight)
-    observer.observe(prose)
-    return () => {
-      observer.disconnect()
-      window.clearTimeout(timer)
-    }
-  }, [content.body, editorReady, holdBodyMinHeight, initialBodyMinHeight])
   const settledBody = useSettled(content.body, HEADINGS_SETTLE_MS)
   const headings = useMemo<MarkdownHeading[]>(() => {
     if (!settledBody || settledBody.length > 250_000 || !/^#{2,3}[ \t]/m.test(settledBody)) {
@@ -222,6 +181,7 @@ export function PostEditor({
   )
 
   useEffect(() => {
+    if (reading) return
     publishLiveWritingContext({
       id: snapshot.postId,
       title: content.title,
@@ -229,21 +189,14 @@ export function PostEditor({
       body: content.body,
       revisionId: remote?.revisionId ?? null,
     })
-  }, [content.body, content.description, content.title, remote?.revisionId, snapshot.postId])
-
-  useEffect(() => () => {
-    publishLiveWritingContext(null)
-  }, [])
+  }, [content.body, content.description, content.title, remote?.revisionId, snapshot.postId, reading])
 
   useEffect(() => {
-    if (!isInline || !remote) return
-    if (lastRefreshedRevisionRef.current !== remote.revisionId) {
-      lastRefreshedRevisionRef.current = remote.revisionId
-      router.refresh()
-    }
-  }, [isInline, remote, router])
+    if (!reading) return () => publishLiveWritingContext(null)
+  }, [reading])
 
   useEffect(() => {
+    if (reading) return
     const check = () => { void session.checkServer() }
     const handleAgentDraftSaved = (event: Event) => {
       const detail = (event as CustomEvent<Partial<AgentDraftSavedPayload>>).detail
@@ -257,7 +210,7 @@ export function PostEditor({
       window.removeEventListener('online', check)
       window.removeEventListener(AGENT_DRAFT_SAVED_EVENT, handleAgentDraftSaved)
     }
-  }, [session, snapshot.postId])
+  }, [session, snapshot.postId, reading])
 
   useEffect(() => {
     if (isInline) return
@@ -337,6 +290,7 @@ export function PostEditor({
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const submitter = event.nativeEvent instanceof SubmitEvent ? event.nativeEvent.submitter : null
+    if (reading) return
     session.submit(submitter instanceof HTMLButtonElement && submitter.value === 'publish' ? 'publish' : 'save')
   }
 
@@ -346,6 +300,7 @@ export function PostEditor({
 
   // 桌面与源码编辑器支持 Ctrl/Cmd+S 快捷保存草稿，减少频繁点弹窗的步骤阻力
   useEffect(() => {
+    if (reading) return
     function handleSaveShortcut(event: KeyboardEvent) {
       if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return
       if (event.key.toLowerCase() !== 's') return
@@ -356,10 +311,10 @@ export function PostEditor({
     }
     window.addEventListener('keydown', handleSaveShortcut)
     return () => window.removeEventListener('keydown', handleSaveShortcut)
-  }, [blocked, session])
+  }, [blocked, session, reading])
 
   // 当保存或发布确认且正文含 Mermaid 代码块时，在作者浏览器端预渲染清洗后的亮/暗双版静态 SVG 落库，使公开阅读页 0KB 运行时且 0 CLS。
-  // 不在组件卸载时取消进行中的落库任务，并在落库成功后主动刷新路由以防立即退出编辑导致旧缓存残留。
+  // 缓存写入不刷新路由，不用网络回读替换正在显示的文档。
   const lastPrerenderedOperationRef = useRef<string | null>(null)
   useEffect(() => {
     if (!lastConfirmed || lastConfirmed.operationId === lastPrerenderedOperationRef.current) return
@@ -372,10 +327,7 @@ export function PostEditor({
       .then(async svgs => {
         if (Object.keys(svgs).length === 0) return
         setMermaidSvgs(prev => ({ ...prev, ...svgs }))
-        const result = await savePostMermaidSvgsAction({ postId: targetPostId, svgs })
-        if (result.status === 'success') {
-          router.refresh()
-        }
+        await savePostMermaidSvgsAction({ postId: targetPostId, svgs })
       })
       .catch(() => {
         // 预渲染失败不影响文章保存与发布，公开页自动走按需兜底渲染。
@@ -387,7 +339,7 @@ export function PostEditor({
       })
 
     pendingMermaidSyncRef.current = syncTask
-  }, [lastConfirmed, router, snapshot.postId])
+  }, [lastConfirmed, snapshot.postId])
   const confirmedCurrent = lastConfirmed && samePostContent(content, lastConfirmed.content)
   const confirmedLabel = confirmedCurrent
     ? lastConfirmed.via === 'receipt'
@@ -423,7 +375,6 @@ export function PostEditor({
   }[snapshot.serverStatus]
 
   const displayedDate = content.customPublishedAt ?? publishedAt ?? null
-  const showCover = Boolean(content.coverImage && isValidCoverImage(content.coverImage))
   const isAdminSource = !isInline && adminView === 'source'
   const isAdminPreview = !isInline && adminView === 'preview'
   const showVisualEditor = isInline || adminView === 'visual'
@@ -541,7 +492,7 @@ export function PostEditor({
               </div>
             )}
 
-            {(errorMessage || snapshot.localError) && (
+            {!reading && (errorMessage || snapshot.localError) && (
               <p
                 aria-hidden="true"
                 className="rounded-lg border border-destructive/40 bg-destructive/5 px-3.5 py-2.5 text-sm text-destructive md:hidden"
@@ -552,7 +503,7 @@ export function PostEditor({
               </p>
             )}
 
-            {(snapshot.serverStatus === 'conflict' || snapshot.serverStatus === 'missing') && (
+            {!reading && (snapshot.serverStatus === 'conflict' || snapshot.serverStatus === 'missing') && (
               <section aria-label={t.posts.conflictSectionLabel} className="space-y-3 rounded-lg border border-border p-4">
                 <h2 className="font-medium">{t.posts.conflictTitle}</h2>
                 <p className="text-sm">{t.posts.conflictDesc}</p>
@@ -579,7 +530,7 @@ export function PostEditor({
               </section>
             )}
 
-            {pending && !snapshot.manualBusy && (
+            {!reading && pending && !snapshot.manualBusy && (
               <section aria-label={t.posts.unconfirmedLabel} className="space-y-3 rounded-lg border border-border p-4">
                 <h2 className="font-medium">{pending.intent === 'publish' ? t.posts.unconfirmedPublishTitle : t.posts.unconfirmedSaveTitle}</h2>
                 <p className="text-sm">{t.posts.unconfirmedDesc}</p>
@@ -601,134 +552,15 @@ export function PostEditor({
               </section>
             )}
 
-            <header ref={headerRef} className="mb-8 space-y-3 border-b border-border/60 pb-6">
-              {isInline && (
-                <Button asChild variant="quiet" size="text" className="flex w-fit gap-0.5">
-                  <Link href={routes.blog}>
-                    <ChevronLeftIcon className="-ml-1" aria-hidden="true" />
-                    {t.nav.writing}
-                  </Link>
-                </Button>
-              )}
-              <div className="flex min-h-8 flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
-                <div className="flex flex-wrap items-center gap-2">
-                  {displayedDate && (
-                    <time dateTime={displayedDate}>
-                      {formatDate(displayedDate, locale, 'long')}
-                    </time>
-                  )}
-                  {displayedDate && content.category && <span aria-hidden="true">·</span>}
-                  {content.category && (
-                    isAdminPreview ? (
-                      <Badge variant="outline" className="font-normal">
-                        {content.category}
-                      </Badge>
-                    ) : (
-                      <Badge asChild variant="outline" className="cursor-pointer font-normal hover:bg-accent hover:text-accent-foreground">
-                        <button
-                          type="button"
-                          onClick={() => setMetadataDialogOpen(true)}
-                        >
-                          {content.category}
-                        </button>
-                      </Badge>
-                    )
-                  )}
-                </div>
-              </div>
+            <ArticleHeader
+              headerRef={headerRef}
+              content={content}
+              date={displayedDate}
+              inline={isInline}
+              onEdit={reading || isAdminPreview ? undefined : () => setMetadataDialogOpen(true)}
+            />
 
-              {isAdminPreview ? (
-                <h1 className="text-2xl leading-snug font-medium">
-                  {content.title || t.posts.untitled}
-                </h1>
-              ) : (
-                <h1 className="flow-root text-2xl leading-snug font-medium">
-                  <button
-                    type="button"
-                    onClick={() => setMetadataDialogOpen(true)}
-                    className={cn(
-                      'group relative -mx-2 -my-0.5 block w-fit max-w-[calc(100%+1rem)] cursor-pointer rounded-lg px-2 py-0.5 text-left transition-colors outline-offset-2 outline-ring hover:bg-accent/60 focus-visible:outline-2',
-                      !content.title && 'text-muted-foreground',
-                    )}
-                  >
-                    <span>{content.title || t.editor.titlePlaceholder}</span>
-                    <PencilIcon
-                      className="pointer-events-none absolute top-1/2 -right-5 hidden size-3.5 -translate-y-1/2 opacity-0 transition-opacity group-hover:opacity-70 sm:block"
-                      aria-hidden="true"
-                    />
-                  </button>
-                </h1>
-              )}
-
-              {content.tags.length > 0 && (
-                <ul className="flex flex-wrap gap-1.5">
-                  {content.tags.map(tag => (
-                    <li key={tag}>
-                      {isAdminPreview ? (
-                        <Badge variant="secondary" className="font-normal text-muted-foreground">
-                          #{tag}
-                        </Badge>
-                      ) : (
-                        <Badge asChild variant="secondary" className="cursor-pointer font-normal text-muted-foreground hover:bg-accent hover:text-accent-foreground">
-                          <button
-                            type="button"
-                            onClick={() => setMetadataDialogOpen(true)}
-                          >
-                            #{tag}
-                          </button>
-                        </Badge>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-
-              {content.description && (
-                isAdminPreview ? (
-                  <p className="text-muted-foreground">{content.description}</p>
-                ) : (
-                  <p className="flow-root">
-                    <button
-                      type="button"
-                      onClick={() => setMetadataDialogOpen(true)}
-                      className="-mx-2 -my-1 block w-[calc(100%+1rem)] cursor-pointer rounded-lg px-2 py-1 text-left text-muted-foreground transition-colors outline-offset-2 outline-ring hover:bg-accent/60 hover:text-foreground focus-visible:outline-2"
-                    >
-                      {content.description}
-                    </button>
-                  </p>
-                )
-              )}
-
-              {showCover && (
-                isAdminPreview ? (
-                  <div className="mt-2 overflow-hidden rounded-xl border border-border bg-muted">
-                    <img
-                      src={content.coverImage}
-                      alt={content.title}
-                      className="max-h-96 w-full object-cover"
-                    />
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setMetadataDialogOpen(true)}
-                    aria-label={t.posts.coverImageLabel}
-                    className="mt-2 block w-full cursor-pointer overflow-hidden rounded-xl border border-border bg-muted text-left transition-all outline-offset-2 outline-ring hover:border-foreground/25 hover:opacity-95 focus-visible:outline-2"
-                  >
-                    <img
-                      src={content.coverImage}
-                      alt={content.title}
-                      className="max-h-96 w-full object-cover"
-                    />
-                  </button>
-                )
-              )}
-            </header>
-
-            <div
-              ref={bodyContainerRef}
-              style={isInline && holdBodyMinHeight && initialBodyMinHeight > 0 ? { minHeight: `${initialBodyMinHeight}px` } : undefined}
-            >
+            <div>
               <Label id={`${prefix}-body-label`} htmlFor={`${prefix}-body`} className="sr-only">
                 {t.editor.bodyLabel}
               </Label>
@@ -745,19 +577,11 @@ export function PostEditor({
                   variant="inline"
                   chromeless
                   immediatelyRender={isInline}
+                  editable={!reading}
                   mermaidSvgs={mermaidSvgs}
                   diffBaseline={publishedContent?.body ?? remote?.body ?? ''}
-                  showDiffGutter={showDiffGutter}
+                  showDiffGutter={!reading && showDiffGutter}
                   onRequestImage={() => setImageDialogOpen(true)}
-                  onReady={() => {
-                    setEditorReady(true)
-                    onEditorReady?.()
-                    if (!onEditorReady && initialScrollY !== undefined && initialScrollY > 0) {
-                      requestAnimationFrame(() => {
-                        window.scrollTo({ top: initialScrollY })
-                      })
-                    }
-                  }}
                   value={content.body}
                   onChange={value => edit('body', value)}
                   onImageFiles={files => void handleImageFiles(files)}
@@ -800,7 +624,7 @@ export function PostEditor({
         prepareInsertion={prepareImageInsertion}
       />
 
-      {isInline ? (
+      {reading ? readingDock : isInline ? (
         <FloatingDock label={t.posts.editorDockLabel} status={dockStatusSlot}>
           <div
             role="toolbar"

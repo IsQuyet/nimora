@@ -14,8 +14,8 @@ type SectionMetrics = {
   blocks: Array<{ kind: string; index: number; top: number; height: number; left: number; width: number }>
 }
 
-async function measureArticle(page: Page, mode: 'read' | 'edit'): Promise<SectionMetrics> {
-  return page.evaluate(currentMode => {
+async function measureArticle(page: Page): Promise<SectionMetrics> {
+  return page.evaluate(() => {
     const scrollY = window.scrollY
     const absTop = (el: Element) => Math.round((el.getBoundingClientRect().top + scrollY) * 10) / 10
     const absBottom = (el: Element) => Math.round((el.getBoundingClientRect().bottom + scrollY) * 10) / 10
@@ -23,7 +23,7 @@ async function measureArticle(page: Page, mode: 'read' | 'edit'): Promise<Sectio
 
     const h1 = document.querySelector('h1')!
     const header = h1.closest('header')!
-    const prose = document.querySelector(currentMode === 'edit' ? '.ProseMirror' : 'main.prose')!
+    const prose = document.querySelector('.prose')!
     const aside = document.querySelector('aside')
     const sidebarOverflow = aside ? aside.scrollHeight > aside.clientHeight + 2 : false
 
@@ -38,13 +38,13 @@ async function measureArticle(page: Page, mode: 'read' | 'edit'): Promise<Sectio
     const selectors: Array<[string, string]> = [
       ['blockquote', 'blockquote'],
       ['alert', '.markdown-alert'],
-      ['taskList', currentMode === 'edit' ? 'ul[data-type="taskList"]' : 'ul.contains-task-list'],
+      ['taskList', 'ul[data-type="taskList"]'],
       ['table', 'table'],
       ['codeWrap', 'div.bg-code'],
-      ['blockMath', currentMode === 'edit' ? 'div[data-type="block-math"]' : '.katex-display'],
+      ['blockMath', 'div[data-type="block-math"]'],
       ['mermaid', 'figure[aria-label="Mermaid diagram"]'],
       ['hr', 'hr'],
-      ['footnotes', currentMode === 'edit' ? '.node-footnoteDefinition' : 'section[data-footnotes]'],
+      ['footnotes', '[data-footnote-definition]'],
     ]
 
     const blocks: SectionMetrics['blocks'] = []
@@ -77,7 +77,7 @@ async function measureArticle(page: Page, mode: 'read' | 'edit'): Promise<Sectio
       headings,
       blocks,
     }
-  }, mode)
+  })
 }
 
 test('阅读态与就地编辑态全篇逐块布局零跳动审计', async ({ page, runtime }) => {
@@ -99,17 +99,16 @@ test('阅读态与就地编辑态全篇逐块布局零跳动审计', async ({ pa
   await page.goto(runtime.origin)
   await signIn(page, runtime.origin)
   await page.goto(`${runtime.origin}/blog/${post.id}`)
-  await expect(page.locator('img[alt="Mermaid diagram"]').first()).toBeVisible({ timeout: 15_000 })
-  await page.waitForTimeout(400)
+  await expect(page.getByRole('button', { name: 'Edit inline', exact: true })).toBeVisible({ timeout: 15_000 })
+  await expect(page.locator('figure img:visible').first()).toBeVisible({ timeout: 15_000 })
+  await page.evaluate(async () => { await document.fonts.ready })
 
-  const readMetrics = await measureArticle(page, 'read')
+  const readMetrics = await measureArticle(page)
 
   await page.getByRole('button', { name: 'Edit inline', exact: true }).click()
-  await expect(page.locator('.ProseMirror')).toBeVisible({ timeout: 15_000 })
-  await expect(page.locator('.ProseMirror figure img').first()).toBeVisible({ timeout: 15_000 })
-  await page.waitForTimeout(400)
+  await expect(page.getByRole('textbox', { name: 'Body', exact: true })).toBeEditable()
 
-  const editMetrics = await measureArticle(page, 'edit')
+  const editMetrics = await measureArticle(page)
 
   // 1. 头部、主标题、正文起点与侧栏滚动容器保持零跳动
   expect(Math.abs(editMetrics.headerRect.top - readMetrics.headerRect.top)).toBeLessThanOrEqual(1)
@@ -170,7 +169,7 @@ test('阅读态与就地编辑态全篇逐块布局零跳动审计', async ({ pa
           state.frames += 1
           const drift = Math.abs(window.scrollY - targetY)
           if (drift > state.maxScrollDrift) state.maxScrollDrift = drift
-          const visibleProse = Array.from(document.querySelectorAll('main.prose, .ProseMirror')).find(el => {
+          const visibleProse = Array.from(document.querySelectorAll('.prose')).find(el => {
             const style = window.getComputedStyle(el)
             return style.visibility !== 'hidden' && style.display !== 'none'
           })
@@ -212,7 +211,7 @@ test('阅读态与就地编辑态全篇逐块布局零跳动审计', async ({ pa
     const dock = page.locator('[data-floating-dock]')
     await startTransitionProbe()
     await dock.getByRole('button', { name: 'Exit editing', exact: true }).click()
-    await expect(page.locator('main.prose')).toBeVisible({ timeout: 10_000 })
+    await expect(page.getByRole('button', { name: 'Edit inline', exact: true })).toBeVisible({ timeout: 10_000 })
     await page.waitForTimeout(200)
     const exitProbe = await stopTransitionProbe()
     expect(exitProbe.blankFrames, `${label} exit editing blank frames`).toBe(0)
@@ -223,7 +222,7 @@ test('阅读态与就地编辑态全篇逐块布局零跳动审计', async ({ pa
     // 阅读态 → 就地编辑态（点击全端底部悬浮胶囊中的就地编辑按钮）
     await startTransitionProbe()
     await dock.getByRole('button', { name: 'Edit inline', exact: true }).click()
-    await expect(page.locator('.ProseMirror')).toBeVisible({ timeout: 10_000 })
+    await expect(page.getByRole('button', { name: 'Exit editing', exact: true })).toBeVisible({ timeout: 10_000 })
     await page.waitForTimeout(200)
     const enterProbe = await stopTransitionProbe()
     expect(enterProbe.blankFrames, `${label} enter inline edit blank frames`).toBe(0)

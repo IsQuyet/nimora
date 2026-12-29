@@ -47,13 +47,14 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
   if (!post) notFound()
   const headings = extractMarkdownHeadings(post.body)
   const initialComments = await getPublishedCommentsForPost(post.id)
-  const mermaidSvgs = await getBlogPostMermaidSvgs(post.id)
+  // 同一文章的缓存中可能还存有未公开版本的图，只传当前公开正文引用的部分。
+  const cache = await getBlogPostMermaidSvgs(post.id)
+  const hashes = extractMermaidBlocks(post.body).map(hashMermaidSource)
+  const mermaidSvgs = Object.fromEntries(hashes.filter(hash => cache[hash]).map(hash => [hash, cache[hash]]))
   const readingFooter = await getBlogPostReadingFooter(post.id)
   const locale = await getRequestLocale()
   const { preferences } = await getSiteShell()
-  const hasMissingMermaidCache = extractMermaidBlocks(post.body).some(
-    block => !mermaidSvgs[hashMermaidSource(block)],
-  )
+  const hasMissingMermaidCache = hashes.some(hash => !mermaidSvgs[hash])
 
   return (
     <>
@@ -62,6 +63,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
         <PostCommentsProvider postId={post.id} initialThreads={initialComments}>
           <BlogPostInlineShell
             postId={post.id}
+            mermaidSvgs={mermaidSvgs}
             publishedAt={post.publishedAt}
             showDiffGutter={preferences.editorDiffGutter !== false}
             hasMissingMermaidCache={hasMissingMermaidCache}
