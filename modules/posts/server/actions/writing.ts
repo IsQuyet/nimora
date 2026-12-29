@@ -4,60 +4,95 @@ import { z } from 'zod'
 import { withDatabase, type AppDatabase } from '@/lib/server/database'
 import { revalidatePostMutation, revalidatePostReadingPage } from '@/lib/server/revalidate'
 import { withAdmin } from '@/modules/auth/server/admin'
-import { postIdSchema } from '../../model'
-import { withAdminWritingStore } from '../admin'
-import { getPostMermaidSvgs, savePostMermaidSvgs } from '../store'
 import type { MermaidSvgMap } from '@/modules/markdown/mermaid-static'
-import { operationIdentitySchema, writingCommandSchema, type ReceiptFeedback, type WritingFeedback, type WritingTransport } from '../../writing'
+import { postIdSchema, type PostSummary } from '../../model'
+import {
+  operationIdentitySchema,
+  pushCommandSchema,
+  type PostReadResult,
+  type PushFeedback,
+  type ReceiptFeedback,
+} from '../../writing'
+import { withAdminPostStore, withAdminWritingStore } from '../admin'
+import { getPostMermaidSvgs, savePostMermaidSvgs } from '../store'
 import { runAdminAction } from './run'
 
 function withAdminPostDatabase<T>(operation: (database: AppDatabase) => Promise<T> | T) {
   return withAdmin(() => withDatabase(operation))
 }
 
-export async function writeDraftAction(input: unknown): Promise<WritingFeedback> {
-  return runAdminAction(withAdminWritingStore, {
-    unauthorizedMessage: 'Sign in to save or publish this draft.',
-    errorLog: '[posts:writing] Failed to write draft:',
-    errorMessage: 'Could not confirm the operation. Your input is preserved. Check its receipt before retrying.',
-  }, async store => {
-    const parsed = writingCommandSchema.safeParse(input)
-    if (!parsed.success) return { status: 'invalid' as const, message: parsed.error.issues[0].message }
-    const command = parsed.data
-    const written = await store.write(command)
-    if (written.status === 'success') {
-      revalidatePostMutation({
-        postId: command.postId,
-        published: command.intent === 'publish',
-      })
-    }
-    return written
-  })
+export async function pushPostAction(input: unknown): Promise<PushFeedback> {
+  return runAdminAction(
+    withAdminWritingStore,
+    {
+      unauthorizedMessage: 'Sign in to push this article.',
+      errorLog: '[posts:writing] Failed to push post:',
+      errorMessage: 'Could not confirm the push operation. Your input is preserved.',
+    },
+    async store => {
+      const parsed = pushCommandSchema.safeParse(input)
+      if (!parsed.success) {
+        return { status: 'invalid' as const, message: parsed.error.issues[0].message }
+      }
+      const command = parsed.data
+      const pushed = await store.push(command)
+      if (pushed.status === 'success') {
+        revalidatePostMutation({
+          postId: pushed.value.post.id,
+          published: pushed.value.post.visibility === 'public',
+        })
+      }
+      return pushed
+    },
+  )
 }
 
-export async function readDraftAction(postId: unknown): ReturnType<WritingTransport['read']> {
-  return runAdminAction(withAdminWritingStore, {
-    unauthorizedMessage: 'Sign in to check this draft.',
-    errorLog: '[posts:writing] Failed to read draft:',
-    errorMessage: 'Could not check the server draft. Your input is preserved.',
-  }, async store => {
-    const parsed = postIdSchema.safeParse(postId)
-    if (!parsed.success) return { status: 'error' as const, message: 'Invalid post ID.' }
-    return { status: 'success' as const, value: await store.getDraft(parsed.data) }
-  })
+export async function readPostAction(postId: unknown): Promise<PostReadResult> {
+  return runAdminAction(
+    withAdminWritingStore,
+    {
+      unauthorizedMessage: 'Sign in to read this article.',
+      errorLog: '[posts:writing] Failed to read post:',
+      errorMessage: 'Could not load the server article. Your input is preserved.',
+    },
+    async store => {
+      const parsed = postIdSchema.safeParse(postId)
+      if (!parsed.success) return { status: 'error' as const, message: 'Invalid post ID.' }
+      return { status: 'success' as const, value: await store.getPost(parsed.data) }
+    },
+  )
 }
 
-export async function inspectDraftOperationAction(input: unknown): Promise<ReceiptFeedback> {
-  return runAdminAction(withAdminWritingStore, {
-    unauthorizedMessage: 'Sign in to check this operation.',
-    errorLog: '[posts:writing] Failed to inspect draft operation:',
-    errorMessage: 'Could not check the operation receipt. Your input is preserved.',
-  }, async store => {
-    const parsed = operationIdentitySchema.safeParse(input)
-    return parsed.success
-      ? await store.inspect(parsed.data)
-      : { status: 'invalid' as const, message: parsed.error.issues[0].message }
-  })
+export async function listServerPostsAction(): Promise<
+  | { status: 'success'; value: PostSummary[] }
+  | { status: 'error'; message: string; signInRequired?: boolean }
+> {
+  return runAdminAction(
+    withAdminPostStore,
+    {
+      unauthorizedMessage: 'Sign in to list articles.',
+      errorLog: '[posts:writing] Failed to list server posts:',
+      errorMessage: 'Could not load server articles.',
+    },
+    async store => ({ status: 'success' as const, value: await store.listPosts() }),
+  )
+}
+
+export async function inspectPushOperationAction(input: unknown): Promise<ReceiptFeedback> {
+  return runAdminAction(
+    withAdminWritingStore,
+    {
+      unauthorizedMessage: 'Sign in to check this operation.',
+      errorLog: '[posts:writing] Failed to inspect push operation:',
+      errorMessage: 'Could not check the operation receipt. Your input is preserved.',
+    },
+    async store => {
+      const parsed = operationIdentitySchema.safeParse(input)
+      return parsed.success
+        ? await store.inspect(parsed.data)
+        : { status: 'invalid' as const, message: parsed.error.issues[0].message }
+    },
+  )
 }
 
 const saveMermaidSvgsInputSchema = z.object({

@@ -1,12 +1,12 @@
 import 'server-only'
 import { redirect } from 'next/navigation'
-import { withAdmin } from '@/modules/auth/server/admin'
-import { revisionHistoryQuerySchema } from '../history'
+import { routes } from '@/lib/routes'
 import { withDatabase } from '@/lib/server/database'
+import { withAdmin } from '@/modules/auth/server/admin'
+import { versionHistoryQuerySchema } from '../history'
+import type { WritingStore } from '../writing'
 import { createPostStore, getPostMermaidSvgs, type PostStore } from './store'
 import { createWritingStore } from './writing-store'
-import type { WritingStore } from '../writing'
-import { routes } from '@/lib/routes'
 
 export function withAdminPostStore<T>(operation: (store: PostStore) => Promise<T> | T) {
   return withAdmin(() => withDatabase(database => operation(createPostStore(database))))
@@ -22,32 +22,30 @@ export async function getAdminPosts() {
   return result.value
 }
 
-export async function getAdminDraft(id: string) {
-  const result = await withAdminPostStore(store => store.getDraft(id))
+export async function getAdminPost(id: string) {
+  const result = await withAdminPostStore(store => store.getPost(id))
   if (!result.authorized) redirect(routes.login)
   return result.value
 }
 
-export async function getAdminDraftWithPublished(id: string) {
+export async function getAdminPostBundle(id: string) {
   const result = await withAdmin(() =>
     withDatabase(async database => {
       const store = createPostStore(database)
-      // PGlite 共享连接需串行查询以避免驱动并发警告
-      const draft = await store.getDraft(id)
-      if (!draft) return null
-      const published = await store.getPublishedPost(id)
+      const post = await store.getPost(id)
+      if (!post) return null
       const mermaidSvgs = await getPostMermaidSvgs(database, id)
-      return { draft, published, mermaidSvgs }
+      return { post, mermaidSvgs }
     }),
   )
   if (!result.authorized) redirect(routes.login)
   return result.value
 }
 
-export async function getAdminRevisionHistory(id: string, query: unknown = {}) {
+export async function getAdminVersionHistory(id: string, query: unknown = {}) {
   const result = await withAdminPostStore(store => {
-    const parsed = revisionHistoryQuerySchema.safeParse(query)
-    return parsed.success ? store.getRevisionHistory(id, parsed.data) : null
+    const parsed = versionHistoryQuerySchema.safeParse(query)
+    return parsed.success ? store.getVersionHistory(id, parsed.data) : null
   })
   if (!result.authorized) redirect(routes.login)
   return result.value

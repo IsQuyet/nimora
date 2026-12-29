@@ -9,7 +9,7 @@ export const getBlogPost = cache(async (id: string) => {
   // 先等待进入真实请求生命周期，避免构建预渲染期间访问数据库。
   await connection()
   if (!isDatabaseConfigured()) return null
-  return withDatabase(database => createPostStore(database).getPublishedPost(id))
+  return withDatabase(database => createPostStore(database).getPublicPost(id))
 })
 
 export const getBlogPostMermaidSvgs = cache(async (id: string) => {
@@ -21,7 +21,7 @@ export const getBlogPostMermaidSvgs = cache(async (id: string) => {
 export const getBlogPosts = cache(async () => {
   await connection()
   if (!isDatabaseConfigured()) return []
-  return withDatabase(database => createPostStore(database).listPublishedPosts())
+  return withDatabase(database => createPostStore(database).listPublicPosts())
 })
 
 export const getBlogPostReadingFooter = cache(async (id: string) => {

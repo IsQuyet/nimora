@@ -1,11 +1,12 @@
 import type { MediaAsset } from '@/modules/media/model'
+import type { PostVisibility } from './model'
 
 export type AdminMediaReference = {
   postId: string
   title: string
-  inDraft: boolean
-  inPublished: boolean
-  publicationCount: number
+  visibility: PostVisibility
+  inCurrentVersion: boolean
+  versionCount: number
 }
 
 export type AdminMediaItem = {

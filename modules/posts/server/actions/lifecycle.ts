@@ -1,13 +1,13 @@
 'use server'
 
 import { revalidatePostMutation } from '@/lib/server/revalidate'
-import { postIdSchema } from '../../model'
+import { postIdSchema, postVisibilitySchema, type PostVisibility } from '../../model'
 import { withAdminPostStore } from '../admin'
 import { runAdminAction } from './run'
 
-export type UnpublishPostResult =
-  | { status: 'success'; id: string }
-  | { status: 'not_published' | 'missing' | 'invalid' | 'error'; message: string; signInRequired?: boolean }
+export type SetPostVisibilityResult =
+  | { status: 'success'; id: string; visibility: PostVisibility; date: string | null }
+  | { status: 'missing' | 'invalid' | 'error'; message: string; signInRequired?: boolean }
 
 export type DeletePostResult =
   | { status: 'success'; id: string }
@@ -17,26 +17,37 @@ function revalidatePostPaths(postId: string) {
   revalidatePostMutation({ postId, published: true })
 }
 
-export async function unpublishPostAction(postId: unknown): Promise<UnpublishPostResult> {
+export async function setPostVisibilityAction(
+  postId: unknown,
+  visibility: unknown,
+): Promise<SetPostVisibilityResult> {
   return runAdminAction(
     withAdminPostStore,
     {
-      unauthorizedMessage: 'Sign in as admin to unpublish this post.',
-      errorLog: '[posts:lifecycle] Failed to unpublish post:',
-      errorMessage: 'Could not unpublish this post.',
+      unauthorizedMessage: 'Sign in as admin to update article visibility.',
+      errorLog: '[posts:lifecycle] Failed to update post visibility:',
+      errorMessage: 'Could not update article visibility.',
     },
     async store => {
-      const parsed = postIdSchema.safeParse(postId)
-      if (!parsed.success) return { status: 'invalid' as const, message: 'Invalid post ID.' }
-      const outcome = await store.unpublishPost(parsed.data)
-      if (outcome === 'missing') {
+      const parsedId = postIdSchema.safeParse(postId)
+      const parsedVisibility = postVisibilitySchema.safeParse(visibility)
+      if (!parsedId.success || !parsedVisibility.success) {
+        return { status: 'invalid' as const, message: 'Invalid post ID or visibility.' }
+      }
+      const outcome = await store.setVisibility(parsedId.data, parsedVisibility.data)
+      if (outcome.status === 'missing') {
         return { status: 'missing' as const, message: 'Post not found.' }
       }
-      if (outcome === 'not_published') {
-        return { status: 'not_published' as const, message: 'This post is not currently published.' }
+      if (outcome.status === 'conflict') {
+        return { status: 'error' as const, message: 'Post state changed concurrently. Reload and try again.' }
       }
-      revalidatePostPaths(parsed.data)
-      return { status: 'success' as const, id: parsed.data }
+      revalidatePostPaths(parsedId.data)
+      return {
+        status: 'success' as const,
+        id: outcome.value.id,
+        visibility: outcome.value.visibility,
+        date: outcome.value.date,
+      }
     },
   )
 }

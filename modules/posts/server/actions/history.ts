@@ -2,72 +2,116 @@
 
 import { redirect } from 'next/navigation'
 import { revalidatePostMutation } from '@/lib/server/revalidate'
-import { withAdminPostStore } from '../admin'
-import { postIdSchema, revisionIdSchema, type PostRevision } from '../../model'
-import { restoreRevisionSchema, type PostRevisionHistory, type RestoreFormState } from '../../history'
 import { routes } from '@/lib/routes'
+import { postIdSchema, versionIdSchema, type PostVersion, type ServerPost } from '../../model'
+import {
+  rollbackVersionSchema,
+  type PostVersionHistory,
+  type RollbackFormState,
+} from '../../history'
+import { withAdminPostStore } from '../admin'
 import { runAdminAction } from './run'
 
-export type RevisionDrawerListResult =
-  | { status: 'success'; value: PostRevisionHistory | null }
-  | { status: 'error'; message: string; signInRequired?: boolean }
+export type VersionDrawerListResult =
+  | { status: 'success'; value: PostVersionHistory | null }
+  | { status: 'error'; message: string; signInRequired?: true }
 
-export type RevisionSnapshotReadResult =
-  | { status: 'success'; value: PostRevision }
-  | { status: 'error'; message: string; signInRequired?: boolean }
+export type VersionSnapshotReadResult =
+  | { status: 'success'; value: PostVersion }
+  | { status: 'error'; message: string; signInRequired?: true }
 
-export async function listRevisionDrawerAction(id: string): Promise<RevisionDrawerListResult> {
-  return runAdminAction(withAdminPostStore, {
-    unauthorizedMessage: 'Sign in to view revision history.',
-    errorLog: '[posts:history] Failed to list draft revisions:',
-    errorMessage: 'Could not load revision history. Please try again.',
-  }, async store => {
-    const target = postIdSchema.safeParse(id)
-    if (!target.success) return { status: 'error' as const, message: 'Invalid post ID.' }
-    return { status: 'success' as const, value: await store.getRevisionHistory(target.data, { page: 1 }) }
-  })
+export type RollbackInlineResult =
+  | { status: 'success'; value: ServerPost }
+  | { status: 'error'; message: string; signInRequired?: true }
+
+export async function listVersionDrawerAction(id: string): Promise<VersionDrawerListResult> {
+  return runAdminAction(
+    withAdminPostStore,
+    {
+      unauthorizedMessage: 'Sign in to view version history.',
+      errorLog: '[posts:history] Failed to list post versions:',
+      errorMessage: 'Could not load version history. Please try again.',
+    },
+    async store => {
+      const target = postIdSchema.safeParse(id)
+      if (!target.success) return { status: 'error' as const, message: 'Invalid post ID.' }
+      return { status: 'success' as const, value: await store.getVersionHistory(target.data) }
+    },
+  )
 }
 
-export async function readRevisionSnapshotAction(id: string, revisionId: number): Promise<RevisionSnapshotReadResult> {
-  return runAdminAction(withAdminPostStore, {
-    unauthorizedMessage: 'Sign in to read this revision.',
-    errorLog: '[posts:history] Failed to read revision snapshot:',
-    errorMessage: 'Could not load the revision content. Please try again.',
-  }, async store => {
-    const target = postIdSchema.safeParse(id)
-    const rev = revisionIdSchema.safeParse(revisionId)
-    if (!target.success || !rev.success) return { status: 'error' as const, message: 'Invalid post or revision ID.' }
-    const snapshot = await store.getRevision(target.data, rev.data)
-    if (!snapshot) return { status: 'error' as const, message: 'This revision does not exist.' }
-    return { status: 'success' as const, value: snapshot }
-  })
+export async function readVersionSnapshotAction(
+  id: string,
+  versionId: string,
+): Promise<VersionSnapshotReadResult> {
+  return runAdminAction(
+    withAdminPostStore,
+    {
+      unauthorizedMessage: 'Sign in to read this version.',
+      errorLog: '[posts:history] Failed to read version snapshot:',
+      errorMessage: 'Could not load the version content. Please try again.',
+    },
+    async store => {
+      const target = postIdSchema.safeParse(id)
+      const ver = versionIdSchema.safeParse(versionId)
+      if (!target.success || !ver.success) {
+        return { status: 'error' as const, message: 'Invalid post or version ID.' }
+      }
+      const snapshot = await store.getVersion(target.data, ver.data)
+      if (!snapshot) return { status: 'error' as const, message: 'This version does not exist.' }
+      return { status: 'success' as const, value: snapshot }
+    },
+  )
 }
 
-export async function restoreRevisionAction(
+export async function rollbackVersionInlineAction(
   id: string,
   input: unknown,
-  _state: RestoreFormState,
-): Promise<RestoreFormState> {
-  void _state
-  const result = await runAdminAction(withAdminPostStore, {
-    unauthorizedMessage: 'Sign in to restore this revision.',
-    errorLog: '[posts:history] Failed to restore draft revision:',
-    errorMessage: 'Could not restore the revision. Please try again.',
-  }, async store => {
-    const target = postIdSchema.safeParse(id)
-    if (!target.success) return { status: 'error' as const, message: 'Invalid post ID.' }
-    const parsed = restoreRevisionSchema.safeParse(input)
-    if (!parsed.success) return { status: 'error' as const, message: parsed.error.issues[0].message }
-    const { revisionId, expectedRevisionId } = parsed.data
-    const restored = await store.restoreRevision(target.data, revisionId, expectedRevisionId)
-    if (restored.status === 'missing') return { status: 'error' as const, message: 'This draft or revision does not exist.' }
-    if (restored.status === 'conflict') {
-      return { status: 'error' as const, message: 'This draft changed while you were viewing history. Reload the history page before restoring.' }
-    }
-    return restored
-  })
-  if (result.status === 'error') return result
+): Promise<RollbackInlineResult> {
+  return runAdminAction(
+    withAdminPostStore,
+    {
+      unauthorizedMessage: 'Sign in to roll back this article.',
+      errorLog: '[posts:history] Failed to roll back post version:',
+      errorMessage: 'Could not roll back the version. Please try again.',
+    },
+    async store => {
+      const target = postIdSchema.safeParse(id)
+      if (!target.success) return { status: 'error' as const, message: 'Invalid post ID.' }
+      const parsed = rollbackVersionSchema.safeParse(input)
+      if (!parsed.success) return { status: 'error' as const, message: parsed.error.issues[0].message }
+      const { targetVersionId, expectedVersionId, expectedWriteGeneration } = parsed.data
+      const rolledBack = await store.rollbackVersion(
+        target.data,
+        targetVersionId,
+        expectedVersionId,
+        expectedWriteGeneration,
+      )
+      if (rolledBack.status === 'missing') {
+        return { status: 'error' as const, message: 'This post or target version does not exist.' }
+      }
+      if (rolledBack.status === 'conflict') {
+        return {
+          status: 'error' as const,
+          message: 'This post changed while you were viewing history. Reload before rolling back.',
+        }
+      }
+      revalidatePostMutation({
+        postId: target.data,
+        published: rolledBack.value.visibility === 'public',
+      })
+      return { status: 'success' as const, value: rolledBack.value }
+    },
+  )
+}
 
-  revalidatePostMutation({ postId: id })
+export async function rollbackVersionAction(
+  id: string,
+  input: unknown,
+  _state: RollbackFormState,
+): Promise<RollbackFormState> {
+  void _state
+  const result = await rollbackVersionInlineAction(id, input)
+  if (result.status === 'error') return result
   redirect(routes.admin.post(id))
 }

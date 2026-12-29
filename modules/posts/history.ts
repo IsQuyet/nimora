@@ -1,44 +1,36 @@
 import { z } from 'zod'
 import type { ActionFailure } from '@/modules/auth/failure'
-import { revisionIdSchema, type DraftPost, type PostRevision, type PublishedPost } from './model'
+import { versionIdSchema, type PostVersion, type ServerPost } from './model'
 
-export type PostRevisionSummary = Pick<
-  PostRevision,
-  'id' | 'postId' | 'title' | 'createdAt' | 'source' | 'restoredFromRevisionId'
-> & {
-  /** 正文去空白后的 Unicode 字符数（SQL 与客户端 `countBodyCharacters` 保持同一口径）。 */
+export type PostVersionSummary = Pick<PostVersion, 'id' | 'postId' | 'seq' | 'title' | 'date' | 'createdAt'> & {
+  /** 正文去空白后的 Unicode 字符数。 */
   charCount: number
 }
 
-export type PostRevisionHistory = {
-  draft: DraftPost
-  published: PublishedPost | null
-  selectedRevision: PostRevision
-  /** 工作台显式指定用于对比的基线修订（可选，默认回退已发布版本或上一版）。 */
-  baseRevision?: PostRevision | null
-  revisions: PostRevisionSummary[]
-  page: number
-  pageCount: number
-  revisionCount: number
+export type PostVersionHistory = {
+  post: ServerPost
+  selectedVersion: PostVersion
+  /** 工作台显式指定用于对比的基线版本（可选）。 */
+  baseVersion?: PostVersion | null
+  /** 按 seq 降序排列的保留版本（最多 3 份，首项即当前版本）。 */
+  versions: PostVersionSummary[]
 }
 
-export type RestoreFormState =
+export type RollbackFormState =
   | { status: 'idle' }
   | ActionFailure
 
-export const restoreRevisionSchema = z.object({
-  revisionId: revisionIdSchema,
-  expectedRevisionId: revisionIdSchema,
-}).strict()
+export const rollbackVersionSchema = z
+  .object({
+    targetVersionId: versionIdSchema,
+    expectedVersionId: versionIdSchema,
+    expectedWriteGeneration: z.number().int().positive(),
+  })
+  .strict()
 
-const revisionQueryNumber = z.string().regex(/^[1-9][0-9]*$/).transform(Number).pipe(revisionIdSchema)
-
-export const revisionHistoryQuerySchema = z.object({
-  page: revisionQueryNumber.default(1),
-  revisionId: revisionQueryNumber.optional(),
-  baseRevisionId: revisionQueryNumber.optional(),
+export const versionHistoryQuerySchema = z.object({
+  versionId: versionIdSchema.optional(),
+  baseVersionId: versionIdSchema.optional(),
 })
 
-export type RevisionHistoryQuery = z.infer<typeof revisionHistoryQuerySchema>
-
-export const REVISION_PAGE_SIZE = 20
+export type VersionHistoryQuery = z.infer<typeof versionHistoryQuerySchema>

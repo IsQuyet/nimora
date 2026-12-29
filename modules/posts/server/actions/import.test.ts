@@ -5,31 +5,47 @@ import { importMarkdownAction } from './import'
 
 const mocks = vi.hoisted(() => ({
   withAdminPostStore: vi.fn(),
-  importDraft: vi.fn(),
-  createImportedDraftOnce: vi.fn(),
+  getPost: vi.fn(),
+  importPost: vi.fn(),
+  createImportedPostOnce: vi.fn(),
   revalidatePostMutation: vi.fn(),
   redirect: vi.fn(),
 }))
 vi.mock('../admin', () => ({ withAdminPostStore: mocks.withAdminPostStore }))
 vi.mock('@/lib/server/revalidate', () => ({ revalidatePostMutation: mocks.revalidatePostMutation }))
 vi.mock('next/navigation', async actual => ({
-  ...await actual<typeof import('next/navigation')>(), redirect: mocks.redirect,
+  ...(await actual<typeof import('next/navigation')>()),
+  redirect: mocks.redirect,
 }))
 
 const newPostId = '264efa5a-5f48-4f4d-bbc3-56021a5f6342'
 const targetId = '68767e8c-c86e-4b97-bb15-356c2553f49c'
+const versionId = '11111111-1111-4111-8111-111111111111'
 const body = '\r\n    indented\r\n\r\nlast line  \r\n'
 const source = `---\ntitle: Imported title\n---\n${body}`
-const emptyMeta = { category: '', tags: [] as string[], coverImage: '', customPublishedAt: null }
-const draft = {
-  id: newPostId, revisionId: 3, title: 'Imported title', description: '', body, ...emptyMeta,
-  createdAt: '2026-11-15T00:00:00Z', updatedAt: '2026-11-15T01:00:00Z',
+const emptyMeta = { date: null, category: '', tags: [] as string[], coverImage: '' }
+const post = {
+  id: newPostId,
+  visibility: 'public' as const,
+  currentVersionId: versionId,
+  writeGeneration: 1,
+  title: 'Imported title',
+  body,
+  ...emptyMeta,
+  createdAt: '2026-11-15T00:00:00Z',
+  updatedAt: '2026-11-15T01:00:00Z',
 }
 
-function upload(file = new File([source], 'not-an-identity.md'), identity = newPostId) {
+function upload(
+  file = new File([source], 'not-an-identity.md'),
+  identity = newPostId,
+  extra?: { visibility?: string; confirmReplace?: boolean },
+) {
   const input = new FormData()
   input.append('file', file)
   input.append('newPostId', identity)
+  if (extra?.visibility) input.append('visibility', extra.visibility)
+  if (extra?.confirmReplace) input.append('confirmReplace', 'true')
   return input
 }
 
@@ -37,11 +53,18 @@ beforeEach(() => {
   for (const mock of Object.values(mocks)) mock.mockReset()
   mocks.withAdminPostStore.mockImplementation(async operation => ({
     authorized: true,
-    value: await operation({ importDraft: mocks.importDraft, createImportedDraftOnce: mocks.createImportedDraftOnce }),
+    value: await operation({
+      getPost: mocks.getPost,
+      importPost: mocks.importPost,
+      createImportedPostOnce: mocks.createImportedPostOnce,
+    }),
   }))
-  mocks.importDraft.mockReturnValue(draft)
-  mocks.createImportedDraftOnce.mockReturnValue({ status: 'success', value: draft })
-  mocks.redirect.mockImplementation(path => { throw new Error(`Redirect: ${path}`) })
+  mocks.getPost.mockResolvedValue(null)
+  mocks.importPost.mockResolvedValue(post)
+  mocks.createImportedPostOnce.mockResolvedValue({ status: 'success', value: post })
+  mocks.redirect.mockImplementation(path => {
+    throw new Error(`Redirect: ${path}`)
+  })
 })
 
 describe('Markdown 文件上传入口', () => {
@@ -51,10 +74,13 @@ describe('Markdown 文件上传入口', () => {
     if (kind === 'multiple') input.append('file', new File([source], 'second.md'))
     if (kind === 'text') input.set('file', 'fake-file.md')
     if (kind === 'unnamed') input.set('file', new File([source], ''))
-    const result = await importMarkdownAction({ status: 'idle' }, kind === 'non-form' ? { file: input.get('file') } : input)
+    const result = await importMarkdownAction(
+      { status: 'idle' },
+      kind === 'non-form' ? { file: input.get('file') } : input,
+    )
     expect(result).toMatchObject({ status: 'error', message: expect.stringMatching(/\S/) })
-    expect(mocks.createImportedDraftOnce).not.toHaveBeenCalled()
-    expect(mocks.importDraft).not.toHaveBeenCalled()
+    expect(mocks.createImportedPostOnce).not.toHaveBeenCalled()
+    expect(mocks.importPost).not.toHaveBeenCalled()
     expect(mocks.revalidatePostMutation).not.toHaveBeenCalled()
   })
 
@@ -66,7 +92,7 @@ describe('Markdown 文件上传入口', () => {
     const read = vi.spyOn(file, 'arrayBuffer')
     expect((await importMarkdownAction({ status: 'idle' }, input)).status).toBe('error')
     expect(read).not.toHaveBeenCalled()
-    expect(mocks.createImportedDraftOnce).not.toHaveBeenCalled()
+    expect(mocks.createImportedPostOnce).not.toHaveBeenCalled()
     expect(mocks.revalidatePostMutation).not.toHaveBeenCalled()
   })
 
@@ -75,56 +101,65 @@ describe('Markdown 文件上传入口', () => {
     const read = vi.spyOn(file, 'arrayBuffer')
     expect(await importMarkdownAction({ status: 'idle' }, upload(file))).toMatchObject({ status: 'error' })
     expect(read).not.toHaveBeenCalled()
-    expect(mocks.createImportedDraftOnce).not.toHaveBeenCalled()
-    expect(mocks.revalidatePostMutation).not.toHaveBeenCalled()
+    expect(mocks.createImportedPostOnce).not.toHaveBeenCalled()
   })
 
   it('严格拒绝无效UTF-8，不替换字符或执行写入', async () => {
     const input = upload(new File([new Uint8Array([0xc3, 0x28])], 'invalid-encoding.md'))
     expect(await importMarkdownAction({ status: 'idle' }, input)).toEqual({
-      status: 'error', message: 'Save the Markdown file with UTF-8 encoding.',
+      status: 'error',
+      message: 'Save the Markdown file with UTF-8 encoding.',
     })
-    expect(mocks.createImportedDraftOnce).not.toHaveBeenCalled()
-    expect(mocks.importDraft).not.toHaveBeenCalled()
-    expect(mocks.revalidatePostMutation).not.toHaveBeenCalled()
+    expect(mocks.createImportedPostOnce).not.toHaveBeenCalled()
+    expect(mocks.importPost).not.toHaveBeenCalled()
   })
 
-  it('无文件ID时以同一会话ID创建草稿，保留正文，成功只刷新管理页面', async () => {
-    await expect(importMarkdownAction({ status: 'idle' }, upload()))
-      .rejects.toThrow(`Redirect: /admin/posts/${newPostId}`)
-    expect(mocks.createImportedDraftOnce).toHaveBeenCalledExactlyOnceWith(
-      newPostId, { title: 'Imported title', description: '', body, ...emptyMeta },
+  it('无文件ID时按所选可见性创建文章，保留正文并刷新对应缓存', async () => {
+    await expect(importMarkdownAction({ status: 'idle' }, upload())).rejects.toThrow(
+      `Redirect: /admin/posts/${newPostId}`,
     )
-    expect(mocks.importDraft).not.toHaveBeenCalled()
+    expect(mocks.createImportedPostOnce).toHaveBeenCalledExactlyOnceWith(
+      newPostId,
+      { title: 'Imported title', body, ...emptyMeta },
+      'public',
+    )
+    expect(mocks.importPost).not.toHaveBeenCalled()
     expect(mocks.revalidatePostMutation).toHaveBeenCalledWith({
       postId: newPostId,
+      published: true,
       includeImport: true,
     })
   })
 
-  it('文件内ID独立选择目标，既不使用文件名也不使用无ID会话ID覆盖目标', async () => {
-    mocks.importDraft.mockReturnValue({ ...draft, id: targetId })
-    const input = upload(new File([`---\nid: ${targetId}\ntitle: Imported title\n---\n${body}`], `${newPostId}.md`))
-    await expect(importMarkdownAction({ status: 'idle' }, input))
-      .rejects.toThrow(`Redirect: /admin/posts/${targetId}`)
-    expect(mocks.importDraft).toHaveBeenCalledExactlyOnceWith({
-      id: targetId, title: 'Imported title', description: '', body, ...emptyMeta,
+  it('文件内ID命中已有文章时必须显式确认替换，确认后独立更新目标而不覆盖无ID会话', async () => {
+    mocks.getPost.mockResolvedValue({ ...post, id: targetId, title: 'Existing live' })
+    mocks.importPost.mockResolvedValue({ ...post, id: targetId })
+    const file = new File([`---\nid: ${targetId}\ntitle: Imported title\n---\n${body}`], `${newPostId}.md`)
+
+    const needConfirm = await importMarkdownAction({ status: 'idle' }, upload(file))
+    expect(needConfirm).toMatchObject({
+      status: 'error',
+      confirmReplace: { postId: targetId, existingTitle: 'Existing live', existingVisibility: 'public' },
     })
-    expect(mocks.createImportedDraftOnce).not.toHaveBeenCalled()
-    expect(mocks.revalidatePostMutation).toHaveBeenCalledWith({
-      postId: targetId,
-      includeImport: true,
-    })
+    expect(mocks.importPost).not.toHaveBeenCalled()
+
+    await expect(
+      importMarkdownAction({ status: 'idle' }, upload(file, newPostId, { confirmReplace: true })),
+    ).rejects.toThrow(`Redirect: /admin/posts/${targetId}`)
+    expect(mocks.importPost).toHaveBeenCalledExactlyOnceWith(
+      { id: targetId, title: 'Imported title', body, ...emptyMeta },
+      'public',
+    )
+    expect(mocks.createImportedPostOnce).not.toHaveBeenCalled()
   })
 
   it('同次无ID导入内容冲突给检查链接，不刷新或重建另一篇', async () => {
-    mocks.createImportedDraftOnce.mockReturnValue({ status: 'conflict' })
+    mocks.createImportedPostOnce.mockResolvedValue({ status: 'conflict' })
     expect(await importMarkdownAction({ status: 'idle' }, upload())).toMatchObject({
-      status: 'error', message: expect.stringMatching(/\S/),
+      status: 'error',
+      message: expect.stringMatching(/\S/),
       reviewPostId: newPostId,
     })
-    expect(mocks.createImportedDraftOnce).toHaveBeenCalledTimes(1)
-    expect(mocks.importDraft).not.toHaveBeenCalled()
     expect(mocks.revalidatePostMutation).not.toHaveBeenCalled()
     expect(mocks.redirect).not.toHaveBeenCalled()
   })
@@ -133,7 +168,7 @@ describe('Markdown 文件上传入口', () => {
     const error = new Error('Private storage detail')
     const input = upload()
     if (kind === 'open') mocks.withAdminPostStore.mockRejectedValue(error)
-    if (kind === 'write') mocks.createImportedDraftOnce.mockImplementation(() => { throw error })
+    if (kind === 'write') mocks.createImportedPostOnce.mockImplementation(() => { throw error })
     if (kind === 'read') {
       const file = input.get('file')
       if (!(file instanceof File)) throw new Error('Invalid test fixture')

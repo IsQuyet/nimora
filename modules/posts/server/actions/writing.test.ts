@@ -5,14 +5,14 @@ import { revalidatePostMutation } from '@/lib/server/revalidate'
 import { withAdmin } from '@/modules/auth/server/admin'
 import { withDatabase } from '@/lib/server/database'
 import { withAdminWritingStore } from '../admin'
-import type { DraftPost } from '../../model'
-import type { WritingCommand, WritingStore } from '../../writing'
+import type { ServerPost } from '../../model'
+import type { PushCommand, WritingStore } from '../../writing'
 import {
-  inspectDraftOperationAction,
-  readDraftAction,
+  inspectPushOperationAction,
+  pushPostAction,
+  readPostAction,
   readPostMermaidSvgsAction,
   savePostMermaidSvgsAction,
-  writeDraftAction,
 } from './writing'
 
 vi.mock('../admin', () => ({ withAdminWritingStore: vi.fn() }))
@@ -20,92 +20,124 @@ vi.mock('@/modules/auth/server/admin', () => ({ withAdmin: vi.fn() }))
 vi.mock('@/lib/server/database', () => ({ withDatabase: vi.fn() }))
 vi.mock('@/lib/server/revalidate', () => ({ revalidatePostMutation: vi.fn() }))
 
-const content = { title: 'Title', description: '', body: 'Body', category: '', tags: [], coverImage: '', customPublishedAt: null }
-const draft: DraftPost = {
-  id: randomUUID(), revisionId: 1,
-  ...content, createdAt: '2026-11-15T12:00:00.000Z', updatedAt: '2026-11-15T12:00:00.000Z',
+const content = { title: 'Title', date: '2026-06-15', body: 'Body', category: '', tags: [], coverImage: '' }
+const post: ServerPost = {
+  id: randomUUID(),
+  visibility: 'public',
+  currentVersionId: randomUUID(),
+  writeGeneration: 1,
+  ...content,
+  createdAt: '2026-11-15T12:00:00.000Z',
+  updatedAt: '2026-11-15T12:00:00.000Z',
 }
-const acknowledgement = { draft, publication: null }
+const acknowledgement = { post, created: false, versionCreated: true }
 const store = {
-  getDraft: vi.fn<WritingStore['getDraft']>(),
-  write: vi.fn<WritingStore['write']>(),
+  getPost: vi.fn<WritingStore['getPost']>(),
+  push: vi.fn<WritingStore['push']>(),
   inspect: vi.fn<WritingStore['inspect']>(),
 }
 
-function command(intent: WritingCommand['intent'] = 'save'): WritingCommand {
-  return { postId: draft.id, expectedRevisionId: draft.revisionId, operationId: randomUUID(), content, intent }
+function command(overrides: Partial<PushCommand> = {}): PushCommand {
+  return {
+    postId: post.id,
+    expectedVersionId: post.currentVersionId,
+    expectedWriteGeneration: post.writeGeneration,
+    operationId: randomUUID(),
+    content,
+    ...overrides,
+  }
 }
 
 beforeEach(() => {
   vi.resetAllMocks()
-  store.write.mockResolvedValue({ status: 'success', value: acknowledgement })
-  store.getDraft.mockResolvedValue(draft)
+  store.push.mockResolvedValue({ status: 'success', value: acknowledgement })
+  store.getPost.mockResolvedValue(post)
   store.inspect.mockResolvedValue({ status: 'success', value: acknowledgement })
-  vi.mocked(withAdminWritingStore).mockImplementation(async operation => ({ authorized: true, value: await operation(store) }))
+  vi.mocked(withAdminWritingStore).mockImplementation(async operation => ({
+    authorized: true,
+    value: await operation(store),
+  }))
   vi.mocked(withAdmin).mockImplementation(async operation => ({
     authorized: true,
     value: await operation(),
   }))
 })
 
-describe('明确草稿 Server Actions 幂等与故障边界', () => {
-  it('拒绝非法或自动写入命令、空标题与缺失修订基线，绝不触达存储', async () => {
+describe('显式 Push Server Actions 幂等与故障边界', () => {
+  it('拒绝非法参数、空标题与非法 operationId，绝不触达存储', async () => {
     for (const input of [
       null,
-      { ...command(), intent: 'autosave' },
       { ...command(), operationId: 'bad' },
-      { ...command(), expectedRevisionId: undefined },
-      ...(['save', 'publish'] as const).map(intent => ({ ...command(intent), content: { ...content, title: '' } })),
+      { ...command(), expectedVersionId: 'not-a-uuid' },
+      { ...command(), content: { ...content, title: '' } },
     ]) {
-      expect(await writeDraftAction(input)).toMatchObject({ status: 'invalid' })
+      expect(await pushPostAction(input)).toMatchObject({ status: 'invalid' })
     }
-    expect(store.write).not.toHaveBeenCalled()
+    expect(store.push).not.toHaveBeenCalled()
     expect(revalidatePostMutation).not.toHaveBeenCalled()
   })
 
-  it('save 仅刷新私有页面、publish 刷新公开页面，冲突与普通写入故障绝不自动重试或刷新', async () => {
-    expect(await writeDraftAction(command('save'))).toEqual({ status: 'success', value: acknowledgement })
-    expect(revalidatePostMutation).toHaveBeenLastCalledWith({ postId: draft.id, published: false })
+  it('公开文章 Push 刷新公开页面、私有文章仅刷新后台，冲突与故障绝不自动重试', async () => {
+    expect(await pushPostAction(command())).toEqual({ status: 'success', value: acknowledgement })
+    expect(revalidatePostMutation).toHaveBeenLastCalledWith({ postId: post.id, published: true })
 
-    expect(await writeDraftAction(command('publish'))).toEqual({ status: 'success', value: acknowledgement })
-    expect(revalidatePostMutation).toHaveBeenLastCalledWith({ postId: draft.id, published: true })
+    const privateAck = { post: { ...post, visibility: 'private' as const }, created: true, versionCreated: true }
+    store.push.mockResolvedValueOnce({ status: 'success', value: privateAck })
+    expect(await pushPostAction(command({ expectedVersionId: null, visibility: 'private' }))).toEqual({
+      status: 'success',
+      value: privateAck,
+    })
+    expect(revalidatePostMutation).toHaveBeenLastCalledWith({ postId: post.id, published: false })
 
     vi.mocked(revalidatePostMutation).mockClear()
-    store.write.mockResolvedValueOnce({ status: 'conflict', current: draft })
-    expect(await writeDraftAction(command())).toEqual({ status: 'conflict', current: draft })
+    store.push.mockResolvedValueOnce({ status: 'conflict', current: post })
+    expect(await pushPostAction(command())).toEqual({ status: 'conflict', current: post })
     expect(revalidatePostMutation).not.toHaveBeenCalled()
 
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
-    store.write.mockImplementationOnce(() => { throw new Error('receipt unavailable') })
-    expect(await writeDraftAction(command())).toMatchObject({ status: 'error', message: expect.stringContaining('Could not confirm') })
+    store.push.mockImplementationOnce(() => {
+      throw new Error('receipt unavailable')
+    })
+    expect(await pushPostAction(command())).toMatchObject({
+      status: 'error',
+      message: expect.stringContaining('Could not confirm'),
+    })
     expect(store.inspect).not.toHaveBeenCalled()
     expect(revalidatePostMutation).not.toHaveBeenCalled()
     log.mockRestore()
   })
 
-  it('read 与 inspect 保持纯只读，拒绝非法参数且查询故障绝不冒充 unconfirmed', async () => {
-    expect(await readDraftAction('not-a-uuid')).toEqual({ status: 'error', message: 'Invalid post ID.' })
-    expect(store.getDraft).not.toHaveBeenCalled()
+  it('read 与 inspect 保持纯只读，拒绝非法参数且查询故障不冒充 unconfirmed', async () => {
+    expect(await readPostAction('not-a-uuid')).toEqual({ status: 'error', message: 'Invalid post ID.' })
+    expect(store.getPost).not.toHaveBeenCalled()
 
-    for (const invalidInspect of [null, {}, command(), { postId: draft.id, operationId: 'bad' }]) {
-      expect(await inspectDraftOperationAction(invalidInspect)).toMatchObject({ status: 'invalid' })
+    for (const invalidInspect of [null, {}, command(), { postId: post.id, operationId: 'bad' }]) {
+      expect(await inspectPushOperationAction(invalidInspect)).toMatchObject({ status: 'invalid' })
     }
     expect(store.inspect).not.toHaveBeenCalled()
 
-    const inspectInput = { postId: draft.id, operationId: randomUUID() }
+    const inspectInput = { postId: post.id, operationId: randomUUID() }
     store.inspect.mockResolvedValueOnce({ status: 'unconfirmed' })
-    expect(await inspectDraftOperationAction(inspectInput)).toEqual({ status: 'unconfirmed' })
+    expect(await inspectPushOperationAction(inspectInput)).toEqual({ status: 'unconfirmed' })
 
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
-      store.getDraft.mockImplementationOnce(() => { throw new Error('unavailable') })
-      expect(await readDraftAction(draft.id))
-        .toMatchObject({ status: 'error', message: expect.stringContaining('Could not check') })
+      store.getPost.mockImplementationOnce(() => {
+        throw new Error('unavailable')
+      })
+      expect(await readPostAction(post.id)).toMatchObject({
+        status: 'error',
+        message: expect.stringContaining('Could not load'),
+      })
 
-      store.inspect.mockImplementationOnce(() => { throw new Error('unavailable') })
-      expect(await inspectDraftOperationAction(inspectInput))
-        .toMatchObject({ status: 'error', message: expect.stringContaining('Could not check') })
-      expect(store.write).not.toHaveBeenCalled()
+      store.inspect.mockImplementationOnce(() => {
+        throw new Error('unavailable')
+      })
+      expect(await inspectPushOperationAction(inspectInput)).toMatchObject({
+        status: 'error',
+        message: expect.stringContaining('Could not check'),
+      })
+      expect(store.push).not.toHaveBeenCalled()
       expect(revalidatePostMutation).not.toHaveBeenCalled()
     } finally {
       log.mockRestore()
@@ -119,8 +151,8 @@ describe('Mermaid SVG Server Actions', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.mocked(withDatabase).mockRejectedValue(new Error(sentinel))
     const results = await Promise.all([
-      savePostMermaidSvgsAction({ postId: draft.id, svgs: {} }),
-      readPostMermaidSvgsAction(draft.id),
+      savePostMermaidSvgsAction({ postId: post.id, svgs: {} }),
+      readPostMermaidSvgsAction(post.id),
     ])
     for (const result of results) {
       expect(result).toMatchObject({ status: 'error', message: expect.stringMatching(/\S/) })

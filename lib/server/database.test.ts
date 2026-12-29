@@ -17,7 +17,7 @@ import {
 import { account, session, user, verification } from '@/modules/auth/server/schema'
 import { createPostStore } from '@/modules/posts/server/store'
 import { createWritingStore } from '@/modules/posts/server/writing-store'
-import { createTestDraft, publishTestDraft, saveTestDraft } from '@/test/post-commands'
+import { createTestPost, pushTestUpdate } from '@/test/post-commands'
 
 const migration = vi.hoisted(() => ({ folder: undefined as string | undefined }))
 vi.mock('drizzle-orm/pglite/migrator', async importOriginal => {
@@ -77,23 +77,21 @@ describe('PostgreSQL 数据库初始化与迁移', () => {
       const migrationsRows = await queryRows(database, sql`SELECT count(*)::int AS total FROM drizzle.__drizzle_migrations`)
       expect(migrationsRows[0]).toEqual({ total: readJournal(join(process.cwd(), 'drizzle')).entries.length })
 
-      const draft = await createTestDraft(createWritingStore(database), {
-        title: 'Draft',
-        description: '',
-        body: '# Draft\r\n',
+      const post = await createTestPost(createWritingStore(database), {
+        title: 'Post',
+        body: '# Post\r\n',
       })
 
       await expect(database.execute(sql`
-        INSERT INTO post_revisions (post_id, title, description, body, created_at, source)
-        VALUES (${draft.id}, '', '', '', '2026-11-14', 'invalid')
+        INSERT INTO posts (id, visibility, created_at, updated_at)
+        VALUES ('bad-vis', 'invalid', '2026-11-14', '2026-11-14')
       `)).rejects.toThrow()
       await expect(database.execute(sql`
-        INSERT INTO post_revisions (post_id, title, description, body, created_at, source)
-        VALUES ('missing', '', '', '', '2026-11-14', 'create')
+        INSERT INTO post_versions (id, post_id, seq, title, body, created_at)
+        VALUES ('v-missing', 'missing', 1, '', '', '2026-11-14')
       `)).rejects.toThrow()
       await expect(database.execute(sql`
-        INSERT INTO post_revisions (post_id, title, description, body, created_at, source)
-        VALUES (${draft.id}, '', '', '', '2026-11-14', 'restore')
+        UPDATE post_versions SET body = 'tampered' WHERE id = ${post.currentVersionId}
       `)).rejects.toThrow()
     } finally {
       await database.close()
@@ -105,13 +103,12 @@ describe('PostgreSQL 数据库初始化与迁移', () => {
     const database = await openDatabase(target)
     const createdAt = new Date('2026-11-14T00:00:00Z')
     const expiresAt = new Date('2099-01-01T00:00:00Z')
-    let draftId: string
+    let postId: string
     try {
       const writer = createWritingStore(database)
-      const draft = await createTestDraft(writer, { title: 'Published', description: 'Description', body: '# Published\r\n' })
-      draftId = draft.id
-      await publishTestDraft(writer, draft)
-      await saveTestDraft(writer, draft, { title: 'Edited', description: '', body: '# Edited\n' })
+      const created = await createTestPost(writer, { title: 'Published', body: '# Published\r\n' })
+      postId = created.id
+      await pushTestUpdate(writer, created, { title: 'Edited', body: '# Edited\n' })
       await database.insert(user).values({
         id: 'admin', name: 'Admin', email: 'admin@example.test', emailVerified: true, createdAt, updatedAt: createdAt,
       })
@@ -135,8 +132,8 @@ describe('PostgreSQL 数据库初始化与迁移', () => {
     const reopened = await openDatabase(target)
     try {
       const store = createPostStore(reopened)
-      expect((await store.getDraft(draftId!))?.title).toBe('Edited')
-      expect((await store.getPublishedPost(draftId!))?.title).toBe('Published')
+      expect((await store.getPost(postId!))?.title).toBe('Edited')
+      expect((await store.getPublicPost(postId!))?.title).toBe('Edited')
       for (const table of authTables) {
         const countRows = await queryRows(reopened, sql.raw(`SELECT count(*)::int AS total FROM "${table}"`))
         expect(countRows[0]).toEqual({ total: 1 })
@@ -152,7 +149,7 @@ describe('PostgreSQL 数据库初始化与迁移', () => {
     await initializeDatabase(target)
     const database = await openDatabase(target)
     try {
-      await createTestDraft(createWritingStore(database), { title: 'Existing', description: '', body: '# Existing\r\n' })
+      await createTestPost(createWritingStore(database), { title: 'Existing', body: '# Existing\r\n' })
     } finally {
       await database.close()
     }
@@ -175,7 +172,7 @@ describe('PostgreSQL 数据库初始化与迁移', () => {
       const cols = await queryRows(inspected, sql`
         SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'posts'
       `)
-      expect(cols).toHaveLength(2)
+      expect(cols).toHaveLength(6)
       const migs = await queryRows(inspected, sql`SELECT count(*)::int AS total FROM drizzle.__drizzle_migrations`)
       expect(migs[0]).toEqual({ total: count })
     } finally {
@@ -189,7 +186,7 @@ describe('PostgreSQL 数据库初始化与迁移', () => {
       const cols = await queryRows(reopened, sql`
         SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'posts'
       `)
-      expect(cols).toHaveLength(3)
+      expect(cols).toHaveLength(7)
       const migs = await queryRows(reopened, sql`SELECT count(*)::int AS total FROM drizzle.__drizzle_migrations`)
       expect(migs[0]).toEqual({ total: count + 1 })
     } finally {

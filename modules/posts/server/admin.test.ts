@@ -6,8 +6,14 @@ import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getAdminSession } from '@/modules/auth/server/auth'
 import { closeDatabaseConnections } from '@/lib/server/database'
-import { getAdminDraft, getAdminPosts, getAdminRevisionHistory, withAdminPostStore, withAdminWritingStore } from './admin'
-import { createTestDraft, publishTestDraft, saveTestDraft } from '@/test/post-commands'
+import {
+  getAdminPost,
+  getAdminPosts,
+  getAdminVersionHistory,
+  withAdminPostStore,
+  withAdminWritingStore,
+} from './admin'
+import { createTestPost, pushTestUpdate } from '@/test/post-commands'
 import { startSharedTestDatabase, type SharedTestDatabase } from '@/test/pglite-db'
 
 vi.mock('server-only', () => ({}))
@@ -73,8 +79,8 @@ describe('管理端文章访问', () => {
 
     for (const read of [
       () => getAdminPosts(),
-      () => getAdminDraft('missing'),
-      () => getAdminRevisionHistory('missing', { page: '0' }),
+      () => getAdminPost('missing'),
+      () => getAdminVersionHistory('missing', { versionId: 'bad' }),
     ]) {
       await expect(read()).rejects.toMatchObject({ digest: expect.stringMatching(/^NEXT_REDIRECT;/) })
     }
@@ -99,104 +105,67 @@ describe('管理端文章访问', () => {
     expect(operation).not.toHaveBeenCalled()
   })
 
-  it('异步操作等待期间存储保持可用，结果在操作完成后交还', async () => {
-    const content = { title: 'Async draft', description: '', body: '# Async body' }
-    const entered = Promise.withResolvers<void>()
-    const resume = Promise.withResolvers<void>()
-    const pending = withAdminWritingStore(async store => {
-      entered.resolve()
-      await resume.promise
-      return createTestDraft(store, content)
-    })
-
-    await entered.promise
-    resume.resolve()
-    const result = await pending
-    assert.ok(result.authorized)
-    expect(result.value).toMatchObject(content)
-    expect(await getAdminDraft(result.value.id)).toEqual(result.value)
-  })
-
-  it('经过验证后可以创建、读取和保存同一草稿，管理列表保持最新内容', async () => {
-    const first = {
-      title: 'First title',
-      description: 'Description.',
-      body: '# First body',
-    }
-    const created = await withAdminWritingStore(store => createTestDraft(store, first))
-    assert.ok(created.authorized)
-    const draft = created.value
-    expect(await getAdminDraft(draft.id)).toEqual(draft)
-    expect(await getAdminDraft('missing')).toBeNull()
-
-    const saved = await withAdminWritingStore(store =>
-      saveTestDraft(store, draft, { ...first, body: '# Edited body' }),
+  it('经过验证后可创建私有文章并推送更新，公开接口绝不泄露私有文章', async () => {
+    const first = { title: 'First title', body: 'First body paragraph.' }
+    const created = await withAdminWritingStore(store =>
+      createTestPost(store, first, { visibility: 'private' }),
     )
-    assert.ok(saved.authorized)
-    const edited = saved.value
-    expect(await getAdminDraft(draft.id)).toEqual(edited)
+    assert.ok(created.authorized)
+    const post = created.value
+    expect(await getAdminPost(post.id)).toEqual(post)
+    expect(await getAdminPost('missing')).toBeNull()
+
+    const updated = await withAdminWritingStore(store =>
+      pushTestUpdate(store, post, { ...first, body: 'Edited body paragraph.' }),
+    )
+    assert.ok(updated.authorized)
+    expect(await getAdminPost(post.id)).toEqual(updated.value)
     expect(await getAdminPosts()).toEqual([
       {
-        id: draft.id,
+        id: post.id,
         title: first.title,
-        description: first.description,
+        excerpt: 'Edited body paragraph.',
+        date: null,
         category: '',
         tags: [],
         coverImage: '',
-        updatedAt: edited.updatedAt,
-        status: 'draft',
+        visibility: 'private',
+        currentVersionId: updated.value.currentVersionId,
+        versionCount: 2,
+        updatedAt: updated.value.updatedAt,
       },
     ])
-    expect(await withAdminPostStore(store => store.getPublishedPost(draft.id)))
-      .toEqual({ authorized: true, value: null })
+    expect(await withAdminPostStore(store => store.getPublicPost(post.id))).toEqual({
+      authorized: true,
+      value: null,
+    })
   })
 
-  it('历史查询返回同一快照的草稿、公开指针和选中修订，列表仅含摘要', async () => {
-    const first = { title: 'Initial title', description: 'Original summary', body: '# Original body' }
+  it('版本历史查询返回同一快照的文章、选中版本与摘要列表，并拒绝非法查询', async () => {
     const result = await withAdminWritingStore(async store => {
-      const draft = await createTestDraft(store, first)
-      const edited = await saveTestDraft(store, draft, { ...first, body: '# Changed body' })
-      const published = await publishTestDraft(store, edited)
-      return { draft, edited, published }
+      const v1 = await createTestPost(store, { title: 'Initial title', body: 'Original body' })
+      const v2 = await pushTestUpdate(store, v1, { title: 'Updated title', body: 'Changed body' })
+      return { v1, v2 }
     })
     assert.ok(result.authorized)
-    const { draft, edited, published } = result.value
-    const history = await getAdminRevisionHistory(draft.id, {
-      page: '1', revisionId: String(draft.revisionId),
-    })
+    const { v1, v2 } = result.value
 
+    const history = await getAdminVersionHistory(v1.id, {
+      versionId: v1.currentVersionId,
+      baseVersionId: v2.currentVersionId,
+    })
     assert.ok(history)
-    expect(history.draft).toEqual(edited)
-    expect(history.published).toEqual(published)
-    expect(history.selectedRevision).toMatchObject({ id: draft.revisionId, ...first })
-    expect(history.revisionCount).toBe(2)
-    expect(history.page).toBe(1)
-    for (const revision of history.revisions) {
-      expect(revision).not.toHaveProperty('body')
-      expect(revision).not.toHaveProperty('description')
+    expect(history.post).toEqual(v2)
+    expect(history.selectedVersion.id).toBe(v1.currentVersionId)
+    expect(history.baseVersion?.id).toBe(v2.currentVersionId)
+    expect(history.versions).toHaveLength(2)
+    for (const summary of history.versions) {
+      expect(summary).not.toHaveProperty('body')
     }
-  })
 
-  it('历史页只接受共享schema定义的查询，非法查询或不存在的选择返回缺失结果', async () => {
-    const result = await withAdminWritingStore(store => createTestDraft(store, {
-      title: 'History query', description: '', body: '# Body',
-    }))
-    assert.ok(result.authorized)
-    const id = result.value.id
-    for (const query of [
-      null,
-      { page: ['1', '2'] },
-      { revisionId: ['1', '2'] },
-      { page: '0' },
-      { page: '1.5' },
-      { page: '2e0' },
-      { revisionId: '0' },
-      { page: '99' },
-      { revisionId: String(Number.MAX_SAFE_INTEGER) },
-    ]) {
-      expect(await getAdminRevisionHistory(id, query)).toBeNull()
+    for (const query of [null, { versionId: 'not-a-uuid' }, { baseVersionId: ['1'] }]) {
+      expect(await getAdminVersionHistory(v1.id, query)).toBeNull()
     }
-    expect(await getAdminRevisionHistory(id)).toMatchObject({ page: 1, revisionCount: 1 })
-    expect(await getAdminRevisionHistory('missing')).toBeNull()
+    expect(await getAdminVersionHistory('missing')).toBeNull()
   })
 })

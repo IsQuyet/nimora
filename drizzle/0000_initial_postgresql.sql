@@ -198,11 +198,6 @@ CREATE TABLE "media_storage_settings" (
 	"updated_at" text NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "post_drafts" (
-	"post_id" text PRIMARY KEY NOT NULL,
-	"revision_id" integer NOT NULL
-);
---> statement-breakpoint
 CREATE TABLE "post_mermaid_svgs" (
 	"post_id" text NOT NULL,
 	"source_hash" text NOT NULL,
@@ -212,70 +207,59 @@ CREATE TABLE "post_mermaid_svgs" (
 	CONSTRAINT "post_mermaid_svgs_pk" PRIMARY KEY("post_id","source_hash")
 );
 --> statement-breakpoint
-CREATE TABLE "post_publication_links" (
+CREATE TABLE "post_links" (
 	"post_id" text NOT NULL,
-	"publication_id" integer NOT NULL,
 	"target_post_id" text NOT NULL,
 	"position" integer NOT NULL,
-	CONSTRAINT "post_publication_links_pk" PRIMARY KEY("post_id","publication_id","target_post_id")
+	CONSTRAINT "post_links_pk" PRIMARY KEY("post_id","target_post_id")
 );
 --> statement-breakpoint
-CREATE TABLE "post_publication_media" (
+CREATE TABLE "post_version_media" (
 	"post_id" text NOT NULL,
-	"publication_id" integer NOT NULL,
+	"version_id" text NOT NULL,
 	"media_id" text NOT NULL,
-	CONSTRAINT "post_publication_media_pk" PRIMARY KEY("post_id","publication_id","media_id")
+	CONSTRAINT "post_version_media_pk" PRIMARY KEY("post_id","version_id","media_id")
 );
 --> statement-breakpoint
-CREATE TABLE "post_publications" (
-	"id" serial PRIMARY KEY NOT NULL,
+CREATE TABLE "post_versions" (
+	"id" text PRIMARY KEY NOT NULL,
 	"post_id" text NOT NULL,
-	"revision_id" integer NOT NULL,
-	"published_at" text NOT NULL,
-	CONSTRAINT "post_publications_post_id_id_unique" UNIQUE("post_id","id"),
-	CONSTRAINT "post_publications_post_id_revision_id_id_unique" UNIQUE("post_id","revision_id","id")
-);
---> statement-breakpoint
-CREATE TABLE "post_published" (
-	"post_id" text PRIMARY KEY NOT NULL,
-	"publication_id" integer NOT NULL
-);
---> statement-breakpoint
-CREATE TABLE "post_revisions" (
-	"id" serial PRIMARY KEY NOT NULL,
-	"post_id" text NOT NULL,
+	"seq" integer NOT NULL,
 	"title" text NOT NULL,
-	"description" text NOT NULL,
+	"date" text,
 	"body" text NOT NULL,
 	"category" text DEFAULT '' NOT NULL,
 	"tags" text[] DEFAULT '{}'::text[] NOT NULL,
 	"cover_image" text DEFAULT '' NOT NULL,
-	"custom_published_at" text,
 	"created_at" text NOT NULL,
-	"source" text NOT NULL,
-	"restored_from_revision_id" integer,
-	CONSTRAINT "post_revisions_post_id_id_unique" UNIQUE("post_id","id"),
-	CONSTRAINT "post_revisions_source_check" CHECK ("post_revisions"."source" in ('create', 'save', 'publish', 'import', 'restore', 'migration')),
-	CONSTRAINT "post_revisions_restore_check" CHECK (("post_revisions"."source" = 'restore') = ("post_revisions"."restored_from_revision_id" is not null))
+	CONSTRAINT "post_versions_post_id_id_unique" UNIQUE("post_id","id"),
+	CONSTRAINT "post_versions_post_id_seq_unique" UNIQUE("post_id","seq")
 );
 --> statement-breakpoint
 CREATE TABLE "post_write_receipts" (
 	"operation_id" text PRIMARY KEY NOT NULL,
 	"post_id" text NOT NULL,
 	"request_hash" text NOT NULL,
-	"revision_id" integer NOT NULL,
-	"publication_id" integer
+	"version_id" text NOT NULL,
+	"created_at" text NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "posts" (
 	"id" text PRIMARY KEY NOT NULL,
-	"created_at" text NOT NULL
+	"visibility" text DEFAULT 'public' NOT NULL,
+	"current_version_id" text,
+	"write_generation" integer DEFAULT 1 NOT NULL,
+	"created_at" text NOT NULL,
+	"updated_at" text NOT NULL,
+	CONSTRAINT "posts_visibility_check" CHECK ("posts"."visibility" in ('public', 'private'))
 );
 --> statement-breakpoint
 CREATE TABLE "site_preferences" (
 	"key" text PRIMARY KEY NOT NULL,
 	"default_locale" text DEFAULT 'auto' NOT NULL,
 	"editor_diff_gutter" boolean DEFAULT true NOT NULL,
+	"diff_default_view" text DEFAULT 'rendered' NOT NULL,
+	"diff_fold_unchanged" boolean DEFAULT true NOT NULL,
 	"accent_mode" text DEFAULT 'neutral' NOT NULL,
 	"accent_hue" integer,
 	"updated_at" text NOT NULL
@@ -336,21 +320,13 @@ ALTER TABLE "post_comments" ADD CONSTRAINT "post_comments_parent_id_post_comment
 ALTER TABLE "post_comments" ADD CONSTRAINT "post_comments_reply_to_user_id_user_id_fk" FOREIGN KEY ("reply_to_user_id") REFERENCES "public"."user"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "gallery_items" ADD CONSTRAINT "gallery_items_media_id_media_assets_id_fk" FOREIGN KEY ("media_id") REFERENCES "public"."media_assets"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "llm_models" ADD CONSTRAINT "llm_models_provider_id_llm_providers_id_fk" FOREIGN KEY ("provider_id") REFERENCES "public"."llm_providers"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "post_drafts" ADD CONSTRAINT "post_drafts_post_id_posts_id_fk" FOREIGN KEY ("post_id") REFERENCES "public"."posts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "post_drafts" ADD CONSTRAINT "post_drafts_post_id_revision_id_post_revisions_post_id_id_fk" FOREIGN KEY ("post_id","revision_id") REFERENCES "public"."post_revisions"("post_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "post_mermaid_svgs" ADD CONSTRAINT "post_mermaid_svgs_post_id_posts_id_fk" FOREIGN KEY ("post_id") REFERENCES "public"."posts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "post_publication_links" ADD CONSTRAINT "post_publication_links_post_id_publication_id_post_publications_post_id_id_fk" FOREIGN KEY ("post_id","publication_id") REFERENCES "public"."post_publications"("post_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "post_publication_media" ADD CONSTRAINT "post_publication_media_media_id_media_assets_id_fk" FOREIGN KEY ("media_id") REFERENCES "public"."media_assets"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "post_publication_media" ADD CONSTRAINT "post_publication_media_post_id_publication_id_post_publications_post_id_id_fk" FOREIGN KEY ("post_id","publication_id") REFERENCES "public"."post_publications"("post_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "post_publications" ADD CONSTRAINT "post_publications_post_id_posts_id_fk" FOREIGN KEY ("post_id") REFERENCES "public"."posts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "post_publications" ADD CONSTRAINT "post_publications_post_id_revision_id_post_revisions_post_id_id_fk" FOREIGN KEY ("post_id","revision_id") REFERENCES "public"."post_revisions"("post_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "post_published" ADD CONSTRAINT "post_published_post_id_posts_id_fk" FOREIGN KEY ("post_id") REFERENCES "public"."posts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "post_published" ADD CONSTRAINT "post_published_post_id_publication_id_post_publications_post_id_id_fk" FOREIGN KEY ("post_id","publication_id") REFERENCES "public"."post_publications"("post_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "post_revisions" ADD CONSTRAINT "post_revisions_post_id_posts_id_fk" FOREIGN KEY ("post_id") REFERENCES "public"."posts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "post_revisions" ADD CONSTRAINT "post_revisions_post_id_restored_from_revision_id_post_revisions_post_id_id_fk" FOREIGN KEY ("post_id","restored_from_revision_id") REFERENCES "public"."post_revisions"("post_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "post_links" ADD CONSTRAINT "post_links_post_id_posts_id_fk" FOREIGN KEY ("post_id") REFERENCES "public"."posts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "post_version_media" ADD CONSTRAINT "post_version_media_media_id_media_assets_id_fk" FOREIGN KEY ("media_id") REFERENCES "public"."media_assets"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "post_version_media" ADD CONSTRAINT "post_version_media_post_id_version_id_post_versions_post_id_id_fk" FOREIGN KEY ("post_id","version_id") REFERENCES "public"."post_versions"("post_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "post_versions" ADD CONSTRAINT "post_versions_post_id_posts_id_fk" FOREIGN KEY ("post_id") REFERENCES "public"."posts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "posts" ADD CONSTRAINT "posts_current_version_fk" FOREIGN KEY ("id","current_version_id") REFERENCES "public"."post_versions"("post_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "post_write_receipts" ADD CONSTRAINT "post_write_receipts_post_id_posts_id_fk" FOREIGN KEY ("post_id") REFERENCES "public"."posts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "post_write_receipts" ADD CONSTRAINT "post_write_receipts_post_id_revision_id_post_revisions_post_id_id_fk" FOREIGN KEY ("post_id","revision_id") REFERENCES "public"."post_revisions"("post_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "post_write_receipts" ADD CONSTRAINT "post_write_receipts_post_id_revision_id_publication_id_post_publications_post_id_revision_id_id_fk" FOREIGN KEY ("post_id","revision_id","publication_id") REFERENCES "public"."post_publications"("post_id","revision_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "site_home_items" ADD CONSTRAINT "site_home_items_section_key_site_home_sections_section_key_fk" FOREIGN KEY ("section_key") REFERENCES "public"."site_home_sections"("section_key") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "agent_conversations_updated_idx" ON "agent_conversations" USING btree ("updated_at","id");--> statement-breakpoint
 CREATE INDEX "agent_conversations_post_updated_idx" ON "agent_conversations" USING btree ("post_id","updated_at","id");--> statement-breakpoint
@@ -370,9 +346,10 @@ CREATE UNIQUE INDEX "llm_models_provider_model_unique" ON "llm_models" USING btr
 CREATE UNIQUE INDEX "llm_models_single_default_unique" ON "llm_models" USING btree ("is_default") WHERE "llm_models"."is_default" = true;--> statement-breakpoint
 CREATE INDEX "llm_models_provider_order_idx" ON "llm_models" USING btree ("provider_id","sort_order","id");--> statement-breakpoint
 CREATE INDEX "llm_providers_updated_idx" ON "llm_providers" USING btree ("updated_at","id");--> statement-breakpoint
-CREATE INDEX "post_publication_links_target_post_id_idx" ON "post_publication_links" USING btree ("target_post_id");--> statement-breakpoint
-CREATE INDEX "post_publication_media_media_id_idx" ON "post_publication_media" USING btree ("media_id");--> statement-breakpoint
-CREATE INDEX "post_revisions_history_idx" ON "post_revisions" USING btree ("post_id","created_at","id");--> statement-breakpoint
+CREATE INDEX "posts_visibility_updated_idx" ON "posts" USING btree ("visibility","updated_at");--> statement-breakpoint
+CREATE INDEX "post_versions_post_seq_idx" ON "post_versions" USING btree ("post_id","seq");--> statement-breakpoint
+CREATE INDEX "post_links_target_post_id_idx" ON "post_links" USING btree ("target_post_id");--> statement-breakpoint
+CREATE INDEX "post_version_media_media_id_idx" ON "post_version_media" USING btree ("media_id");--> statement-breakpoint
 CREATE INDEX "post_write_receipts_post_id_idx" ON "post_write_receipts" USING btree ("post_id");--> statement-breakpoint
 CREATE INDEX "site_entries_kind_order_idx" ON "site_entries" USING btree ("kind","sort_order","id");--> statement-breakpoint
 CREATE UNIQUE INDEX "site_home_items_section_kind_item_unique" ON "site_home_items" USING btree ("section_key","item_kind","item_id");--> statement-breakpoint

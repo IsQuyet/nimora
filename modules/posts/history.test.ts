@@ -1,25 +1,41 @@
 import { describe, expect, it } from 'vitest'
-import { restoreRevisionSchema, revisionHistoryQuerySchema } from './history'
+import { rollbackVersionSchema, versionHistoryQuerySchema } from './history'
 
-describe('修订历史契约', () => {
-  it('历史查询将规范数字字符串解析为修订与页码，不接受歧义数组或非整数', () => {
-    expect(revisionHistoryQuerySchema.parse({})).toEqual({ page: 1 })
-    expect(revisionHistoryQuerySchema.parse({ page: '2', revisionId: '3', baseRevisionId: '1' })).toEqual({ page: 2, revisionId: 3, baseRevisionId: 1 })
-    for (const value of ['', '0', '-1', '1.5', '1e3', '9007199254740992', ['1']]) {
-      expect(revisionHistoryQuerySchema.safeParse({ page: value }).success).toBe(false)
-      expect(revisionHistoryQuerySchema.safeParse({ revisionId: value }).success).toBe(false)
-      expect(revisionHistoryQuerySchema.safeParse({ baseRevisionId: value }).success).toBe(false)
+const V1 = '019b1234-5678-7890-abcd-123456789ab1'
+const V2 = '019b1234-5678-7890-abcd-123456789ab2'
+
+describe('版本历史契约', () => {
+  it('历史查询仅接受合法 UUID 作为 versionId / baseVersionId', () => {
+    expect(versionHistoryQuerySchema.parse({})).toEqual({})
+    expect(versionHistoryQuerySchema.parse({ versionId: V1, baseVersionId: V2 })).toEqual({
+      versionId: V1,
+      baseVersionId: V2,
+    })
+    for (const value of ['', '1', 'not-a-uuid', [V1]]) {
+      expect(versionHistoryQuerySchema.safeParse({ versionId: value }).success).toBe(false)
+      expect(versionHistoryQuerySchema.safeParse({ baseVersionId: value }).success).toBe(false)
     }
   })
 
-  it('恢复命令明确绑定目标修订和必填编辑基线，不接受额外版本机制', () => {
-    expect(restoreRevisionSchema.parse({ revisionId: 4, expectedRevisionId: 7 }))
-      .toEqual({ revisionId: 4, expectedRevisionId: 7 })
+  it('截断回退命令明确绑定目标版本、当前版本与正整数写代次', () => {
+    expect(
+      rollbackVersionSchema.parse({
+        targetVersionId: V1,
+        expectedVersionId: V2,
+        expectedWriteGeneration: 3,
+      }),
+    ).toEqual({
+      targetVersionId: V1,
+      expectedVersionId: V2,
+      expectedWriteGeneration: 3,
+    })
     for (const input of [
-      { revisionId: 4 },
-      { revisionId: 4, expectedRevisionId: null },
-      { revisionId: 4, expectedRevisionId: 0 },
-      { revisionId: 4, expectedRevisionId: 7, version: 'extra' },
-    ]) expect(restoreRevisionSchema.safeParse(input).success).toBe(false)
+      { targetVersionId: V1, expectedVersionId: V2 },
+      { targetVersionId: V1, expectedVersionId: V2, expectedWriteGeneration: 0 },
+      { targetVersionId: 'bad', expectedVersionId: V2, expectedWriteGeneration: 1 },
+      { targetVersionId: V1, expectedVersionId: V2, expectedWriteGeneration: 1, extra: true },
+    ]) {
+      expect(rollbackVersionSchema.safeParse(input).success).toBe(false)
+    }
   })
 })

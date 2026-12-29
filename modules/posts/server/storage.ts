@@ -1,118 +1,44 @@
-import { asc, eq, inArray, sql } from 'drizzle-orm'
+import { randomUUID } from 'node:crypto'
+import { and, asc, desc, eq, gt, inArray } from 'drizzle-orm'
 import type { AppDatabase } from '@/lib/server/database'
-import { samePostContent, type DraftPost, type PostContentInput, type PostRevision, type PublishedPost } from '../model'
 import { extractMediaReferences } from '@/modules/media/server/references'
 import { mediaAssets } from '@/modules/media/server/schema'
-import { extractPostLinkIds } from './links'
 import {
-  postPublicationLinks,
-  postPublicationMedia,
-  postDrafts,
-  postPublications,
-  postPublished,
-  postRevisions,
-  posts,
-} from './schema'
+  derivePostExcerpt,
+  MAX_POST_VERSIONS,
+  normalizePostContent,
+  samePostContent,
+  todayArticleDate,
+  type PostContent,
+  type PostContentInput,
+  type PostVersion,
+  type PostVisibility,
+  type PublicPost,
+  type ServerPost,
+} from '../model'
+import { extractPostLinkIds } from './links'
+import { postLinks, posts, postVersionMedia, postVersions } from './schema'
 
-export type PostDatabase = Pick<AppDatabase, 'select' | 'insert' | 'update'>
-type PostTransaction = Parameters<Parameters<AppDatabase['transaction']>[0]>[0]
+export type PostDatabase = Pick<AppDatabase, 'select' | 'insert' | 'update' | 'delete'>
+export type PostTransaction = Parameters<Parameters<AppDatabase['transaction']>[0]>[0]
 
-export function contentOf(content: PostContentInput) {
-  return {
-    title: content.title,
-    description: content.description,
-    body: content.body,
-    category: content.category ?? '',
-    tags: [...(content.tags ?? [])],
-    coverImage: content.coverImage ?? '',
-    customPublishedAt: content.customPublishedAt ?? null,
-  }
-}
-
-export async function getDraft(database: PostDatabase, id: string): Promise<DraftPost | null> {
-  const [row] = await database.select({
-    id: posts.id,
-    revisionId: postRevisions.id,
-    createdAt: posts.createdAt,
-    updatedAt: postRevisions.createdAt,
-    title: postRevisions.title,
-    description: postRevisions.description,
-    body: postRevisions.body,
-    category: postRevisions.category,
-    tags: postRevisions.tags,
-    coverImage: postRevisions.coverImage,
-    customPublishedAt: postRevisions.customPublishedAt,
-  }).from(posts).innerJoin(postDrafts, eq(postDrafts.postId, posts.id))
-    .innerJoin(postRevisions, eq(postRevisions.id, postDrafts.revisionId))
-    .where(eq(posts.id, id)).limit(1)
-  return row ?? null
-}
-
-export async function getPublishedPost(database: PostDatabase, id: string): Promise<PublishedPost | null> {
-  const [row] = await database.select({
-    id: posts.id,
-    revisionId: postRevisions.id,
-    publicationId: postPublications.id,
-    createdAt: posts.createdAt,
-    publishedAt: sql<string>`coalesce(${postRevisions.customPublishedAt}, ${postPublications.publishedAt})`,
-    title: postRevisions.title,
-    description: postRevisions.description,
-    body: postRevisions.body,
-    category: postRevisions.category,
-    tags: postRevisions.tags,
-    coverImage: postRevisions.coverImage,
-    customPublishedAt: postRevisions.customPublishedAt,
-  }).from(posts).innerJoin(postPublished, eq(postPublished.postId, posts.id))
-    .innerJoin(postPublications, eq(postPublications.id, postPublished.publicationId))
-    .innerJoin(postRevisions, eq(postRevisions.id, postPublications.revisionId))
-    .where(eq(posts.id, id)).limit(1)
-  return row ?? null
-}
-
-export async function insertRevision(
-  database: PostDatabase,
-  postId: string,
-  content: PostContentInput,
-  source: PostRevision['source'],
-  restoredFromRevisionId: number | null = null,
-): Promise<PostRevision> {
-  const [revision] = await database.insert(postRevisions).values({
-    postId, ...contentOf(content), createdAt: new Date().toISOString(), source, restoredFromRevisionId,
-  }).returning()
-  return revision
-}
-
-export async function insertDraft(database: PostDatabase, id: string, content: PostContentInput, source: PostRevision['source']): Promise<DraftPost> {
-  const createdAt = new Date().toISOString()
-  await database.insert(posts).values({ id, createdAt })
-  const revision = await insertRevision(database, id, content, source)
-  await database.insert(postDrafts).values({ postId: id, revisionId: revision.id })
-  return { id, revisionId: revision.id, createdAt, updatedAt: revision.createdAt, ...contentOf(content) }
-}
-
-export async function updateDraft(
-  database: PostDatabase,
-  draft: DraftPost,
-  content: PostContentInput,
-  source: PostRevision['source'],
-  restoredFromRevisionId: number | null = null,
-): Promise<DraftPost> {
-  const normalized = contentOf(content)
-  if (samePostContent(draft, normalized)) return draft
-  const revision = await insertRevision(database, draft.id, normalized, source, restoredFromRevisionId)
-  await database.update(postDrafts).set({ revisionId: revision.id }).where(eq(postDrafts.postId, draft.id))
-  return { ...draft, ...normalized, revisionId: revision.id, updatedAt: revision.createdAt }
+export function contentOf(content: PostContentInput): PostContent {
+  return normalizePostContent(content)
 }
 
 export class InvalidPublicationMediaError extends Error {}
 
-async function publicationMediaIds(database: PostTransaction, body: string, coverImage = '') {
+export async function resolveReferencedMediaIds(
+  database: PostTransaction,
+  body: string,
+  coverImage = '',
+): Promise<string[]> {
   const combinedSource = coverImage.trim() ? `${body}\n\n![](${coverImage.trim()})` : body
   const references = extractMediaReferences(combinedSource)
   if (references.status === 'invalid') throw new InvalidPublicationMediaError(references.message)
   for (let offset = 0; offset < references.ids.length; offset += 500) {
     const batch = references.ids.slice(offset, offset + 500)
-    // 按 ID 顺序加共享锁，防止与并发删除媒体形成 TOCTOU 竞态导致外键报错
+    // 按 ID 顺序加共享锁，防止与并发删除媒体形成 TOCTOU 竞态
     const assets = await database
       .select({ id: mediaAssets.id, state: mediaAssets.state })
       .from(mediaAssets)
@@ -120,50 +46,294 @@ async function publicationMediaIds(database: PostTransaction, body: string, cove
       .orderBy(asc(mediaAssets.id))
       .for('share')
     if (assets.length !== batch.length || assets.some(asset => asset.state !== 'ready')) {
-      throw new InvalidPublicationMediaError('Upload or repair every referenced image before publishing.')
+      throw new InvalidPublicationMediaError('Upload or repair every referenced image before saving.')
     }
   }
   return references.ids
 }
 
-export async function isMediaPublished(database: PostDatabase, mediaId: string) {
-  const [row] = await database.select({ mediaId: postPublicationMedia.mediaId })
-    .from(postPublicationMedia).where(eq(postPublicationMedia.mediaId, mediaId)).limit(1)
-  return row !== undefined
+export async function refreshPostLinks(
+  database: PostTransaction,
+  postId: string,
+  body: string,
+): Promise<void> {
+  const linkIds = extractPostLinkIds(body, postId)
+  await database.delete(postLinks).where(eq(postLinks.postId, postId))
+  if (linkIds.length === 0) return
+  await database
+    .insert(postLinks)
+    .values(linkIds.map((targetPostId, position) => ({ postId, targetPostId, position })))
+    .onConflictDoNothing()
 }
 
-export async function writePublication(database: PostTransaction, draft: DraftPost): Promise<PublishedPost> {
-  const mediaIds = await publicationMediaIds(database, draft.body, draft.coverImage)
-  const linkIds = extractPostLinkIds(draft.body, draft.id)
-  const current = await getPublishedPost(database, draft.id)
-  let published: PublishedPost
-  if (current?.revisionId === draft.revisionId) {
-    published = current
-  } else {
-    const [publication] = await database.insert(postPublications).values({
-      postId: draft.id, revisionId: draft.revisionId, publishedAt: new Date().toISOString(),
-    }).returning()
-    await database.insert(postPublished).values({ postId: draft.id, publicationId: publication.id })
-      .onConflictDoUpdate({ target: postPublished.postId, set: { publicationId: publication.id } })
-    published = {
-      id: draft.id, revisionId: draft.revisionId, publicationId: publication.id,
-      createdAt: draft.createdAt, publishedAt: draft.customPublishedAt ?? publication.publishedAt, ...contentOf(draft),
-    }
+export async function getServerPost(database: Pick<AppDatabase, 'select'>, id: string): Promise<ServerPost | null> {
+  const [row] = await database
+    .select({
+      id: posts.id,
+      visibility: posts.visibility,
+      currentVersionId: postVersions.id,
+      writeGeneration: posts.writeGeneration,
+      createdAt: posts.createdAt,
+      updatedAt: posts.updatedAt,
+      title: postVersions.title,
+      date: postVersions.date,
+      body: postVersions.body,
+      category: postVersions.category,
+      tags: postVersions.tags,
+      coverImage: postVersions.coverImage,
+    })
+    .from(posts)
+    .innerJoin(postVersions, eq(postVersions.id, posts.currentVersionId))
+    .where(eq(posts.id, id))
+    .limit(1)
+  return row ?? null
+}
+
+export async function getPublicPost(database: Pick<AppDatabase, 'select'>, id: string): Promise<PublicPost | null> {
+  const post = await getServerPost(database, id)
+  if (!post || post.visibility !== 'public') return null
+  return {
+    ...post,
+    visibility: 'public',
+    date: post.date ?? post.createdAt.slice(0, 10),
+    excerpt: derivePostExcerpt(post.body),
   }
+}
+
+export async function getCurrentVersionSeq(
+  database: Pick<AppDatabase, 'select'>,
+  postId: string,
+): Promise<number> {
+  const [row] = await database
+    .select({ seq: postVersions.seq })
+    .from(postVersions)
+    .where(eq(postVersions.postId, postId))
+    .orderBy(desc(postVersions.seq))
+    .limit(1)
+  return row?.seq ?? 0
+}
+
+export async function pruneExcessVersions(
+  database: PostTransaction,
+  postId: string,
+  maxKeep: number = MAX_POST_VERSIONS,
+): Promise<number> {
+  const rows = await database
+    .select({ id: postVersions.id, seq: postVersions.seq })
+    .from(postVersions)
+    .where(eq(postVersions.postId, postId))
+    .orderBy(desc(postVersions.seq))
+
+  if (rows.length <= maxKeep) return 0
+  const obsoleteIds = rows.slice(maxKeep).map(row => row.id)
+  await database
+    .delete(postVersions)
+    .where(and(eq(postVersions.postId, postId), inArray(postVersions.id, obsoleteIds)))
+  return obsoleteIds.length
+}
+
+/** 创建全新服务器文章与首版内容。 */
+export async function createServerPost(
+  database: PostTransaction,
+  id: string,
+  input: PostContentInput,
+  visibility: PostVisibility = 'public',
+): Promise<ServerPost> {
+  const now = new Date().toISOString()
+  const normalized = contentOf(input)
+  const effectiveDate = visibility === 'public' ? (normalized.date ?? todayArticleDate()) : normalized.date
+  const mediaIds = await resolveReferencedMediaIds(database, normalized.body, normalized.coverImage)
+  const versionId = randomUUID()
+
+  await database.insert(posts).values({
+    id,
+    visibility,
+    currentVersionId: null,
+    writeGeneration: 1,
+    createdAt: now,
+    updatedAt: now,
+  })
+
+  await database.insert(postVersions).values({
+    id: versionId,
+    postId: id,
+    seq: 1,
+    title: normalized.title,
+    date: effectiveDate,
+    body: normalized.body,
+    category: normalized.category,
+    tags: normalized.tags,
+    coverImage: normalized.coverImage,
+    createdAt: now,
+  })
+
+  await database.update(posts).set({ currentVersionId: versionId }).where(eq(posts.id, id))
+
   if (mediaIds.length > 0) {
-    await database.insert(postPublicationMedia)
-      .values(mediaIds.map(mediaId => ({ postId: draft.id, publicationId: published.publicationId, mediaId })))
+    await database
+      .insert(postVersionMedia)
+      .values(mediaIds.map(mediaId => ({ postId: id, versionId, mediaId })))
       .onConflictDoNothing()
   }
-  if (linkIds.length > 0) {
-    await database.insert(postPublicationLinks)
-      .values(linkIds.map((targetPostId, position) => ({
-        postId: draft.id,
-        publicationId: published.publicationId,
-        targetPostId,
-        position,
-      })))
+
+  await refreshPostLinks(database, id, normalized.body)
+
+  return {
+    id,
+    visibility,
+    currentVersionId: versionId,
+    writeGeneration: 1,
+    createdAt: now,
+    updatedAt: now,
+    ...normalized,
+    date: effectiveDate,
+  }
+}
+
+/** 更新已有服务器文章：保留原身份与可见性，未指定日期继承原日期，内容无变化时不生成冗余版本。 */
+export async function updateServerPost(
+  database: PostTransaction,
+  current: ServerPost,
+  input: PostContentInput,
+): Promise<{ post: ServerPost; versionCreated: boolean }> {
+  const normalized = contentOf(input)
+  const inheritedDate =
+    normalized.date ??
+    current.date ??
+    (current.visibility === 'public' ? todayArticleDate() : null)
+  const nextContent: PostContent = {
+    ...normalized,
+    date: inheritedDate,
+  }
+
+  if (samePostContent(current, nextContent)) {
+    return { post: current, versionCreated: false }
+  }
+
+  const now = new Date().toISOString()
+  const mediaIds = await resolveReferencedMediaIds(database, nextContent.body, nextContent.coverImage)
+  const nextSeq = (await getCurrentVersionSeq(database, current.id)) + 1
+  const versionId = randomUUID()
+  const nextGeneration = current.writeGeneration + 1
+
+  await database.insert(postVersions).values({
+    id: versionId,
+    postId: current.id,
+    seq: nextSeq,
+    title: nextContent.title,
+    date: nextContent.date,
+    body: nextContent.body,
+    category: nextContent.category,
+    tags: nextContent.tags,
+    coverImage: nextContent.coverImage,
+    createdAt: now,
+  })
+
+  await database
+    .update(posts)
+    .set({
+      currentVersionId: versionId,
+      writeGeneration: nextGeneration,
+      updatedAt: now,
+    })
+    .where(eq(posts.id, current.id))
+
+  if (mediaIds.length > 0) {
+    await database
+      .insert(postVersionMedia)
+      .values(mediaIds.map(mediaId => ({ postId: current.id, versionId, mediaId })))
       .onConflictDoNothing()
   }
-  return published
+
+  await refreshPostLinks(database, current.id, nextContent.body)
+  await pruneExcessVersions(database, current.id, MAX_POST_VERSIONS)
+
+  return {
+    post: {
+      id: current.id,
+      visibility: current.visibility,
+      currentVersionId: versionId,
+      writeGeneration: nextGeneration,
+      createdAt: current.createdAt,
+      updatedAt: now,
+      ...nextContent,
+    },
+    versionCreated: true,
+  }
+}
+
+/** 截断式回退：将目标版本设为当前版本并删除其之后的所有较新版本。 */
+export async function truncateToVersion(
+  database: PostTransaction,
+  current: ServerPost,
+  target: PostVersion,
+): Promise<ServerPost> {
+  if (target.id === current.currentVersionId) {
+    return current
+  }
+
+  const now = new Date().toISOString()
+  const nextGeneration = current.writeGeneration + 1
+  let effectiveDate = target.date
+
+  // 若文章处于公开状态而回退到的早期版本未填写日期，则补全当天日期（触发器仅允许 NULL -> date）
+  if (current.visibility === 'public' && effectiveDate === null) {
+    effectiveDate = todayArticleDate()
+    await database
+      .update(postVersions)
+      .set({ date: effectiveDate })
+      .where(and(eq(postVersions.postId, current.id), eq(postVersions.id, target.id)))
+  }
+
+  await database
+    .update(posts)
+    .set({
+      currentVersionId: target.id,
+      writeGeneration: nextGeneration,
+      updatedAt: now,
+    })
+    .where(eq(posts.id, current.id))
+
+  // 删除目标版本之后产生的所有较新版本（post_version_media 自动级联清除）
+  await database
+    .delete(postVersions)
+    .where(and(eq(postVersions.postId, current.id), gt(postVersions.seq, target.seq)))
+
+  await refreshPostLinks(database, current.id, target.body)
+
+  return {
+    id: current.id,
+    visibility: current.visibility,
+    currentVersionId: target.id,
+    writeGeneration: nextGeneration,
+    createdAt: current.createdAt,
+    updatedAt: now,
+    title: target.title,
+    date: effectiveDate,
+    body: target.body,
+    category: target.category,
+    tags: target.tags,
+    coverImage: target.coverImage,
+  }
+}
+
+/** 仅当媒体被公开文章的当前版本引用时允许匿名访问；私有文章与历史版本绝不暴露。 */
+export async function isMediaPublished(
+  database: Pick<AppDatabase, 'select'>,
+  mediaId: string,
+): Promise<boolean> {
+  const [row] = await database
+    .select({ mediaId: postVersionMedia.mediaId })
+    .from(postVersionMedia)
+    .innerJoin(
+      posts,
+      and(
+        eq(posts.id, postVersionMedia.postId),
+        eq(posts.currentVersionId, postVersionMedia.versionId),
+        eq(posts.visibility, 'public'),
+      ),
+    )
+    .where(eq(postVersionMedia.mediaId, mediaId))
+    .limit(1)
+  return row !== undefined
 }
