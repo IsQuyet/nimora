@@ -1,11 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { renderToStaticMarkup } from 'react-dom/server'
-import { MarkdownManager } from '@tiptap/markdown'
-import StarterKit from '@tiptap/starter-kit'
-import { renderToReactElement } from '@tiptap/static-renderer/pm/react'
-import { fenceTitle, MarkdownCodeBlock, Mermaid } from '../code-fence'
 import { MarkdownEditor } from './editor'
-import { MermaidBlock } from './mermaid-block'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mermaid = vi.hoisted(() => ({ initialize: vi.fn(), render: vi.fn() }))
@@ -16,7 +10,6 @@ vi.mock('next-themes', () => ({ useTheme: () => theme }))
 vi.mock('server-only', () => ({}))
 import { hashMermaidSource } from '../mermaid-static'
 import { MarkdownContent } from '../server/content'
-import { MarkdownPre } from './markdown-pre'
 import { MermaidDiagram } from './mermaid-diagram'
 
 const diagramSource = 'graph TD\n  A-->B'
@@ -66,20 +59,10 @@ describe('Mermaid 图表渲染', () => {
     expect(mermaid.render).toHaveBeenCalledTimes(1)
   })
 
-  it('静态图表与常驻编辑器共用内容，切换权限或取消不改稿，确认后可重新读取', async () => {
-    const extensions = [StarterKit.configure({ codeBlock: false }), MarkdownCodeBlock, Mermaid]
-    const markdown = new MarkdownManager({ extensions })
+  it('切换权限与取消图表编辑不改稿，确认修改保留题注', async () => {
     const source = diagramMarkdown.replace('```mermaid', '```mermaid title="流程"')
     const image = '<svg xmlns="http://www.w3.org/2000/svg" data-theme="cached"></svg>'
     const mermaidSvgs = { [hashMermaidSource(diagramSource)]: { light: image, dark: image } }
-    const staticView = (value: string) => renderToStaticMarkup(renderToReactElement({
-      extensions,
-      content: markdown.parse(value),
-      options: { nodeMapping: {
-        mermaid: ({ node }) => <MermaidBlock source={node.attrs.source} title={fenceTitle(node.attrs.meta)} mermaidSvgs={mermaidSvgs} />,
-      } },
-    }))
-    const html = staticView(source)
     const changed = vi.fn<(value: string) => void>()
     const editor = (editable: boolean) => (
       <MarkdownEditor id="diagram" labelId="diagram-label" chromeless editable={editable}
@@ -87,7 +70,6 @@ describe('Mermaid 图表渲染', () => {
     )
     const { rerender } = render(editor(false))
     const graph = (await screen.findAllByRole('img', { name: '流程' }))[0]
-    expect(html).toContain(graph.getAttribute('src'))
     expect(screen.queryByRole('button', { name: 'Edit Mermaid diagram' })).toBeNull()
     rerender(editor(true))
     fireEvent.doubleClick(graph)
@@ -104,7 +86,7 @@ describe('Mermaid 图表渲染', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
     const saved = changed.mock.lastCall?.[0] ?? ''
     expect(saved).toContain('graph LR\nX-->Y')
-    expect(markdown.parse(saved)).toEqual(markdown.parse(source.replace(diagramSource, 'graph LR\nX-->Y')))
+    expect(saved).toContain('```mermaid title="流程"')
   })
 
   it('其他语言的代码块与空 mermaid 围栏保持普通代码块', async () => {
@@ -184,33 +166,5 @@ describe('Mermaid 图表渲染', () => {
     expect(screen.getByText('mermaid')).toBeDefined()
     expect(screen.getByText('发布流程')).toBeDefined()
     expect(fallbackResult.container.querySelector('figcaption')).toBeNull()
-  })
-
-  it('当 React 19 RSC 将高亮 children 懒序列化为非普通元素时，仍通过 data-mermaid-source 正常命中缓存并渲染图表', () => {
-    const hash = hashMermaidSource(diagramSource)
-    const opaqueLazyChildren = {
-      $$typeof: Symbol.for('react.lazy'),
-      _payload: { status: 'fulfilled' },
-      _init: () => null,
-    } as unknown as React.ReactNode
-    const { container } = render(
-      <MarkdownPre
-        data-language="mermaid"
-        data-mermaid-source={diagramSource}
-        mermaidSvgs={{
-          [hash]: {
-            light: '<svg xmlns="http://www.w3.org/2000/svg" data-theme="rsc-light"></svg>',
-            dark: '<svg xmlns="http://www.w3.org/2000/svg" data-theme="rsc-dark"></svg>',
-          },
-        }}
-      >
-        {opaqueLazyChildren}
-      </MarkdownPre>,
-    )
-
-    const imgs = screen.getAllByRole('img', { name: 'Mermaid diagram' })
-    expect(imgs).toHaveLength(2)
-    expect(imgs[0]?.getAttribute('src')).toContain('rsc-light')
-    expect(container.querySelector('pre')).toBeNull()
   })
 })

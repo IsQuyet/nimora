@@ -15,12 +15,10 @@ import {
   type ReactNode,
 } from 'react'
 import { Markdown } from '@tiptap/markdown'
-import { TableKit } from '@tiptap/extension-table'
-import { TaskItem } from '@tiptap/extension-list'
+import { documentNodes, markdownOptions } from '../document'
 import { Placeholder } from '@tiptap/extensions'
 import { EditorContent, useEditor } from '@tiptap/react'
 import { BubbleMenu } from '@tiptap/react/menus'
-import StarterKit from '@tiptap/starter-kit'
 import { toast } from 'sonner'
 import {
   BoldIcon,
@@ -54,11 +52,8 @@ import { HEADINGS_LAYOUT_EVENT } from './toc'
 import { diffGutterPluginKey, TiptapDiffGutter } from './tiptap-diff-gutter'
 import {
   AnchoredImage,
-  DoubleDollarBlockMath,
-  DoubleDollarInlineMath,
   FootnoteDefinition,
   FootnoteRef,
-  GfmTaskList,
   GithubAlert,
   HeadingAnchorIds,
   imageAnchorPluginKey,
@@ -140,7 +135,6 @@ type MarkdownEditorProps = {
   immediatelyRender?: boolean
   onRequestImage?: () => void
   onImageFiles?: (files: File[]) => void
-  onReady?: () => void
   toolbarSlot?: ReactNode
   statusSlot?: ReactNode
 } & (
@@ -321,7 +315,6 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     immediatelyRender = false,
     onRequestImage,
     onImageFiles,
-    onReady,
     toolbarSlot,
     statusSlot,
   },
@@ -333,8 +326,6 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
   const onChangeRef = useRef(onChange)
   const onImageFilesRef = useRef(onImageFiles)
   const onRequestImageRef = useRef(onRequestImage)
-  const onReadyRef = useRef(onReady)
-  const reportedReadyEditorRef = useRef<ReturnType<typeof useEditor>>(null)
   const lastEmittedMarkdownRef = useRef(value)
   const anchorCounterRef = useRef(0)
   const isUnmountedRef = useRef(false)
@@ -515,10 +506,6 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     onRequestImageRef.current = onRequestImage
   }, [onRequestImage])
 
-  useEffect(() => {
-    onReadyRef.current = onReady
-  }, [onReady])
-
   const allSlashCommands = useMemo(
     () =>
       buildTiptapSlashCommands(t, {
@@ -553,61 +540,22 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     content: value,
     contentType: 'markdown',
     extensions: [
-      StarterKit.configure({
-        codeBlock: false,
-        trailingNode: false,
-        link: {
-          openOnClick: false,
-          autolink: true,
-        },
+      ...Object.values({
+        ...documentNodes,
+        code: TiptapShikiCodeBlock,
+        mermaid: EditableMermaid,
+        inlineMath: documentNodes.inlineMath.configure({
+          onClick: (node, pos) => openMathPopover('inlineMath', pos, String(node.attrs.latex ?? '')),
+        }),
+        blockMath: documentNodes.blockMath.configure({
+          onClick: (node, pos) => openMathPopover('blockMath', pos, String(node.attrs.latex ?? '')),
+        }),
+        alert: GithubAlert,
+        reference: FootnoteRef.configure({ onEdit: openFootnotePopover }),
+        definition: FootnoteDefinition,
+        image: AnchoredImage.configure({ onDisallowedImage: notifyDisallowedImage }),
       }),
-      TiptapShikiCodeBlock,
-      EditableMermaid,
-      Markdown.configure({
-        markedOptions: {
-          gfm: true,
-          breaks: false,
-        },
-      }),
-      TableKit.configure({
-        table: {
-          resizable: false,
-        },
-      }),
-      GfmTaskList,
-      TaskItem.configure({
-        nested: true,
-        HTMLAttributes: {
-          'data-type': 'taskItem',
-        },
-      }),
-      DoubleDollarInlineMath.configure({
-        katexOptions: {
-          strict: 'ignore',
-          throwOnError: false,
-        },
-        onClick: (node, pos) => {
-          openMathPopover('inlineMath', pos, String(node.attrs.latex ?? ''))
-        },
-      }),
-      DoubleDollarBlockMath.configure({
-        katexOptions: {
-          strict: 'ignore',
-          displayMode: true,
-          throwOnError: false,
-        },
-        onClick: (node, pos) => {
-          openMathPopover('blockMath', pos, String(node.attrs.latex ?? ''))
-        },
-      }),
-      GithubAlert,
-      FootnoteRef.configure({
-        onEdit: openFootnotePopover,
-      }),
-      FootnoteDefinition,
-      AnchoredImage.configure({
-        onDisallowedImage: notifyDisallowedImage,
-      }),
+      Markdown.configure({ markedOptions: markdownOptions }),
       HeadingAnchorIds,
       TiptapDiffGutter.configure({
         baseline: diffBaseline,
@@ -620,9 +568,9 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     editorProps: {
       attributes: {
         id,
-        role: 'textbox',
+        role: editable ? 'textbox' : 'main',
         'aria-labelledby': labelId,
-        'aria-multiline': 'true',
+        'aria-multiline': editable ? 'true' : 'false',
         spellcheck: 'true',
         class: cn(MARKDOWN_PROSE_CLASS, 'outline-none', !chromeless && 'min-h-80'),
       },
@@ -709,6 +657,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
   useLayoutEffect(() => {
     if (!editor || editor.isDestroyed) return
     if (editor.isEditable !== editable) editor.setEditable(editable, false)
+    editor.view.dom.setAttribute('role', editable ? 'textbox' : 'main')
     if (!editable) {
       setMathTarget(null)
       setFootnoteTarget(null)
@@ -720,15 +669,6 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
 
   useEffect(() => {
     editorRef.current = editor
-    if (!editor || editor.isDestroyed || reportedReadyEditorRef.current === editor) return
-    // 等待一帧让 @tiptap/react EditorContent 完成全部 ReactNodeView 门户挂载后再通知就绪，
-    // 避免双缓冲切换在代码块/提示块顶栏尚未入树时提前揭幕造成瞬时高度回缩。
-    const frame = window.requestAnimationFrame(() => {
-      if (isUnmountedRef.current || editor.isDestroyed || reportedReadyEditorRef.current === editor) return
-      reportedReadyEditorRef.current = editor
-      onReadyRef.current?.()
-    })
-    return () => window.cancelAnimationFrame(frame)
   }, [editor])
 
   const resolveManualInsertPosition = useCallback((anchorEl?: HTMLElement | null) => {

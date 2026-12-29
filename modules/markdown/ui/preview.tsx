@@ -1,24 +1,25 @@
 'use client'
 
-import { memo, useMemo } from 'react'
-import { MarkdownHooks } from 'react-markdown'
+import { memo, useEffect, useState, type ReactElement } from 'react'
 import type { MermaidSvgMap } from '../mermaid-static'
-import { createMarkdownRenderOptions } from '../render-options'
+import { renderStaticDocument } from './static-document'
 
 type MarkdownPreviewProps = {
   source: string
   mermaidSvgs?: MermaidSvgMap
 }
 
-// 正文与 Mermaid 静态缓存不变时跳过整棵预览树重建，与服务端公开页共享同一套渲染流水线。
 export const MarkdownPreview = memo(function MarkdownPreview({ source, mermaidSvgs }: MarkdownPreviewProps) {
-  const options = useMemo(() => createMarkdownRenderOptions(mermaidSvgs), [mermaidSvgs])
-  return (
-    <MarkdownHooks
-      {...options}
-      fallback={<p role="status">Rendering preview…</p>}
-    >
-      {source}
-    </MarkdownHooks>
-  )
+  const [result, setResult] = useState<(MarkdownPreviewProps & ({ element: ReactElement } | { error: unknown })) | null>(null)
+  useEffect(() => {
+    let active = true
+    void renderStaticDocument(source, mermaidSvgs).then(
+      element => { if (active) setResult({ source, mermaidSvgs, element }) },
+      error => { if (active) setResult({ source, mermaidSvgs, error }) },
+    )
+    return () => { active = false }
+  }, [source, mermaidSvgs])
+  if (!result || result.source !== source || result.mermaidSvgs !== mermaidSvgs) return <p role="status">Rendering preview…</p>
+  if ('error' in result) throw result.error
+  return result.element
 })

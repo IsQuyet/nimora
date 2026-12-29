@@ -1,10 +1,10 @@
 import type { ComponentPropsWithoutRef } from 'react'
 import { cn } from '@/lib/utils'
 
-/** 宽表格外层包一层横向滚动容器，避免在窄屏下撑破阅读宽度。 */
+/** 宽表格外层包一层横向滚动容器，与 Tiptap TableKit 的 `.tableWrapper` 共用同一结构与样式。 */
 export function MarkdownTable({ className, ...props }: ComponentPropsWithoutRef<'table'>) {
   return (
-    <div className="markdown-table-wrap my-5 overflow-x-auto">
+    <div className="tableWrapper">
       <table className={cn(className)} {...props} />
     </div>
   )

@@ -7,7 +7,6 @@ import rehypeKatex, { type Options as KatexOptions } from 'rehype-katex'
 import rehypeSlug from 'rehype-slug'
 import rehypeAutolinkHeadings, { type Options as HeadingLinkOptions } from 'rehype-autolink-headings'
 import { getMarkdownHighlighter, MARKDOWN_CODE_THEME } from './highlighter'
-import type { MermaidSvgMap } from './mermaid-static'
 import { MarkdownPre } from './ui/markdown-pre'
 import { MarkdownTable } from './ui/markdown-table'
 import 'katex/dist/katex.min.css'
@@ -39,37 +38,14 @@ function extractHastText(node: HastLikeNode): string {
   return node.children.map(extractHastText).join('')
 }
 
-/**
- * 服务端 HAST 后处理：
- * 1. 将 rehype-pretty-code 解析出的 `title="..."`（<figcaption data-rehype-pretty-code-title>）
- *    收口到 `<pre data-title="...">` 并移除重复的外部 figcaption，交由全站统一 CodeBlock 顶栏展示；
- * 2. 对 `mermaid` 代码块在服务端直接提取源码挂到 `data-mermaid-source` 字符串属性上，
- *    避免 React 19 RSC Flight 将较大高亮 `<code>` 子树懒序列化为 `$L`（React.lazy）后导致客户端 `textOf(children)` 读空而退回源码。
- */
+/** 将 rehype-pretty-code 解析出的 `title="..."` 收口到 `<pre data-title="...">`，交由统一 CodeBlock 顶栏展示。 */
 function hasPrettyCodeProp(props: Record<string, unknown> | undefined, kebab: string, camel: string): boolean {
   return Boolean(props && (kebab in props || camel in props))
-}
-
-function readPreLanguage(props: Record<string, unknown> | undefined): string {
-  const raw = props?.['data-language'] ?? props?.dataLanguage
-  return typeof raw === 'string' ? raw.trim().toLowerCase() : ''
-}
-
-function attachMermaidSource(pre: HastLikeNode) {
-  if (readPreLanguage(pre.properties) !== 'mermaid') return
-  const source = extractHastText(pre).trim()
-  if (source) {
-    pre.properties = { ...pre.properties, 'data-mermaid-source': source }
-  }
 }
 
 function rehypeLiftPrettyCodeTitle() {
   return (tree: HastLikeNode) => {
     visit(tree, 'element', (node: HastLikeNode, index, parent: HastLikeNode | undefined) => {
-      if (node.tagName === 'pre') {
-        attachMermaidSource(node)
-        return
-      }
       if (
         node.tagName !== 'figure' ||
         !hasPrettyCodeProp(node.properties, 'data-rehype-pretty-code-figure', 'dataRehypePrettyCodeFigure') ||
@@ -91,7 +67,6 @@ function rehypeLiftPrettyCodeTitle() {
           pre.properties = { ...pre.properties, 'data-title': title }
         }
       }
-      attachMermaidSource(pre)
       if (parent && Array.isArray(parent.children) && typeof index === 'number') {
         parent.children[index] = pre
       }
@@ -132,7 +107,6 @@ const sharedPlugins = {
 type MarkdownPreAdapterProps = ComponentPropsWithoutRef<'pre'> & {
   'data-language'?: string
   'data-title'?: string
-  'data-mermaid-source'?: string
   node?: unknown
 }
 
@@ -140,23 +114,9 @@ type MarkdownTableAdapterProps = ComponentPropsWithoutRef<'table'> & {
   node?: unknown
 }
 
-/**
- * 服务端组件适配层：在跨越 Server → Client RSC 边界之前就地剥离 `react-markdown`
- * 注入的整棵 `node`（HAST AST）以及非空 Mermaid 块用不到的高亮 `children` 子树，
- * 避免无用 AST JSON 与高亮 span 被序列化进 HTML 的 RSC Flight 载荷。
- */
-function createPreAdapter(mermaidSvgs?: MermaidSvgMap) {
-  return function MarkdownPreAdapter({ node: _node, children, ...props }: MarkdownPreAdapterProps) {
-    void _node
-    const isNonEmptyMermaid =
-      props['data-language']?.trim().toLowerCase() === 'mermaid' &&
-      Boolean(props['data-mermaid-source']?.trim())
-    return createElement(
-      MarkdownPre,
-      mermaidSvgs ? { ...props, mermaidSvgs } : props,
-      isNonEmptyMermaid ? null : children,
-    )
-  }
+function MarkdownPreAdapter({ node: _node, ...props }: MarkdownPreAdapterProps) {
+  void _node
+  return createElement(MarkdownPre, props)
 }
 
 function MarkdownTableAdapter({ node: _node, ...props }: MarkdownTableAdapterProps) {
@@ -164,24 +124,11 @@ function MarkdownTableAdapter({ node: _node, ...props }: MarkdownTableAdapterPro
   return createElement(MarkdownTable, props)
 }
 
+/** 供流式对话客户端 Markdown 渲染复用的 react-markdown 选项（文章正文统一走 Tiptap 文档模型）。 */
 export const markdownRenderOptions: MarkdownRenderOptions = {
   ...sharedPlugins,
   components: {
-    pre: createPreAdapter(),
+    pre: MarkdownPreAdapter,
     table: MarkdownTableAdapter,
   },
-}
-
-/** 构造携带预渲染 Mermaid SVG 映射的渲染选项，使公开阅读页零 Mermaid 运行时且零 CLS。 */
-export function createMarkdownRenderOptions(mermaidSvgs?: MermaidSvgMap): MarkdownRenderOptions {
-  if (!mermaidSvgs || Object.keys(mermaidSvgs).length === 0) {
-    return markdownRenderOptions
-  }
-  return {
-    ...sharedPlugins,
-    components: {
-      pre: createPreAdapter(mermaidSvgs),
-      table: MarkdownTableAdapter,
-    },
-  }
 }

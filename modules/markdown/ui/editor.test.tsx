@@ -72,7 +72,7 @@ describe('Markdown Tiptap WYSIWYG 编辑器', () => {
     expect(dom.querySelector('em')?.textContent).toBe('italic')
     expect(dom.querySelector('s')?.textContent).toBe('removed')
     expect(dom.querySelector('code')?.textContent).toBe('code')
-    expect(dom.querySelector('a')?.getAttribute('href')).toBe('https://example.test')
+    expect(screen.getByRole('link', { name: 'link' }).getAttribute('href')).toBe('https://example.test')
     expect(dom.textContent).toContain('Price $5 to $10')
     expect(dom.querySelector('[data-type="inline-math"] .katex')).not.toBeNull()
     expect(dom.querySelectorAll('li[data-type="taskItem"] input[type="checkbox"]')).toHaveLength(2)
@@ -237,9 +237,7 @@ describe('Markdown Tiptap WYSIWYG 编辑器', () => {
 
     const dom = await visualTextbox()
     await waitFor(() => expect(dom.querySelector(`img[src="/media/${id}"]`)).not.toBeNull())
-    expect(dom.querySelectorAll('img')).toHaveLength(1)
-    expect(dom.querySelector('img[src="image.png"]')).toBeNull()
-    expect(dom.querySelector('img[src^="javascript:"]')).toBeNull()
+    expect(Array.from(dom.querySelectorAll('img[src]'), image => image.getAttribute('src'))).toEqual([`/media/${id}`])
   })
 
   it('支持 + 插入块菜单添加任务清单与注脚，以及粘贴图片回调', async () => {
@@ -510,11 +508,11 @@ describe('Markdown Tiptap WYSIWYG 编辑器', () => {
     )
 
     const dom = await visualTextbox()
-    const refButton = await screen.findByRole('button', { name: 'Footnote 1 (ref)' })
-    expect(refButton.textContent).toBe('[1]')
+    const refLink = await screen.findByRole('link', { name: 'Footnote 1 (ref)' })
+    expect(refLink.textContent).toBe('[1]')
     expect(dom.querySelector('[data-footnote-definition]')?.textContent).toContain('Initial note.')
 
-    fireEvent.click(refButton)
+    fireEvent.click(refLink)
     const dialog = await screen.findByRole('dialog', { name: 'Edit footnote' })
 
     const bodyInput = within(dialog).getByLabelText('Footnote content…') as HTMLInputElement

@@ -109,7 +109,7 @@ export function FenceNodeView(props: NodeViewProps) {
       ) : (
         <CodeBlockFrame language={language} title={title} copyText={node.textContent}>
           <pre data-language={language} className="overflow-x-auto px-4 py-3 font-mono text-sm leading-6">
-            <NodeViewContent as="div" className="font-mono text-sm leading-6 whitespace-pre" />
+            <NodeViewContent<'code'> as="code" className="font-mono text-sm leading-6 whitespace-pre" />
           </pre>
         </CodeBlockFrame>
       )}

@@ -1,8 +1,7 @@
 import 'server-only'
 import type { ReactElement } from 'react'
-import { MarkdownAsync } from 'react-markdown'
 import type { MermaidSvgMap } from '../mermaid-static'
-import { createMarkdownRenderOptions } from '../render-options'
+import { renderStaticDocument } from '../ui/static-document'
 
 type MarkdownContentProps = {
   source: string
@@ -43,8 +42,7 @@ export function renderMarkdown(source: string, mermaidSvgs?: MermaidSvgMap): Pro
     return cached.element
   }
 
-  const options = createMarkdownRenderOptions(mermaidSvgs)
-  const result = MarkdownAsync({ ...options, children: source })
+  const result = renderStaticDocument(source, mermaidSvgs)
   if (source.length > MAX_CACHED_CHARACTERS) return result
 
   rendered.set(key, { weight: source.length, element: result })
