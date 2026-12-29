@@ -50,7 +50,6 @@ function createSharedSiteReadTools(database: AppDatabase) {
                   kind: hit.kind,
                   id: hit.id,
                   title: hit.title,
-                  description: hit.description,
                   excerpt: hit.excerptSegments.map(segment => segment.text).join(''),
                   href: hit.href,
                 }
@@ -101,16 +100,16 @@ export function createPublicAgentTools({ database }: { database: AppDatabase }) 
     ...createSharedSiteReadTools(database),
 
     list_published_posts: tool({
-      description: '列出全站所有已公开发布的文章标题、简介与发布时间。',
+      description: '列出全站所有已公开的文章标题、摘录与日期。',
       inputSchema: agentToolInputSchemas.list_published_posts,
       execute: async (): Promise<PublishedPostSummaryOutput> => {
-        const posts = await createPostStore(database).listPublishedPosts()
+        const posts = await createPostStore(database).listPublicPosts()
         return {
           posts: posts.map(post => ({
             id: post.id,
             title: post.title,
-            description: post.description,
-            publishedAt: post.publishedAt,
+            excerpt: post.excerpt,
+            date: post.date,
           })),
         }
       },
@@ -118,43 +117,43 @@ export function createPublicAgentTools({ database }: { database: AppDatabase }) 
 
     read_published_post: tool({
       description:
-        '读取指定已发布文章的公开正文（不包含未发布草稿）。超过 8,000 字符时自动返回全文标题大纲（toc）与 nextOffset，可传入 offset / limit 分段续读后半段与结尾。',
+        '读取指定公开文章的正文（不包含私密文章）。超过 8,000 字符时自动返回全文标题大纲（toc）与 nextOffset，可传入 offset / limit 分段续读后半段与结尾。',
       inputSchema: agentToolInputSchemas.read_published_post,
       execute: async ({ postId, offset, limit }): Promise<PublishedPostOutput> => {
-        const post = await createPostStore(database).getPublishedPost(postId)
+        const post = await createPostStore(database).getPublicPost(postId)
         if (!post) {
-          return { found: false, message: '未找到该已发布文章。' }
+          return { found: false, message: '未找到该公开文章。' }
         }
         const bounded = slicePostBody(post.body, { offset, limit })
         return {
           found: true,
           id: post.id,
           title: post.title,
-          description: post.description,
+          excerpt: post.excerpt,
+          date: post.date,
           body: bounded.text,
           truncated: bounded.truncated,
           originalChars: bounded.originalChars,
           offset: bounded.offset,
           nextOffset: bounded.nextOffset,
           toc: bounded.toc,
-          publishedAt: post.publishedAt,
         }
       },
     }),
   }
 }
 
-/** 计算实时草稿内容指纹（用于 Turn 1 审批预览与 Turn 2 执行落库的基线一致性校验）。 */
+/** 计算实时编辑内容指纹（用于 Turn 1 审批预览与 Turn 2 执行落地的基线一致性校验）。 */
 export function computeLiveDraftBaselineDigest(draft: {
   id: string
-  revisionId: number | null
+  versionId: string | null
   title: string
-  description: string
+  date?: string | null
   body: string
 }): string {
   const normalizedBody = draft.body.replaceAll('\r\n', '\n')
   return createHash('sha256')
-    .update(`${draft.id}\0${draft.revisionId ?? 'null'}\0${draft.title}\0${draft.description}\0${normalizedBody}`)
+    .update(`${draft.id}\0${draft.versionId ?? 'null'}\0${draft.title}\0${draft.date ?? ''}\0${normalizedBody}`)
     .digest('hex')
     .slice(0, 16)
 }
@@ -179,7 +178,7 @@ export function createAdminAgentTools({
     search_site: sharedReadTools.search_site,
 
     list_all_posts: tool({
-      description: '列出全站所有文章（包含 draft 草稿、modified 未发布修改、published 已发布）。',
+      description: '列出全站所有服务器文章（含 public 公开与 private 私密文章、当前版本 ID 与更新时间）。',
       inputSchema: agentToolInputSchemas.list_all_posts,
       execute: async (): Promise<AdminPostSummaryOutput> => {
         const posts = await createPostStore(database).listPosts()
@@ -187,8 +186,10 @@ export function createAdminAgentTools({
           posts: posts.map(post => ({
             id: post.id,
             title: post.title,
-            description: post.description,
-            status: post.status,
+            excerpt: post.excerpt,
+            date: post.date,
+            visibility: post.visibility,
+            currentVersionId: post.currentVersionId,
             updatedAt: post.updatedAt,
           })),
         }
@@ -197,20 +198,21 @@ export function createAdminAgentTools({
 
     read_post_draft: tool({
       description:
-        '读取指定文章的最新草稿（含未发布修改）及 revisionId。超过 8,000 字符时自动返回全文标题大纲（toc）与 nextOffset，可传入 offset / limit 分段续读后文。',
+        '读取指定服务器文章的当前内容、可见性及 currentVersionId。超过 8,000 字符时自动返回全文标题大纲（toc）与 nextOffset，可传入 offset / limit 分段续读后文。',
       inputSchema: agentToolInputSchemas.read_post_draft,
       execute: async ({ postId, offset, limit }): Promise<AdminDraftOutput> => {
-        const draft = await createPostStore(database).getDraft(postId)
-        if (!draft) {
-          return { found: false, message: '未找到该文章草稿。' }
+        const post = await createPostStore(database).getPost(postId)
+        if (!post) {
+          return { found: false, message: '未找到该文章。' }
         }
-        const bounded = slicePostBody(draft.body, { offset, limit })
+        const bounded = slicePostBody(post.body, { offset, limit })
         return {
           found: true,
-          id: draft.id,
-          revisionId: draft.revisionId,
-          title: draft.title,
-          description: draft.description,
+          id: post.id,
+          versionId: post.currentVersionId,
+          visibility: post.visibility,
+          title: post.title,
+          date: post.date,
           body: bounded.text,
           truncated: bounded.truncated,
           originalChars: bounded.originalChars,
@@ -246,16 +248,16 @@ export function createAdminAgentTools({
 
     save_post_draft: tool({
       description:
-        '创建新文章草稿或更新已有草稿（仅保存草稿，绝不发布）。更新已有草稿前必须先调用 read_post_draft 获取当前 revisionId，并在调用时一并传入以防覆盖并发编辑。',
+        '创建全新私密文章（postId 传 null），或对已有文章生成待落入编辑区的改稿提案（绝不直接修改或公开已有服务器文章）。修改已有文章前必须先调用 read_post_draft 获取当前 versionId 并传入 expectedVersionId。',
       inputSchema: agentToolInputSchemas.save_post_draft,
       execute: async (
-        { postId, expectedRevisionId, title, description, body },
+        { postId, expectedVersionId, title, body },
         { toolCallId },
       ): Promise<SavePostDraftToolOutput> => {
-        if (postId === null && expectedRevisionId !== null) {
+        if (postId === null && expectedVersionId !== null) {
           return {
             status: 'invalid',
-            message: '新建草稿时 expectedRevisionId 必须传 null。',
+            message: '新建文章时 expectedVersionId 必须传 null。',
           }
         }
         if (
@@ -266,119 +268,104 @@ export function createAdminAgentTools({
         ) {
           return {
             status: 'invalid',
-            message: '检测到正文中包含截断或分段提示标记，已拒绝整篇覆盖保存以免丢失长文章内容。',
+            message: '检测到正文中包含截断或分段提示标记，已拒绝整篇覆盖以免丢失长文章内容。',
           }
         }
 
-        const targetPostId =
-          postId ?? deterministicUuid(`nimora:agent-post:${convScope}:${toolCallId}`)
-        const existingDraft = postId ? await createPostStore(database).getDraft(targetPostId) : null
-        if (postId !== null && expectedRevisionId === null && existingDraft) {
+        // 修改已有文章：仅核验基线后返回编辑区提案，绝不自动覆盖或公开线上文章
+        if (postId !== null) {
+          const existingPost = await createPostStore(database).getPost(postId)
+          if (!existingPost) {
+            return { status: 'invalid', message: '未找到要修改的服务器文章。' }
+          }
+          if (expectedVersionId === null) {
+            return {
+              status: 'invalid',
+              message: '修改已有文章前请先调用 read_post_draft 获取最新 versionId 并传入 expectedVersionId。',
+            }
+          }
+          if (existingPost.currentVersionId !== expectedVersionId) {
+            return {
+              status: 'conflict',
+              message: '文章版本已更新（versionId 不匹配），请先调用 read_post_draft 读取最新版本后再重试。',
+              currentVersionId: existingPost.currentVersionId,
+            }
+          }
           return {
-            status: 'invalid',
-            message: '更新已有草稿前请先调用 read_post_draft 获取最新 revisionId 并传入 expectedRevisionId。',
+            status: 'proposed',
+            postId: existingPost.id,
+            versionId: existingPost.currentVersionId,
+            title,
+            body,
+            editorHref: routes.admin.post(existingPost.id),
           }
         }
 
-        const isCreating = !existingDraft
+        // 新建文章：以 private 可见性写入服务器，绝不自动公开
+        const targetPostId = deterministicUuid(`nimora:agent-post:${convScope}:${toolCallId}`)
         const operationId = deterministicUuid(`nimora:agent-op:${convScope}:${toolCallId}`)
 
-        const result = await createWritingStore(database).write({
+        const result = await createWritingStore(database).push({
           postId: targetPostId,
           operationId,
-          expectedRevisionId,
-          intent: 'save',
+          expectedVersionId: null,
+          visibility: 'private',
           content: {
             title,
-            description,
+            date: null,
             body,
-            category: existingDraft?.category ?? '',
-            tags: existingDraft?.tags ?? [],
-            coverImage: existingDraft?.coverImage ?? '',
-            customPublishedAt: existingDraft?.customPublishedAt ?? null,
+            category: '',
+            tags: [],
+            coverImage: '',
           },
         })
 
         if (result.status === 'conflict') {
           return {
             status: 'conflict',
-            message: '草稿已被其他标签页修改（revisionId 不匹配），请先调用 read_post_draft 读取最新版本后再重试。',
-            currentRevisionId: result.current?.revisionId ?? null,
+            message: '文章已被其他操作更新，请重新核对后再试。',
+            currentVersionId: result.current?.currentVersionId ?? null,
           }
         }
         if (result.status === 'invalid') {
           return { status: 'invalid', message: result.message }
         }
 
-        const { draft } = result.value
+        const { post } = result.value
         return {
           status: 'saved',
-          action: isCreating ? 'created' : 'updated',
+          action: 'created',
           draft: {
-            id: draft.id,
-            revisionId: draft.revisionId,
-            title: draft.title,
-            description: draft.description,
-            updatedAt: draft.updatedAt,
+            id: post.id,
+            versionId: post.currentVersionId,
+            visibility: 'private',
+            title: post.title,
+            date: post.date,
+            updatedAt: post.updatedAt,
           },
-          editorHref: routes.admin.post(draft.id),
-          historyHref: routes.admin.postHistory(draft.id),
+          editorHref: routes.admin.post(post.id),
+          historyHref: routes.admin.postHistory(post.id),
         }
       },
     }),
 
     patch_post_draft: tool({
       description:
-        '对已有文章草稿做局部增量修改（仅保存草稿，绝不发布），特别适合长文章或局部润色。调用前必须先通过 read_post_draft 获取最新 revisionId 并传入 expectedRevisionId；每条 edit 的 target 仅传包含改动句的最小唯一上下文（建议 20~60 字），切勿整段冗余抄写。',
+        '对已有文章做局部增量改稿，批准后将结果落入当前编辑区供作者审阅并由作者决定保存本地草稿或 Push（绝不自动改动或公开服务器文章）。调用前必须先通过 read_post_draft 获取最新 versionId 并传入 expectedVersionId；每条 edit 的 target 仅传包含改动句的最小唯一上下文（建议 20~60 字）。',
       inputSchema: agentToolInputSchemas.patch_post_draft,
       execute: async (
-        { postId, expectedRevisionId, title, description, edits },
+        { postId, expectedVersionId, title, edits },
         { toolCallId },
       ): Promise<SavePostDraftToolOutput> => {
-        const requestFingerprint = createHash('sha256')
-          .update(
-            JSON.stringify({
-              postId,
-              expectedRevisionId,
-              title: title ?? null,
-              description: description ?? null,
-              edits,
-            }),
-          )
-          .digest('hex')
-        const operationId = deterministicUuid(
-          `nimora:agent-patch-op:${convScope}:${toolCallId}:${requestFingerprint}`,
-        )
-        const writingStore = createWritingStore(database)
-
-        // 先检查幂等回执：同一会话同一 toolCallId 且请求指纹一致时直接返回已提交结果，避免误报冲突或跨会话碰撞
-        const existingReceipt = await writingStore.inspect({ postId, operationId })
-        if (existingReceipt.status === 'success') {
-          const { draft } = existingReceipt.value
-          return {
-            status: 'saved',
-            action: 'updated',
-            draft: {
-              id: draft.id,
-              revisionId: draft.revisionId,
-              title: draft.title,
-              description: draft.description,
-              updatedAt: draft.updatedAt,
-            },
-            editorHref: routes.admin.post(draft.id),
-            historyHref: routes.admin.postHistory(draft.id),
-          }
+        const existingPost = await createPostStore(database).getPost(postId)
+        if (!existingPost) {
+          return { status: 'invalid', message: '未找到要局部修改的文章。' }
         }
-
-        const existingDraft = await createPostStore(database).getDraft(postId)
-        if (!existingDraft) {
-          return { status: 'invalid', message: '未找到要局部修改的文章草稿。' }
-        }
-        if (existingDraft.revisionId !== expectedRevisionId) {
+        if (existingPost.currentVersionId !== expectedVersionId) {
           return {
             status: 'conflict',
-            message: '草稿已被其他标签页修改（revisionId 不匹配），请先调用 read_post_draft 读取最新版本后再重试。',
-            currentRevisionId: existingDraft.revisionId,
+            message: '文章已被更新（versionId 不匹配），请先调用 read_post_draft 读取最新版本后再重试。',
+            currentVersionId: existingPost.currentVersionId,
           }
         }
 
@@ -386,13 +373,13 @@ export function createAdminAgentTools({
         let useLiveBaseline =
           liveDraft != null &&
           liveDraft.id === postId &&
-          liveDraft.revisionId === expectedRevisionId
+          liveDraft.versionId === expectedVersionId
 
         if (approvedBaseline === 'db') {
-          // Turn 1 审批预览基于服务端草稿生成，Turn 2 强制保持同一服务端基线
+          // Turn 1 审批预览基于服务端版本生成，Turn 2 强制保持同一服务端基线
           useLiveBaseline = false
         } else if (approvedBaseline) {
-          // Turn 1 审批预览基于实时未保存草稿生成，Turn 2 必须核验 liveDraft 指纹完全一致
+          // Turn 1 审批预览基于实时编辑区生成，Turn 2 必须核验 liveDraft 指纹完全一致
           if (
             !useLiveBaseline ||
             !liveDraft ||
@@ -400,63 +387,28 @@ export function createAdminAgentTools({
           ) {
             return {
               status: 'conflict',
-              message: '草稿内容在审批期间发生变化，为避免预览与落库不一致已取消本次写入，请重新生成补丁并确认。',
-              currentRevisionId: existingDraft.revisionId,
+              message: '编辑区内容在审批期间发生变化，为避免预览与落入编辑区不一致已取消本次应用，请重新生成补丁并确认。',
+              currentVersionId: existingPost.currentVersionId,
             }
           }
         }
 
-        const baseBody = useLiveBaseline && liveDraft ? liveDraft.body : existingDraft.body
-        const baseTitle = useLiveBaseline && liveDraft ? liveDraft.title : existingDraft.title
-        const baseDescription =
-          useLiveBaseline && liveDraft ? liveDraft.description : existingDraft.description
-        const resolvedTitle = title ?? (baseTitle.trim() ? baseTitle : existingDraft.title)
+        const baseBody = useLiveBaseline && liveDraft ? liveDraft.body : existingPost.body
+        const baseTitle = useLiveBaseline && liveDraft ? liveDraft.title : existingPost.title
+        const resolvedTitle = title ?? (baseTitle.trim() ? baseTitle : existingPost.title)
 
         const patched = applyDraftBodyPatches(baseBody, edits)
         if (!patched.ok) {
           return { status: 'invalid', message: patched.message }
         }
 
-        const result = await writingStore.write({
-          postId,
-          operationId,
-          expectedRevisionId,
-          intent: 'save',
-          content: {
-            title: resolvedTitle,
-            description: description ?? baseDescription,
-            body: patched.body,
-            category: existingDraft.category,
-            tags: existingDraft.tags,
-            coverImage: existingDraft.coverImage,
-            customPublishedAt: existingDraft.customPublishedAt,
-          },
-        })
-
-        if (result.status === 'conflict') {
-          return {
-            status: 'conflict',
-            message: '草稿已被其他标签页修改（revisionId 不匹配），请先调用 read_post_draft 读取最新版本后再重试。',
-            currentRevisionId: result.current?.revisionId ?? null,
-          }
-        }
-        if (result.status === 'invalid') {
-          return { status: 'invalid', message: result.message }
-        }
-
-        const { draft } = result.value
         return {
-          status: 'saved',
-          action: 'updated',
-          draft: {
-            id: draft.id,
-            revisionId: draft.revisionId,
-            title: draft.title,
-            description: draft.description,
-            updatedAt: draft.updatedAt,
-          },
-          editorHref: routes.admin.post(draft.id),
-          historyHref: routes.admin.postHistory(draft.id),
+          status: 'proposed',
+          postId: existingPost.id,
+          versionId: existingPost.currentVersionId,
+          title: resolvedTitle,
+          body: patched.body,
+          editorHref: routes.admin.post(existingPost.id),
         }
       },
     }),

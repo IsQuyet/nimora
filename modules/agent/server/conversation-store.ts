@@ -2,7 +2,7 @@ import 'server-only'
 import { randomUUID } from 'node:crypto'
 import { and, asc, count, desc, eq, isNull, type SQL } from 'drizzle-orm'
 import type { AppDatabase } from '@/lib/server/database'
-import { postPublished, posts } from '@/modules/posts/server/schema'
+import { posts } from '@/modules/posts/server/schema'
 import {
   deriveConversationTitle,
   NEW_CONVERSATION_TITLE,
@@ -21,9 +21,9 @@ async function resolveExistingPostId(
   if (!postId) return null
   if (options.publishedOnly) {
     const [row] = await database
-      .select({ id: postPublished.postId })
-      .from(postPublished)
-      .where(eq(postPublished.postId, postId))
+      .select({ id: posts.id })
+      .from(posts)
+      .where(and(eq(posts.id, postId), eq(posts.visibility, 'public')))
       .limit(1)
     return row ? row.id : null
   }

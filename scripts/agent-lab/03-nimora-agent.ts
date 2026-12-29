@@ -67,7 +67,6 @@ function buildToolsForRole(role: ActorRole, database: AppDatabase, storage: Medi
                   kind: hit.kind,
                   id: hit.id,
                   title: hit.title,
-                  description: hit.description,
                   excerpt: hit.excerptSegments.map(segment => segment.text).join(''),
                   href: hit.href,
                 }
@@ -90,13 +89,12 @@ function buildToolsForRole(role: ActorRole, database: AppDatabase, storage: Medi
         postId: z.string().uuid().describe('已发布文章的 UUID'),
       }),
       async execute({ postId }) {
-        const post = await createPostStore(database).getPublishedPost(postId)
-        if (!post) return JSON.stringify({ error: '未找到该已发布文章（可能不存在或尚未发布）。' })
+        const post = await createPostStore(database).getPublicPost(postId)
+        if (!post) return JSON.stringify({ error: '未找到该公开文章（可能不存在或为私密状态）。' })
         return JSON.stringify({
           id: post.id,
           title: post.title,
-          description: post.description,
-          publishedAt: post.publishedAt,
+          date: post.date,
           body: post.body,
         })
       },
@@ -142,8 +140,8 @@ function buildToolsForRole(role: ActorRole, database: AppDatabase, storage: Medi
           posts.map(post => ({
             id: post.id,
             title: post.title,
-            description: post.description,
-            status: post.status,
+            excerpt: post.excerpt,
+            visibility: post.visibility,
             updatedAt: post.updatedAt,
           })),
         )
@@ -151,19 +149,20 @@ function buildToolsForRole(role: ActorRole, database: AppDatabase, storage: Medi
     }),
     defineTool({
       name: 'read_draft_post',
-      description: '【管理员】读取指定文章当前最新的草稿全文（包含尚未公开发布的内容）。',
+      description: '【管理员】读取指定文章当前版本的全文（含私密文章）。',
       schema: z.strictObject({
         postId: z.string().uuid().describe('文章 UUID'),
       }),
       async execute({ postId }) {
-        const draft = await createPostStore(database).getDraft(postId)
-        if (!draft) return JSON.stringify({ error: '未找到该文章草稿。' })
+        const post = await createPostStore(database).getPost(postId)
+        if (!post) return JSON.stringify({ error: '未找到该文章。' })
         return JSON.stringify({
-          id: draft.id,
-          revisionId: draft.revisionId,
-          title: draft.title,
-          description: draft.description,
-          body: draft.body,
+          id: post.id,
+          versionId: post.currentVersionId,
+          visibility: post.visibility,
+          title: post.title,
+          date: post.date,
+          body: post.body,
         })
       },
     }),
@@ -345,14 +344,14 @@ async function main() {
     await bootstrapDatabaseSeed(database, { canSeedGallery: true, storage })
 
     const draftId = randomUUID()
-    const writeResult = await createWritingStore(database).write({
+    const writeResult = await createWritingStore(database).push({
       postId: draftId,
       operationId: randomUUID(),
-      expectedRevisionId: null,
-      intent: 'save',
+      expectedVersionId: null,
+      visibility: 'private',
       content: {
         title: 'Secret Draft: AI Agent Roadmap',
-        description: '尚未公开发布的作者草稿。',
+        date: null,
         body: '# 内部规划\n\n下一步把创作助手接进后台编辑器。内部暗号是 NIMORA-DRAFT-SECRET-42。',
       },
     })

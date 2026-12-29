@@ -162,7 +162,7 @@ describe('管理员 Agent Route Handler 与会话接口', () => {
       return target && { ...target, languageModel: mockModel }
     })
     const postId = randomUUID()
-    const liveDraft = { id: postId, title: '', description: '', body: 'UNSAVED_LIVE_SNIPPET', revisionId: null }
+    const liveDraft = { id: postId, title: '', date: null, body: 'UNSAVED_LIVE_SNIPPET', versionId: null }
     const response = await POST(
       makeRequest({ conversationId, postId, liveDraft, reasoning: 'high', ...samplePayload }),
     )

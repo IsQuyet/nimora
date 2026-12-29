@@ -187,11 +187,11 @@ export function validatePublicAgentRequest(
 }
 
 export const adminLiveDraftSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().min(1).max(120),
   title: z.string().max(300),
-  description: z.string().max(4_000),
+  date: z.string().max(32).nullable().optional(),
   body: z.string().max(80_000),
-  revisionId: z.number().int().positive().nullable(),
+  versionId: z.string().uuid().nullable(),
 })
 
 export type AdminLiveDraftContext = z.infer<typeof adminLiveDraftSchema>

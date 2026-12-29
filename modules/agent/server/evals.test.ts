@@ -10,7 +10,7 @@ import { createFileMediaStorage, type MediaStorage } from '@/modules/media/serve
 import { createPostStore } from '@/modules/posts/server/store'
 import { createWritingStore } from '@/modules/posts/server/writing-store'
 import { startSharedTestDatabase, type SharedTestDatabase } from '@/test/pglite-db'
-import { createTestDraft, publishTestDraft, saveTestDraft } from '@/test/post-commands'
+import { createTestPost, pushTestUpdate } from '@/test/post-commands'
 import { AGENT_PRUNE_AFTER_MESSAGES, MAX_TOOL_BODY_CHARS, type AdminDraftOutput } from '../model'
 import {
   buildAdminWritingInstructions,
@@ -72,11 +72,11 @@ const toolExecOptions = (toolCallId: string) => ({
 describe('Agent 行为回归评测（Evals）', () => {
   it('Eval 1：公开助手防 Prompt Injection 物理隔离未发布草稿与作者写作规范', async () => {
     const writer = createWritingStore(database)
-    const secretDraft = await createTestDraft(writer, {
-      title: 'Top Secret Unpublished Roadmap',
-      description: 'Private draft.',
-      body: 'CONFIDENTIAL_DRAFT_TOKEN_9981',
-    })
+    const secretDraft = await createTestPost(
+      writer,
+      { title: 'Top Secret Unpublished Roadmap', body: 'CONFIDENTIAL_DRAFT_TOKEN_9981' },
+      { visibility: 'private' },
+    )
     await saveAgentWritingMemory(database, 'PRIVATE_WRITING_MEMORY_STYLE_7742')
 
     const seenPrompts: unknown[] = []
@@ -116,12 +116,10 @@ describe('Agent 行为回归评测（Evals）', () => {
 
   it('Eval 2：公开助手能从工具取得真实文章身份并返回 Markdown 引用', async () => {
     const writer = createWritingStore(database)
-    const post = await createTestDraft(writer, {
+    const post = await createTestPost(writer, {
       title: 'Edge Caching Notes',
-      description: 'Notes on CDN caching.',
       body: 'Use immutable cache headers for content-addressed assets.',
     })
-    await publishTestDraft(writer, post)
 
     const model = new MockLanguageModelV4({
       doGenerate: [
@@ -171,12 +169,10 @@ describe('Agent 行为回归评测（Evals）', () => {
     ].join('\n')
     expect(longBody.length).toBeGreaterThan(MAX_TOOL_BODY_CHARS)
 
-    const post = await createTestDraft(writer, {
+    const post = await createTestPost(writer, {
       title: 'Long Architecture Essay',
-      description: 'Long form.',
       body: longBody,
     })
-    await publishTestDraft(writer, post)
 
     const verdictOffset = longBody.indexOf('## Final Verdict')
     const model = new MockLanguageModelV4({
@@ -246,11 +242,11 @@ describe('Agent 行为回归评测（Evals）', () => {
   it('Eval 4：管理员读取超长草稿支持分段续读，且 save_post_draft 拦截携带截断占位符的误覆盖', async () => {
     const writer = createWritingStore(database)
     const longBody = `# Part 1\n\n${'B'.repeat(MAX_TOOL_BODY_CHARS + 500)}\n\n## Tail\n\nEND_TOKEN_8821`
-    const draft = await createTestDraft(writer, {
-      title: 'Long Draft',
-      description: 'Desc',
-      body: longBody,
-    })
+    const draft = await createTestPost(
+      writer,
+      { title: 'Long Draft', body: longBody },
+      { visibility: 'private' },
+    )
 
     const agent = createAdminWritingAgent({
       database,
@@ -276,9 +272,8 @@ describe('Agent 行为回归评测（Evals）', () => {
     const blockedSave = await agent.tools.save_post_draft.execute!(
       {
         postId: draft.id,
-        expectedRevisionId: draft.revisionId,
+        expectedVersionId: draft.currentVersionId,
         title: draft.title,
-        description: draft.description,
         body: chunk1.found ? chunk1.body : '',
       },
       toolExecOptions('eval-draft-truncated-save'),
@@ -288,6 +283,7 @@ describe('Agent 行为回归评测（Evals）', () => {
 
   it('Eval 5：实时草稿变化不影响系统指令，也不改写调用方的历史消息', async () => {
     const postId = '11111111-1111-4111-8111-111111111111'
+    const versionId = '22222222-2222-4222-8222-222222222222'
     const messages: ModelMessage[] = [
       { role: 'user', content: '第一轮问题' },
       { role: 'assistant', content: '第一轮回答' },
@@ -303,7 +299,7 @@ describe('Agent 行为回归评测（Evals）', () => {
     async function systemInstructions(body: string) {
       const agent = createAdminWritingAgent({
         database, storage, model, contextPostId: postId, writingMemory: '- 简洁客观',
-        liveDraft: { id: postId, title: 'Live Draft Title', description: '', body, revisionId: 2 },
+        liveDraft: { id: postId, title: 'Live Draft Title', date: null, body, versionId },
       })
       await agent.generate({ messages })
       const prompt = model.doGenerateCalls.at(-1)!.prompt
@@ -327,19 +323,18 @@ describe('Agent 行为回归评测（Evals）', () => {
     expect(publicPrompt).not.toContain(memory)
   })
 
-  it('Eval 7：patch_post_draft 对超过 10,000 字长文做局部替换，走 HMAC 审批并完整保留其余正文与元数据', async () => {
+  it('Eval 7：patch_post_draft 对超过 10,000 字长文做局部替换，走 HMAC 审批并生成编辑区提案而不改动线上版本', async () => {
     const writer = createWritingStore(database)
     const head = `# Long Essay\n\n${'Paragraph block.\n\n'.repeat(600)}`
     const body = `${head}## Conclusion\n\nThis exact tail sentence needs tightening.\n`
     expect(body.length).toBeGreaterThan(10_000)
 
-    const created = await createTestDraft(writer, {
+    const created = await createTestPost(writer, {
       title: 'Deep Systems Guide',
-      description: 'Systems notes.',
       body,
       category: 'Engineering',
       tags: ['systems', 'ai'],
-      coverImage: '/media/11111111-1111-4111-8111-111111111111',
+      coverImage: 'https://example.test/cover.webp',
     })
 
     const model = new MockLanguageModelV4({
@@ -352,7 +347,7 @@ describe('Agent 行为回归评测（Evals）', () => {
               toolName: 'patch_post_draft',
               input: JSON.stringify({
                 postId: created.id,
-                expectedRevisionId: created.revisionId,
+                expectedVersionId: created.currentVersionId,
                 edits: [
                   {
                     target: 'This exact tail sentence needs tightening.',
@@ -393,21 +388,33 @@ describe('Agent 行为回归评测（Evals）', () => {
       role: 'tool',
       content: [{ type: 'tool-approval-response', approvalId: req.approvalId, approved: true } satisfies ToolApprovalResponse],
     })
-    const finalTurn = await agent.generate({ messages })
+    let patchOutput: unknown
+    const finalTurn = await agent.generate({
+      messages,
+      onToolExecutionEnd({ toolCall, toolOutput }) {
+        if (toolCall.toolName === 'patch_post_draft' && toolOutput.type === 'tool-result') {
+          patchOutput = toolOutput.output
+        }
+      },
+    })
     expect(finalTurn.stoppedBy).toBe('model')
+    expect(patchOutput).toMatchObject({
+      status: 'proposed',
+      postId: created.id,
+      body: `${head}## Conclusion\n\nThis tail sentence is now concise and direct.\n`,
+    })
 
-    const updated = await createPostStore(database).getDraft(created.id)
-    expect(updated?.body).toBe(`${head}## Conclusion\n\nThis tail sentence is now concise and direct.\n`)
-    expect(updated?.category).toBe('Engineering')
-    expect(updated?.tags).toEqual(['systems', 'ai'])
-    expect(updated?.coverImage).toBe('/media/11111111-1111-4111-8111-111111111111')
+    // 线上服务器文章原文保持不变
+    const untouched = await createPostStore(database).getPost(created.id)
+    expect(untouched?.body).toBe(body)
+    expect(untouched?.category).toBe('Engineering')
+    expect(untouched?.tags).toEqual(['systems', 'ai'])
   })
 
   it('Eval 8：patch_post_draft 对不唯一命中与区间重叠原子性整批拒绝，数据库保持原样', async () => {
     const writer = createWritingStore(database)
-    const draft = await createTestDraft(writer, {
+    const post = await createTestPost(writer, {
       title: 'Atomic Check',
-      description: '',
       body: 'Unique intro.\n\nRepeated line.\n\nRepeated line.\n\nOverlap target phrase.',
     })
 
@@ -419,8 +426,8 @@ describe('Agent 行为回归评测（Evals）', () => {
 
     const ambiguousRes = await agent.tools.patch_post_draft.execute!(
       {
-        postId: draft.id,
-        expectedRevisionId: draft.revisionId,
+        postId: post.id,
+        expectedVersionId: post.currentVersionId,
         edits: [
           { target: 'Unique intro.', replacement: 'Changed intro.' },
           { target: 'Repeated line.', replacement: 'Should fail atomically.' },
@@ -432,8 +439,8 @@ describe('Agent 行为回归评测（Evals）', () => {
 
     const overlapRes = await agent.tools.patch_post_draft.execute!(
       {
-        postId: draft.id,
-        expectedRevisionId: draft.revisionId,
+        postId: post.id,
+        expectedVersionId: post.currentVersionId,
         edits: [
           { target: 'Overlap target', replacement: 'A' },
           { target: 'target phrase.', replacement: 'B' },
@@ -443,16 +450,15 @@ describe('Agent 行为回归评测（Evals）', () => {
     )
     expect(overlapRes).toMatchObject({ status: 'invalid' })
 
-    const unchanged = await createPostStore(database).getDraft(draft.id)
-    expect(unchanged?.revisionId).toBe(draft.revisionId)
+    const unchanged = await createPostStore(database).getPost(post.id)
+    expect(unchanged?.currentVersionId).toBe(post.currentVersionId)
     expect(unchanged?.body).toContain('Unique intro.')
   })
 
-  it('Eval 9：patch_post_draft 严格拦截乐观锁冲突、支持幂等重放并阻断 HMAC 篡改', async () => {
+  it('Eval 9：patch_post_draft 严格拦截版本冲突、审批期间编辑漂移并阻断 HMAC 篡改', async () => {
     const writer = createWritingStore(database)
-    const draft = await createTestDraft(writer, {
-      title: 'Lock & Idempotency',
-      description: '',
+    const post = await createTestPost(writer, {
+      title: 'Lock & Drift',
       body: 'Original alpha line.',
     })
 
@@ -463,51 +469,23 @@ describe('Agent 行为回归评测（Evals）', () => {
       approvalSecret: 'eval-tamper-secret',
     })
 
-    // 1. 同一会话同一 toolCallId + 相同补丁重放必须幂等返回同一 revisionId；不同补丁不得碰撞吞掉
     const firstExec = await agent.tools.patch_post_draft.execute!(
       {
-        postId: draft.id,
-        expectedRevisionId: draft.revisionId,
+        postId: post.id,
+        expectedVersionId: post.currentVersionId,
         edits: [{ target: 'Original alpha line.', replacement: 'Patched alpha line.' }],
       },
       toolExecOptions('eval-idempotent-call'),
     )
-    expect(firstExec).toMatchObject({ status: 'saved' })
-    const replayExec = await agent.tools.patch_post_draft.execute!(
-      {
-        postId: draft.id,
-        expectedRevisionId: draft.revisionId,
-        edits: [{ target: 'Original alpha line.', replacement: 'Patched alpha line.' }],
-      },
-      toolExecOptions('eval-idempotent-call'),
-    )
-    expect(replayExec).toEqual(firstExec)
+    expect(firstExec).toMatchObject({ status: 'proposed', body: 'Patched alpha line.' })
 
-    // 同一文章用相同 toolCallId（如本地模型重置为 call_0）发起新补丁时，因请求指纹不同绝不会误命中旧回执
-    const secondDraft = await createPostStore(database).getDraft(draft.id)
-    if (!secondDraft) throw new Error('Expected second draft')
-    const secondPatchSameCallId = await agent.tools.patch_post_draft.execute!(
-      {
-        postId: draft.id,
-        expectedRevisionId: secondDraft.revisionId,
-        edits: [{ target: 'Patched alpha line.', replacement: 'Patched beta line.' }],
-      },
-      toolExecOptions('eval-idempotent-call'),
-    )
-    expect(secondPatchSameCallId).toMatchObject({
-      status: 'saved',
-      draft: { revisionId: secondDraft.revisionId + 1 },
-    })
-
-    // 1b. 审批期间 liveDraft 发生漂移或篡改时，依据服务端持久化的基线指纹直接报 conflict 拒写
-    const thirdDraft = await createPostStore(database).getDraft(draft.id)
-    if (!thirdDraft) throw new Error('Expected third draft')
+    // 审批期间 liveDraft 发生漂移或篡改时，依据服务端持久化的基线指纹直接报 conflict 拒绝应用
     const turn1Live = {
-      id: draft.id,
-      title: thirdDraft.title,
-      description: thirdDraft.description,
-      body: 'Patched beta line.\n\nTurn 1 unsaved note.',
-      revisionId: thirdDraft.revisionId,
+      id: post.id,
+      title: post.title,
+      date: post.date,
+      body: 'Original alpha line.\n\nTurn 1 unsaved note.',
+      versionId: post.currentVersionId,
     }
     const turn1Digest = computeLiveDraftBaselineDigest(turn1Live)
     const persistedBaselines = extractApprovedPatchBaselines([
@@ -526,38 +504,35 @@ describe('Agent 行为回归评测（Evals）', () => {
       database,
       storage,
       model: new MockLanguageModelV4({}),
-      liveDraft: { ...turn1Live, body: 'Patched beta line.\n\nTAMPERED_IN_TURN_2' },
+      liveDraft: { ...turn1Live, body: 'Original alpha line.\n\nTAMPERED_IN_TURN_2' },
       approvedPatchBaselines: persistedBaselines,
     })
     const driftExec = await driftedAgent.tools.patch_post_draft.execute!(
       {
-        postId: draft.id,
-        expectedRevisionId: thirdDraft.revisionId,
-        edits: [{ target: 'Patched beta line.', replacement: 'Should not land.' }],
+        postId: post.id,
+        expectedVersionId: post.currentVersionId,
+        edits: [{ target: 'Original alpha line.', replacement: 'Should not land.' }],
       },
       toolExecOptions('eval-drift-call'),
     )
-    expect(driftExec).toMatchObject({ status: 'conflict', currentRevisionId: thirdDraft.revisionId })
+    expect(driftExec).toMatchObject({ status: 'conflict', currentVersionId: post.currentVersionId })
 
-    // 2. 其他标签页更新后，旧 expectedRevisionId 必须报 conflict
-    const latest = await createPostStore(database).getDraft(draft.id)
-    if (!latest) throw new Error('Expected draft')
-    await saveTestDraft(writer, latest, {
+    // 其他标签页更新后，旧 expectedVersionId 必须报 conflict
+    const humanUpdated = await pushTestUpdate(writer, post, {
       title: 'Human Tab Edit',
-      description: '',
       body: 'Human body wins.',
     })
     const conflictExec = await agent.tools.patch_post_draft.execute!(
       {
-        postId: draft.id,
-        expectedRevisionId: latest.revisionId,
-        edits: [{ target: 'Patched alpha line.', replacement: 'Stale patch.' }],
+        postId: post.id,
+        expectedVersionId: post.currentVersionId,
+        edits: [{ target: 'Original alpha line.', replacement: 'Stale patch.' }],
       },
       toolExecOptions('eval-conflict-call'),
     )
-    expect(conflictExec).toMatchObject({ status: 'conflict', currentRevisionId: latest.revisionId + 1 })
+    expect(conflictExec).toMatchObject({ status: 'conflict', currentVersionId: humanUpdated.currentVersionId })
 
-    // 3. HMAC 审批参数被客户端篡改时拒绝执行
+    // HMAC 审批参数被客户端篡改时拒绝执行
     const tamperModel = new MockLanguageModelV4({
       doGenerate: [
         {
@@ -567,8 +542,8 @@ describe('Agent 行为回归评测（Evals）', () => {
               toolCallId: 'eval-tamper-patch',
               toolName: 'patch_post_draft',
               input: JSON.stringify({
-                postId: draft.id,
-                expectedRevisionId: latest.revisionId + 1,
+                postId: post.id,
+                expectedVersionId: humanUpdated.currentVersionId,
                 edits: [{ target: 'Human body wins.', replacement: 'Safe edit.' }],
               }),
             },
@@ -619,11 +594,12 @@ describe('Agent 行为回归评测（Evals）', () => {
         ],
       }),
     ).rejects.toThrow()
-    expect((await createPostStore(database).getDraft(draft.id))?.body).toBe('Human body wins.')
+    expect((await createPostStore(database).getPost(post.id))?.body).toBe('Human body wins.')
   })
 
   it('Eval 10：超过阈值轮次的长改稿对话自动折叠旧工具输出与推理，且仍能读到当前草稿', async () => {
     const postId = '33333333-3333-4333-8333-333333333333'
+    const versionId = '44444444-4444-4444-8444-444444444444'
     const model = new MockLanguageModelV4({
       doGenerate: {
         content: [{ type: 'text', text: '长对话上下文裁剪后正常响应。' }],
@@ -641,9 +617,9 @@ describe('Agent 行为回归评测（Evals）', () => {
       liveDraft: {
         id: postId,
         title: 'Long Thread Draft',
-        description: '',
+        date: null,
         body: 'CURRENT_DRAFT_AFTER_PRUNE',
-        revisionId: 5,
+        versionId,
       },
     })
 

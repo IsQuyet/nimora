@@ -115,8 +115,10 @@ describe('AgentWorkspace 组件', () => {
                 {
                   id: '3f4229bc-e848-47fc-88b0-358c90b111b5',
                   title: 'Hidden Draft',
-                  description: 'Desc',
-                  status: 'draft',
+                  excerpt: 'Desc',
+                  date: null,
+                  visibility: 'private',
+                  currentVersionId: '4f4229bc-e848-47fc-88b0-358c90b111b5',
                   updatedAt: '2026-11-26T00:00:00Z',
                 },
               ],
@@ -378,9 +380,8 @@ describe('AgentWorkspace 组件', () => {
           },
           input: {
             postId: null,
-            expectedRevisionId: null,
+            expectedVersionId: null,
             title: 'Agent Notes',
-            description: 'Notes summary',
             body: '# Heading\n\nDraft markdown body.',
           },
         },
@@ -427,9 +428,8 @@ describe('AgentWorkspace 组件', () => {
           state: 'output-available',
           input: {
             postId: null,
-            expectedRevisionId: null,
+            expectedVersionId: null,
             title: 'Agent Notes',
-            description: 'Notes summary',
             body: '# Heading\n\nDraft markdown body.',
           },
           output: {
@@ -437,9 +437,10 @@ describe('AgentWorkspace 组件', () => {
             action: 'created',
             draft: {
               id: '11111111-1111-4111-8111-111111111111',
-              revisionId: 1,
+              versionId: 'a1b2c3d4-1111-4111-8111-111111111111',
+              visibility: 'private',
               title: 'Agent Notes',
-              description: 'Notes summary',
+              date: null,
               updatedAt: '2026-11-26T00:00:00Z',
             },
             editorHref: '/admin/posts/11111111-1111-4111-8111-111111111111',
@@ -460,17 +461,18 @@ describe('AgentWorkspace 组件', () => {
     }))
 
     rerender(<AgentWorkspace configured databaseConfigured model="gpt-4.1-mini" />)
-    expect(screen.getByText(/Created draft · rev #1/)).toBeDefined()
+    expect(screen.getByText(/Created private post · a1b2c3d/)).toBeDefined()
     expect(screen.getByRole('link', { name: 'Open in editor' }).getAttribute('href')).toBe(
       '/admin/posts/11111111-1111-4111-8111-111111111111',
     )
-    expect(screen.getByRole('link', { name: 'Revision history' }).getAttribute('href')).toBe(
+    expect(screen.getByRole('link', { name: 'Version history' }).getAttribute('href')).toBe(
       '/admin/posts/11111111-1111-4111-8111-111111111111/history',
     )
   })
 
   it('更新已有草稿触发审批时自动计算并展示增删行 Diff，且支持侧栏切换历史会话', async () => {
     const postId = '22222222-2222-4222-8222-222222222222'
+    const versionId = 'b1b2c3d4-2222-4222-8222-222222222222'
     const updateApprovalMsg: AdminAgentUIMessage = {
       id: 'a-diff',
       role: 'assistant',
@@ -486,9 +488,8 @@ describe('AgentWorkspace 组件', () => {
           },
           input: {
             postId,
-            expectedRevisionId: 3,
+            expectedVersionId: versionId,
             title: 'Updated Title',
-            description: 'Summary',
             body: '# Heading\n\nUpdated paragraph.',
           },
         },
@@ -513,9 +514,9 @@ describe('AgentWorkspace 组件', () => {
         contextPost={{
           id: postId,
           title: 'Original Title',
-          description: 'Summary',
+          date: '2026-06-15',
           body: '# Heading\n\nOld paragraph.',
-          revisionId: 3,
+          versionId,
         }}
         initialConversations={[
           {
@@ -558,9 +559,8 @@ describe('AgentWorkspace 组件', () => {
           },
           input: {
             postId: null,
-            expectedRevisionId: null,
+            expectedVersionId: null,
             title: 'Long Draft',
-            description: 'Long summary',
             body: longBody,
           },
         },

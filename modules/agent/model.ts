@@ -32,9 +32,9 @@ export const AGENT_PRUNE_AFTER_MESSAGES = 8
 export const NEW_CONVERSATION_TITLE = 'New conversation'
 
 export const ADMIN_AGENT_SUGGESTIONS = [
-  '盘点所有文章（含未发布草稿），告诉我哪些还没发布或有未发布修改',
+  '盘点所有文章（含公开与私密），告诉我近期各篇的状态与主题',
   '看看媒体库里有哪些现成图片，帮我挑一张适合技术架构文章的配图写法',
-  '先查媒体库配图，帮我拟一篇关于 Nimora Agent Harness 的草稿并提交保存审批',
+  '先查媒体库配图，帮我拟一篇关于 Nimora Agent Harness 的私密草稿并提交保存审批',
 ] as const
 
 export const PUBLIC_AGENT_SUGGESTIONS = [
@@ -96,26 +96,22 @@ export const agentToolInputSchemas = {
       .string()
       .uuid()
       .nullable()
-      .describe('要更新的文章 UUID；创建全新草稿时传 null。'),
-    expectedRevisionId: z
-      .number()
-      .int()
-      .positive()
+      .describe('要生成改稿提案的文章 UUID；创建全新私密文章时传 null。'),
+    expectedVersionId: z
+      .string()
+      .uuid()
       .nullable()
-      .describe('更新已有草稿时传入从 read_post_draft 读到的 revisionId（用于乐观锁）；新建草稿传 null。'),
+      .describe('修改已有文章时传入从 read_post_draft 读到的 versionId（用于基线校验）；新建私密文章传 null。'),
     title: z.string().trim().min(1).describe('文章标题'),
-    description: z.string().describe('文章摘要描述（可为空字符串）'),
     body: z.string().describe('文章 Markdown 正文'),
   }),
   patch_post_draft: z.strictObject({
     postId: z.string().uuid().describe('要局部修改的文章 UUID'),
-    expectedRevisionId: z
-      .number()
-      .int()
-      .positive()
-      .describe('从 read_post_draft 读到的最新草稿 revisionId（乐观锁，必填）'),
+    expectedVersionId: z
+      .string()
+      .uuid()
+      .describe('从 read_post_draft 读到的最新文章 versionId（基线校验，必填）'),
     title: z.string().trim().min(1).optional().describe('可选：同时修改文章标题'),
-    description: z.string().optional().describe('可选：同时修改文章摘要描述'),
     edits: z
       .array(
         z.strictObject({
@@ -139,7 +135,6 @@ export type SearchSiteToolOutput = {
         kind: 'post'
         id: string
         title: string
-        description: string
         excerpt: string
         href: string
       }
@@ -158,8 +153,10 @@ export type AdminPostSummaryOutput = {
   posts: Array<{
     id: string
     title: string
-    description: string
-    status: 'draft' | 'published' | 'modified'
+    excerpt: string
+    date: string | null
+    visibility: 'public' | 'private'
+    currentVersionId: string
     updatedAt: string
   }>
 }
@@ -168,8 +165,8 @@ export type PublishedPostSummaryOutput = {
   posts: Array<{
     id: string
     title: string
-    description: string
-    publishedAt: string
+    excerpt: string
+    date: string
   }>
 }
 
@@ -178,14 +175,14 @@ export type PublishedPostOutput =
       found: true
       id: string
       title: string
-      description: string
+      excerpt: string
+      date: string
       body: string
       truncated: boolean
       originalChars: number
       offset?: number
       nextOffset?: number | null
       toc?: PostTocEntry[]
-      publishedAt: string
     }
   | {
       found: false
@@ -196,9 +193,10 @@ export type AdminDraftOutput =
   | {
       found: true
       id: string
-      revisionId: number
+      versionId: string
+      visibility: 'public' | 'private'
       title: string
-      description: string
+      date: string | null
       body: string
       truncated: boolean
       originalChars: number
@@ -235,21 +233,30 @@ export type MediaAssetsToolOutput = {
 export type SavePostDraftToolOutput =
   | {
       status: 'saved'
-      action: 'created' | 'updated'
+      action: 'created'
       draft: {
         id: string
-        revisionId: number
+        versionId: string
+        visibility: 'private'
         title: string
-        description: string
+        date: string | null
         updatedAt: string
       }
       editorHref: string
       historyHref: string
     }
   | {
+      status: 'proposed'
+      postId: string
+      versionId: string
+      title: string
+      body: string
+      editorHref: string
+    }
+  | {
       status: 'conflict'
       message: string
-      currentRevisionId: number | null
+      currentVersionId: string | null
     }
   | {
       status: 'invalid'

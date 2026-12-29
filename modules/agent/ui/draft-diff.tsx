@@ -2,6 +2,7 @@
 
 import { useI18n } from '@/lib/i18n'
 import { computeSemanticBlockDiff } from '@/modules/markdown/semantic-diff'
+import { formatShortVersionId } from '@/modules/posts/model'
 
 const NEW_DRAFT_PREVIEW_MAX_LINES = 8
 const NEW_DRAFT_PREVIEW_MAX_CHARS = 500
@@ -22,25 +23,23 @@ function buildNewDraftExcerpt(body: string): { text: string; truncated: boolean 
 
 export type DraftBaseline = {
   title: string
-  description: string
+  date?: string | null
   body: string
-  revisionId?: number | null
+  versionId?: string | null
 }
 
 type DraftApprovalPreviewProps = {
   postId: string | null
-  expectedRevisionId: number | null
+  expectedVersionId: string | null
   title: string
-  description: string
   body: string
   baseline: DraftBaseline | null
 }
 
 export function DraftApprovalPreview({
   postId,
-  expectedRevisionId,
+  expectedVersionId,
   title,
-  description,
   body,
   baseline,
 }: DraftApprovalPreviewProps) {
@@ -48,7 +47,6 @@ export function DraftApprovalPreview({
   const blockDiff = baseline ? computeSemanticBlockDiff(baseline.body, body, 1) : null
   const newDraftExcerpt = blockDiff ? null : buildNewDraftExcerpt(body)
   const titleChanged = Boolean(baseline && baseline.title !== title)
-  const descriptionChanged = Boolean(baseline && baseline.description !== description)
 
   const addedTotal = (blockDiff?.addedBlocks ?? 0) + (blockDiff?.modifiedBlocks ?? 0)
   const removedTotal = (blockDiff?.removedBlocks ?? 0) + (blockDiff?.modifiedBlocks ?? 0)
@@ -65,9 +63,10 @@ export function DraftApprovalPreview({
               {t.agent.diffPostId} <code className="text-foreground">{postId}</code>
             </span>
           )}
-          {expectedRevisionId !== null && (
+          {expectedVersionId && (
             <span>
-              {t.agent.diffExpectedRevision} <code className="text-foreground">#{expectedRevisionId}</code>
+              {t.agent.diffExpectedRevision}{' '}
+              <code className="text-foreground">{formatShortVersionId(expectedVersionId)}</code>
             </span>
           )}
         </div>
@@ -87,14 +86,6 @@ export function DraftApprovalPreview({
             </span>
           )}
         </p>
-        {(description || descriptionChanged) && (
-          <p className="text-muted-foreground">
-            {description || t.agent.diffEmptySummary}
-            {descriptionChanged && (
-              <span className="ml-2 opacity-80">{t.agent.diffWas(baseline?.description || t.agent.diffEmpty)}</span>
-            )}
-          </p>
-        )}
       </div>
 
       {blockDiff ? (
@@ -140,6 +131,16 @@ export function DraftApprovalPreview({
                   >
                     <span className="w-4 shrink-0 select-none opacity-70">-</span>
                     <span className="min-w-0 flex-1 break-words">{hunk.block.raw}</span>
+                  </div>
+                )
+              }
+              if (hunk.kind === 'format') {
+                return (
+                  <div
+                    key={`fmt-${index}`}
+                    className="space-y-1 border-l-2 border-border bg-muted/25 px-2 py-1 text-muted-foreground"
+                  >
+                    <div className="whitespace-pre-wrap break-words">{hunk.newBlock.raw}</div>
                   </div>
                 )
               }

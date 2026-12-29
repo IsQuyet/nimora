@@ -55,7 +55,7 @@ const tools: ToolDefinition[] = [
   }),
   defineTool({
     name: 'list_blog_posts',
-    description: '列出仓库内置的所有示例文章清单（只返回 id、title、description，不含正文，省 Token）。',
+    description: '列出仓库内置的所有示例文章清单（只返回 id、title、date，不含正文，省 Token）。',
     schema: z.strictObject({}),
     execute() {
       const posts = readBlogMarkdownDirectory()
@@ -63,7 +63,7 @@ const tools: ToolDefinition[] = [
         posts.map(post => ({
           id: post.id,
           title: post.title,
-          description: post.description,
+          date: post.date,
         })),
       )
     },

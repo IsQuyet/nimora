@@ -19,7 +19,7 @@ import { posts } from '@/modules/posts/server/schema'
 import { createPostStore } from '@/modules/posts/server/store'
 import { createWritingStore } from '@/modules/posts/server/writing-store'
 import { createTestImage } from '@/test/media-fixtures'
-import { createTestDraft, publishTestDraft, saveTestDraft } from '@/test/post-commands'
+import { createTestPost, pushTestUpdate } from '@/test/post-commands'
 import { MAX_TOOL_BODY_CHARS, type AdminAgentUIMessage } from '../model'
 import { createAdminWritingAgent } from './agent'
 import { createAgentConversationStore } from './conversation-store'
@@ -69,17 +69,15 @@ describe('管理员写作助手 Agent', () => {
   it('能多步串联工具读取未发布草稿（含超长正文截断）与媒体库引用', async () => {
     const writer = createWritingStore(database)
     const longDraftBody = `${'A'.repeat(MAX_TOOL_BODY_CHARS + 200)}\nSecret tail line.`
-    const draft = await createTestDraft(writer, {
-      title: 'Private Architecture Draft',
-      description: 'Not published yet.',
-      body: longDraftBody,
-    })
-    const live = await createTestDraft(writer, {
+    const draft = await createTestPost(
+      writer,
+      { title: 'Private Architecture Draft', body: longDraftBody },
+      { visibility: 'private' },
+    )
+    await createTestPost(writer, {
       title: 'Published Guide',
-      description: 'Public guide.',
       body: 'Published content body.',
     })
-    await publishTestDraft(writer, live)
 
     const bytes = await createTestImage()
     const prepared = await prepareMediaUpload({
@@ -152,7 +150,7 @@ describe('管理员写作助手 Agent', () => {
 
     const listToolResult = result.steps[0].toolResults.find(item => item.toolName === 'list_all_posts')
     expect(JSON.stringify(listToolResult?.output)).toContain('Private Architecture Draft')
-    expect(JSON.stringify(listToolResult?.output)).toContain('"status":"draft"')
+    expect(JSON.stringify(listToolResult?.output)).toContain('"visibility":"private"')
 
     const draftToolResult = result.steps[1].toolResults[0]
     expect(draftToolResult.output).toMatchObject({
@@ -174,9 +172,8 @@ describe('管理员写作助手 Agent', () => {
               toolName: 'save_post_draft',
               input: JSON.stringify({
                 postId: null,
-                expectedRevisionId: null,
+                expectedVersionId: null,
                 title: 'Agent Harness Notes',
-                description: 'Draft created via approval flow.',
                 body: '# Agent Harness\n\nBody text.',
               }),
             },
@@ -249,7 +246,7 @@ describe('管理员写作助手 Agent', () => {
     expect(posts).toHaveLength(1)
     expect(posts[0]).toMatchObject({
       title: 'Agent Harness Notes',
-      status: 'draft',
+      visibility: 'private',
     })
 
     const createdId = posts[0].id
@@ -260,13 +257,12 @@ describe('管理员写作助手 Agent', () => {
       historyHref: `/admin/posts/${createdId}/history`,
     })
 
-    // 模拟另一标签页把草稿改到 revision 2，再传旧 revisionId 1 必须返回 conflict 而不能覆盖。
-    const createdDraft = await postStore.getDraft(createdId)
-    if (!createdDraft) throw new Error('Expected created draft')
+    // 模拟另一标签页把文章推进到新版本，再传旧 versionId 必须返回 conflict。
+    const createdPost = await postStore.getPost(createdId)
+    if (!createdPost) throw new Error('Expected created post')
     const writer = createWritingStore(database)
-    await saveTestDraft(writer, createdDraft, {
+    const humanUpdated = await pushTestUpdate(writer, createdPost, {
       title: 'Human Edited Title',
-      description: 'Updated concurrently.',
       body: 'Human content wins.',
     })
 
@@ -280,9 +276,8 @@ describe('管理员写作助手 Agent', () => {
               toolName: 'save_post_draft',
               input: JSON.stringify({
                 postId: createdId,
-                expectedRevisionId: createdDraft.revisionId,
+                expectedVersionId: createdPost.currentVersionId,
                 title: 'Stale Agent Overwrite',
-                description: 'Should conflict.',
                 body: 'Stale body.',
               }),
             },
@@ -333,9 +328,9 @@ describe('管理员写作助手 Agent', () => {
     })
     expect(conflictOutput).toMatchObject({
       status: 'conflict',
-      currentRevisionId: createdDraft.revisionId + 1,
+      currentVersionId: humanUpdated.currentVersionId,
     })
-    expect((await postStore.getDraft(createdId))?.title).toBe('Human Edited Title')
+    expect((await postStore.getPost(createdId))?.title).toBe('Human Edited Title')
   })
 
   it('作者拒绝保存或审批参数在客户端被篡改时绝不会写入数据库', async () => {
@@ -349,9 +344,8 @@ describe('管理员写作助手 Agent', () => {
               toolName: 'save_post_draft',
               input: JSON.stringify({
                 postId: null,
-                expectedRevisionId: null,
+                expectedVersionId: null,
                 title: 'Should Not Persist',
-                description: '',
                 body: 'Body.',
               }),
             },
@@ -430,19 +424,18 @@ describe('管理员写作助手 Agent', () => {
     expect(await createPostStore(database).listPosts()).toHaveLength(0)
   })
 
-  it('patch_post_draft 走 HMAC 审批并基于同 revisionId 的 liveDraft 局部替换且不丢失未保存正文', async () => {
+  it('patch_post_draft 走 HMAC 审批并基于同 versionId 的 liveDraft 生成编辑区改稿提案，绝不直接改写线上服务器文章', async () => {
     const writer = createWritingStore(database)
-    const draft = await createTestDraft(writer, {
+    const post = await createTestPost(writer, {
       title: 'Long Post',
-      description: 'Original desc.',
       body: 'Intro paragraph.\n\nOld conclusion.',
     })
     const liveDraft = {
-      id: draft.id,
+      id: post.id,
       title: 'Long Post (Live)',
-      description: 'Original desc.',
+      date: post.date,
       body: 'Intro paragraph.\n\nUnsaved middle paragraph.\n\nOld conclusion.',
-      revisionId: draft.revisionId,
+      versionId: post.currentVersionId,
     }
 
     const model = new MockLanguageModelV4({
@@ -454,8 +447,8 @@ describe('管理员写作助手 Agent', () => {
               toolCallId: 'call-patch-draft',
               toolName: 'patch_post_draft',
               input: JSON.stringify({
-                postId: draft.id,
-                expectedRevisionId: draft.revisionId,
+                postId: post.id,
+                expectedVersionId: post.currentVersionId,
                 edits: [
                   {
                     target: 'Old conclusion.',
@@ -470,7 +463,7 @@ describe('管理员写作助手 Agent', () => {
           warnings: [],
         },
         {
-          content: [{ type: 'text', text: '已完成局部润色并保存草稿。' }],
+          content: [{ type: 'text', text: '已完成局部润色并应用到编辑区。' }],
           finishReason: { unified: 'stop', raw: undefined },
           usage,
           warnings: [],
@@ -482,7 +475,7 @@ describe('管理员写作助手 Agent', () => {
       database,
       storage,
       model,
-      contextPostId: draft.id,
+      contextPostId: post.id,
       liveDraft,
       approvalSecret: 'test-patch-secret',
     })
@@ -512,20 +505,26 @@ describe('管理员写作助手 Agent', () => {
     })
 
     expect(secondTurn.stoppedBy).toBe('model')
-    expect(patchOutput).toMatchObject({ status: 'saved', action: 'updated' })
+    expect(patchOutput).toMatchObject({
+      status: 'proposed',
+      postId: post.id,
+      versionId: post.currentVersionId,
+      title: 'Long Post (Live)',
+      body: 'Intro paragraph.\n\nUnsaved middle paragraph.\n\nPolished conclusion.',
+    })
 
-    const updated = await createPostStore(database).getDraft(draft.id)
-    expect(updated?.title).toBe('Long Post (Live)')
-    expect(updated?.body).toBe('Intro paragraph.\n\nUnsaved middle paragraph.\n\nPolished conclusion.')
+    // 线上服务器文章正文完全不受 AI 审批影响
+    const untouched = await createPostStore(database).getPost(post.id)
+    expect(untouched?.body).toBe('Intro paragraph.\n\nOld conclusion.')
   })
 
   it('会话持久化能保存消息、记录运行轨迹、推导标题并在关联文章删除后保留会话', async () => {
     const writer = createWritingStore(database)
-    const draft = await createTestDraft(writer, {
-      title: 'Linked Post',
-      description: 'Desc',
-      body: 'Body',
-    })
+    const draft = await createTestPost(
+      writer,
+      { title: 'Linked Post', body: 'Body' },
+      { visibility: 'private' },
+    )
 
     const store = createAgentConversationStore(database)
     const conversationId = randomUUID()
@@ -547,9 +546,10 @@ describe('管理员写作助手 Agent', () => {
             output: {
               found: true,
               id: draft.id,
-              revisionId: 1,
+              versionId: draft.currentVersionId,
+              visibility: 'private',
               title: 'Linked Post',
-              description: 'Desc',
+              date: null,
               body: 'Body',
               truncated: false,
               originalChars: 4,

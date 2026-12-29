@@ -108,7 +108,7 @@ export async function POST(request: Request) {
 
     let contextPostId: string | null = null
     if (validated.data.postId) {
-      const published = await createPostStore(database).getPublishedPost(validated.data.postId)
+      const published = await createPostStore(database).getPublicPost(validated.data.postId)
       contextPostId = published?.id ?? null
     }
 

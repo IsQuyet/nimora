@@ -75,10 +75,11 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useI18n } from '@/lib/i18n'
-import { getCurrentLiveWritingContext } from '@/lib/writing-context-bridge'
+import { applyAgentProposalToEditor, getCurrentLiveWritingContext } from '@/lib/writing-context-bridge'
 import { routes } from '@/lib/routes'
 import { createUuid } from '@/lib/uuid'
 import { cn } from '@/lib/utils'
+import { formatShortVersionId } from '@/modules/posts/model'
 import { applyDraftBodyPatches, type DraftPatchEdit } from '../draft-patch'
 import {
   DEFAULT_AGENT_REASONING,
@@ -116,6 +117,7 @@ const ACCEPT_ATTRIBUTE = Array.from(ALLOWED_MIME_TYPES).join(',')
 
 type ToolPart = Extract<SharedAgentUIMessage['parts'][number], { toolCallId: string }>
 type SavedDraftOutput = Extract<SavePostDraftToolOutput, { status: 'saved' }>['draft']
+type ProposedDraftOutput = Extract<SavePostDraftToolOutput, { status: 'proposed' }>
 
 export type AgentWorkspaceProps = {
   configured: boolean
@@ -129,15 +131,16 @@ export type AgentWorkspaceProps = {
   contextPost?: {
     id: string
     title?: string
-    description?: string
+    date?: string | null
     body?: string
-    revisionId?: number | null
+    versionId?: string | null
   }
   initialConversations?: AgentConversationSummary[]
   initialDetail?: AgentConversationDetail | null
   quotaStatus?: AgentQuotaStatus | null
   onQuotaRefresh?: () => void
   onDraftSaved?: (draft: SavedDraftOutput) => void
+  onProposalApplied?: (proposal: ProposedDraftOutput) => void
   pendingSelection?: { id: number; text: string } | null
   onClearPendingSelection?: () => void
 }
@@ -277,9 +280,9 @@ function findReadDraftBaselines(messages: SharedAgentUIMessage[]): Map<string, D
       ) {
         baselines.set(part.output.id, {
           title: part.output.title,
-          description: part.output.description,
+          date: part.output.date,
           body: part.output.body,
-          revisionId: part.output.revisionId,
+          versionId: part.output.versionId,
         })
       }
     }
@@ -366,18 +369,18 @@ function ToolCallCard({
   const saveInput = isSaveTool && part.input ? part.input : null
   const patchInput = isPatchTool && part.input ? part.input : null
   const targetPostId = saveInput?.postId ?? patchInput?.postId ?? null
-  const expectedRevision = saveInput?.expectedRevisionId ?? patchInput?.expectedRevisionId ?? null
-  const contextMatchesRevision =
+  const expectedVersion = saveInput?.expectedVersionId ?? patchInput?.expectedVersionId ?? null
+  const contextMatchesVersion =
     targetPostId &&
     contextPost &&
     contextPost.id === targetPostId &&
-    (contextPost.revisionId ?? null) === expectedRevision
-  const writeBaseline = contextMatchesRevision
+    (contextPost.versionId ?? null) === expectedVersion
+  const writeBaseline = contextMatchesVersion
     ? {
         title: contextPost.title ?? '',
-        description: contextPost.description ?? '',
+        date: contextPost.date ?? null,
         body: contextPost.body ?? '',
-        revisionId: contextPost.revisionId ?? null,
+        versionId: contextPost.versionId ?? null,
       }
     : targetPostId
       ? baselines.get(targetPostId) ?? null
@@ -457,9 +460,8 @@ function ToolCallCard({
         <div className="mt-3 space-y-2.5 border-t pt-2.5">
           <DraftApprovalPreview
             postId={saveInput.postId ?? null}
-            expectedRevisionId={saveInput.expectedRevisionId ?? null}
+            expectedVersionId={saveInput.expectedVersionId ?? null}
             title={saveInput.title ?? ''}
-            description={saveInput.description ?? ''}
             body={saveInput.body ?? ''}
             baseline={writeBaseline}
           />
@@ -498,9 +500,8 @@ function ToolCallCard({
           {synthesizedPatch?.ok && writeBaseline ? (
             <DraftApprovalPreview
               postId={patchInput.postId ?? null}
-              expectedRevisionId={patchInput.expectedRevisionId ?? null}
+              expectedVersionId={patchInput.expectedVersionId ?? null}
               title={patchInput.title ?? writeBaseline.title}
-              description={patchInput.description ?? writeBaseline.description}
               body={synthesizedPatch.body}
               baseline={writeBaseline}
             />
@@ -513,10 +514,10 @@ function ToolCallCard({
                     {t.agent.diffPostId} <code className="text-foreground">{patchInput.postId}</code>
                   </span>
                 )}
-                {patchInput.expectedRevisionId != null && (
+                {patchInput.expectedVersionId && (
                   <span>
                     {t.agent.diffExpectedRevision}{' '}
-                    <code className="text-foreground">#{patchInput.expectedRevisionId}</code>
+                    <code className="text-foreground">{formatShortVersionId(patchInput.expectedVersionId)}</code>
                   </span>
                 )}
               </div>
@@ -575,7 +576,7 @@ function ToolCallCard({
       {isDraftWriteTool && part.state === 'output-available' && part.output.status === 'saved' && (
         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-xs">
           <span className="text-muted-foreground">
-            {part.output.action === 'created' ? t.agent.createdDraft : t.agent.savedDraft} · rev #{part.output.draft.revisionId}
+            {t.agent.createdDraft} · {formatShortVersionId(part.output.draft.versionId)}
           </span>
           <div className="flex items-center gap-3">
             <Link href={routes.admin.post(part.output.draft.id)} className="font-medium text-foreground underline underline-offset-4">
@@ -591,9 +592,42 @@ function ToolCallCard({
         </div>
       )}
 
-      {isDraftWriteTool && part.state === 'output-available' && part.output.status !== 'saved' && (
-        <p className="mt-2 border-t pt-2 text-xs text-destructive">{part.output.message}</p>
+      {isDraftWriteTool && part.state === 'output-available' && part.output.status === 'proposed' && (
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-xs">
+          <span className="text-muted-foreground">{t.agent.appliedToEditor}</span>
+          <div className="flex items-center gap-3">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-6 px-2 text-xs"
+              onClick={() => {
+                if (part.output.status !== 'proposed') return
+                applyAgentProposalToEditor({
+                  postId: part.output.postId,
+                  title: part.output.title,
+                  body: part.output.body,
+                })
+              }}
+            >
+              {t.agent.applyToEditorBtn}
+            </Button>
+            <Link
+              href={routes.admin.post(part.output.postId)}
+              className="font-medium text-foreground underline underline-offset-4"
+            >
+              {t.agent.openInEditor}
+            </Link>
+          </div>
+        </div>
       )}
+
+      {isDraftWriteTool &&
+        part.state === 'output-available' &&
+        part.output.status !== 'saved' &&
+        part.output.status !== 'proposed' && (
+          <p className="mt-2 border-t pt-2 text-xs text-destructive">{part.output.message}</p>
+        )}
 
       {part.state === 'output-error' && (
         <p className="mt-1.5 text-xs text-destructive">{part.errorText}</p>
@@ -700,6 +734,7 @@ function AgentWorkspaceInner({
   quotaStatus = null,
   onQuotaRefresh,
   onDraftSaved,
+  onProposalApplied,
   pendingSelection = null,
   onClearPendingSelection,
 }: AgentWorkspaceProps) {
@@ -763,9 +798,9 @@ function AgentWorkspaceInner({
               ? {
                   id: live.id,
                   title: live.title.slice(0, 300),
-                  description: live.description.slice(0, 4_000),
+                  date: live.date,
                   body: live.body,
-                  revisionId: live.revisionId,
+                  versionId: live.versionId,
                 }
               : undefined
           return {
@@ -825,16 +860,25 @@ function AgentWorkspaceInner({
           setAbortedWithoutMessage(true)
         }
       }
-      if (message && onDraftSaved) {
+      if (message) {
         for (const part of message.parts) {
           if (
             (part.type === 'tool-save_post_draft' || part.type === 'tool-patch_post_draft') &&
             part.state === 'output-available' &&
-            part.output.status === 'saved' &&
             !notifiedSaveCallIdsRef.current.has(part.toolCallId)
           ) {
-            notifiedSaveCallIdsRef.current.add(part.toolCallId)
-            onDraftSaved(part.output.draft)
+            if (part.output.status === 'saved') {
+              notifiedSaveCallIdsRef.current.add(part.toolCallId)
+              onDraftSaved?.(part.output.draft)
+            } else if (part.output.status === 'proposed') {
+              notifiedSaveCallIdsRef.current.add(part.toolCallId)
+              applyAgentProposalToEditor({
+                postId: part.output.postId,
+                title: part.output.title,
+                body: part.output.body,
+              })
+              onProposalApplied?.(part.output)
+            }
           }
         }
       }

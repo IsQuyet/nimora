@@ -207,20 +207,20 @@ describe('公开只读 Agent 接口、断路器保护与用户会话隔离', () 
       const writer = createWritingStore(db)
       const posts = createPostStore(db)
 
-      await writer.write({
+      await writer.push({
         postId: draftId,
         operationId: randomUUID(),
-        expectedRevisionId: null,
-        intent: 'save',
-        content: { title: 'Secret Unpublished Draft', description: 'Private', body: 'Top secret notes' },
+        expectedVersionId: null,
+        visibility: 'private',
+        content: { title: 'Secret Private Post', date: null, body: 'Top secret notes' },
       })
 
-      const pubWrite = await writer.write({
+      const pubWrite = await writer.push({
         postId: publishedId,
         operationId: randomUUID(),
-        expectedRevisionId: null,
-        intent: 'publish',
-        content: { title: 'Public Guide', description: 'Open', body: 'Welcome to Nimora' },
+        expectedVersionId: null,
+        visibility: 'public',
+        content: { title: 'Public Guide', date: null, body: 'Welcome to Nimora' },
       })
       expect(pubWrite.status).toBe('success')
 
@@ -243,14 +243,14 @@ describe('公开只读 Agent 接口、断路器保护与用户会话隔离', () 
         { postId: draftId },
         { toolCallId: 'tc-2', messages: [], context: {} as never },
       )
-      expect(draftLookup).toEqual({ found: false, message: '未找到该已发布文章。' })
+      expect(draftLookup).toEqual({ found: false, message: '未找到该公开文章。' })
 
       const pubLookup = await tools.read_published_post.execute!(
         { postId: publishedId },
         { toolCallId: 'tc-3', messages: [], context: {} as never },
       )
       expect(pubLookup).toMatchObject({ found: true, title: 'Public Guide', body: 'Welcome to Nimora' })
-      expect(await posts.listPublishedPosts()).toHaveLength(1)
+      expect(await posts.listPublicPosts()).toHaveLength(1)
     } finally {
       await db.close()
     }
@@ -400,12 +400,12 @@ describe('公开只读 Agent 接口、断路器保护与用户会话隔离', () 
         maxStepsPerRun: 4,
       })
       const draftId = randomUUID()
-      await createWritingStore(db).write({
+      await createWritingStore(db).push({
         postId: draftId,
         operationId: randomUUID(),
-        expectedRevisionId: null,
-        intent: 'save',
-        content: { title: 'Unpublished Draft', description: 'Private', body: 'Secret' },
+        expectedVersionId: null,
+        visibility: 'private',
+        content: { title: 'Private Post', date: null, body: 'Secret' },
       })
 
       vi.mocked(getAuthSession).mockResolvedValue(makeMemberSession('member-a'))
