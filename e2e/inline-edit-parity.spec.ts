@@ -40,9 +40,9 @@ async function measureArticle(page: Page, mode: 'read' | 'edit'): Promise<Sectio
       ['alert', '.markdown-alert'],
       ['taskList', currentMode === 'edit' ? 'ul[data-type="taskList"]' : 'ul.contains-task-list'],
       ['table', 'table'],
-      ['codeWrap', currentMode === 'edit' ? '[data-node-view-wrapper].bg-code' : 'div.bg-code'],
+      ['codeWrap', 'div.bg-code'],
       ['blockMath', currentMode === 'edit' ? 'div[data-type="block-math"]' : '.katex-display'],
-      ['mermaid', currentMode === 'edit' ? '[data-node-view-wrapper] figure' : 'figure[aria-label="Mermaid diagram"]'],
+      ['mermaid', 'figure[aria-label="Mermaid diagram"]'],
       ['hr', 'hr'],
       ['footnotes', currentMode === 'edit' ? '.node-footnoteDefinition' : 'section[data-footnotes]'],
     ]
@@ -142,12 +142,12 @@ test('阅读态与就地编辑态全篇逐块布局零跳动审计', async ({ pa
     }
   }
 
-  for (let i = 0; i <= 6; i += 1) {
-    const rb = readMetrics.blocks.find(block => block.kind === 'codeWrap' && block.index === i)
-    const eb = editMetrics.blocks.find(block => block.kind === 'codeWrap' && block.index === i)
-    expect(rb, `read codeWrap[${i}]`).toBeDefined()
-    expect(eb, `edit codeWrap[${i}]`).toBeDefined()
-    expect(Math.abs(eb!.height - rb!.height), `codeWrap[${i}] height`).toBeLessThanOrEqual(1)
+  const readingCards = readMetrics.blocks.filter(block => block.kind === 'codeWrap')
+  const editingCards = editMetrics.blocks.filter(block => block.kind === 'codeWrap')
+  expect(readingCards.length).toBeGreaterThan(0)
+  expect(editingCards).toHaveLength(readingCards.length)
+  for (const [i, card] of readingCards.entries()) {
+    expect(Math.abs(editingCards[i].height - card.height), `codeWrap[${i}] height`).toBeLessThanOrEqual(1)
   }
 
   // 4. 文章中段与页底滚屏状态下往返切换：逐帧校验无白屏闪空、吸顶目录栏 0 消失帧且滚动位零回弹

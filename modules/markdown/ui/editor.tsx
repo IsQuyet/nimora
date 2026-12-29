@@ -8,6 +8,7 @@ import {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -71,7 +72,9 @@ import {
   deleteColumnSmart,
   deleteRowSmart,
 } from './table-commands'
-import { MermaidSvgCacheProvider, TiptapShikiCodeBlock } from './tiptap-shiki-code-block'
+import { EditorMode, MermaidSvgCache } from './editor-context'
+import { EditableMermaid } from './fence-node-view'
+import { TiptapShikiCodeBlock } from './tiptap-shiki-code-block'
 import {
   buildTiptapSlashCommands,
   getTiptapSlashMatch,
@@ -131,7 +134,6 @@ type MarkdownEditorProps = {
   value: string
   onChange: (value: string) => void
   variant?: 'card' | 'inline'
-  chromeless?: boolean
   diffBaseline?: string | null
   showDiffGutter?: boolean
   mermaidSvgs?: MermaidSvgMap
@@ -141,7 +143,11 @@ type MarkdownEditorProps = {
   onReady?: () => void
   toolbarSlot?: ReactNode
   statusSlot?: ReactNode
-}
+} & (
+  // 可切换的文章页面由外壳提供工具栏，编辑权限只控制正文交互。
+  | { chromeless: true; editable?: boolean }
+  | { chromeless?: false; editable?: never }
+)
 
 function looksLikeMarkdownText(text: string): boolean {
   const trimmed = text.trim()
@@ -308,6 +314,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     onChange,
     variant = 'card',
     chromeless = false,
+    editable = true,
     diffBaseline = null,
     showDiffGutter = true,
     mermaidSvgs,
@@ -423,6 +430,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
 
   const openMathPopover = useCallback((kind: 'inlineMath' | 'blockMath', pos: number, latex: string) => {
     const activeEditor = editorRef.current
+    if (!activeEditor?.isEditable) return
     let anchor = { left: 24, top: 80, bottom: 112 }
     if (activeEditor && !activeEditor.isDestroyed) {
       try {
@@ -541,6 +549,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
 
   const editor = useEditor({
     immediatelyRender,
+    editable,
     content: value,
     contentType: 'markdown',
     extensions: [
@@ -553,6 +562,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         },
       }),
       TiptapShikiCodeBlock,
+      EditableMermaid,
       Markdown.configure({
         markedOptions: {
           gfm: true,
@@ -614,9 +624,10 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         'aria-labelledby': labelId,
         'aria-multiline': 'true',
         spellcheck: 'true',
-        class: cn(MARKDOWN_PROSE_CLASS, 'outline-none min-h-80'),
+        class: cn(MARKDOWN_PROSE_CLASS, 'outline-none', !chromeless && 'min-h-80'),
       },
       handlePaste: (view, event) => {
+        if (!view.editable) return false
         const images = extractImageFiles(event.clipboardData)
         if (images.length > 0 && onImageFilesRef.current) {
           event.preventDefault()
@@ -647,14 +658,16 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         }
         return false
       },
-      handleDrop: (_view, event) => {
+      handleDrop: (view, event) => {
+        if (!view.editable) return false
         const images = extractImageFiles(event.dataTransfer)
         if (images.length === 0 || !onImageFilesRef.current) return false
         event.preventDefault()
         onImageFilesRef.current(images)
         return true
       },
-      handleKeyDown: (_view, event) => {
+      handleKeyDown: (view, event) => {
+        if (!view.editable) return false
         const active = slashStateRef.current
         const list = filteredSlashRef.current
         if (!active || list.length === 0) return false
@@ -692,6 +705,18 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       onChangeRef.current(nextMarkdown)
     },
   })
+
+  useLayoutEffect(() => {
+    if (!editor || editor.isDestroyed) return
+    if (editor.isEditable !== editable) editor.setEditable(editable, false)
+    if (!editable) {
+      setMathTarget(null)
+      setFootnoteTarget(null)
+      setManualInsertPos(null)
+      setSlashState(null)
+      setLinkInputOpen(false)
+    }
+  }, [editor, editable])
 
   useEffect(() => {
     editorRef.current = editor
@@ -877,10 +902,10 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         editor?.commands.focus()
       },
       toggleInsertMenu(anchorEl?: HTMLElement | null) {
-        openOrToggleInsertMenu(anchorEl)
+        if (editor?.isEditable) openOrToggleInsertMenu(anchorEl)
       },
       prepareImageInsertion() {
-        if (!editor || editor.isDestroyed) return null
+        if (!editor?.isEditable || editor.isDestroyed) return null
         anchorCounterRef.current += 1
         const key = `img-${anchorCounterRef.current}`
         const initialPos = editor.state.selection.from
@@ -899,7 +924,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
             )
           },
           insert(markdownImage: string) {
-            if (isUnmountedRef.current || !editor || editor.isDestroyed) return false
+            if (isUnmountedRef.current || !editor.isEditable || editor.isDestroyed) return false
             const map = imageAnchorPluginKey.getState(editor.state)
             const pos = map?.get(key)
             if (pos === undefined) return false
@@ -1147,7 +1172,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         </div>
       )}
 
-      {editor && (
+      {editable && editor && (
         <>
           <BubbleMenu
             pluginKey="atomicNodeBubbleMenu"
@@ -1462,7 +1487,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         </>
       )}
 
-      {editor && (
+      {editable && editor && (
         <>
           <DesktopBlockHandle
             editor={editor}
@@ -1481,8 +1506,10 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       <div
         className={cn(!isInline && 'px-4 py-4')}
         onMouseDown={event => {
-          if (!editor || editor.isDestroyed) return
-          if (event.target instanceof HTMLElement && event.target.closest('.ProseMirror')) return
+          if (!editor?.isEditable || editor.isDestroyed) return
+          // 弹窗通过 Portal 挂在正文外，鼠标事件仍会沿 React 树冒泡。
+          if (!(event.target instanceof Element) || !event.currentTarget.contains(event.target)) return
+          if (event.target.closest('.ProseMirror')) return
           const lastChild = editor.state.doc.lastChild
           if (lastChild && lastChild.type.name !== 'paragraph') {
             event.preventDefault()
@@ -1490,12 +1517,14 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
           }
         }}
       >
-        <MermaidSvgCacheProvider value={mermaidSvgs}>
-          <EditorContent editor={editor} />
-        </MermaidSvgCacheProvider>
+        <EditorMode value={editable}>
+          <MermaidSvgCache value={mermaidSvgs}>
+            <EditorContent editor={editor} />
+          </MermaidSvgCache>
+        </EditorMode>
       </div>
 
-      {mathTarget && (
+      {editable && mathTarget && (
         <div
           ref={mathPopoverRef}
           role="dialog"
@@ -1554,7 +1583,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         </div>
       )}
 
-      {footnoteTarget && (
+      {editable && footnoteTarget && (
         <div
           ref={footnotePopoverRef}
           role="dialog"
@@ -1634,7 +1663,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         </div>
       )}
 
-      {showSlashMenu && (
+      {editable && showSlashMenu && (
         <div
           ref={slashMenuRef}
           role="listbox"

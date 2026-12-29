@@ -117,10 +117,12 @@ describe('Markdown Tiptap WYSIWYG 编辑器', () => {
     const visual = await visualTextbox()
     await waitFor(() => expect(visual.querySelector('[data-type="inline-math"]')).not.toBeNull())
     expect(screen.queryByRole('button', { name: 'Source' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Edit code block' }))
     const metaInput = screen.getByLabelText('Code fence meta') as HTMLInputElement
     expect(metaInput.value).toBe('title="auth.ts" {1,3}')
 
     fireEvent.change(metaInput, { target: { value: 'title="next.ts" {2}' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
     await waitFor(() => {
       const latest = onChange.mock.calls.at(-1)?.[0] as string | undefined
       expect(latest).toContain('```ts title="next.ts" {2}')
@@ -481,26 +483,12 @@ describe('Markdown Tiptap WYSIWYG 编辑器', () => {
       expect(latest).toContain('$$a^2 + b^2 = c^2$$')
     })
 
-    // Mermaid 代码块复用完全统一的代码块顶栏（含 meta 输入框）与可选 Preview/Edit 能力，切换为普通语言后自动移除预览按钮
-    const langInput = screen.getByLabelText('Code language') as HTMLInputElement
-    expect(langInput.value).toBe('mermaid')
-    const mermaidMetaInput = screen.getByLabelText('Code fence meta') as HTMLInputElement
-    expect(screen.getByRole('button', { name: 'Edit' })).toBeDefined()
-    fireEvent.change(mermaidMetaInput, { target: { value: 'title="发布流程"' } })
-    await waitFor(() => {
-      const latest = onChange.mock.calls.at(-1)?.[0] as string | undefined
-      expect(latest).toContain('```mermaid title="发布流程"')
-    })
-    fireEvent.change(langInput, { target: { value: 'markdown' } })
-    await waitFor(() => {
-      expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull()
-      expect(screen.queryByRole('button', { name: 'Preview' })).toBeNull()
-      expect(screen.getByLabelText('Code fence meta')).toBeDefined()
-    })
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Mermaid diagram' }))
+    fireEvent.change(screen.getByLabelText('Code language'), { target: { value: 'markdown' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
+    await waitFor(() => expect(onChange.mock.lastCall?.[0]).toContain('```markdown\nflowchart LR\n  A --> B\n```'))
     fireEvent.click(screen.getByRole('button', { name: 'Delete code block' }))
-    await waitFor(() => {
-      expect(screen.queryByLabelText('Code language')).toBeNull()
-    })
+    await waitFor(() => expect(onChange.mock.lastCall?.[0]).not.toContain('flowchart LR'))
 
     // 提示卡片支持一键转为普通段落或删除
     fireEvent.click(screen.getByRole('button', { name: 'Turn callout into paragraph' }))

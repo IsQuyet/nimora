@@ -1,4 +1,11 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { MarkdownManager } from '@tiptap/markdown'
+import StarterKit from '@tiptap/starter-kit'
+import { renderToReactElement } from '@tiptap/static-renderer/pm/react'
+import { fenceTitle, MarkdownCodeBlock, Mermaid } from '../code-fence'
+import { MarkdownEditor } from './editor'
+import { MermaidBlock } from './mermaid-block'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mermaid = vi.hoisted(() => ({ initialize: vi.fn(), render: vi.fn() }))
@@ -57,6 +64,47 @@ describe('Mermaid 图表渲染', () => {
       expect(img.getAttribute('src')).toContain('fallback-diagram')
     })
     expect(mermaid.render).toHaveBeenCalledTimes(1)
+  })
+
+  it('静态图表与常驻编辑器共用内容，切换权限或取消不改稿，确认后可重新读取', async () => {
+    const extensions = [StarterKit.configure({ codeBlock: false }), MarkdownCodeBlock, Mermaid]
+    const markdown = new MarkdownManager({ extensions })
+    const source = diagramMarkdown.replace('```mermaid', '```mermaid title="流程"')
+    const image = '<svg xmlns="http://www.w3.org/2000/svg" data-theme="cached"></svg>'
+    const mermaidSvgs = { [hashMermaidSource(diagramSource)]: { light: image, dark: image } }
+    const staticView = (value: string) => renderToStaticMarkup(renderToReactElement({
+      extensions,
+      content: markdown.parse(value),
+      options: { nodeMapping: {
+        mermaid: ({ node }) => <MermaidBlock source={node.attrs.source} title={fenceTitle(node.attrs.meta)} mermaidSvgs={mermaidSvgs} />,
+      } },
+    }))
+    const html = staticView(source)
+    const changed = vi.fn<(value: string) => void>()
+    const editor = (editable: boolean) => (
+      <MarkdownEditor id="diagram" labelId="diagram-label" chromeless editable={editable}
+        value={source} mermaidSvgs={mermaidSvgs} onChange={changed} />
+    )
+    const { rerender } = render(editor(false))
+    const graph = (await screen.findAllByRole('img', { name: '流程' }))[0]
+    expect(html).toContain(graph.getAttribute('src'))
+    expect(screen.queryByRole('button', { name: 'Edit Mermaid diagram' })).toBeNull()
+    rerender(editor(true))
+    fireEvent.doubleClick(graph)
+    const draft = screen.getByLabelText('Source')
+    fireEvent.mouseDown(draft)
+    fireEvent.change(draft, { target: { value: 'graph LR\nX-->Y' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    rerender(editor(false))
+    expect(graph.isConnected).toBe(true)
+    expect(changed).not.toHaveBeenCalled()
+    rerender(editor(true))
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Mermaid diagram' }))
+    fireEvent.change(screen.getByLabelText('Source'), { target: { value: 'graph LR\nX-->Y' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
+    const saved = changed.mock.lastCall?.[0] ?? ''
+    expect(saved).toContain('graph LR\nX-->Y')
+    expect(markdown.parse(saved)).toEqual(markdown.parse(source.replace(diagramSource, 'graph LR\nX-->Y')))
   })
 
   it('其他语言的代码块与空 mermaid 围栏保持普通代码块', async () => {

@@ -41,7 +41,7 @@ export function CodeBlockFrame({
 
   return (
     <div className="not-prose my-5 overflow-hidden rounded-lg bg-code text-code-foreground [&>pre]:my-0 [&>pre]:rounded-none">
-      <div className="flex items-center justify-between gap-2 border-b border-code-foreground/10 px-4 py-1.5 text-xs text-code-foreground/70">
+      <div contentEditable={false} className="flex items-center justify-between gap-2 border-b border-code-foreground/10 px-4 py-1.5 text-xs text-code-foreground/70">
         <div className="flex min-w-0 items-center gap-2 font-mono select-none">
           <span className="shrink-0 lowercase">{cleanLanguage || 'code'}</span>
           {cleanTitle && (

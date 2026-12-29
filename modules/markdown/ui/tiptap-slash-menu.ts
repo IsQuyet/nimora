@@ -3,6 +3,7 @@
 import type { Editor } from '@tiptap/core'
 import type { EditorState } from '@tiptap/pm/state'
 import type { Messages } from '@/lib/i18n'
+import { fenceNode } from '../code-fence'
 
 export type TiptapSlashCommandItem = {
   id: string
@@ -176,11 +177,7 @@ export function buildTiptapSlashCommands(
       hint: 'mermaid',
       execute: (editor, range) => {
         deleteSlashRange(editor, range)
-          .insertContent({
-            type: 'codeBlock',
-            attrs: { language: 'mermaid' },
-            content: [{ type: 'text', text: 'flowchart LR\n  A[Start] --> B[End]' }],
-          })
+          .insertContent(fenceNode('mermaid', '', 'flowchart LR\n  A[Start] --> B[End]'))
           .run()
       },
     },

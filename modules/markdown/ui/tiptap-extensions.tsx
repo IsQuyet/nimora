@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useContext, useEffect, useState } from 'react'
 import { Extension, InputRule, mergeAttributes, Node, type MarkdownLexerConfiguration, type MarkdownRendererHelpers } from '@tiptap/core'
 import Image from '@tiptap/extension-image'
 import { TaskList } from '@tiptap/extension-list'
@@ -22,8 +22,8 @@ import {
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
 } from '@/components/ui/select'
+import { EditorMode } from './editor-context'
 import { ALERT_TITLES } from '../alerts'
 import { assignHeadingIds } from '../heading-slugs'
 
@@ -40,6 +40,7 @@ const ALERT_ICONS: Record<AlertKind, typeof InfoIcon> = {
 }
 
 function GithubAlertNodeView({ node, updateAttributes, deleteNode, getPos, editor }: NodeViewProps) {
+  const editable = useContext(EditorMode)
   const rawType = String(node.attrs.alertType ?? 'note').toLowerCase()
   const alertType: AlertKind = (ALERT_KINDS as readonly string[]).includes(rawType) ? (rawType as AlertKind) : 'note'
   const Icon = ALERT_ICONS[alertType]
@@ -60,10 +61,11 @@ function GithubAlertNodeView({ node, updateAttributes, deleteNode, getPos, edito
       role="note"
       className={`markdown-alert markdown-alert-${alertType}`}
     >
-      <div contentEditable={false} className="markdown-alert-title justify-between select-none">
-        <div className="flex h-5 items-center gap-1.5">
+      <div contentEditable={false} className="markdown-alert-title relative select-none">
+        <div className="relative flex h-5 items-center gap-1.5">
           <Icon className="size-4 shrink-0" aria-hidden="true" />
-          {editor.isEditable ? (
+          <span>{ALERT_TITLES[alertType]}</span>
+          {editable && (
             <Select
               value={alertType}
               onValueChange={nextValue => updateAttributes({ alertType: nextValue })}
@@ -71,10 +73,8 @@ function GithubAlertNodeView({ node, updateAttributes, deleteNode, getPos, edito
               <SelectTrigger
                 size="sm"
                 aria-label="Alert type"
-                className="h-5 gap-1 border-0 bg-transparent px-1 py-0 text-inherit shadow-none hover:bg-transparent focus-visible:ring-1 dark:bg-transparent dark:hover:bg-transparent"
-              >
-                <SelectValue />
-              </SelectTrigger>
+                className="absolute left-0 w-[calc(100%+1.25rem)] justify-end border-0 bg-transparent p-0 shadow-none focus-visible:ring-1 data-[size=sm]:h-full dark:bg-transparent"
+              />
               <SelectContent>
                 {ALERT_KINDS.map(kind => (
                   <SelectItem key={kind} value={kind}>
@@ -83,12 +83,10 @@ function GithubAlertNodeView({ node, updateAttributes, deleteNode, getPos, edito
                 ))}
               </SelectContent>
             </Select>
-          ) : (
-            <span>{ALERT_TITLES[alertType]}</span>
           )}
         </div>
-        {editor.isEditable && (
-          <div className="flex h-5 items-center gap-0.5">
+        {editable && (
+          <div className="absolute right-0 flex h-5 items-center gap-0.5">
             <button
               type="button"
               aria-label="Turn callout into paragraph"
@@ -456,6 +454,7 @@ export const FootnoteRef = Node.create<{ onEdit?: FootnoteRefEditHandler }>({
 })
 
 function FootnoteDefinitionNodeView({ node, updateAttributes, deleteNode, editor }: NodeViewProps) {
+  const editable = useContext(EditorMode)
   const identifier = String(node.attrs.identifier ?? '1')
   const number = useFootnoteNumber(editor, identifier)
 
@@ -463,7 +462,7 @@ function FootnoteDefinitionNodeView({ node, updateAttributes, deleteNode, editor
     <NodeViewWrapper
       data-footnote-definition=""
       data-identifier={identifier}
-      className="group/fn flex items-start gap-2 text-muted-foreground"
+      className="group/fn relative flex items-start gap-2 text-muted-foreground"
     >
       <span
         contentEditable={false}
@@ -472,10 +471,10 @@ function FootnoteDefinitionNodeView({ node, updateAttributes, deleteNode, editor
         {number}.
       </span>
       <NodeViewContent className="min-w-0 flex-1 [&_p]:my-0" />
-      {editor.isEditable && (
+      {editable && (
         <span
           contentEditable={false}
-          className="inline-flex shrink-0 items-center gap-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover/fn:opacity-100"
+          className="pointer-events-none absolute right-0 bottom-full z-10 inline-flex items-center gap-1 rounded-md bg-popover text-popover-foreground opacity-0 shadow-sm transition-opacity focus-within:pointer-events-auto focus-within:opacity-100 group-hover/fn:pointer-events-auto group-hover/fn:opacity-100"
         >
           <span className="inline-flex items-center font-mono text-xs text-muted-foreground/80">
             [^

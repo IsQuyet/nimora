@@ -23,7 +23,7 @@ export const diffGutterPluginKey = new PluginKey<DiffGutterPluginState>('tiptapD
 
 function nodeKindToBlockKind(name: string): MarkdownBlock['kind'] {
   if (name === 'heading') return 'heading'
-  if (name === 'codeBlock') return 'code'
+  if (name === 'codeBlock' || name === 'mermaid') return 'code'
   if (name === 'blockquote' || name === 'githubAlert') return 'blockquote'
   if (name === 'bulletList' || name === 'orderedList' || name === 'taskList') return 'list'
   if (name === 'table') return 'table'
