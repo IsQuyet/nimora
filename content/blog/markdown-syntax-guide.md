@@ -1,9 +1,10 @@
 ---
+format: nimora-post/v2
 id: 8b9e6c1a-4c3b-4e92-9f41-2d8a7f5e3c10
 title: Markdown 语法示范
-description: 一篇覆盖 Nimora 全部受支持 Markdown 语法的示范文章：标题目录、文本样式、列表、任务清单、表格、代码高亮、脚注与图片，部署后可自由编辑或删除。
-format: nimora-post/v1
 ---
+
+# Markdown 语法示范
 
 这是一篇内置的语法示范文章，每一节都对应渲染器真实支持的一种写法。想看某个效果是怎么写出来的，可以在 `/admin/posts` 打开本文，点击工具栏「复制 Markdown」或导出文件对照阅读。看完之后直接编辑或删除它即可。
 

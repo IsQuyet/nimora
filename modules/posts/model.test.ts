@@ -1,54 +1,64 @@
 import { describe, expect, it } from 'vitest'
-import { postContentSchema, samePostContent } from './model'
+import {
+  articleDateSchema,
+  derivePostExcerpt,
+  formatShortVersionId,
+  normalizeArticleDate,
+  postContentSchema,
+  samePostContent,
+} from './model'
 
-const emptyMeta = { category: '', tags: [] as string[], coverImage: '', customPublishedAt: null }
-const content = {
-  title: '  中文标题  ',
-  description: '\nDescription.\r\n',
-  body: '    indented code\r\n\n# 正文\n\n',
-  ...emptyMeta,
-}
+describe('统一文章内容模型', () => {
+  it('校验纯日期 YYYY-MM-DD 并拒绝不存在的日历日期', () => {
+    expect(articleDateSchema.safeParse('2026-06-15').success).toBe(true)
+    expect(articleDateSchema.safeParse('2026-02-30').success).toBe(false)
+    expect(articleDateSchema.safeParse('2026-06-15T10:00:00Z').success).toBe(false)
+    expect(normalizeArticleDate('2026-06-15T10:00:00.000Z')).toBe('2026-06-15')
+    expect(normalizeArticleDate(new Date('2026-06-15T00:00:00Z'))).toBe('2026-06-15')
+  })
 
-describe('文章内容契约', () => {
-  it('保留原始标题、摘要、缩进和换行，并支持元数据字段默认值', () => {
-    expect(postContentSchema.parse({ ...content, id: 'another', stage: 'published', updatedAt: 'time' }))
-      .toEqual(content)
-    expect(postContentSchema.parse({
-      ...content,
-      category: 'Engineering',
-      tags: ['Next.js', 'Tiptap'],
-      coverImage: 'https://example.test/cover.webp',
-      customPublishedAt: '2026-11-29T10:00:00.000Z',
-    })).toEqual({
-      ...content,
-      category: 'Engineering',
-      tags: ['Next.js', 'Tiptap'],
-      coverImage: 'https://example.test/cover.webp',
-      customPublishedAt: '2026-11-29T10:00:00.000Z',
+  it('校验作者内容 5 个元数据字段并规范默认值', () => {
+    const parsed = postContentSchema.parse({
+      title: 'Hello',
+      body: 'Body text',
     })
+    expect(parsed).toEqual({
+      title: 'Hello',
+      date: null,
+      category: '',
+      tags: [],
+      coverImage: '',
+      body: 'Body text',
+    })
+    expect(samePostContent(parsed, { ...parsed, tags: [] })).toBe(true)
+    expect(samePostContent(parsed, { ...parsed, date: '2026-06-15' })).toBe(false)
   })
 
-  it.each([
-    null, [], {}, { ...content, body: 123 }, { ...content, description: null },
-    { ...content, title: ' \t\n' }, { ...content, coverImage: 'javascript:alert(1)' },
-    { ...content, customPublishedAt: 'not-a-date' },
-  ])(
-    '拒绝不满足文本内容契约的输入 %#', input => {
-      expect(postContentSchema.safeParse(input).success).toBe(false)
-    },
-  )
+  it('从 Markdown 正文派生纯文本摘要并剔除语法标记、代码块与脚注定义', () => {
+    const body = [
+      '> [!NOTE]',
+      '> 这是**第一段**说明，带 [链接](/blog/1) 与注释[^1]。',
+      '',
+      '```ts',
+      'const hidden = 42',
+      '```',
+      '',
+      '[^1]: 脚注定义不应混入摘要。',
+    ].join('\n')
 
-  it('允许空摘要与空正文，且补齐默认元数据', () => {
-    expect(postContentSchema.parse({ title: 'Title', description: '', body: '' }))
-      .toEqual({ title: 'Title', description: '', body: '', ...emptyMeta })
+    const excerpt = derivePostExcerpt(body, 120)
+    expect(excerpt).toBe('这是第一段说明，带 链接 与注释。')
+    expect(excerpt).not.toContain('hidden')
+    expect(excerpt).not.toContain('脚注定义')
   })
 
-  it('内容相等取决于全部内容与元数据字段，保留原文差异', () => {
-    expect(samePostContent(content, { ...content })).toBe(true)
-    expect(samePostContent(content, { ...content, title: content.title.trim() })).toBe(false)
-    expect(samePostContent(content, { ...content, description: '' })).toBe(false)
-    expect(samePostContent(content, { ...content, body: content.body.replaceAll('\r\n', '\n') })).toBe(false)
-    expect(samePostContent(content, { ...content, category: 'Notes' })).toBe(false)
-    expect(samePostContent(content, { ...content, tags: ['a'] })).toBe(false)
+  it('生成类似 Git 的短版本标识并在同组冲突时自动延长', () => {
+    const a = 'a8f29c10-1111-4111-8111-111111111111'
+    const b = 'a8f29c19-2222-4222-8222-222222222222'
+    const c = '3bc7e520-3333-4333-8333-333333333333'
+
+    expect(formatShortVersionId(c, [a, b, c])).toBe('3bc7e52')
+    expect(formatShortVersionId(a, [a, b, c])).toBe('a8f29c10')
+    expect(formatShortVersionId(b, [a, b, c])).toBe('a8f29c19')
   })
 })

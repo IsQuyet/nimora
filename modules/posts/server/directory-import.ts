@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { postIdSchema, type ImportPostInput } from '../model'
 import { parseMarkdownFile } from './file-format'
 
-/** 扫描指定目录下的全部 `.md` 文件并按 front matter 解析为可发布文章集合。 */
+/** 扫描指定目录下的全部 `.md` 文件并解析为可导入文章集合。 */
 export function readBlogMarkdownDirectory(
   directory = join(process.cwd(), 'content', 'blog'),
 ): ImportPostInput[] {
@@ -32,12 +32,11 @@ export function readBlogMarkdownDirectory(
     posts.push({
       id: id.data,
       title: parsed.data.title,
-      description: parsed.data.description,
+      date: parsed.data.date,
       body: parsed.data.body,
       category: parsed.data.category,
       tags: parsed.data.tags,
       coverImage: parsed.data.coverImage,
-      customPublishedAt: parsed.data.customPublishedAt,
     })
   }
 

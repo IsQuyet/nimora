@@ -1,9 +1,10 @@
 ---
+format: nimora-post/v2
 id: 9a4f6cd8-744f-4c2b-b45c-b9594b2be761
 title: Nimora 部署教程
-description: 从零把 Nimora 部署上线：Vercel + Neon 一键部署、开启 GitHub 登录的管理后台、配置图片存储与 AI 供应商，以及本地与 Docker 自托管的最短路径。
-format: nimora-post/v1
 ---
+
+# Nimora 部署教程
 
 这篇教程只讲最短路径。完整的环境变量表、数据脚本和更多部署方式见仓库里的 [INSTALLATION.md](https://github.com/IsQuyet/nimora/blob/main/INSTALLATION.md)。部署完成后，你可以在 `/admin/posts` 删除本文。
 
@@ -82,7 +83,7 @@ docker compose up -d --build
 
 - 在 `/admin/posts/new` 直接写作，也可以在 `/admin/import` 上传 `.md` 或 `.markdown` 文件，导入后是草稿，确认后再发布。
 - 命令行批量导入：`npm run db:import`，会把 `content/blog/` 下的文章导入为已发布。
-- 文章的 front matter 需要 `id`（UUID）、`title`、`description` 和 `format: nimora-post/v1`。支持的正文语法见 [Markdown 语法示范](/blog/8b9e6c1a-4c3b-4e92-9f41-2d8a7f5e3c10)。
+- 支持原生 Markdown（含 H1 一级标题）直接导入，完整导出格式采用 `nimora-post/v2`（含 `id`、`title` 与可选 `date`、`category`、`tags`、`coverImage`）。支持的正文语法见 [Markdown 语法示范](/blog/8b9e6c1a-4c3b-4e92-9f41-2d8a7f5e3c10)。
 
 ## 常见问题
 

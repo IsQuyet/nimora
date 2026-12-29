@@ -1,9 +1,10 @@
 ---
+format: nimora-post/v2
 id: c4f82e9b-6d17-4a53-8e21-9b3c4d5e6f70
 title: 可视化编辑器使用指南
-description: 介绍 Nimora 站内纯 Tiptap 3 所见即所得编辑器的日常交互：斜杠命令、桌面块拖拽手柄、表格与公式就地编辑、划选问 AI、移动端键盘工具栏与离线安全保存。
-format: nimora-post/v1
 ---
+
+# 可视化编辑器使用指南
 
 本文专门介绍**如何在站内使用 Nimora 的可视化编辑器高效写作**。如果你想查阅站内 Markdown 渲染器支持哪些语法与排版效果，请查看 [Markdown 语法示范](/blog/8b9e6c1a-4c3b-4e92-9f41-2d8a7f5e3c10)。读完后可直接在后台编辑或删除本文。
 

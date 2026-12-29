@@ -3,22 +3,21 @@ import { mkdir, link, open, readFile, rename, rm } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { loadEnvConfig } from '@next/env'
-import { postIdSchema } from '../modules/posts/model'
+import { postIdSchema, type PostVisibility } from '../modules/posts/model'
 import { closeDatabaseConnections, withDatabase } from '../lib/server/database'
-import type { PostFileStage } from '../modules/posts/files'
 import { decodeMarkdownBytes, exportPostMarkdown, importPostMarkdown } from '../modules/posts/server/file-exchange'
 import { createPostStore } from '../modules/posts/server/store'
 
 const usage = [
   'Usage:',
-  '  post-file import <file> [--production]',
-  '  post-file export <postId> <output> [--production] [--published] [--overwrite]',
+  '  post-file import <file> [--production] [--private] [--confirm-replace]',
+  '  post-file export <postId> <output> [--production] [--overwrite]',
 ].join('\n')
 
 type Command =
   | { kind: 'help' }
-  | { kind: 'import'; input: string; production: boolean }
-  | { kind: 'export'; id: string; output: string; stage: PostFileStage; overwrite: boolean; production: boolean }
+  | { kind: 'import'; input: string; visibility: PostVisibility; confirmReplace: boolean; production: boolean }
+  | { kind: 'export'; id: string; output: string; overwrite: boolean; production: boolean }
 
 function parseCommand(args: string[]): Command {
   const { values, positionals } = parseArgs({
@@ -27,7 +26,8 @@ function parseCommand(args: string[]): Command {
     strict: true,
     options: {
       production: { type: 'boolean' },
-      published: { type: 'boolean' },
+      private: { type: 'boolean' },
+      'confirm-replace': { type: 'boolean' },
       overwrite: { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
     },
@@ -37,10 +37,16 @@ function parseCommand(args: string[]): Command {
   const [command, first, second] = positionals
   const production = values.production === true || process.env.NODE_ENV === 'production'
   if (command === 'import' && positionals.length === 2 && first) {
-    if (values.published || values.overwrite) {
-      throw new Error(`import does not accept --published or --overwrite.\n${usage}`)
+    if (values.overwrite) {
+      throw new Error(`import does not accept --overwrite.\n${usage}`)
     }
-    return { kind: 'import', input: resolve(first), production }
+    return {
+      kind: 'import',
+      input: resolve(first),
+      visibility: values.private ? 'private' : 'public',
+      confirmReplace: values['confirm-replace'] === true,
+      production,
+    }
   }
   if (command === 'export' && positionals.length === 3 && first && second) {
     if (!postIdSchema.safeParse(first).success) throw new Error('Export post ID must be a valid UUID.')
@@ -48,7 +54,6 @@ function parseCommand(args: string[]): Command {
       kind: 'export',
       id: first,
       output: resolve(second),
-      stage: values.published ? 'published' : 'draft',
       overwrite: values.overwrite === true,
       production,
     }
@@ -74,34 +79,42 @@ async function writeExport(filename: string, source: string, overwrite: boolean)
     if (overwrite) {
       await rename(temporary, filename)
     } else {
-      // 同目录硬链接只在目标不存在时发布完整文件，不会覆盖用户已有文件。
       await link(temporary, filename)
     }
   } finally {
-    // 只清理本次成功创建的临时名，不删除输出路径或碰巧同名的既有文件。
     if (created) await rm(temporary, { force: true })
   }
 }
 
-async function importFile(filename: string) {
-  const decoded = decodeMarkdownBytes(await readFile(filename))
+async function importFile(command: Extract<Command, { kind: 'import' }>) {
+  const decoded = decodeMarkdownBytes(await readFile(command.input))
   if (!decoded.success) throw new Error(decoded.message)
 
-  const result = await withDatabase(database => importPostMarkdown(createPostStore(database), decoded.source, randomUUID()))
+  const result = await withDatabase(database =>
+    importPostMarkdown(createPostStore(database), decoded.source, randomUUID(), {
+      visibility: command.visibility,
+      confirmReplace: command.confirmReplace,
+    }),
+  )
   if (result.status === 'invalid') throw new Error(result.message)
-  if (result.status === 'conflict') throw new Error('Import target conflicts with an existing draft.')
-  if (result.status === 'missing') throw new Error('Target draft does not exist.')
-  console.log(`[posts:file] Imported draft: ${result.value.id}`)
+  if (result.status === 'conflict') throw new Error('Import target conflicts with an existing article.')
+  if (result.status === 'missing') throw new Error('Target article does not exist.')
+  if (result.status === 'confirm_replace') {
+    throw new Error(
+      `Article ${result.postId} (${result.existingVisibility}) already exists. Re-run with --confirm-replace to overwrite.`,
+    )
+  }
+  console.log(`[posts:file] Imported post: ${result.value.id} (${result.value.visibility})`)
 }
 
 async function exportFile(command: Extract<Command, { kind: 'export' }>) {
-  const result = await withDatabase(database => exportPostMarkdown(createPostStore(database), command.id, command.stage))
+  const result = await withDatabase(database => exportPostMarkdown(createPostStore(database), command.id))
   if (result.status === 'missing') {
-    throw new Error(command.stage === 'published' ? 'Post has no published version.' : 'Target draft does not exist.')
+    throw new Error('Target post does not exist.')
   }
   if (result.status === 'invalid') throw new Error(result.message)
   await writeExport(command.output, result.source, command.overwrite)
-  console.log(`[posts:file] Exported ${command.stage} post: ${command.id} -> ${command.output}`)
+  console.log(`[posts:file] Exported post: ${command.id} -> ${command.output}`)
 }
 
 async function main() {
@@ -112,7 +125,7 @@ async function main() {
   }
   loadEnvConfig(process.cwd(), !command.production)
   try {
-    if (command.kind === 'import') await importFile(command.input)
+    if (command.kind === 'import') await importFile(command)
     else await exportFile(command)
   } finally {
     await closeDatabaseConnections()
